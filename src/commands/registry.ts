@@ -30,6 +30,8 @@ export interface Command {
   usage?: string;
   /** Exists in the admin chat only: elsewhere it is ignored silently. */
   adminOnly?: boolean;
+  /** Runs in private chats only: elsewhere it is ignored silently, to keep groups quiet, and not listed in /help. Offered in the private chats' menu only. */
+  privateOnly?: boolean;
   run: (ctx: CommandContext) => Promise<unknown>;
   /** Taps on buttons whose callback data starts with `<name>:`, guarded like the command itself. */
   onButton?: (ctx: ButtonContext) => Promise<unknown>;
@@ -51,7 +53,8 @@ export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatI
     const command = parsed && commands.find(({ name }) => name === parsed.name)
     if (!parsed || !command) return next()
 
-    const here = String(ctx.msg.chat.id) === adminChatId ? commands : publicOnly(commands)
+    const here = (String(ctx.msg.chat.id) === adminChatId ? commands : publicOnly(commands))
+      .filter(({ privateOnly }) => !privateOnly || ctx.msg.chat.type === 'private')
     await guarded(bot.api, command, ctx.msg, ctx.msg.from, adminChatId, `/${command.name}`, (chat, reply) =>
       command.run({ args: parsed.args, chat, reply, commands: here }))
   })
@@ -75,7 +78,7 @@ export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatI
 
 /** The admin guard, logging and error reply every command and button tap goes through. */
 const guarded = async (
-  api: Api, { name, adminOnly }: Command, msg: MaybeInaccessibleMessage, from: User | undefined, adminChatId: string,
+  api: Api, { name, adminOnly, privateOnly }: Command, msg: MaybeInaccessibleMessage, from: User | undefined, adminChatId: string,
   label: string, handle: (chat: ChatTarget, reply: Sender) => Promise<unknown>
 ): Promise<void> => {
   const user = from?.username || from?.id
@@ -83,6 +86,8 @@ const guarded = async (
     log.auth(`Non-admin attempted ${label}`, user, msg.chat.id)
     return
   }
+
+  if (privateOnly && msg.chat.type !== 'private') return
 
   log.command(label, msg.chat.id, user, msg.message_thread_id)
   const chat = originOf(msg)
@@ -103,12 +108,13 @@ const originOf = (msg: MaybeInaccessibleMessage): ChatTarget => ({
   threadId: msg.is_topic_message ? msg.message_thread_id : undefined
 })
 
-/** Telegram's command menus: public commands everywhere, all of them in the admin chat. */
+/** Telegram's command menus: public commands everywhere (private-only ones in private chats), all of them in the admin chat. */
 export const publishCommandMenus = async (api: Api, commands: readonly Command[], adminChatId: string): Promise<void> => {
   const menu = (list: readonly Command[]) => list.map(({ name, description }) => ({ command: name, description }))
 
-  await api.setMyCommands(menu(publicOnly(commands)))
+  await api.setMyCommands(menu(publicOnly(commands).filter(({ privateOnly }) => !privateOnly)))
   await api.setMyCommands(menu(commands), { scope: { type: 'chat', chat_id: Number(adminChatId) } })
+  await api.setMyCommands(menu(publicOnly(commands)), { scope: { type: 'all_private_chats' } })
 }
 
 const publicOnly = (commands: readonly Command[]) => commands.filter(({ adminOnly }) => !adminOnly)
