@@ -8,7 +8,7 @@ export const announcement = (training: Training): string => `Write a short Ultim
 
 ${FORMAT}
 
-Line 1: a fun, chill greeting of your own (max 8 words, no place, time or emoji), then on the same line, copied exactly: Tomorrow's ${training.season} training is at ${training.location.name}, ${startTimeText(training)}.
+Line 1: a fun, chill pick-up line of your own (max 12 words, no place, time or emoji), then on the same line, copied exactly: Tomorrow's ${training.season} training is at ${training.location.name}, ${startTimeText(training)}.
 Line 2, copied exactly: React with 👍 or 👎 to confirm your attendance.
 Line 3: a frisbee catch phrase of your own (max 8 words), ending with one emoji from 🥏 🔥 🚀 🌟 💪 🙌.`
 
@@ -24,6 +24,6 @@ export const attendanceReminder = (training: Training, { count, threshold }: Att
 
 ${FORMAT}
 
-Line 1: a warm, playful greeting of your own (max 10 words, no numbers or emoji).
+Line 1: a warm, playful pick-up line of your own (max 12 words, no numbers or emoji).
 Line 2, copied exactly: So far ${count} of the ${threshold} players needed have confirmed for the ${formatClock(training.startsAt)} training. React with 👍 on the announcement above, as below ${threshold} players it may be cancelled.
-Line 3: a team cheer of your own (max 6 words) that asks for no reply, ending with one emoji from 🥏 🔥 🚀 🌟 💪 🙌.`
+Line 3: a team cheer of your own (max 8 words) that asks for no reply, ending with one emoji from 🥏 🔥 🚀 🌟 💪 🙌.`
