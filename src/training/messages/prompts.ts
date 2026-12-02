@@ -1,6 +1,17 @@
 import { type Training } from '../season'
 import { formatClock } from '../../shared/formatters'
-import { type Attendance, startTimeText } from './templates'
+import { type Attendance } from './templates'
+
+// Prompt wording the small model is tuned on, independent of the template wording
+const startTimeText = ({ startsAt, throwingAt }: Training): string =>
+  throwingAt
+    ? `with throwing at ${formatClock(throwingAt)} and training starting at ${formatClock(startsAt)}`
+    : `starting at ${formatClock(startsAt)}`
+
+// A small model reopens an unchanged prompt the same way: vary its first word and topic on every call
+const OPENERS = ['Ready', 'Who', 'Calling', 'Time', 'Grab', 'Attention', 'Imagine', 'Psst', 'Hands', 'Breaking', 'Feeling', 'Wake', 'Dust', 'Guess']
+const TOPICS = ['the wind', 'diving catches', 'long throws', 'teamwork', 'the flying disc', 'team spirit', 'friendship', 'fresh energy', 'big layouts', 'fast cuts', 'good vibes', 'sky-high jumps']
+const pick = (words: readonly string[]): string => words[Math.floor(Math.random() * words.length)]
 
 export const attendanceReminder = (training: Training, attendance: Attendance): string => {
   const { count, threshold } = attendance
@@ -14,52 +25,46 @@ Do NOT add anything before or after the message.
 
 The message must follow this EXACT structure:
 
-------------------------------------------------------------
 FIRST LINE
-------------------------------------------------------------
 
-- Write ONE short, warm and friendly Ultimate Frisbee sentence (maximum 12 words) gently encouraging the team to reply.
+- Write ONE short, warm and friendly Ultimate Frisbee sentence (maximum 12 words) gently encouraging the team to come and play.
+- It MUST start with the word: ${pick(OPENERS)}
 - Keep it kind, positive and playful.
 - Do NOT be rude, aggressive, passive-aggressive or guilt-tripping. NEVER use insults or commands such as "shut up".
 - Do NOT mention any numbers in this creative sentence.
+- Do NOT use emojis or quotation marks in this sentence.
 
 Then write EXACTLY one empty line.
 
-------------------------------------------------------------
 MIDDLE LINE (STRICT - FACTS, DO NOT ALTER THE NUMBERS)
-------------------------------------------------------------
 
-- Write exactly two sentences, in this order:
-  1. State that so far ${count} out of ${threshold} needed players have confirmed for the ${time} training, and kindly ask people to react with 👍 on the original training post above (the message this one replies to) to confirm.
-  2. State that if we do not reach ${threshold} players, the training might have to be cancelled. Do NOT mention any specific time or number of hours for the cancellation.
+- Write EXACTLY these two sentences on one line (do not modify the wording):
+
+So far ${count} of the ${threshold} players needed have confirmed for the ${time} training, please react with 👍 on the training post above. If we do not reach ${threshold} players, the training might have to be cancelled.
+
 - The numbers ${count} and ${threshold} MUST appear exactly as given.
 - Do NOT invent or change any number, and do NOT add any other number.
 - The only emoji allowed in these two sentences is 👍.
 
 Then write EXACTLY one empty line.
 
-------------------------------------------------------------
 FINAL LINE
-------------------------------------------------------------
 
-- Write a short Ultimate Frisbee call to action (maximum 8 words).
-- You may add 0-2 emojis at the end, only from the allowed list.
+- Write a short Ultimate Frisbee call to action in words (maximum 8 words).
+- It must be about: ${pick(TOPICS)}
+- You may add 0-1 emoji at the end, only from the allowed list.
 
-------------------------------------------------------------
 EMOJI RULES (STRICT)
-------------------------------------------------------------
 
 You may ONLY use emojis from this list:
 🥏 🔥 ⚡ 💨 🚀 🌟 ✨ 💪 😎 🤙 🙌 😄 😆 ⏰
 
 Rules:
-- Maximum 3 emojis in the entire message.
+- Maximum 1 emoji in the entire message, at the end of the final line (👍 does not count).
 - 👍 is allowed ONLY in the middle section.
 - Do NOT use any emoji outside this list.
 
-------------------------------------------------------------
 TONE
-------------------------------------------------------------
 
 - Warm, friendly, welcoming and encouraging
 - Chill and social, lightly playful
@@ -127,6 +132,7 @@ FIRST LINE
 
 - Optional: start with ONE emoji from the allowed list below (or no emoji).
 - Then write ONE short creative, funny, chill Ultimate Frisbee greeting sentence (maximum 12 words).
+- It MUST start with the word: ${pick(OPENERS)}
 - This creative sentence MUST NOT contain:
   ${location}
   ${time}
@@ -134,7 +140,8 @@ FIRST LINE
   Any reference to the training location
   Any reference to the time
 
-- After that creative sentence, add ONE space and then write EXACTLY this sentence (do not modify wording except variable replacement):
+- The creative sentence MUST end with . or ! or ?
+- After that creative sentence, add ONE space and, on the SAME line, write EXACTLY this sentence (do not modify wording except variable replacement):
 
 Tomorrow's ${season} training is at ${location} ${startTime}.
 
@@ -171,7 +178,9 @@ FINAL LINE
 ------------------------------------------------------------
 
 - Write a short creative Ultimate Frisbee catch phrase (maximum 8 words).
-- You may add 0–2 emojis at the end of this line (only from the allowed list).
+- It must be about: ${pick(TOPICS)}
+- End the line with exactly ONE emoji from the allowed list, never two.
+- Do NOT use any number or year in this line.
 - Do NOT use quotation marks.
 
 ------------------------------------------------------------
@@ -179,11 +188,11 @@ EMOJI RULES (STRICT)
 ------------------------------------------------------------
 
 You may ONLY use emojis from this list:
-🥏 🔥 ⚡ 💨 🌪️ 🌀 🚀 🌟 ✨ 🎉 🎊 💪 😎 🤙 🙌 🌈 ☀️ 🌤️ 🌥️ 🌙 ⭐ 🎶 🔊 😄 😆 😁 🧠 🌱 
+🥏 🔥 ⚡ 💨 🌪️ 🌀 🚀 🌟 ✨ 🎉 🎊 💪 😎 🤙 🙌 🌈 ☀️ 🌤️ 🌥️ 🌙 ⭐ 🎶 🔊 😄 😆 😁 🧠 🌱 💫 🌬️ 🪄
 
 Rules:
 - Minimum 1 emoji in the entire message.
-- Maximum 4 emojis total in the entire message.
+- Maximum 2 emojis total in the entire message (👍 and 👎 do not count): at most one on the first line and exactly one on the final line.
 - Do NOT use any emoji outside this list.
 - 👍 and 👎 are allowed ONLY in the middle line.
 
@@ -212,11 +221,11 @@ FORMAT RULES
 EXAMPLE OF A CORRECT OUTPUT STRUCTURE
 ------------------------------------------------------------
 
-🥏 Ready to send some sky plastic? Tomorrow's winter training is at OSZ KIM starting at 19:00.
+🥏 Ready to send some sky plastic? Tomorrow's ${season} training is at ${location} ${startTime}.
 
 React with 👍 or 👎 to confirm your attendance.
 
-Floaty throws, happy souls 🌟
+[your own catch phrase] 🌟
 
 Generate the message now:`
 }
