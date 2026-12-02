@@ -213,3 +213,24 @@ everywhere it is declared, in the same change (stack ADR-005).
 **Consequence:** a behavior change found during a restructuring becomes its own change.
 
 **Enforced by:** pre-push checks (type check, lint, tests), review.
+
+---
+
+## DOT-011: Architecture diagram
+
+**Status:** Accepted
+
+**Context:** a diagram of the modules and their dependencies drifts as soon as the structure
+changes, and a stale one misleads more than none.
+
+**Decision:** the Mermaid diagram in `README.md#architecture` shows the modules and the files
+that carry each flow, the composition root and the external services. A change to the repo structure (a
+module added, removed or renamed, a dependency between modules changed) updates the diagram in
+the same change.
+
+**Why:** a reader gets the architecture from one picture, and it stays true because the change
+that breaks it fixes it.
+
+**Consequence:** the diagram is edited by hand, not generated (generating it in CI is out of scope).
+
+**Enforced by:** review.

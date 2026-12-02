@@ -19,6 +19,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`README.md#glossary`
 - DOT-008 Smallest complete change; no abstraction without a second caller, no unused option, no dependency for a few lines
 - DOT-009 Glossary names; constants carry units; why-comments only; never `eslint-disable`; casts only at library boundaries
 - DOT-010 Behavior change or restructure, never both; small changes, merged when checks pass
+- DOT-011 Structure change (module added, removed, renamed, dependency changed) updates the README architecture diagram in the same PR
 
 Breaking a guideline means changing `ADR.md` in the same PR, with the reason.
 
