@@ -49,7 +49,7 @@ export const parseCommand = (text: string, botUsername: string): { name: string;
 /** Sends each command to its handler, and each button tap to its command; any other message goes on to the next middleware. */
 export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatId: string): void => {
   bot.on('message:text', async (ctx, next) => {
-    const parsed = parseCommand(ctx.msg.text, ctx.me.username)
+    const parsed = parseCommand(ctx.msg.text, ctx.me.username ?? '')
     const command = parsed && commands.find(({ name }) => name === parsed.name)
     if (!parsed || !command) return next()
 
