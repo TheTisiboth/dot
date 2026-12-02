@@ -16,10 +16,7 @@ import { RulesQuizService } from './quiz/service'
 import { quizPublisher } from './quiz/publisher'
 import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './health/server'
 import { publishCommandMenus, routeCommands } from './commands/registry'
-import { publicCommands } from './commands/public'
-import { trainingCommands } from './commands/training'
-import { practiceCommand, quizCommands } from './commands/quiz'
-import { statusCommand } from './commands/status'
+import { allCommands } from './commands'
 import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
 import { log } from './shared/logger'
@@ -66,13 +63,11 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const attendance = new AttendanceMonitor(config, seasonManager, messages, trainingHistory(history), bot.api)
   const trainingAnnouncer = announcer({ config, seasonManager, messages, attendance, bot: bot.api, rulesQuiz })
   const dependencies = { api: bot.api, reader: mtproto, llm }
-  const commands = [
-    ...publicCommands({ teamChat, seasonManager, attendance, mtprotoUp: () => mtproto.isConnected() }),
-    practiceCommand({ publisher, seasonManager }),
-    ...trainingCommands({ config, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, attendance, llmEnabled: llm.enabled }),
-    ...quizCommands(rulesQuiz, publisher),
-    statusCommand({ config, seasonManager, attendance, rulesQuiz, dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version })
-  ]
+  const commands = allCommands({
+    config, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher,
+    llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
+    dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
+  })
   routeCommands(bot, commands, adminChatId)
 
   const reportUnresolvedChats = async (): Promise<void> => {

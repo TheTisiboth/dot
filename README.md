@@ -53,7 +53,7 @@ One training, at time T (the practice start of the season, or `EXCEPTIONAL_TIME`
 ### Chat ids
 
 1. Add the bot to the chat and send a message
-2. Open `https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates`
+2. Open `https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates` (before the bot runs: while it polls, Telegram answers a conflict)
 3. Find `"chat":{"id":-100…}` (negative for groups); a topic's id is its `message_thread_id`
 
 ### `.env`
@@ -103,6 +103,16 @@ The account must be a **member** of the team chat (reactions, announcement), the
 logs an error for each of these chats the account cannot see. Reactions must be enabled in the
 team chat with 👍 available.
 
+### Run
+
+```bash
+npm run docker:up   # bot + Ollama in Docker, pulls the model
+npm run dev         # or the bot alone, from src/; point OLLAMA_HOST at an Ollama, or set OLLAMA_ENABLED=false
+```
+
+The log says `Dot started` with the season, location and LLM when it is up, and
+`GET /health` answers 200. Check it with `/status` in the admin chat.
+
 ## Configuration
 
 All from environment variables (`.env`, read by `docker-compose.yml`). The bot refuses to start
@@ -145,7 +155,7 @@ with a message naming every invalid one. Booleans: `true`, anything else is fals
 | **LLM** | | |
 | `OLLAMA_ENABLED` | `false` (Docker: `true`) | LLM-written posts |
 | `OLLAMA_HOST` | `http://localhost:11434` | Local runs only; Docker uses the `ollama` service |
-| `OLLAMA_MODEL` | `llama3.2:3b` | Model, pulled by `ollama-setup` in Docker |
+| `OLLAMA_MODEL` | `llama3.2:3b` | Model, pulled by `ollama-setup` in Docker. Set `qwen3:4b-instruct`: the prompts are tuned on it, and `llama3.2:3b` often broke the announcement layout in tests |
 | **Docker only** | | |
 | `TZ` | `Europe/Brussels` | Zone of the schedule and every date (locally: the machine's) |
 | `APP_PORT` | `3004` | Host port of the health server (container: 3004) |
