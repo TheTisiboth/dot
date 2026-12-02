@@ -8,7 +8,7 @@ export interface Attendance {
   threshold: number;
 }
 
-export const startTimeText = ({ startsAt, throwingAt }: Training): string =>
+const startTimeText = ({ startsAt, throwingAt }: Training): string =>
   throwingAt
     ? `throwing at ${formatClock(throwingAt)}, starting at ${formatClock(startsAt)}`
     : `starting at ${formatClock(startsAt)}`
