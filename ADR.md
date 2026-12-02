@@ -223,8 +223,8 @@ everywhere it is declared, in the same change (stack ADR-005).
 **Context:** a diagram of the modules and their dependencies drifts as soon as the structure
 changes, and a stale one misleads more than none.
 
-**Decision:** the Mermaid diagram in `README.md#architecture` shows the feature modules,
-`shared/`, the composition root and the external services. A change to the repo structure (a
+**Decision:** the Mermaid diagram in `README.md#architecture` shows the modules and the files
+that carry each flow, the composition root and the external services. A change to the repo structure (a
 module added, removed or renamed, a dependency between modules changed) updates the diagram in
 the same change.
 
