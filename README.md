@@ -351,6 +351,55 @@ assets/signals/      # Hand-signal images
 
 A feature folder owns its types. `shared/` imports no feature (lint). Files are camelCase.
 
+### Architecture
+
+Arrows are imports between `src/` folders (`shared/` is used by all of them, so its arrows
+are left out). The wiring happens in `main.ts` and `app.ts`; the update rule is in
+[DOT-011](ADR.md).
+
+```mermaid
+flowchart TD
+  subgraph ext["External services"]
+    people(["Team chats: players, trainers, admins"])
+    botapi(["Telegram Bot API"])
+    mtproto_api(["Telegram MTProto"])
+    ollama(["Ollama"])
+    probe(["Docker healthcheck, Uptime Kuma"])
+  end
+
+  main["main.ts: config, clients, signals"] --> app["app.ts: wiring, start, stop"]
+  main -.-> config["config/"]
+
+  subgraph features["Features"]
+    commands["commands/"]
+    training["training/"]
+    messages["training/messages/"]
+    quiz["quiz/"]
+  end
+
+  subgraph infra["Infrastructure"]
+    telegram["telegram/: sender, Bot API"]
+    mtproto["telegram/mtproto/: reader, history"]
+    health["health/"]
+  end
+
+  shared["shared/: time, formatting, logger, async"]
+
+  app --> commands & training & quiz & telegram & mtproto & health
+  commands --> training & quiz & telegram & health
+  training --> quiz & telegram & mtproto & messages
+  quiz --> training & telegram & mtproto
+  health --> mtproto & messages
+
+  people <-->|"commands, posts, reactions"| botapi
+  telegram -->|"sends messages, polls"| botapi
+  mtproto -->|"reads reactions, history"| mtproto_api
+  messages -->|"generates text"| ollama
+  probe -->|"GET /health"| health
+```
+
+`training/` and `quiz/` import each other's types.
+
 ## Glossary
 
 One word per concept, one concept per word, in code, logs and docs.
