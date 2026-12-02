@@ -37,7 +37,7 @@ export const llmWriter = ({ model }: Pick<BotConfig['ollama'], 'model'>, client:
         model,
         messages: [{ role: 'user', content: prompt }],
         options: {
-          temperature: 0.9, // Randomness (0=deterministic, 1=creative)
+          temperature: 0.6, // Randomness (0=deterministic, 1=creative)
           num_predict: 150, // Max tokens to generate
           num_thread: 4, // CPU threads for generation
           frequency_penalty: 0.8, // Reduce repetition based on token frequency
