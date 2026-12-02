@@ -1,0 +1,39 @@
+import type { Api } from 'grammy'
+import type { BotConfig } from '../config/env'
+import { type SeasonManager } from '../training/season'
+import { type TrainingMessages } from '../training/messages/messages'
+import { type Announcer } from '../training/announcer'
+import { type AttendanceMonitor } from '../training/attendance'
+import { type RulesQuizService } from '../quiz/service'
+import { type QuizPublisher } from '../quiz/publisher'
+import { type Check } from '../health/server'
+import { publicCommands } from './public'
+import { practiceCommand, quizCommands } from './quiz'
+import { statusCommand } from './status'
+import { trainingCommands } from './training'
+import { type Command } from './registry'
+
+interface CommandDeps {
+  config: BotConfig;
+  api: Api;
+  seasonManager: SeasonManager;
+  messages: TrainingMessages;
+  announcer: Announcer;
+  attendance: AttendanceMonitor;
+  rulesQuiz: RulesQuizService;
+  publisher: QuizPublisher;
+  llmEnabled: boolean;
+  mtprotoUp: () => boolean;
+  dependencies: () => Promise<Record<string, Check>>;
+  startedAt: Date;
+  version: string;
+}
+
+/** Every command the bot has, in the order /help lists them: the one place that says which exist. */
+export const allCommands = ({ config, api, seasonManager, messages, announcer, attendance, rulesQuiz, publisher, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
+  ...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp }),
+  practiceCommand({ publisher, seasonManager }),
+  ...trainingCommands({ config, api, seasonManager, messages, announcer, attendance, llmEnabled }),
+  ...quizCommands(rulesQuiz, publisher),
+  statusCommand({ config, seasonManager, attendance, rulesQuiz, dependencies, startedAt, version })
+]
