@@ -1,6 +1,8 @@
 import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question'
 import { quizTag } from './tag'
-import { POLL_LIMITS } from '../telegram/botApi'
+
+// Bot API sendPoll limits
+export const POLL_LIMITS = { question: 300, option: 100 } as const
 
 const LEVELS: Record<QuizDifficulty, string> = { easy: '🟢 Easy', medium: '🟡 Medium', hard: '🔴 Hard' }
 const MODES: Record<QuizMode, string> = { outdoor: '🌳 Outdoor', indoor: '🏢 Indoor' }

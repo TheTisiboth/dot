@@ -1,17 +1,16 @@
-import { type History, isRealReply, reactionCount, repliesTo, sentAt } from '../telegram/mtproto/history'
-import { EMOJIS } from '../shared/emojis'
-import { hoursBefore } from '../shared/time'
-import { isKeyRequest } from './markers'
+import { type History, isRealReply, reactionCount, repliesTo, sentAt } from './history'
+import { EMOJIS } from '../../shared/emojis'
+import { hoursBefore } from '../../shared/time'
+import { isKeyRequest } from '../../training/markers'
+import { type TrainingHistory } from '../../training/ports'
 
 // How far back to look for the training post. The cron posts it ~24h before training, but a
 // manually triggered one can land earlier, so leave room. Messages come back newest-first, so
 // an older training post caught by a wide window never wins over the current one.
 const ANNOUNCEMENT_LOOKBACK_HOURS = 48
 
-export type TrainingHistory = ReturnType<typeof trainingHistory>
-
-/** What the training jobs read back from the chat history, so a restart loses nothing. */
-export const trainingHistory = (history: History) => ({
+/** The training history, read off the messages the bot sent. */
+export const trainingHistory = (history: History): TrainingHistory => ({
   async getThumbsUpCount(chatId: string, messageId: number): Promise<number> {
     const [message] = await history.messagesByIds(chatId, [messageId])
     return message ? reactionCount(message, EMOJIS.THUMBS_UP) : 0

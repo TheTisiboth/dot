@@ -5,7 +5,7 @@ import { routeCommands } from '../src/commands/registry'
 import { statusCommand } from '../src/commands/status'
 import { type Check } from '../src/health/server'
 import { AttendanceMonitor } from '../src/training/attendance'
-import { llmWriter } from '../src/training/messages/llmWriter'
+import { llmWriter } from '../src/adapters/ollama/llmWriter'
 import { trainingMessages } from '../src/training/messages/messages'
 import { SeasonManager } from '../src/training/season'
 import { RulesQuizService } from '../src/quiz/service'
@@ -18,6 +18,7 @@ import { makeFakeQuizPublisher } from './fakes/rulesQuiz'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
+import { senderFor } from '../src/adapters/telegram/sender'
 
 // A supergroup id, so the announcement gets a t.me link
 const TEAM_CHAT_ID = '-1001234'
@@ -35,7 +36,7 @@ const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>;
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, bot.api)
+  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api))
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), seasonManager, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined })
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
   routeCommands(bot, [statusCommand({ config, seasonManager, attendance, rulesQuiz, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId)

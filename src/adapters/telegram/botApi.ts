@@ -1,8 +1,5 @@
 import { type Transformer } from 'grammy'
-import { errorMessage, log } from '../shared/logger'
-
-// Bot API sendPoll limits
-export const POLL_LIMITS = { question: 300, option: 100 } as const
+import { errorMessage, log } from '../../shared/logger'
 
 /**
  * grammY reports a failed getUpdates only through `debug`, so a Telegram outage would leave no log line.

@@ -3,12 +3,13 @@ import type { Bot } from 'grammy'
 import type { Ollama } from 'ollama'
 import type { BotConfig } from './config/env'
 import { SeasonManager } from './training/season'
-import { llmWriter } from './training/messages/llmWriter'
+import { llmWriter } from './adapters/ollama/llmWriter'
 import { trainingMessages } from './training/messages/messages'
-import { type MtprotoClient, MtprotoConnection } from './telegram/mtproto/client'
-import { History } from './telegram/mtproto/history'
-import { trainingHistory } from './training/history'
-import { quizHistory } from './quiz/history'
+import { type MtprotoClient, MtprotoConnection } from './adapters/mtproto/client'
+import { History } from './adapters/mtproto/history'
+import { trainingHistory } from './adapters/mtproto/trainingHistory'
+import { quizHistory } from './adapters/mtproto/quizHistory'
+import { senderFor } from './adapters/telegram/sender'
 import { AttendanceMonitor } from './training/attendance'
 import { announcer } from './training/announcer'
 import { startSchedule } from './training/schedule'
@@ -20,7 +21,7 @@ import { allCommands } from './commands'
 import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
 import { log } from './shared/logger'
-import { pollingOutageLogger } from './telegram/botApi'
+import { pollingOutageLogger } from './adapters/telegram/botApi'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
 export const SHUTDOWN_DEADLINE_MS = 5_000
@@ -58,10 +59,11 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     ...(enableTrainerMessages && { trainer: trainerChat.chatId }),
     ...(rulesChat && { rules: rulesChat.chatId })
   }
-  const publisher = quizPublisher(bot.api)
+  const messenger = senderFor(bot.api)
+  const publisher = quizPublisher(messenger)
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, seasonManager, quizHistory(history))
-  const attendance = new AttendanceMonitor(config, seasonManager, messages, trainingHistory(history), bot.api)
-  const trainingAnnouncer = announcer({ config, seasonManager, messages, attendance, bot: bot.api, rulesQuiz })
+  const attendance = new AttendanceMonitor(config, seasonManager, messages, trainingHistory(history), messenger)
+  const trainingAnnouncer = announcer({ config, seasonManager, messages, attendance, messenger, rulesQuiz })
   const dependencies = { api: bot.api, reader: mtproto, llm }
   const commands = allCommands({
     config, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher,
@@ -95,7 +97,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
       log.error('Connecting MTProto reader - attendance checks will not run until it recovers', error)
     }
 
-    stopSchedule = startSchedule({ config, seasonManager, announcer: trainingAnnouncer, attendance, rulesQuiz, bot: bot.api })
+    stopSchedule = startSchedule({ config, seasonManager, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger })
 
     await new Promise<void>(resolve => {
       bot.start({ onStart: () => { resolve() } }).catch((error: unknown) => {

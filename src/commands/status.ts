@@ -6,7 +6,8 @@ import { type Check } from '../health/server'
 import type { BotConfig } from '../config/env'
 import { EMOJIS } from '../shared/emojis'
 import { capitalize, formatClock, formatDate, getDayName, locationLink } from '../shared/formatters'
-import { type ChatTarget, messageLink } from '../telegram/sender'
+import { type ChatTarget } from '../shared/chat'
+import { messageLink } from '../adapters/telegram/sender'
 import { type Command } from './registry'
 
 interface StatusDeps {

@@ -42,13 +42,24 @@ export default tseslint.config(
       'import-x/no-restricted-paths': ['error', {
         zones: [
           { target: './src/shared', from: './src', except: ['./shared'], message: 'shared/ knows no feature (DOT-001)' },
-          { target: './src/telegram', from: './src', except: ['./telegram', './shared', './config'], message: 'telegram/ knows no feature (DOT-001)' },
+          { target: ['./src/training', './src/quiz'], from: './src/adapters', message: 'features reach adapters through their ports (DOT-001)' },
+          ...['telegram', 'mtproto', 'ollama'].map(adapter => (
+            { target: `./src/adapters/${adapter}`, from: './src/adapters', except: [`./${adapter}`], message: 'adapters never import each other (DOT-001)' }
+          )),
         ],
       }],
       'sonarjs/cognitive-complexity': ['error', 15],
       'sonarjs/no-duplicate-string': ['error', { threshold: 3 }],
       'sonarjs/no-identical-functions': 'error',
       'sonarjs/no-duplicated-branches': 'error',
+    },
+  },
+  {
+    files: ['src/training/**/*.ts', 'src/quiz/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{ regex: '^(grammy|telegram|ollama)(/|$)', message: 'features import no I/O library, they go through their ports (DOT-001)' }],
+      }],
     },
   },
   {

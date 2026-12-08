@@ -2,7 +2,7 @@ import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { type Api, GrammyError, InputFile } from 'grammy'
-import { senderFor } from '../src/telegram/sender'
+import { senderFor } from '../src/adapters/telegram/sender'
 
 const TOPIC = { chatId: '-100', threadId: 7 }
 
@@ -27,7 +27,7 @@ const makeApi = ({ rejectParse = false } = {}) => {
 test('text goes as HTML to the topic, replying, without link preview when asked, and resolves to the message id', async () => {
   const { api, calls } = makeApi()
 
-  const id = await senderFor(api, TOPIC).text('<b>hi</b>', { replyTo: 3, linkPreview: false })
+  const id = await senderFor(api)(TOPIC).text('<b>hi</b>', { replyTo: 3, linkPreview: false })
 
   assert.equal(id, 41)
   assert.deepEqual(calls, [{
@@ -39,7 +39,7 @@ test('text goes as HTML to the topic, replying, without link preview when asked,
 test('text Telegram cannot parse is replaced by its fallback, same options', async () => {
   const { api, calls } = makeApi({ rejectParse: true })
 
-  await senderFor(api, TOPIC).text('<b>broken', { fallback: () => 'template' })
+  await senderFor(api)(TOPIC).text('<b>broken', { fallback: () => 'template' })
 
   assert.deepEqual(calls, [{ method: 'sendMessage', args: ['-100', 'template', { parse_mode: 'HTML', message_thread_id: 7 }] }])
 })
@@ -47,13 +47,13 @@ test('text Telegram cannot parse is replaced by its fallback, same options', asy
 test('a parse error without fallback is thrown', async () => {
   const { api } = makeApi({ rejectParse: true })
 
-  await assert.rejects(senderFor(api, TOPIC).text('<b>broken'), GrammyError)
+  await assert.rejects(senderFor(api)(TOPIC).text('<b>broken'), GrammyError)
 })
 
 test('plain text has no parse mode, and no topic or reply options when there are none', async () => {
   const { api, calls } = makeApi()
 
-  await senderFor(api, { chatId: '-100' }).plain('a < b')
+  await senderFor(api)({ chatId: '-100' }).plain('a < b')
 
   assert.deepEqual(calls, [{ method: 'sendMessage', args: ['-100', 'a < b', {}] }])
 })
@@ -61,7 +61,7 @@ test('plain text has no parse mode, and no topic or reply options when there are
 test('photo sends the local file with an HTML caption behind a spoiler', async () => {
   const { api, calls } = makeApi()
 
-  await senderFor(api, TOPIC).photo('img.png', { caption: '<b>A</b>', spoiler: true, replyTo: 3 })
+  await senderFor(api)(TOPIC).photo('img.png', { caption: '<b>A</b>', spoiler: true, replyTo: 3 })
 
   const [{ method, args: [chatId, file, options] }] = calls
   assert.equal(method, 'sendPhoto')
@@ -73,7 +73,7 @@ test('photo sends the local file with an HTML caption behind a spoiler', async (
 test('poll is an anonymous quiz pointing at the right option', async () => {
   const { api, calls } = makeApi()
 
-  await senderFor(api, TOPIC).poll('Q?', ['a', 'b'], { correctOptionId: 1, replyTo: 3 })
+  await senderFor(api)(TOPIC).poll('Q?', ['a', 'b'], { correctOptionId: 1, replyTo: 3 })
 
   assert.deepEqual(calls, [{
     method: 'sendPoll',

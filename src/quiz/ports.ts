@@ -1,0 +1,34 @@
+import { type ChatTarget } from '../shared/chat'
+
+/** Rows of buttons under a message; a tap sends its callback data back to the bot. */
+export interface Buttons {
+  inline_keyboard: Array<Array<{ text: string; callback_data: string }>>;
+}
+
+/** Posts to one chat; each method resolves to the sent message's id. */
+interface ChatPoster {
+  text: (html: string, options?: { replyTo?: number; linkPreview?: boolean; buttons?: Buttons }) => Promise<number>;
+  /** Plain text: for content that may hold HTML characters. */
+  plain: (text: string, options?: { replyTo?: number }) => Promise<number>;
+  /** A local image; the caption is HTML. */
+  photo: (path: string, options?: { caption?: string; spoiler?: boolean; replyTo?: number; buttons?: Buttons }) => Promise<number>;
+  /** Anonymous quiz-type poll: each voter sees the right option as soon as they vote. */
+  poll: (question: string, options: string[], quiz: { correctOptionId: number; replyTo?: number }) => Promise<number>;
+}
+
+export type Messenger = (chat: ChatTarget) => ChatPoster
+
+export interface LatestQuiz {
+  messageId: number;
+  questionId: string;
+  postedAt: Date;
+  answered: boolean;
+}
+
+/** The chat history is the quiz memory: what was asked, and whether the latest was answered. */
+export interface QuizHistory {
+  /** Ids of the quiz questions already posted, newest first. */
+  getAskedQuizIds: (chatId: string, threadId: number | undefined) => Promise<string[]>;
+  /** The newest quiz poll, and whether the bot already replied to it (the answer). */
+  getLatestQuiz: (chatId: string, threadId: number | undefined) => Promise<LatestQuiz | undefined>;
+}

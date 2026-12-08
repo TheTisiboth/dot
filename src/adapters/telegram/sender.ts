@@ -1,13 +1,8 @@
 import { type Api, GrammyError, InputFile } from 'grammy'
 import type { InlineKeyboardMarkup } from 'grammy/types'
-import { link } from '../shared/formatters'
-import { log } from '../shared/logger'
-
-/** A chat, optionally one forum topic in it. */
-export interface ChatTarget {
-  chatId: string;
-  threadId?: number;
-}
+import { type ChatTarget } from '../../shared/chat'
+import { link } from '../../shared/formatters'
+import { log } from '../../shared/logger'
 
 /** A t.me link works for supergroups only, whose ids are -100 followed by the channel id. */
 export const messageLink = ({ chatId, threadId }: ChatTarget, messageId: number, text = 'open it'): string => {
@@ -31,8 +26,8 @@ export interface Sender {
 const isParseError = (error: unknown): boolean =>
   error instanceof GrammyError && error.error_code === 400 && error.description.includes("can't parse entities")
 
-/** The one place the bot sends messages. */
-export const senderFor = (api: Api, { chatId, threadId }: ChatTarget): Sender => {
+/** The one place the bot sends messages: a sender for each chat. */
+export const senderFor = (api: Api) => ({ chatId, threadId }: ChatTarget): Sender => {
   const target = (replyTo?: number) => {
     log.bot(`Sending message to chat ${chatId}${threadId ? ` (thread ${threadId})` : ''}`)
     return {

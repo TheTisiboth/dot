@@ -9,7 +9,7 @@ import { type AttendanceMonitor } from '../training/attendance'
 import type { BotConfig } from '../config/env'
 import { EMOJIS } from '../shared/emojis'
 import { formatClock, formatDate } from '../shared/formatters'
-import { senderFor } from '../telegram/sender'
+import { senderFor } from '../adapters/telegram/sender'
 import { type Command } from './registry'
 
 const WRITING = `${EMOJIS.ROBOT} Writing it with the LLM...`
@@ -132,7 +132,7 @@ export const trainingCommands = ({ config, api, seasonManager, messages, announc
       run: async ({ reply }) => {
         await reply.plain(`${EMOJIS.ROBOT} Posting the announcement to the team chat...`)
         const fallback = () => templates.announcement(seasonManager.nextTraining())
-        await senderFor(api, config.telegram.teamChat).text(await announcement(), { fallback })
+        await senderFor(api)(config.telegram.teamChat).text(await announcement(), { fallback })
         await reply.plain(`${EMOJIS.CHECK_MARK} Announcement posted.`)
       }
     },

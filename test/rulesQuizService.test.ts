@@ -6,11 +6,12 @@ import { findQuizQuestion, QUIZ_QUESTIONS } from '../src/quiz/data'
 import { RulesQuizService } from '../src/quiz/service'
 import { quizPublisher } from '../src/quiz/publisher'
 import { answerTimeFor } from '../src/quiz/answer'
-import { type LatestQuiz, type QuizHistory } from '../src/quiz/history'
+import { type LatestQuiz, type QuizHistory } from '../src/quiz/ports'
 import { type SeasonManager, type SeasonType } from '../src/training/season'
 import { type QuizQuestion } from '../src/quiz/question'
 import { parseQuizTag } from '../src/quiz/tag'
 import { testConfig } from './fixtures/config'
+import { senderFor } from '../src/adapters/telegram/sender'
 
 interface Call {
   method: 'sendPhoto' | 'sendMessage' | 'sendPoll';
@@ -59,7 +60,7 @@ const reader = {
   getLatestQuiz: async () => latestQuiz
 } as unknown as QuizHistory
 
-const publisher = quizPublisher(bot)
+const publisher = quizPublisher(senderFor(bot))
 
 const RULES_QUIZ = testConfig().rulesQuiz
 const DISABLED = { ...RULES_QUIZ, enabled: false }

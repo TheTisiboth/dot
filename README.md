@@ -338,18 +338,22 @@ src/
 ├── app.ts           # Wiring, start, stop
 ├── config/          # One zod schema over env, readEnv
 ├── commands/        # Registry (routing, admin guard, menus, /help), public, training, quiz, status
-├── training/        # Seasons, schedule, announcer, attendance, markers, history lookups
-│   └── messages/    # Templates, LLM prompts and writer
-├── quiz/            # Rules quiz: service, publisher, picker, post, answer, history lookups
+├── training/        # Seasons, schedule, announcer, attendance, markers, ports
+│   └── messages/    # Templates, LLM prompts
+├── quiz/            # Rules quiz: service, publisher, picker, post, answer, ports
 │   └── data/        # Question bank
-├── telegram/        # Sender, Bot API helpers, MTProto client and history
+├── adapters/        # Outbound: implement the features' ports
+│   ├── telegram/    # Sender, Bot API helpers
+│   ├── mtproto/     # MTProto client and history, training and quiz history lookups
+│   └── ollama/      # LLM writer
 ├── health/          # Health server
-└── shared/          # Domain-free helpers: time, formatting, logger, async, emojis
+└── shared/          # Domain-free helpers: chat target, time, formatting, logger, async, emojis
 scripts/             # mtproto:login, smoke
 assets/signals/      # Hand-signal images
 ```
 
-A feature folder owns its types. `shared/` imports no feature (lint). Files are camelCase.
+A feature folder owns its types and declares in `ports.ts` what it needs from outside. `shared/` imports no
+feature; features import no I/O library nor adapter; adapters import none of each other (lint). Files are camelCase.
 
 ### Target layout
 
@@ -451,10 +455,9 @@ subgraph group_training["Training operations"]
   node_announcer["Training announcer<br/>[announcer.ts]"]
   node_messages["Training messages<br/>[messages.ts]"]
   node_templates["Message templates<br/>[templates.ts]"]
-  node_llm["Optional AI writer<br/>[llmWriter.ts]"]
   node_attendance["Attendance checks<br/>[attendance.ts]"]
-  node_traininghistory["Training history<br/>[history.ts]"]
   node_markers["Message markers<br/>[markers.ts]"]
+  node_trainingports["Training ports<br/>[ports.ts]"]
 end
 
 subgraph group_quiz["Rules quiz"]
@@ -463,14 +466,17 @@ subgraph group_quiz["Rules quiz"]
   node_questionbank["Rules question bank<br/>[index.ts]"]
   node_quizpublisher["Quiz publisher<br/>[publisher.ts]"]
   node_quizpost["Poll and answer formatting<br/>[post.ts, answer.ts]"]
-  node_quizhistory["Quiz history<br/>[history.ts]"]
+  node_quizports["Quiz ports<br/>[ports.ts]"]
 end
 
-subgraph group_telegram["Telegram integration"]
-  node_botapi["Telegram Bot API<br/>[botApi.ts]"]
-  node_sender["Message sender<br/>[sender.ts]"]
-  node_mtproto["MTProto reader<br/>[client.ts]"]
-  node_mtprotohistory["MTProto history reader<br/>[history.ts]"]
+subgraph group_adapters["Outbound adapters"]
+  node_botapi["Telegram Bot API<br/>[telegram/botApi.ts]"]
+  node_sender["Message sender<br/>[telegram/sender.ts]"]
+  node_mtproto["MTProto reader<br/>[mtproto/client.ts]"]
+  node_mtprotohistory["MTProto history reader<br/>[mtproto/history.ts]"]
+  node_traininghistory["Training history<br/>[mtproto/trainingHistory.ts]"]
+  node_quizhistory["Quiz history<br/>[mtproto/quizHistory.ts]"]
+  node_llm["Optional AI writer<br/>[ollama/llmWriter.ts]"]
 end
 
 node_member(("Team members and admins"))
@@ -485,6 +491,7 @@ node_main -->|"creates client"| node_mtproto
 node_runtime -->|"starts scheduler"| node_schedule
 node_runtime -->|"registers routes"| node_commands
 node_runtime -->|"starts server"| node_health
+node_runtime -->|"plugs adapters into ports"| group_adapters
 node_schedule -->|"gets practice times"| node_season
 node_schedule -->|"triggers announcements"| node_announcer
 node_schedule -->|"arms attendance checks"| node_attendance
@@ -492,13 +499,16 @@ node_schedule -->|"triggers quiz"| node_quizservice
 node_announcer -->|"gets training details"| node_season
 node_announcer -->|"builds announcements"| node_messages
 node_announcer -->|"tracks posted message"| node_attendance
-node_announcer -->|"posts key and trainer requests"| node_sender
+node_announcer -->|"posts key and trainer requests"| node_trainingports
 node_messages -->|"uses fallback"| node_templates
-node_messages -->|"requests generated text"| node_llm
+node_messages -->|"requests generated text"| node_trainingports
 node_llm -.->|"generates text"| node_ollama
-node_attendance -->|"finds posts and counts"| node_traininghistory
+node_attendance -->|"finds posts and counts"| node_trainingports
 node_attendance -->|"formats notices"| node_templates
-node_attendance -->|"sends reminders"| node_sender
+node_attendance -->|"sends reminders"| node_trainingports
+node_sender -.->|"implements Messenger"| node_trainingports
+node_traininghistory -.->|"implements TrainingHistory"| node_trainingports
+node_llm -.->|"implements TextWriter"| node_trainingports
 node_traininghistory -->|"recognises own posts"| node_markers
 node_traininghistory -->|"reads chat history"| node_mtprotohistory
 node_mtprotohistory -->|"uses client"| node_mtproto
@@ -516,10 +526,11 @@ node_quizcommands -->|"invokes quiz actions"| node_quizservice
 node_quizservice -->|"selects question"| node_quizpicker
 node_quizservice -->|"looks up questions"| node_questionbank
 node_quizservice -->|"posts and answers"| node_quizpublisher
-node_quizservice -->|"checks prior posts"| node_quizhistory
+node_quizservice -->|"checks prior posts"| node_quizports
 node_quizpublisher -->|"formats"| node_quizpost
-node_quizpublisher -->|"sends polls and answers"| node_sender
-node_quizpost -->|"sends polls"| node_botapi
+node_quizpublisher -->|"sends polls and answers"| node_quizports
+node_sender -.->|"implements Messenger"| node_quizports
+node_quizhistory -.->|"implements QuizHistory"| node_quizports
 node_quizhistory -->|"reads chat history"| node_mtprotohistory
 node_sender -->|"calls send methods"| node_botapi
 node_botapi -->|"sends messages"| node_telegram
@@ -534,9 +545,9 @@ classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 class node_main,node_runtime,node_config,node_health,node_commands,node_publiccommands,node_trainingcommands,node_quizcommands,node_statuscommands toneBlue
-class node_schedule,node_season,node_announcer,node_messages,node_templates,node_llm,node_attendance,node_traininghistory,node_markers,node_ollama toneAmber
-class node_quizservice,node_quizpicker,node_questionbank,node_quizpublisher,node_quizpost,node_quizhistory toneMint
-class node_botapi,node_sender,node_mtproto,node_mtprotohistory toneRose
+class node_schedule,node_season,node_announcer,node_messages,node_templates,node_attendance,node_markers,node_trainingports,node_ollama toneAmber
+class node_quizservice,node_quizpicker,node_questionbank,node_quizpublisher,node_quizpost,node_quizports toneMint
+class node_botapi,node_sender,node_mtproto,node_mtprotohistory,node_traininghistory,node_quizhistory,node_llm toneRose
 class node_member,node_telegram,node_healthconsumer toneIndigo
 ```
 

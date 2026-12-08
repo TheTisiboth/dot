@@ -1,8 +1,8 @@
 import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { type MtprotoClient, MtprotoConnection } from '../src/telegram/mtproto/client'
-import { History } from '../src/telegram/mtproto/history'
+import { type MtprotoClient, MtprotoConnection } from '../src/adapters/mtproto/client'
+import { History } from '../src/adapters/mtproto/history'
 
 const KNOWN_CHATS = new Set([-100, -200])
 
