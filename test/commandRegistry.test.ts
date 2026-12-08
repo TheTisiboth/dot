@@ -1,7 +1,7 @@
 import './helpers/testEnv'
 import { test, mock, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { type ButtonContext, type Command, type CommandContext, parseCommand, publishCommandMenus, routeCommands } from '../src/commands/registry'
+import { type ButtonContext, type Command, type CommandContext, parseCommand, publishCommandMenus, routeCommands } from '#commands/registry'
 import { BOT_USERNAME, makeFakeBot } from './fakes/bot'
 
 const ADMIN = { chatId: 100 }

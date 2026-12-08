@@ -2,10 +2,10 @@ import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Api } from 'telegram'
-import { type MtprotoClient, MtprotoConnection } from '../src/adapters/mtproto/client'
-import { History } from '../src/adapters/mtproto/history'
-import { quizHistory } from '../src/adapters/mtproto/quizHistory'
-import { quizTag } from '../src/quiz/domain/tag'
+import { type MtprotoClient, MtprotoConnection } from '#adapters/mtproto/client'
+import { History } from '#adapters/mtproto/history'
+import { quizHistory } from '#adapters/mtproto/quizHistory'
+import { quizTag } from '#quiz/domain/tag'
 
 const poll = (text: string): Api.MessageMediaPoll =>
   new Api.MessageMediaPoll({
