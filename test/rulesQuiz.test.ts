@@ -2,10 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { QUIZ_BATCHES, QUIZ_QUESTIONS } from '../src/quiz/data'
-import { type QuizDifficulty } from '../src/quiz/question'
+import { type QuizDifficulty } from '../src/quiz/domain/question'
 import { ALL_MODES } from '../src/quiz/data/modes'
 import { signals } from '../src/quiz/data/signals'
-import { POLL_LIMITS } from '../src/quiz/post'
+import { POLL_LIMITS } from '../src/quiz/domain/post'
 
 const questions = QUIZ_QUESTIONS
 

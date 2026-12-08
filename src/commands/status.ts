@@ -1,8 +1,9 @@
 import { type SeasonManager, type Training } from '#training/domain/season'
 import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
 import { CHECK_LABELS, type CheckStatus, type CheckStatuses } from '#training/domain/attendance'
-import { type RulesQuizService } from '#quiz/service'
-import { modeFor } from '#quiz/picker'
+import { type RulesQuizService } from '#quiz/application/service'
+import { type QuizMode } from '#quiz/domain/question'
+import { type NextTraining } from '#quiz/ports'
 import { type Check } from '#health/server'
 import type { BotConfig } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
@@ -16,6 +17,7 @@ interface StatusDeps {
   seasonManager: SeasonManager;
   attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
+  nextTraining: NextTraining;
   /** The `/health` probes. */
   dependencies: () => Promise<Record<string, Check>>;
   startedAt: Date;
@@ -28,6 +30,7 @@ interface Snapshot {
   announcementId?: number;
   count: LiveCount;
   checks: CheckStatuses;
+  quizMode: QuizMode;
   answerDue: ReturnType<RulesQuizService['answerDue']>;
   dependencies: Record<string, Check>;
 }
@@ -69,10 +72,10 @@ const countLine = (count: LiveCount): string => {
   return `Players in: <b>${count.count}</b> / ${count.threshold}`
 }
 
-const quizSection = (config: BotConfig['rulesQuiz'], training: Training, answerDue: Snapshot['answerDue']): string => {
+const quizSection = (config: BotConfig['rulesQuiz'], mode: QuizMode, answerDue: Snapshot['answerDue']): string => {
   if (!config.enabled) return '<b>Rules quiz</b>: off'
   const answer = answerDue ? `Answer to <code>${answerDue.questionId}</code> due ${when(answerDue.at)}` : 'No answer pending'
-  return `<b>Rules quiz</b>: on, ${modeFor(training.season)} questions\n${answer}`
+  return `<b>Rules quiz</b>: on, ${mode} questions\n${answer}`
 }
 
 const dependencyLines = (dependencies: Record<string, Check>): string =>
@@ -89,7 +92,7 @@ ${countLine(snapshot.count)}
 ${CHECK_LABELS.reminder}: ${checkLine(snapshot.checks.reminder)}
 ${CHECK_LABELS.cancellation}: ${checkLine(snapshot.checks.cancellation)}
 
-${quizSection(config.rulesQuiz, snapshot.training, snapshot.answerDue)}
+${quizSection(config.rulesQuiz, snapshot.quizMode, snapshot.answerDue)}
 
 <b>Dependencies</b>
 ${dependencyLines(snapshot.dependencies)}
@@ -97,7 +100,7 @@ ${dependencyLines(snapshot.dependencies)}
 ${EMOJIS.CLOCK} dot ${version}, up ${uptime(startedAt, now)}`
 
 /** Admin command: what the bot will do next, read from the services; it changes nothing. */
-export const statusCommand = ({ config, seasonManager, attendance, rulesQuiz, dependencies, startedAt, version }: StatusDeps): Command => ({
+export const statusCommand = ({ config, seasonManager, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version }: StatusDeps): Command => ({
   name: 'status',
   description: 'Show what the bot will do next',
   adminOnly: true,
@@ -113,6 +116,7 @@ export const statusCommand = ({ config, seasonManager, attendance, rulesQuiz, de
       announcementId: typeof count === 'object' ? count.announcementId : attendance.announcementOf(training),
       count,
       checks: attendance.checksOf(training),
+      quizMode: nextTraining.mode(),
       answerDue: rulesQuiz.answerDue(),
       dependencies: checks
     }

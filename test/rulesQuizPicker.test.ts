@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pickQuestion } from '../src/quiz/picker'
-import { buildQuizPost } from '../src/quiz/post'
-import { parseQuizTag, quizTag } from '../src/quiz/tag'
+import { pickQuestion } from '../src/quiz/domain/picker'
+import { buildQuizPost } from '../src/quiz/domain/post'
+import { parseQuizTag, quizTag } from '../src/quiz/domain/tag'
 import { QUIZ_QUESTIONS } from '../src/quiz/data'
-import { type QuizDifficulty, type QuizMode, type QuizQuestion } from '../src/quiz/question'
+import { type QuizDifficulty, type QuizMode, type QuizQuestion } from '../src/quiz/domain/question'
 
 const q = (id: string, difficulty: QuizDifficulty, modes: QuizMode[] = ['outdoor', 'indoor'], question = 'Q?'): QuizQuestion =>
   ({ id, difficulty, modes, question, answer: 'yes', wrong: ['no', 'maybe'], explanation: 'because' })

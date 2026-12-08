@@ -45,10 +45,10 @@ const build = ({ failingChat, env, llm = null }: { failingChat?: string; env?: R
   const writer = llmWriter(botConfig.ollama, llm)
   const messages = trainingMessages(writer)
   const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, makeFakeTrainingHistory({ thumbsUp: ATTENDING }), senderFor(bot.api), timer)
-  const trainingAnnouncer = announcer({ config: botConfig, seasonManager, messages, attendance, messenger: senderFor(bot.api), rulesQuiz: quiz })
+  const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api) })
   const commands: Command[] = [
     ...publicCommands({ teamChat: botConfig.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),
-    ...trainingCommands({ config: botConfig, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, attendance, llmEnabled: writer.enabled }),
+    ...trainingCommands({ config: botConfig, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, rulesQuiz: quiz, attendance, llmEnabled: writer.enabled }),
     ...quizCommands(quiz, publisher)
   ]
   routeCommands(bot, commands, botConfig.telegram.adminChatId)

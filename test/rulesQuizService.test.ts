@@ -3,15 +3,16 @@ import { test, beforeEach, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { type Api, InputFile } from 'grammy'
 import { findQuizQuestion, QUIZ_QUESTIONS } from '../src/quiz/data'
-import { RulesQuizService } from '../src/quiz/service'
-import { quizPublisher } from '../src/quiz/publisher'
-import { answerTimeFor } from '../src/quiz/answer'
+import { RulesQuizService } from '../src/quiz/application/service'
+import { quizPublisher } from '../src/quiz/application/publisher'
+import { answerTimeFor } from '../src/quiz/domain/answer'
 import { type LatestQuiz, type QuizHistory } from '../src/quiz/ports'
-import { type SeasonManager, type SeasonType } from '../src/training/domain/season'
-import { type QuizQuestion } from '../src/quiz/question'
-import { parseQuizTag } from '../src/quiz/tag'
+import { type SeasonType } from '../src/training/domain/season'
+import { type QuizQuestion } from '../src/quiz/domain/question'
+import { parseQuizTag } from '../src/quiz/domain/tag'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '../src/adapters/telegram/sender'
+import { type NextTraining } from '../src/quiz/ports'
 
 interface Call {
   method: 'sendPhoto' | 'sendMessage' | 'sendPoll';
@@ -48,8 +49,7 @@ const bot = (() => {
   }
 })() as unknown as Api
 
-const seasonOf = (season: SeasonType) =>
-  ({ nextTraining: () => ({ season }) }) as unknown as SeasonManager
+const seasonOf = (season: SeasonType): NextTraining => ({ mode: () => season === 'winter' ? 'indoor' : 'outdoor' })
 
 const reader = {
   getAskedQuizIds: async (chatId: string, threadId: number | undefined) => {
