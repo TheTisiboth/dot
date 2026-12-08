@@ -1,4 +1,4 @@
-import { type ChatTarget } from '../shared/chat'
+import { type ChatTarget } from '#shared/chat'
 
 /** Posts to one chat; each method resolves to the sent message's id. */
 export interface ChatPoster {

@@ -1,13 +1,13 @@
-import { type SeasonManager, type Training } from '../domain/season'
+import { type SeasonManager, type Training } from '#training/domain/season'
 import { type TrainingMessages } from './messages'
-import * as templates from '../domain/templates'
+import * as templates from '#training/domain/templates'
 import { type AttendanceMonitor } from './attendance'
-import type { BotConfig } from '../../config/env'
-import { type RulesQuizService } from '../../quiz/service'
-import { errorMessage, log } from '../../shared/logger'
-import { EMOJIS } from '../../shared/emojis'
-import { formatClock } from '../../shared/formatters'
-import { type Messenger } from '../ports'
+import type { BotConfig } from '#config/env'
+import { type RulesQuizService } from '#quiz/service'
+import { errorMessage, log } from '#shared/logger'
+import { EMOJIS } from '#shared/emojis'
+import { formatClock } from '#shared/formatters'
+import { type Messenger } from '#training/ports'
 
 export const PART_NAMES = {
   announcement: 'Announcement',

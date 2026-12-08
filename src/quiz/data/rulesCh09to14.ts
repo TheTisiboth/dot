@@ -1,4 +1,4 @@
-import { type QuizBatch } from '../question'
+import { type QuizBatch } from '#quiz/question'
 import { ALL_MODES, OUTDOOR_ONLY } from './modes'
 
 const STALLING_ONE = 'Stalling one'

@@ -1,5 +1,5 @@
 import { type Training } from './season'
-import { formatClock } from '../../shared/formatters'
+import { formatClock } from '#shared/formatters'
 import { type Attendance } from './templates'
 
 // Prompt wording the small model is tuned on, independent of the template wording

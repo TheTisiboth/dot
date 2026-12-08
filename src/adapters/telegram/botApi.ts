@@ -1,5 +1,5 @@
 import { type Transformer } from 'grammy'
-import { errorMessage, log } from '../../shared/logger'
+import { errorMessage, log } from '#shared/logger'
 
 /**
  * grammY reports a failed getUpdates only through `debug`, so a Telegram outage would leave no log line.

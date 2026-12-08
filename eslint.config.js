@@ -5,6 +5,8 @@ import sonarjs from 'eslint-plugin-sonarjs'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
+const parentImports = { regex: '^\\.\\./', message: "imports across folders use the alias: '#shared/time', not '../shared/time'" }
+
 export default tseslint.config(
   { ignores: ['dist/', '**/*.js'] },
   js.configs.recommended,
@@ -17,7 +19,7 @@ export default tseslint.config(
       parserOptions: { project: ['./tsconfig.json', './tsconfig.scripts.json'] },
     },
     plugins: { 'import-x': importX, sonarjs },
-    settings: { 'import-x/resolver-next': [createNodeResolver({ extensions: ['.ts'] })] },
+    settings: { 'import-x/resolver-next': [createNodeResolver({ extensions: ['.ts'], tsconfig: { configFile: `${import.meta.dirname}/tsconfig.json` } })] },
     rules: {
       '@stylistic/quotes': ['error', 'single', { avoidEscape: true }],
       // whitespace only: the code mixes these, and a style churn is not worth a diff
@@ -58,10 +60,15 @@ export default tseslint.config(
     },
   },
   {
+    files: ['src/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [parentImports] }] },
+  },
+  {
     files: ['src/training/**/*.ts', 'src/quiz/**/*.ts'],
     rules: {
+      // replaces the src rule above for these files, so it repeats parentImports
       'no-restricted-imports': ['error', {
-        patterns: [{ regex: '^(grammy|telegram|ollama)(/|$)', message: 'features import no I/O library, they go through their ports (DOT-001)' }],
+        patterns: [parentImports, { regex: '^(grammy|telegram|ollama)(/|$)', message: 'features import no I/O library, they go through their ports (DOT-001)' }],
       }],
     },
   },

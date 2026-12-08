@@ -1,4 +1,4 @@
-import { type QuizBatch } from '../question'
+import { type QuizBatch } from '#quiz/question'
 import { ALL_MODES, OUTDOOR_ONLY } from './modes'
 
 const BACK_TO_THROWER = 'The disc goes back to the thrower'

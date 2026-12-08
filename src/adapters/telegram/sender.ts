@@ -1,8 +1,8 @@
 import { type Api, GrammyError, InputFile } from 'grammy'
 import type { InlineKeyboardMarkup } from 'grammy/types'
-import { type ChatTarget } from '../../shared/chat'
-import { link } from '../../shared/formatters'
-import { log } from '../../shared/logger'
+import { type ChatTarget } from '#shared/chat'
+import { link } from '#shared/formatters'
+import { log } from '#shared/logger'
 
 /** A t.me link works for supergroups only, whose ids are -100 followed by the channel id. */
 export const messageLink = ({ chatId, threadId }: ChatTarget, messageId: number, text = 'open it'): string => {

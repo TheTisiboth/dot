@@ -1,4 +1,4 @@
-import { type QuizBatch, type QuizDifficulty, type QuizQuestion } from '../question'
+import { type QuizBatch, type QuizDifficulty, type QuizQuestion } from '#quiz/question'
 import { ALL_MODES } from './modes'
 
 interface Signal {

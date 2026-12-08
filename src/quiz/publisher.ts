@@ -2,7 +2,7 @@ import { buildQuizPost } from './post'
 import { buildAnswer } from './answer'
 import { findQuizBatch } from './data'
 import { type QuizBatch, type QuizQuestion } from './question'
-import { type ChatTarget } from '../shared/chat'
+import { type ChatTarget } from '#shared/chat'
 import { type Buttons, type Messenger } from './ports'
 
 export interface QuizPublisher {

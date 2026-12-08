@@ -1,9 +1,9 @@
-import { type SeasonManager, type Training } from '../training/domain/season'
-import { type AttendanceMonitor, type LiveCount } from '../training/application/attendance'
-import { EMOJIS } from '../shared/emojis'
-import { countdown, formatClock, formatDate, getDayName, locationLink } from '../shared/formatters'
-import { type ChatTarget } from '../shared/chat'
-import { messageLink } from '../adapters/telegram/sender'
+import { type SeasonManager, type Training } from '#training/domain/season'
+import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
+import { EMOJIS } from '#shared/emojis'
+import { countdown, formatClock, formatDate, getDayName, locationLink } from '#shared/formatters'
+import { type ChatTarget } from '#shared/chat'
+import { messageLink } from '#adapters/telegram/sender'
 import { type Command, commandList } from './registry'
 
 // No 👍 here: the announcement is found in chat history as the bot's standalone message with one

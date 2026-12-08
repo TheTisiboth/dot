@@ -2,9 +2,9 @@
 import { TelegramClient, sessions, Logger } from 'telegram'
 // Type-only: the LogLevel enum is not re-exported from the root, and ESM cannot deep-import it without an extension
 import type { LogLevel } from 'telegram/extensions/Logger'
-import type { BotConfig } from '../../config/env'
-import { TimeoutError, withTimeout } from '../../shared/async'
-import { errorMessage, log } from '../../shared/logger'
+import type { BotConfig } from '#config/env'
+import { TimeoutError, withTimeout } from '#shared/async'
+import { errorMessage, log } from '#shared/logger'
 
 const DIALOGS_LIMIT = 100
 const CONNECT_TIMEOUT_MS = 20_000

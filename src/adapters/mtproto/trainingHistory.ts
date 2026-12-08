@@ -1,8 +1,8 @@
 import { type History, isRealReply, reactionCount, repliesTo, sentAt } from './history'
-import { EMOJIS } from '../../shared/emojis'
-import { hoursBefore } from '../../shared/time'
-import { isKeyRequest } from '../../training/domain/markers'
-import { type TrainingHistory } from '../../training/ports'
+import { EMOJIS } from '#shared/emojis'
+import { hoursBefore } from '#shared/time'
+import { isKeyRequest } from '#training/domain/markers'
+import { type TrainingHistory } from '#training/ports'
 
 // How far back to look for the training post. The cron posts it ~24h before training, but a
 // manually triggered one can land earlier, so leave room. Messages come back newest-first, so
