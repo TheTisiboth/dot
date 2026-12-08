@@ -1,7 +1,7 @@
 import { QUIZ_QUESTIONS } from '../../src/quiz/data'
-import { type RulesQuizService } from '../../src/quiz/service'
-import { type QuizPublisher } from '../../src/quiz/publisher'
-import { type QuizQuestion } from '../../src/quiz/question'
+import { type RulesQuizService } from '../../src/quiz/application/service'
+import { type QuizPublisher } from '../../src/quiz/application/publisher'
+import { type QuizQuestion } from '../../src/quiz/domain/question'
 
 interface QuizTarget { chatId: string; threadId?: number }
 

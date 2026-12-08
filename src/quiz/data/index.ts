@@ -1,4 +1,4 @@
-import { type QuizBatch, type QuizQuestion } from '#quiz/question'
+import { type QuizBatch, type QuizQuestion } from '#quiz/domain/question'
 import { annotations } from './annotations'
 import { changes } from './changes'
 import { indoor } from './indoor'

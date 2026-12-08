@@ -342,7 +342,10 @@ src/
 │   ├── domain/      # Seasons, attendance check times, markers, templates, LLM prompts
 │   ├── application/ # Announcer, attendance checks, LLM messages
 │   └── ports.ts     # Messenger, TrainingHistory, TextWriter, Timer
-├── quiz/            # Rules quiz: service, publisher, picker, post, answer, ports
+├── quiz/            # Rules quiz hexagon
+│   ├── domain/      # Questions, picker, tag, poll and answer formatting
+│   ├── application/ # Quiz service (post question, post answer), publisher (incl. practice)
+│   ├── ports.ts     # Messenger, QuizHistory, NextTraining (season mode, implemented in app.ts)
 │   └── data/        # Question bank
 ├── adapters/        # Outbound ones implement the features' ports, inbound ones call use cases
 │   ├── telegram/    # Sender, Bot API helpers
@@ -356,7 +359,7 @@ assets/signals/      # Hand-signal images
 ```
 
 A feature folder owns its types and declares in `ports.ts` what it needs from outside. `shared/` imports no
-feature; features import no I/O library nor adapter; adapters import none of each other (lint). Files are camelCase.
+feature; features import no I/O library, adapter nor other feature; adapters import none of each other (lint). Files are camelCase.
 Imports across folders go through the `#` alias for `src/` (`#shared/time`), siblings stay `./` (lint).
 
 ### Target layout
@@ -469,12 +472,12 @@ subgraph group_training["Training hexagon"]
   node_trainingports["Training ports<br/>[ports.ts]"]
 end
 
-subgraph group_quiz["Rules quiz"]
-  node_quizservice["Quiz scheduling and flow<br/>[service.ts]"]
-  node_quizpicker["Question selection<br/>[picker.ts]"]
-  node_questionbank["Rules question bank<br/>[index.ts]"]
-  node_quizpublisher["Quiz publisher<br/>[publisher.ts]"]
-  node_quizpost["Poll and answer formatting<br/>[post.ts, answer.ts]"]
+subgraph group_quiz["Quiz hexagon"]
+  node_quizservice["Quiz scheduling and flow<br/>[application/service.ts]"]
+  node_quizpicker["Question selection<br/>[domain/picker.ts]"]
+  node_questionbank["Rules question bank<br/>[data/index.ts]"]
+  node_quizpublisher["Quiz publisher<br/>[application/publisher.ts]"]
+  node_quizpost["Poll and answer formatting<br/>[domain/post.ts, domain/answer.ts]"]
   node_quizports["Quiz ports<br/>[ports.ts]"]
 end
 
@@ -501,6 +504,7 @@ node_runtime -->|"starts scheduler"| node_schedule
 node_runtime -->|"registers routes"| node_commands
 node_runtime -->|"starts server"| node_health
 node_runtime -->|"plugs adapters into ports"| group_adapters
+node_runtime -.->|"implements NextTraining from seasons"| node_quizports
 node_schedule -->|"gets practice times"| node_season
 node_schedule -->|"triggers announcements"| node_announcer
 node_schedule -->|"arms attendance checks"| node_attendance
@@ -532,13 +536,14 @@ node_publiccommands -->|"reads schedule"| node_season
 node_trainingcommands -->|"reads schedule"| node_season
 node_trainingcommands -->|"requests previews and sends"| node_announcer
 node_trainingcommands -->|"requests live count"| node_attendance
+node_trainingcommands -->|"sends quiz with /send_to_all"| node_quizservice
 node_statuscommands -->|"reads dependency status"| node_health
 node_statuscommands -->|"reads next actions"| node_quizservice
 node_quizcommands -->|"invokes quiz actions"| node_quizservice
 node_quizservice -->|"selects question"| node_quizpicker
 node_quizservice -->|"looks up questions"| node_questionbank
 node_quizservice -->|"posts and answers"| node_quizpublisher
-node_quizservice -->|"checks prior posts"| node_quizports
+node_quizservice -->|"checks prior posts, reads next training mode"| node_quizports
 node_quizpublisher -->|"formats"| node_quizpost
 node_quizpublisher -->|"sends polls and answers"| node_quizports
 node_sender -.->|"implements Messenger"| node_quizports

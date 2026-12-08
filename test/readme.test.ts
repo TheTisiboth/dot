@@ -30,7 +30,8 @@ const adminHelp = (): string => {
   const rulesQuiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({
-    config, api: bot.api, seasonManager, messages, announcer: announcer({ config, seasonManager, messages, attendance, messenger: senderFor(bot.api), rulesQuiz }), attendance, rulesQuiz, publisher,
+    config, api: bot.api, seasonManager, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api) }), attendance, rulesQuiz, publisher,
+    nextTraining: { mode: () => 'indoor' },
     llmEnabled: false, mtprotoUp: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
   }))
 }

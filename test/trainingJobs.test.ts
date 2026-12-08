@@ -20,6 +20,7 @@ import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '../src/adapters/telegram/sender'
 import { timer } from '../src/adapters/scheduler/timer'
+import { QUIZ_PART_NAMES } from '../src/quiz/application/service'
 
 // testConfig keeps the default attendance timing: reminder 3h, cancellation 1h before the training
 const config = testConfig()
@@ -40,9 +41,10 @@ const build = ({ failingChat, history, env }: { failingChat?: string; history?: 
   const seasonManager = new SeasonManager(botConfig)
   const messages = trainingMessages(llmWriter(botConfig.ollama, null))
   const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, reader, senderFor(bot.api), timer)
-  const trainingAnnouncer = announcer({ config: botConfig, seasonManager, messages, attendance, messenger: senderFor(bot.api), rulesQuiz: quiz })
+  const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api) })
+  const announceNext = () => { const now = new Date(); return trainingAnnouncer.announce(seasonManager.nextTraining(now), now) }
   const start = () => { startSchedule({ config: botConfig, seasonManager, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api) }) }
-  return { start, announcer: trainingAnnouncer, attendance, bot, reader, quiz }
+  return { start, announceNext, attendance, bot, reader, quiz }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -77,9 +79,9 @@ test('a cron tick with no training tomorrow posts nothing', async () => {
 
 test('the key request is skipped when the season disables it', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { announcer, bot } = build({ env: { SUMMER_KEY_MESSAGE_ENABLED: 'false' } })
+  const { announceNext, bot } = build({ env: { SUMMER_KEY_MESSAGE_ENABLED: 'false' } })
 
-  await announcer.announceTraining(new Date())
+  await announceNext()
 
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
   assert.equal(bot.sent.some(message => isKeyRequest(message.text)), false)
@@ -87,21 +89,22 @@ test('the key request is skipped when the season disables it', async () => {
 
 test('the trainer request is skipped when trainer messages are disabled', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { announcer, bot } = build({ env: { ENABLE_TRAINER_MESSAGES: 'false' } })
+  const { announceNext, bot } = build({ env: { ENABLE_TRAINER_MESSAGES: 'false' } })
 
-  await announcer.announceTraining(new Date())
+  await announceNext()
 
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 2)
 })
 
 test('the quiz goes out even when the announcement fails', async () => {
-  startAt(beforeTraining(24 * HOUR_MS))
-  const { announcer, quiz } = build({ failingChat: TEAM_CHAT })
+  startAt(beforeTraining(24 * HOUR_MS + 30_000))
+  const { start, quiz } = build({ failingChat: TEAM_CHAT })
+  start()
 
-  await announcer.announceTraining(new Date())
+  await advance(30_000)
 
-  assert.deepEqual(quiz.calls, ['sendScheduled'])
+  assert.deepEqual(quiz.calls, ['armAnswer', 'sendScheduled'])
 })
 
 test('a failed scheduled announcement is retried once, then one admin alert names it and the error', async () => {
@@ -146,7 +149,7 @@ test('a failed trainer request alerts about it alone, and the attendance check i
   const [alert, ...rest] = bot.sentTo(ADMIN_CHAT)
   assert.equal(rest.length, 0)
   assert.ok(alert.text.includes(PART_NAMES.trainerRequest))
-  for (const other of [PART_NAMES.announcement, PART_NAMES.keyRequest, PART_NAMES.quiz]) assert.equal(alert.text.includes(other), false)
+  for (const other of [PART_NAMES.announcement, PART_NAMES.keyRequest, QUIZ_PART_NAMES.quiz]) assert.equal(alert.text.includes(other), false)
 
   const [announcement] = bot.sentTo(TEAM_CHAT)
   await advance(21 * HOUR_MS)
@@ -155,10 +158,10 @@ test('a failed trainer request alerts about it alone, and the attendance check i
 
 test('an announcement Telegram cannot parse is sent again as the template', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { announcer, bot } = build()
+  const { announceNext, bot } = build()
   bot.rejectNextParse = true
 
-  const report = await announcer.announceTraining(new Date())
+  const report = await announceNext()
 
   const [announcement] = bot.sentTo(TEAM_CHAT)
   assert.equal(report.announcement.status, 'sent')
@@ -168,8 +171,8 @@ test('an announcement Telegram cannot parse is sent again as the template', asyn
 
 test('the announcement arms the attendance check on the post it just sent', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { announcer, bot } = build({ history: { postId: undefined, thumbsUp: 1 } })
-  await announcer.announceTraining(new Date())
+  const { announceNext, bot } = build({ history: { postId: undefined, thumbsUp: 1 } })
+  await announceNext()
   const [announcement] = bot.sentTo(TEAM_CHAT)
   const before = bot.sent.length
 
@@ -376,14 +379,14 @@ test('the attendance inspection reports count, threshold and post', async () => 
 
 test('once the training started, the inspection finds no post until the next announcement', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { announcer, attendance, bot } = build({ history: { postId: undefined } })
-  await announcer.announceTraining(new Date())
+  const { announceNext, attendance, bot } = build({ history: { postId: undefined } })
+  await announceNext()
   assert.equal((await attendance.inspect(new Date()))?.announcementId, bot.sentTo(TEAM_CHAT)[0].messageId)
 
   await advance(25 * HOUR_MS)
   assert.equal(await attendance.inspect(new Date()), null)
 
-  await announcer.announceTraining(new Date())
+  await announceNext()
   assert.equal((await attendance.inspect(new Date()))?.announcementId, bot.sentTo(TEAM_CHAT).at(-2)?.messageId)
 })
 

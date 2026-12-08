@@ -1,9 +1,9 @@
-import { buildQuizPost } from './post'
-import { buildAnswer } from './answer'
-import { findQuizBatch } from './data'
-import { type QuizBatch, type QuizQuestion } from './question'
+import { buildQuizPost } from '#quiz/domain/post'
+import { buildAnswer } from '#quiz/domain/answer'
+import { findQuizBatch } from '#quiz/data'
+import { type QuizBatch, type QuizQuestion } from '#quiz/domain/question'
 import { type ChatTarget } from '#shared/chat'
-import { type Buttons, type Messenger } from './ports'
+import { type Buttons, type Messenger } from '#quiz/ports'
 
 export interface QuizPublisher {
   /** Image, then the long question text if any, then the poll: each one replying to the previous. Resolves to the poll's id. */

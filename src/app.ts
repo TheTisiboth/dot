@@ -14,8 +14,9 @@ import { timer } from './adapters/scheduler/timer'
 import { AttendanceMonitor } from './training/application/attendance'
 import { announcer } from './training/application/announcer'
 import { startSchedule } from './adapters/scheduler/schedule'
-import { RulesQuizService } from './quiz/service'
-import { quizPublisher } from './quiz/publisher'
+import { RulesQuizService } from './quiz/application/service'
+import { quizPublisher } from './quiz/application/publisher'
+import { type NextTraining } from './quiz/ports'
 import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './health/server'
 import { publishCommandMenus, routeCommands } from './commands/registry'
 import { allCommands } from './commands'
@@ -62,12 +63,13 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }
   const messenger = senderFor(bot.api)
   const publisher = quizPublisher(messenger)
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, seasonManager, quizHistory(history))
+  const nextTraining: NextTraining = { mode: () => seasonManager.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, quizHistory(history))
   const attendance = new AttendanceMonitor(config, seasonManager, messages, trainingHistory(history), messenger, timer)
-  const trainingAnnouncer = announcer({ config, seasonManager, messages, attendance, messenger, rulesQuiz })
+  const trainingAnnouncer = announcer({ config, messages, attendance, messenger })
   const dependencies = { api: bot.api, reader: mtproto, llm }
   const commands = allCommands({
-    config, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher,
+    config, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
   })

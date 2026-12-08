@@ -1,12 +1,11 @@
-import { type RulesQuizService } from '#quiz/service'
-import { type QuizPublisher } from '#quiz/publisher'
+import { type RulesQuizService } from '#quiz/application/service'
+import { type QuizPublisher } from '#quiz/application/publisher'
 import { QUIZ_QUESTIONS, findQuizQuestion, isSignalQuestion } from '#quiz/data'
-import { modeFor, randomItem } from '#quiz/picker'
-import { type QuizMode, type QuizQuestion } from '#quiz/question'
+import { randomItem } from '#quiz/domain/picker'
+import { type QuizMode, type QuizQuestion } from '#quiz/domain/question'
 import { EMOJIS } from '#shared/emojis'
-import { type SeasonManager } from '#training/domain/season'
 import { type ChatTarget } from '#shared/chat'
-import { type Buttons } from '#quiz/ports'
+import { type Buttons, type NextTraining } from '#quiz/ports'
 import { type Command } from './registry'
 
 /** Admin commands to drive the rules quiz by hand. */
@@ -68,7 +67,7 @@ const practiceButtons = (pool: PracticePool): Buttons => ({
 
 interface PracticeDeps {
   publisher: QuizPublisher;
-  seasonManager: Pick<SeasonManager, 'nextTraining'>;
+  nextTraining: NextTraining;
   random?: () => number;
 }
 
@@ -76,7 +75,7 @@ interface PracticeDeps {
  * /quiz in a private chat: a random question and its answer, never the rules chat's. Its history
  * is the quiz memory and is read in the rules chat only, so practice changes nothing there.
  */
-export const practiceCommand = ({ publisher, seasonManager, random = Math.random }: PracticeDeps): Command => {
+export const practiceCommand = ({ publisher, nextTraining, random = Math.random }: PracticeDeps): Command => {
   // shortcut: lost on restart, which only lifts the limit for a few seconds
   const lastSentAt = new Map<string, number>()
 
@@ -91,7 +90,7 @@ export const practiceCommand = ({ publisher, seasonManager, random = Math.random
     name: 'quiz',
     description: 'Practise with a random rules quiz question (private chat)',
     privateOnly: true,
-    run: ({ chat }) => practise(chat, modeFor(seasonManager.nextTraining(new Date()).season)),
+    run: ({ chat }) => practise(chat, nextTraining.mode()),
     onButton: async ({ data, chat }) => { if (isPracticePool(data)) await practise(chat, data) }
   }
 }
