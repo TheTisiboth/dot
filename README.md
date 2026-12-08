@@ -338,14 +338,17 @@ src/
 ├── app.ts           # Wiring, start, stop
 ├── config/          # One zod schema over env, readEnv
 ├── commands/        # Registry (routing, admin guard, menus, /help), public, training, quiz, status
-├── training/        # Seasons, schedule, announcer, attendance, markers, ports
-│   └── messages/    # Templates, LLM prompts
+├── training/        # Training hexagon
+│   ├── domain/      # Seasons, attendance check times, markers, templates, LLM prompts
+│   ├── application/ # Announcer, attendance checks, LLM messages
+│   └── ports.ts     # Messenger, TrainingHistory, TextWriter, Timer
 ├── quiz/            # Rules quiz: service, publisher, picker, post, answer, ports
 │   └── data/        # Question bank
-├── adapters/        # Outbound: implement the features' ports
+├── adapters/        # Outbound ones implement the features' ports, inbound ones call use cases
 │   ├── telegram/    # Sender, Bot API helpers
 │   ├── mtproto/     # MTProto client and history, training and quiz history lookups
-│   └── ollama/      # LLM writer
+│   ├── ollama/      # LLM writer
+│   └── scheduler/   # Daily cron and retry, check timers
 ├── health/          # Health server
 └── shared/          # Domain-free helpers: chat target, time, formatting, logger, async, emojis
 scripts/             # mtproto:login, smoke
@@ -449,14 +452,19 @@ subgraph group_runtime["Runtime and configuration"]
   node_statuscommands["Status command<br/>[status.ts]"]
 end
 
-subgraph group_training["Training operations"]
-  node_schedule["Training scheduler<br/>[schedule.ts]"]
-  node_season["Season and exceptions<br/>[season.ts]"]
-  node_announcer["Training announcer<br/>[announcer.ts]"]
-  node_messages["Training messages<br/>[messages.ts]"]
-  node_templates["Message templates<br/>[templates.ts]"]
-  node_attendance["Attendance checks<br/>[attendance.ts]"]
-  node_markers["Message markers<br/>[markers.ts]"]
+subgraph group_scheduler["Scheduler adapter"]
+  node_schedule["Daily cron and retry<br/>[scheduler/schedule.ts]"]
+  node_timer["Check timers<br/>[scheduler/timer.ts]"]
+end
+
+subgraph group_training["Training hexagon"]
+  node_season["Season and exceptions<br/>[domain/season.ts]"]
+  node_checkplan["Attendance check times<br/>[domain/attendance.ts]"]
+  node_templates["Message templates<br/>[domain/templates.ts]"]
+  node_markers["Message markers<br/>[domain/markers.ts]"]
+  node_announcer["Training announcer<br/>[application/announcer.ts]"]
+  node_messages["Training messages<br/>[application/messages.ts]"]
+  node_attendance["Attendance checks<br/>[application/attendance.ts]"]
   node_trainingports["Training ports<br/>[ports.ts]"]
 end
 
@@ -506,6 +514,9 @@ node_llm -.->|"generates text"| node_ollama
 node_attendance -->|"finds posts and counts"| node_trainingports
 node_attendance -->|"formats notices"| node_templates
 node_attendance -->|"sends reminders"| node_trainingports
+node_attendance -->|"plans checks"| node_checkplan
+node_attendance -->|"arms check timers"| node_trainingports
+node_timer -.->|"implements Timer"| node_trainingports
 node_sender -.->|"implements Messenger"| node_trainingports
 node_traininghistory -.->|"implements TrainingHistory"| node_trainingports
 node_llm -.->|"implements TextWriter"| node_trainingports
@@ -545,9 +556,9 @@ classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 class node_main,node_runtime,node_config,node_health,node_commands,node_publiccommands,node_trainingcommands,node_quizcommands,node_statuscommands toneBlue
-class node_schedule,node_season,node_announcer,node_messages,node_templates,node_attendance,node_markers,node_trainingports,node_ollama toneAmber
+class node_season,node_checkplan,node_announcer,node_messages,node_templates,node_attendance,node_markers,node_trainingports,node_ollama toneAmber
 class node_quizservice,node_quizpicker,node_questionbank,node_quizpublisher,node_quizpost,node_quizports toneMint
-class node_botapi,node_sender,node_mtproto,node_mtprotohistory,node_traininghistory,node_quizhistory,node_llm toneRose
+class node_botapi,node_sender,node_mtproto,node_mtprotohistory,node_traininghistory,node_quizhistory,node_llm,node_schedule,node_timer toneRose
 class node_member,node_telegram,node_healthconsumer toneIndigo
 ```
 

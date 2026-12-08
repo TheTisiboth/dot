@@ -6,15 +6,16 @@ import { envVars } from '../src/config/env'
 import { allCommands } from '../src/commands'
 import { commandList } from '../src/commands/registry'
 import { llmWriter } from '../src/adapters/ollama/llmWriter'
-import { trainingMessages } from '../src/training/messages/messages'
-import { AttendanceMonitor } from '../src/training/attendance'
-import { announcer } from '../src/training/announcer'
-import { SeasonManager } from '../src/training/season'
+import { trainingMessages } from '../src/training/application/messages'
+import { AttendanceMonitor } from '../src/training/application/attendance'
+import { announcer } from '../src/training/application/announcer'
+import { SeasonManager } from '../src/training/domain/season'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory } from './fakes/trainingHistory'
 import { makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '../src/adapters/telegram/sender'
+import { timer } from '../src/adapters/scheduler/timer'
 
 const readme = readFileSync('README.md', 'utf8')
 
@@ -25,7 +26,7 @@ const adminHelp = (): string => {
   const seasonManager = new SeasonManager(config)
   const writer = llmWriter(config.ollama, null)
   const messages = trainingMessages(writer)
-  const attendance = new AttendanceMonitor(config, seasonManager, messages, makeFakeTrainingHistory(), senderFor(bot.api))
+  const attendance = new AttendanceMonitor(config, seasonManager, messages, makeFakeTrainingHistory(), senderFor(bot.api), timer)
   const rulesQuiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({

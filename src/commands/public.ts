@@ -1,5 +1,5 @@
-import { type SeasonManager, type Training } from '../training/season'
-import { type AttendanceMonitor, type LiveCount } from '../training/attendance'
+import { type SeasonManager, type Training } from '../training/domain/season'
+import { type AttendanceMonitor, type LiveCount } from '../training/application/attendance'
 import { EMOJIS } from '../shared/emojis'
 import { countdown, formatClock, formatDate, getDayName, locationLink } from '../shared/formatters'
 import { type ChatTarget } from '../shared/chat'
@@ -37,7 +37,7 @@ export const publicCommands = ({ teamChat, seasonManager, attendance, mtprotoUp 
 
     const startsAt = training.startsAt.getTime()
     if (cached?.startsAt !== startsAt || now.getTime() - cached.readAt >= COUNT_CACHE_MS) {
-      cached = { startsAt, readAt: now.getTime(), count: attendance.liveCount(mtprotoUp()) }
+      cached = { startsAt, readAt: now.getTime(), count: attendance.liveCount(mtprotoUp(), now) }
     }
     return await cached.count
   }
@@ -56,7 +56,7 @@ export const publicCommands = ({ teamChat, seasonManager, attendance, mtprotoUp 
     {
       name: 'info',
       description: 'Show the season schedules',
-      run: ({ reply }) => reply.text(seasonManager.scheduleText())
+      run: ({ reply }) => reply.text(seasonManager.scheduleText(new Date()))
     },
     {
       name: 'training',

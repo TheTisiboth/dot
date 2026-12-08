@@ -1,5 +1,5 @@
 import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question'
-import { type SeasonType } from '../training/season'
+import { type SeasonType } from '../training/domain/season'
 
 type Random = () => number
 

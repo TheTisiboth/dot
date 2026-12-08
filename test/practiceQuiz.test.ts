@@ -9,16 +9,17 @@ import { RulesQuizService } from '../src/quiz/service'
 import { type QuizHistory } from '../src/quiz/ports'
 import { findQuizQuestion, isSignalQuestion } from '../src/quiz/data'
 import { parseQuizTag } from '../src/quiz/tag'
-import { AttendanceMonitor } from '../src/training/attendance'
-import { SeasonManager } from '../src/training/season'
+import { AttendanceMonitor } from '../src/training/application/attendance'
+import { SeasonManager } from '../src/training/domain/season'
 import { llmWriter } from '../src/adapters/ollama/llmWriter'
-import { trainingMessages } from '../src/training/messages/messages'
+import { trainingMessages } from '../src/training/application/messages'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory } from './fakes/trainingHistory'
 import { beforeTraining } from './fixtures/dates'
 import { HOUR_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '../src/adapters/telegram/sender'
+import { timer } from '../src/adapters/scheduler/timer'
 
 const config = testConfig()
 const DM = { chatId: 555, private: true }
@@ -44,7 +45,7 @@ const build = ({ random }: { random?: () => number } = {}) => {
   const publisher = quizPublisher(senderFor(bot.api))
   const { reads, history } = recordingHistory()
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, seasonManager, history)
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api))
+  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),
     practiceCommand({ publisher, seasonManager, random }),

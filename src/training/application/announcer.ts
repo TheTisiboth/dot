@@ -1,13 +1,13 @@
-import { type SeasonManager, type Training } from './season'
-import { type TrainingMessages } from './messages/messages'
-import * as templates from './messages/templates'
+import { type SeasonManager, type Training } from '../domain/season'
+import { type TrainingMessages } from './messages'
+import * as templates from '../domain/templates'
 import { type AttendanceMonitor } from './attendance'
-import type { BotConfig } from '../config/env'
-import { type RulesQuizService } from '../quiz/service'
-import { errorMessage, log } from '../shared/logger'
-import { EMOJIS } from '../shared/emojis'
-import { formatClock } from '../shared/formatters'
-import { type Messenger } from './ports'
+import type { BotConfig } from '../../config/env'
+import { type RulesQuizService } from '../../quiz/service'
+import { errorMessage, log } from '../../shared/logger'
+import { EMOJIS } from '../../shared/emojis'
+import { formatClock } from '../../shared/formatters'
+import { type Messenger } from '../ports'
 
 export const PART_NAMES = {
   announcement: 'Announcement',
@@ -68,7 +68,7 @@ export const announcer = ({ config, seasonManager, messages, attendance, messeng
   }
 
   /** Key and trainer requests wait for the announcement, so a retry never posts them twice. */
-  const announce = async (training: Training): Promise<Omit<AnnounceReport, 'quiz'>> => {
+  const announce = async (training: Training, now: Date): Promise<Omit<AnnounceReport, 'quiz'>> => {
     if (training.cancelled) {
       log.scheduler('⏭️  Training cancelled - nothing sent to team or trainers')
       const cancelled: PartResult = { status: 'skipped', reason: 'training cancelled' }
@@ -78,7 +78,7 @@ export const announcer = ({ config, seasonManager, messages, attendance, messeng
     const announcement = await attempt('Sending announcement', async () => {
       const message = await messages.announcement(training)
       const messageId = await toTeam.text(message, { fallback: () => templates.announcement(training) })
-      attendance.track(training, messageId)
+      attendance.track(training, messageId, now)
 
       log.scheduler(`Announcement sent to team - ${training.season} at ${training.location.name} (${formatClock(training.startsAt)})`)
     })
@@ -99,8 +99,8 @@ export const announcer = ({ config, seasonManager, messages, attendance, messeng
     announce,
 
     /** Posts the announcement, key and trainer requests, then the quiz, and says what happened to each (used by /send_to_all). */
-    async announceTraining(training = seasonManager.nextTraining()): Promise<AnnounceReport> {
-      const parts = await announce(training)
+    async announceTraining(now: Date, training = seasonManager.nextTraining(now)): Promise<AnnounceReport> {
+      const parts = await announce(training, now)
       // A failed announcement must not skip the quiz, which goes out even if training is cancelled
       return { ...parts, quiz: await rulesQuiz.sendScheduled() }
     }

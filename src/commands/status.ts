@@ -1,5 +1,6 @@
-import { type SeasonManager, type Training } from '../training/season'
-import { type AttendanceMonitor, CHECK_LABELS, type CheckStatus, type CheckStatuses, type LiveCount } from '../training/attendance'
+import { type SeasonManager, type Training } from '../training/domain/season'
+import { type AttendanceMonitor, type LiveCount } from '../training/application/attendance'
+import { CHECK_LABELS, type CheckStatus, type CheckStatuses } from '../training/domain/attendance'
 import { type RulesQuizService } from '../quiz/service'
 import { modeFor } from '../quiz/picker'
 import { type Check } from '../health/server'
@@ -104,7 +105,7 @@ export const statusCommand = ({ config, seasonManager, attendance, rulesQuiz, de
     const now = new Date()
     const training = seasonManager.nextTraining(now)
     const checks = await dependencies()
-    const count = await attendance.liveCount(checks.mtproto?.status === 'ok')
+    const count = await attendance.liveCount(checks.mtproto?.status === 'ok', now)
 
     const snapshot: Snapshot = {
       training,
