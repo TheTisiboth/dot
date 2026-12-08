@@ -355,7 +355,7 @@ A feature folder owns its types. `shared/` imports no feature (lint). Files are 
 
 Where the code is moving ([#176](https://github.com/TheTisiboth/dot/issues/176)): each feature
 becomes a hexagon, everything that touches the outside world an adapter. Rules:
-[DOT-012](ADR.md). Until a folder has moved, [Project structure](#project-structure) and
+[DOT-001](ADR.md). Until a folder has moved, [Project structure](#project-structure) and
 [Architecture](#architecture) describe the code as it is.
 
 ```
