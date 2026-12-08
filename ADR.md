@@ -15,7 +15,7 @@ check it, a tool does.
 
 ## DOT-001: Module boundaries
 
-**Status:** Accepted
+**Status:** Superseded by DOT-012
 
 **Context:** without a rule, code lands wherever the last similar file was, and domain rules
 leak into shared helpers.
@@ -172,7 +172,8 @@ lines do. Validation, error handling and security are never what gets cut.
 
 **Why:** less code is less to read, test and break.
 
-**Consequence:** removing unused code is always a valid change.
+**Consequence:** removing unused code is always a valid change. A port (DOT-012) is justified
+by its test fake, the second implementation.
 
 **Enforced by:** knip (unused files, exports, dependencies), review.
 
@@ -234,3 +235,53 @@ that breaks it fixes it.
 **Consequence:** the diagram is edited by hand, not generated (generating it in CI is out of scope).
 
 **Enforced by:** review.
+
+---
+
+## DOT-012: One hexagon per feature
+
+**Status:** Accepted. Supersedes DOT-001. Code moves to it in the sub-issues of #176; each rule
+below becomes a lint rule in the change that brings code under it.
+
+**Context:** DOT-001 groups code by feature, but features still build on library types and on
+each other: four feature files import grammY's `Api`, the quiz history reads gramjs messages,
+the training announcer and the quiz service import each other's types. Replacing MTProto with
+SQLite storage would touch feature code.
+
+**Decision:** each feature (training, quiz) is a hexagon. A feature owns its types and its
+user-facing text.
+- `domain/`: pure types and decisions (DOT-002).
+- `application/`: use cases. They call the domain and reach the outside only through ports.
+- `ports.ts`: the interfaces the feature needs from the outside, in domain types.
+
+Everything that touches the outside world is an adapter in `src/adapters/`, one folder per
+technology. Inbound adapters (commands, scheduler, HTTP) call use cases; outbound adapters
+(Telegram, MTProto, Ollama) implement ports. `main.ts` is the entry point (environment, real
+clients, process signals); `app.ts` is the composition root that plugs adapters into ports. Only
+these two import adapters. Features never import each other: what one needs from another comes
+through a port (quiz gets the season mode through `NextTraining`). `shared/` knows no domain.
+
+Import rules:
+- `domain/` imports its own domain and `shared/`.
+- `application/` imports its own domain, its own ports and `shared/`.
+- No feature imports a library that talks to the outside (`grammy`, `telegram`, `ollama`,
+  `node-cron`).
+- Adapters never import each other.
+- `domain/` and `application/` never read the clock: no `Date.now()`, no `new Date()` without
+  arguments.
+
+Recorded choices:
+- No mapping objects between layers: domain types cross ports, library types stop at the
+  adapter that parses them (DOT-004).
+- No `Clock` port: time stays a parameter (DOT-002), read by the inbound adapter.
+- One hexagon per feature, not global layers: code stays grouped by feature.
+- Entry point and composition root stay separate files.
+
+**Why:** a feature is read and tested without Telegram, Ollama or cron, and replacing a
+technology (MTProto by SQLite) is a new adapter and no feature change. Tests already use
+hand-written fakes: they become port fakes.
+
+**Consequence:** a helper that needs a domain type belongs to that feature's domain.
+
+**Enforced by:** lint (import restrictions between folders, banned libraries in features,
+banned clock reads in the core), review.

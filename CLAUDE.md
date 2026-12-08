@@ -1,6 +1,6 @@
 # dot — Telegram bot for Ultimate Frisbee trainings
 
-Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`README.md#glossary`](README.md#glossary). Target layout: https://github.com/TheTisiboth/dot/issues/48
+Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`README.md#glossary`](README.md#glossary). Target layout: [`README.md#target-layout`](README.md#target-layout)
 
 ## Commands
 
@@ -9,17 +9,17 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`README.md#glossary`
 
 ## Guidelines ([`ADR.md`](ADR.md))
 
-- DOT-001 Group by feature; shared code knows no domain; only the entry point knows every module; infra knows no feature
 - DOT-002 Decisions are pure functions; time and randomness are inputs; I/O only fetches, calls, sends
 - DOT-003 Dependencies and config come through parameters; no mutable globals, no env reads, no self-built clients; constants OK; class only for state/lifecycle
 - DOT-004 Validate/escape external input once at the boundary into typed values; times parsed once with explicit zone; trust inside
 - DOT-005 External calls time-bounded; inner code throws, job boundary catches, logs once, reports; lost user-visible action → operator channel
 - DOT-006 No state that a restart loses; re-arm at startup, check "already done?"; recognise own output by marker
 - DOT-007 Built-in test runner, hand-written fakes, behavior-sentence names, no exact wording; bug fix ships its test
-- DOT-008 Smallest complete change; no abstraction without a second caller, no unused option, no dependency for a few lines
+- DOT-008 Smallest complete change; no abstraction without a second caller, no unused option, no dependency for a few lines; a port's test fake is its second implementation
 - DOT-009 Glossary names; constants carry units; why-comments only; never `eslint-disable`; casts only at library boundaries
 - DOT-010 Behavior change or restructure, never both; small changes, merged when checks pass
 - DOT-011 Structure change (module added, removed, renamed, dependency changed) updates the README architecture diagram in the same PR
+- DOT-012 Feature = hexagon: `domain/` pure, `application/` use cases, `ports.ts` in domain types; `shared/` knows no domain; I/O in `src/adapters/` (inbound call use cases, outbound implement ports, never import each other); only `main.ts`/`app.ts` import adapters; features never import each other nor `grammy`/`telegram`/`ollama`/`node-cron`; no clock reads in `domain/`/`application/`; supersedes DOT-001
 
 Breaking a guideline means changing `ADR.md` in the same PR, with the reason.
 
