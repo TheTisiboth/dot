@@ -1,23 +1,15 @@
 import { type Api } from 'telegram'
-import { type History, SEARCH_PAGE_SIZE, pollQuestion, repliesTo, sentAt } from '../telegram/mtproto/history'
-import { parseQuizTag } from './tag'
-
-export interface LatestQuiz {
-  messageId: number;
-  questionId: string;
-  postedAt: Date;
-  answered: boolean;
-}
-
-export type QuizHistory = ReturnType<typeof quizHistory>
+import { type History, SEARCH_PAGE_SIZE, pollQuestion, repliesTo, sentAt } from './history'
+import { parseQuizTag } from '../../quiz/tag'
+import { type LatestQuiz, type QuizHistory } from '../../quiz/ports'
 
 const quizIdOf = (message: Api.Message): string | undefined => {
   const question = pollQuestion(message)
   return question ? parseQuizTag(question) : undefined
 }
 
-/** The chat history is the quiz memory: what was asked, and whether the latest was answered. */
-export const quizHistory = (history: History) => ({
+/** The quiz history, read off the polls the bot sent. */
+export const quizHistory = (history: History): QuizHistory => ({
   /** Ids of the quiz questions already posted, newest first. */
   async getAskedQuizIds(chatId: string, threadId: number | undefined): Promise<string[]> {
     const messages = await history.searchBotMessages(chatId, threadId)

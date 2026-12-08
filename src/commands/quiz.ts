@@ -1,12 +1,12 @@
 import { type RulesQuizService } from '../quiz/service'
 import { type QuizPublisher } from '../quiz/publisher'
-import type { InlineKeyboardMarkup } from 'grammy/types'
 import { QUIZ_QUESTIONS, findQuizQuestion, isSignalQuestion } from '../quiz/data'
 import { modeFor, randomItem } from '../quiz/picker'
 import { type QuizMode, type QuizQuestion } from '../quiz/question'
 import { EMOJIS } from '../shared/emojis'
 import { type SeasonManager } from '../training/season'
-import { type ChatTarget } from '../telegram/sender'
+import { type ChatTarget } from '../shared/chat'
+import { type Buttons } from '../quiz/ports'
 import { type Command } from './registry'
 
 /** Admin commands to drive the rules quiz by hand. */
@@ -57,7 +57,7 @@ const practiceQuestions = (pool: PracticePool): QuizQuestion[] =>
   pool === 'signals' ? QUIZ_QUESTIONS.filter(q => isSignalQuestion(q.id)) : QUIZ_QUESTIONS.filter(q => q.modes.includes(pool))
 
 // The pool rides in the button data: nothing to remember between taps, nor to lose on restart
-const practiceButtons = (pool: PracticePool): InlineKeyboardMarkup => ({
+const practiceButtons = (pool: PracticePool): Buttons => ({
   inline_keyboard: [[
     { text: 'Another', callback_data: `quiz:${pool}` },
     { text: 'Indoor', callback_data: 'quiz:indoor' },

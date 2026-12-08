@@ -1,7 +1,7 @@
 import { type Training } from '../season'
 import { MARKERS } from '../markers'
 import { escapeHtml, locationLink } from '../../shared/formatters'
-import { type LlmWriter } from './llmWriter'
+import { type TextWriter } from '../ports'
 import * as prompts from './prompts'
 import * as templates from './templates'
 import { type Attendance } from './templates'
@@ -13,7 +13,7 @@ const toHtml = (message: string, training: Training): string =>
   escapeHtml(message).replaceAll(escapeHtml(training.location.name), locationLink(training.location))
 
 /** The messages the LLM may write: its text when it answers, the template otherwise. */
-export const trainingMessages = (writer: Pick<LlmWriter, 'write'>) => {
+export const trainingMessages = (writer: TextWriter) => {
   const write = async (label: string, prompt: string, training: Training): Promise<string | null> => {
     const text = await writer.write(label, prompt)
     return text === null ? null : toHtml(text, training)

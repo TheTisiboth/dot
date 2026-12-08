@@ -6,18 +6,19 @@ import { PRACTICE_INTERVAL_MS, practiceCommand, quizCommands } from '../src/comm
 import { publicCommands } from '../src/commands/public'
 import { quizPublisher } from '../src/quiz/publisher'
 import { RulesQuizService } from '../src/quiz/service'
-import { type QuizHistory } from '../src/quiz/history'
+import { type QuizHistory } from '../src/quiz/ports'
 import { findQuizQuestion, isSignalQuestion } from '../src/quiz/data'
 import { parseQuizTag } from '../src/quiz/tag'
 import { AttendanceMonitor } from '../src/training/attendance'
 import { SeasonManager } from '../src/training/season'
-import { llmWriter } from '../src/training/messages/llmWriter'
+import { llmWriter } from '../src/adapters/ollama/llmWriter'
 import { trainingMessages } from '../src/training/messages/messages'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory } from './fakes/trainingHistory'
 import { beforeTraining } from './fixtures/dates'
 import { HOUR_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
+import { senderFor } from '../src/adapters/telegram/sender'
 
 const config = testConfig()
 const DM = { chatId: 555, private: true }
@@ -40,10 +41,10 @@ const recordingHistory = () => {
 const build = ({ random }: { random?: () => number } = {}) => {
   const bot = makeFakeBot()
   const seasonManager = new SeasonManager(config)
-  const publisher = quizPublisher(bot.api)
+  const publisher = quizPublisher(senderFor(bot.api))
   const { reads, history } = recordingHistory()
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, seasonManager, history)
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), bot.api)
+  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api))
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),
     practiceCommand({ publisher, seasonManager, random }),

@@ -1,16 +1,14 @@
-import type { Api } from 'grammy'
 import { type SeasonManager, type Training } from './season'
 import { type TrainingMessages } from './messages/messages'
 import * as templates from './messages/templates'
 import { type Attendance } from './messages/templates'
-import { type TrainingHistory } from './history'
 import { CANCELLATION_SIGNATURE } from './markers'
 import type { BotConfig } from '../config/env'
 import { withTimeout } from '../shared/async'
 import { log } from '../shared/logger'
 import { armAt, hoursBefore } from '../shared/time'
 import { formatDateTimeLocale } from '../shared/formatters'
-import { type Sender, senderFor } from '../telegram/sender'
+import { type ChatPoster, type Messenger, type TrainingHistory } from './ports'
 
 type CheckName = 'reminder' | 'cancellation'
 
@@ -39,21 +37,21 @@ export class AttendanceMonitor {
   private readonly seasonManager: SeasonManager
   private readonly messages: TrainingMessages
   private readonly history: TrainingHistory
-  private readonly toTeam: Sender
-  private readonly toTrainers: Sender
+  private readonly toTeam: ChatPoster
+  private readonly toTrainers: ChatPoster
 
   // Keyed by training start: consecutive days can have two trainings announced at once
   private readonly posts = new Map<number, number>()
   private readonly timers = new Map<number, NodeJS.Timeout[]>()
   private readonly statuses = new Map<number, CheckStatuses>()
 
-  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, seasonManager: SeasonManager, messages: TrainingMessages, history: TrainingHistory, bot: Api) {
+  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, seasonManager: SeasonManager, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger) {
     this.config = config
     this.seasonManager = seasonManager
     this.messages = messages
     this.history = history
-    this.toTeam = senderFor(bot, config.telegram.teamChat)
-    this.toTrainers = senderFor(bot, config.telegram.trainerChat)
+    this.toTeam = messenger(config.telegram.teamChat)
+    this.toTrainers = messenger(config.telegram.trainerChat)
   }
 
   /** The announcement just posted: its 👍 reactions are the attendance count. */

@@ -2,10 +2,10 @@ import './helpers/testEnv'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Api } from 'grammy'
-import { llmWriter } from '../src/training/messages/llmWriter'
+import { llmWriter } from '../src/adapters/ollama/llmWriter'
 import { trainingMessages } from '../src/training/messages/messages'
 import * as templates from '../src/training/messages/templates'
-import { type TrainingHistory } from '../src/training/history'
+import { type TrainingHistory } from '../src/training/ports'
 import { AttendanceMonitor } from '../src/training/attendance'
 import { PART_NAMES, announcer } from '../src/training/announcer'
 import { startSchedule } from '../src/training/schedule'
@@ -18,6 +18,7 @@ import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
+import { senderFor } from '../src/adapters/telegram/sender'
 
 // testConfig keeps the default attendance timing: reminder 3h, cancellation 1h before the training
 const config = testConfig()
@@ -28,7 +29,7 @@ const RETRY_DELAY_MS = 10 * MINUTE_MS
 const THRESHOLD = config.seasons.summer.minAttendance
 
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
-  new AttendanceMonitor(config, new SeasonManager(config), trainingMessages(llmWriter(config.ollama, null)), reader, bot)
+  new AttendanceMonitor(config, new SeasonManager(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot))
 
 const build = ({ failingChat, history, env }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string> } = {}) => {
   const botConfig = testConfig(env)
@@ -37,9 +38,9 @@ const build = ({ failingChat, history, env }: { failingChat?: string; history?: 
   const quiz = makeFakeRulesQuiz()
   const seasonManager = new SeasonManager(botConfig)
   const messages = trainingMessages(llmWriter(botConfig.ollama, null))
-  const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, reader, bot.api)
-  const trainingAnnouncer = announcer({ config: botConfig, seasonManager, messages, attendance, bot: bot.api, rulesQuiz: quiz })
-  const start = () => { startSchedule({ config: botConfig, seasonManager, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, bot: bot.api }) }
+  const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, reader, senderFor(bot.api))
+  const trainingAnnouncer = announcer({ config: botConfig, seasonManager, messages, attendance, messenger: senderFor(bot.api), rulesQuiz: quiz })
+  const start = () => { startSchedule({ config: botConfig, seasonManager, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api) }) }
   return { start, announcer: trainingAnnouncer, attendance, bot, reader, quiz }
 }
 

@@ -2,7 +2,7 @@ import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Api } from 'telegram'
-import { isRealReply, reactionCount, repliesTo, sentAt } from '../src/telegram/mtproto/history'
+import { isRealReply, reactionCount, repliesTo, sentAt } from '../src/adapters/mtproto/history'
 
 const TOPIC = 7
 

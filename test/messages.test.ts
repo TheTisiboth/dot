@@ -8,7 +8,7 @@ import { CANCELLATION_SIGNATURE, MARKERS, isKeyRequest } from '../src/training/m
 import { EMOJIS } from '../src/shared/emojis'
 import { parseLocation } from '../src/config/env'
 import { formatClock } from '../src/shared/formatters'
-import { LLM_TIMEOUT_MS, llmWriter } from '../src/training/messages/llmWriter'
+import { LLM_TIMEOUT_MS, llmWriter } from '../src/adapters/ollama/llmWriter'
 import { trainingMessages } from '../src/training/messages/messages'
 import * as prompts from '../src/training/messages/prompts'
 import * as templates from '../src/training/messages/templates'

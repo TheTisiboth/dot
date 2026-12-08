@@ -1,4 +1,3 @@
-import type { Api } from 'grammy'
 import { type SeasonManager, type Training } from './season'
 import { type TrainingMessages } from './messages/messages'
 import * as templates from './messages/templates'
@@ -8,7 +7,7 @@ import { type RulesQuizService } from '../quiz/service'
 import { errorMessage, log } from '../shared/logger'
 import { EMOJIS } from '../shared/emojis'
 import { formatClock } from '../shared/formatters'
-import { senderFor } from '../telegram/sender'
+import { type Messenger } from './ports'
 
 export const PART_NAMES = {
   announcement: 'Announcement',
@@ -30,16 +29,16 @@ interface AnnouncerDeps {
   seasonManager: SeasonManager;
   messages: TrainingMessages;
   attendance: AttendanceMonitor;
-  bot: Api;
+  messenger: Messenger;
   rulesQuiz: RulesQuizService;
 }
 
 export type Announcer = ReturnType<typeof announcer>
 
 /** The day-before posts: announcement, key and trainer requests, then the quiz. */
-export const announcer = ({ config, seasonManager, messages, attendance, bot, rulesQuiz }: AnnouncerDeps) => {
-  const toTeam = senderFor(bot, config.telegram.teamChat)
-  const toTrainers = senderFor(bot, config.telegram.trainerChat)
+export const announcer = ({ config, seasonManager, messages, attendance, messenger, rulesQuiz }: AnnouncerDeps) => {
+  const toTeam = messenger(config.telegram.teamChat)
+  const toTrainers = messenger(config.telegram.trainerChat)
   const { enableTrainerMessages } = config.telegram
 
   const sendKeyRequest = async (training: Training): Promise<PartResult> => {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { routeCommands } from '../src/commands/registry'
 import { publicCommands } from '../src/commands/public'
 import { AttendanceMonitor, LIVE_COUNT_TIMEOUT_MS } from '../src/training/attendance'
-import { llmWriter } from '../src/training/messages/llmWriter'
+import { llmWriter } from '../src/adapters/ollama/llmWriter'
 import { trainingMessages } from '../src/training/messages/messages'
 import { SeasonManager } from '../src/training/season'
 import { EMOJIS } from '../src/shared/emojis'
@@ -14,6 +14,7 @@ import { makeFakeTrainingHistory, TRAINING_POST_ID } from './fakes/trainingHisto
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
+import { senderFor } from '../src/adapters/telegram/sender'
 
 // A supergroup id, so the announcement gets a t.me link
 const TEAM_CHAT_ID = '-1001234'
@@ -32,7 +33,7 @@ const build = ({ env = {}, mtprotoUp = true, read }: { env?: Record<string, stri
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, bot.api)
+  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api))
   routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId)
 
   const training = async (): Promise<string> => {

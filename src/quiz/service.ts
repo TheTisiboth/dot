@@ -1,5 +1,4 @@
 import { type SeasonManager } from '../training/season'
-import { type LatestQuiz, type QuizHistory } from './history'
 import { modeFor, pickQuestion } from './picker'
 import { answerTimeFor } from './answer'
 import { type QuizPublisher } from './publisher'
@@ -11,7 +10,8 @@ import { withTimeout } from '../shared/async'
 import { armAt } from '../shared/time'
 import { formatDateTimeLocale } from '../shared/formatters'
 import { errorMessage, log } from '../shared/logger'
-import { type ChatTarget } from '../telegram/sender'
+import { type ChatTarget } from '../shared/chat'
+import { type LatestQuiz, type QuizHistory } from './ports'
 
 // Above the history read's own bound (each MTProto request times out and retries once), so a stuck
 // post always ends in a logged error rather than silence. It also frees the queue for the next post.

@@ -1,5 +1,4 @@
 import * as cron from 'node-cron'
-import type { Api } from 'grammy'
 import { type SeasonManager, type Training } from './season'
 import { type AttendanceMonitor } from './attendance'
 import { type AnnounceReport, type Announcer, describeReport, hasFailure } from './announcer'
@@ -9,7 +8,7 @@ import { log } from '../shared/logger'
 import { atTime } from '../shared/time'
 import { EMOJIS } from '../shared/emojis'
 import { formatClock, formatDateLocale, formatTime, getDayName } from '../shared/formatters'
-import { senderFor } from '../telegram/sender'
+import { type Messenger } from './ports'
 
 // Long enough for a network blip to pass, short enough that the team still reads the post the day before
 const RETRY_DELAY_MS = 10 * 60_000
@@ -20,12 +19,12 @@ interface ScheduleDeps {
   announcer: Announcer;
   attendance: AttendanceMonitor;
   rulesQuiz: RulesQuizService;
-  bot: Api;
+  messenger: Messenger;
 }
 
 /** Registers a daily cron per practice time, and re-arms on startup what a restart would drop. Returns its stop. */
-export const startSchedule = ({ config, seasonManager, announcer, attendance, rulesQuiz, bot }: ScheduleDeps): () => Promise<void> => {
-  const toAdmin = senderFor(bot, { chatId: config.telegram.adminChatId })
+export const startSchedule = ({ config, seasonManager, announcer, attendance, rulesQuiz, messenger }: ScheduleDeps): () => Promise<void> => {
+  const toAdmin = messenger({ chatId: config.telegram.adminChatId })
   let retryTimer: NodeJS.Timeout | undefined
 
   const alertFailures = async (report: AnnounceReport): Promise<void> => {

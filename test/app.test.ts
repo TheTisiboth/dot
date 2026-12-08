@@ -3,7 +3,7 @@ import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { Bot, type Transformer } from 'grammy'
 import { SHUTDOWN_DEADLINE_MS, buildApp } from '../src/app'
-import type { MtprotoClient } from '../src/telegram/mtproto/client'
+import type { MtprotoClient } from '../src/adapters/mtproto/client'
 import { testConfig } from './fixtures/config'
 import { settle } from './helpers/clock'
 
