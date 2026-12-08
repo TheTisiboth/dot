@@ -13,7 +13,7 @@ check it, a tool does.
 
 ---
 
-## DOT-001: Module boundaries
+## DOT-001: Module boundaries, hexagonal architecture
 
 **Status:** Accepted. Code moves to it in the sub-issues of #176; each rule below becomes a
 lint rule in the change that brings code under it.
@@ -24,8 +24,8 @@ and on each other: four feature files import grammY's `Api`, the quiz history re
 messages, the training announcer and the quiz service import each other's types. Replacing
 MTProto with SQLite storage would touch feature code.
 
-**Decision:** each feature (training, quiz) is a hexagon. A feature owns its types and its
-user-facing text.
+**Decision:** each feature (training, quiz) follows the [hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (ports and adapters): it is a
+hexagon. A feature owns its types and its user-facing text.
 - `domain/`: pure types and decisions (DOT-002).
 - `application/`: use cases. They call the domain and reach the outside only through ports.
 - `ports.ts`: the interfaces the feature needs from the outside, in domain types.
