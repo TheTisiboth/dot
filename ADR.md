@@ -84,12 +84,17 @@ banned clock reads in the core), review.
 faking the world.
 
 **Decision:** a decision (what to do, what to say, whether something matches) is a pure
-function of its inputs. Time and randomness are inputs. Code that talks to the outside
-(network, timers, process) only fetches, calls the pure part, and sends.
+function of its inputs. Time is an input. Randomness is an input where a test needs to control
+it (the quiz question picker takes `random`); elsewhere `Math.random` is fine (the opener and
+topic a prompt asks for, the order of poll options). Code that talks to the outside (network,
+timers, process) only fetches, calls the pure part, and sends.
 
 **Why:** the pure part is tested directly, with no setup, and its result is reproducible.
+Threading `random` through every layer for cosmetic variety no test looks at would be
+churn for nothing (DOT-008).
 
-**Enforced by:** review (a decision that needs a fake to be tested breaks it).
+**Enforced by:** lint for the clock (no reads in `domain/` and `application/`), review for the
+rest (a decision that needs a fake to be tested breaks it).
 
 ---
 
