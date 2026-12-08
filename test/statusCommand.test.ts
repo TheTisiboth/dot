@@ -40,7 +40,7 @@ const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>;
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
   const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined })
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer)
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
   routeCommands(bot, [statusCommand({ config, seasonManager, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 
@@ -96,7 +96,7 @@ test('for a cancelled training, /status flags it and arms no check', async () =>
 test('with a quiz answer pending, /status names the question and when its answer goes out', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { status, rulesQuiz } = build()
-  const question = await rulesQuiz.postNext()
+  const question = await rulesQuiz.postNext(new Date())
 
   const reply = await status()
 
@@ -108,7 +108,7 @@ test('with MTProto down, /status says so without reading the history, and still 
   startAt(beforeTraining(20 * HOUR_MS))
   const { status, attendance, seasonManager, dependencies, rulesQuiz, historyReads } = build()
   attendance.track(seasonManager.nextTraining(new Date()), POST_ID, new Date())
-  const question = await rulesQuiz.postNext()
+  const question = await rulesQuiz.postNext(new Date())
   dependencies.mtproto = { status: 'down' }
 
   const reply = await status()

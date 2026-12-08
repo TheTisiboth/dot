@@ -46,7 +46,7 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
     clearTimeout(retryTimer)
     const parts = await announcer.announce(training, new Date())
     // A failed announcement must not skip the quiz, which goes out even if training is cancelled
-    const report = { ...parts, quiz: await rulesQuiz.sendScheduled() }
+    const report = { ...parts, quiz: await rulesQuiz.sendScheduled(new Date()) }
     if (report.announcement.status !== 'failed') {
       await alertFailures(report)
       return
@@ -89,7 +89,7 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
 
   // Re-arm on startup: a restart must not silently drop an attendance check or a quiz answer
   attendance.armTimers(new Date())
-  void rulesQuiz.armAnswer()
+  void rulesQuiz.armAnswer(new Date())
   logNextAnnouncement()
 
   return async () => {

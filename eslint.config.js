@@ -87,8 +87,7 @@ export default tseslint.config(
     },
   },
   {
-    // shortcut: quiz/application still reads the clock (post time, answer timer), banned once time is a parameter there
-    files: ['src/training/domain/**/*.ts', 'src/training/application/**/*.ts', 'src/quiz/domain/**/*.ts'],
+    files: ['src/training/domain/**/*.ts', 'src/training/application/**/*.ts', 'src/quiz/domain/**/*.ts', 'src/quiz/application/**/*.ts'],
     rules: {
       'no-restricted-syntax': ['error',
         { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: 'the core never reads the clock: time is a parameter (DOT-001, DOT-002)' },

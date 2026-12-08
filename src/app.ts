@@ -64,7 +64,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const messenger = senderFor(bot.api)
   const publisher = quizPublisher(messenger)
   const nextTraining: NextTraining = { mode: () => seasonManager.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, quizHistory(history))
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, quizHistory(history), timer)
   const attendance = new AttendanceMonitor(config, seasonManager, messages, trainingHistory(history), messenger, timer)
   const trainingAnnouncer = announcer({ config, messages, attendance, messenger })
   const dependencies = { api: bot.api, reader: mtproto, llm }

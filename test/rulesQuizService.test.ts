@@ -13,6 +13,7 @@ import { parseQuizTag } from '#quiz/domain/tag'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { type NextTraining } from '#quiz/ports'
+import { timer } from '#adapters/scheduler/timer'
 
 interface Call {
   method: 'sendPhoto' | 'sendMessage' | 'sendPoll';
@@ -65,7 +66,7 @@ const publisher = quizPublisher(senderFor(bot))
 const RULES_QUIZ = testConfig().rulesQuiz
 const DISABLED = { ...RULES_QUIZ, enabled: false }
 
-const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => new RulesQuizService(rulesQuiz, publisher, seasonOf(season), reader)
+const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => new RulesQuizService(rulesQuiz, publisher, seasonOf(season), reader, timer)
 
 const question = (id: string): QuizQuestion => {
   const q = findQuizQuestion(id)
@@ -132,7 +133,7 @@ test('no topic: no thread option', async () => {
 test('postNext reads the rules chat history and picks for the season mode', async () => {
   for (let i = 0; i < 20; i++) {
     calls = []
-    const posted = await service('winter').postNext()
+    const posted = await service('winter').postNext(new Date())
     assert.ok(posted.modes.includes('indoor'), posted.id)
     assert.ok(!askedIds.includes(posted.id), `${posted.id} repeated`)
     askedIds.unshift(posted.id)
@@ -142,22 +143,22 @@ test('postNext reads the rules chat history and picks for the season mode', asyn
 })
 
 test('summer picks outdoor questions', async () => {
-  for (let i = 0; i < 20; i++) assert.ok((await service('summer').postNext()).modes.includes('outdoor'))
+  for (let i = 0; i < 20; i++) assert.ok((await service('summer').postNext(new Date())).modes.includes('outdoor'))
 })
 
 test('postNext fails without RULES_CHAT_ID', async () => {
-  await assert.rejects(service('winter', { ...RULES_QUIZ, chat: undefined }).postNext(), /RULES_CHAT_ID/)
+  await assert.rejects(service('winter', { ...RULES_QUIZ, chat: undefined }).postNext(new Date()), /RULES_CHAT_ID/)
 })
 
 test('sendScheduled does nothing when disabled', async () => {
-  await service('winter', DISABLED).sendScheduled()
+  await service('winter', DISABLED).sendScheduled(new Date())
   assert.equal(historyReads.length, 0)
   assert.equal(calls.length, 0)
 })
 
 test('sendScheduled never throws, so the training post is never affected', async () => {
   historyError = new Error('MTProto down')
-  await service().sendScheduled()
+  await service().sendScheduled(new Date())
   assert.equal(calls.length, 0)
 })
 
@@ -166,9 +167,9 @@ test('a hung history read ends in an error, then one retry later posts the quiz'
   const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
     // Like a request on a dead MTProto connection: never settles
     getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
-  } as unknown as QuizHistory)
+  } as unknown as QuizHistory, timer)
 
-  const sent = quiz.sendScheduled()
+  const sent = quiz.sendScheduled(new Date())
   await flush()
   mock.timers.tick(3 * 60_000)
   await sent
@@ -185,20 +186,20 @@ test('a hung post does not block the next one', async () => {
   let hang = true
   const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
     getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
-  } as unknown as QuizHistory)
+  } as unknown as QuizHistory, timer)
 
-  const stuck = assert.rejects(quiz.postNext(), /timed out/)
+  const stuck = assert.rejects(quiz.postNext(new Date()), /timed out/)
   await flush()
   mock.timers.tick(3 * 60_000)
   await stuck
 
   hang = false
-  assert.ok(await quiz.postNext())
+  assert.ok(await quiz.postNext(new Date()))
 })
 
 test('the retry gives up after one more failure', async () => {
   historyError = new Error('MTProto down')
-  await service().sendScheduled()
+  await service().sendScheduled(new Date())
   mock.timers.tick(10 * 60_000)
   await flush()
   assert.equal(historyReads.length, 2)
@@ -217,9 +218,9 @@ test('overlapping posts run one after another, so they never read the same histo
       ...calls.filter(c => c.method === 'sendPoll').map(c => parseQuizTag(c.content as string) as string).reverse(),
       ...before
     ]
-  } as unknown as QuizHistory)
+  } as unknown as QuizHistory, timer)
 
-  const [first, second] = await Promise.all([quiz.postNext(), quiz.postNext()])
+  const [first, second] = await Promise.all([quiz.postNext(new Date()), quiz.postNext(new Date())])
   assert.equal(first.id, indoor[0])
   assert.notEqual(second.id, first.id)
 })
@@ -227,9 +228,9 @@ test('overlapping posts run one after another, so they never read the same histo
 test('a failed post does not block the next one', async () => {
   historyError = new Error('MTProto down')
   const quiz = service()
-  await assert.rejects(quiz.postNext(), /MTProto down/)
+  await assert.rejects(quiz.postNext(new Date()), /MTProto down/)
   historyError = undefined
-  assert.ok(await quiz.postNext())
+  assert.ok(await quiz.postNext(new Date()))
 })
 
 const latest = (fields: Partial<LatestQuiz> = {}): LatestQuiz =>
@@ -274,7 +275,7 @@ const DAY = 24 * 60 * 60 * 1000
 
 test('arming: a passed answer time fires at once (catch-up)', async () => {
   latestQuiz = latest({ postedAt: new Date(Date.now() - 3 * DAY) })
-  await service().armAnswer()
+  await service().armAnswer(new Date())
   mock.timers.tick(0)
   await flush()
   assert.deepEqual(calls.map(c => c.method), ['sendMessage'])
@@ -283,7 +284,7 @@ test('arming: a passed answer time fires at once (catch-up)', async () => {
 test('arming: a future answer time waits for it', async () => {
   const postedAt = new Date(Date.now() - 10 * 60_000) // answer due in 50 min
   latestQuiz = latest({ postedAt })
-  await service().armAnswer()
+  await service().armAnswer(new Date())
 
   const delay = answerTimeFor(postedAt, RULES_QUIZ.answerDelayMinutes).getTime() - Date.now()
   assert.ok(delay > 0)
@@ -297,9 +298,9 @@ test('arming: a future answer time waits for it', async () => {
 
 test('arming: nothing when the latest poll is already answered, or the quiz is disabled', async () => {
   latestQuiz = latest({ answered: true, postedAt: new Date(0) })
-  await service().armAnswer()
+  await service().armAnswer(new Date())
   latestQuiz = latest({ postedAt: new Date(0) })
-  await service('winter', DISABLED).armAnswer()
+  await service('winter', DISABLED).armAnswer(new Date())
   mock.timers.tick(0)
   await flush()
   assert.equal(calls.length, 0)
@@ -325,7 +326,7 @@ test('answer: no link preview card', async () => {
 test('timer: a poll posted just before it fires is not answered early', async () => {
   const quiz = service()
   latestQuiz = latest({ messageId: 50, postedAt: new Date(Date.now() - 3 * DAY) })
-  await quiz.armAnswer()
+  await quiz.armAnswer(new Date())
 
   latestQuiz = latest({ messageId: 60, postedAt: new Date() }) // /quiz_post landed first
   mock.timers.tick(0)
@@ -342,7 +343,7 @@ test('/quiz_answer still answers the newest poll', async () => {
 test('posting arms the answer from the post itself, before search can see the new poll', async () => {
   latestQuiz = undefined // search has not indexed the poll yet
   const quiz = service()
-  const posted = await quiz.postNext()
+  const posted = await quiz.postNext(new Date())
   const quizMessageId = calls.find(c => c.method === 'sendPoll')?.messageId
   assert.ok(quizMessageId)
 
@@ -359,7 +360,7 @@ test('posting arms the answer from the post itself, before search can see the ne
 
 test('/quiz_answer right after /quiz_post answers the new poll, before search can see it', async () => {
   const quiz = service()
-  const posted = await quiz.postNext()
+  const posted = await quiz.postNext(new Date())
   const quizMessageId = calls.find(c => c.method === 'sendPoll')?.messageId
 
   // Search lags: the newest poll it sees is an older /quiz_preview preview, answered with it
@@ -374,7 +375,7 @@ test('/quiz_answer right after /quiz_post answers the new poll, before search ca
 
 test('an answered poll is not answered again, even before search sees the answer', async () => {
   const quiz = service()
-  const posted = await quiz.postNext()
+  const posted = await quiz.postNext(new Date())
   const quizMessageId = calls.find(c => c.method === 'sendPoll')?.messageId
   assert.ok(await quiz.answerLatest())
 
@@ -389,7 +390,7 @@ test('an answered poll is not answered again, even before search sees the answer
 test('a posted quiz has its answer due after the delay, until it is answered', async () => {
   const quiz = service()
   const before = new Date()
-  const posted = await quiz.postNext()
+  const posted = await quiz.postNext(new Date())
 
   const due = quiz.answerDue()
   assert.equal(due?.questionId, posted.id)
@@ -400,7 +401,7 @@ test('a posted quiz has its answer due after the delay, until it is answered', a
 
 test('the answer is no longer due once its timer fired', async () => {
   const quiz = service()
-  await quiz.postNext()
+  await quiz.postNext(new Date())
 
   mock.timers.tick(RULES_QUIZ.answerDelayMinutes * 60_000)
   await flush()

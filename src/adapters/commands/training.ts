@@ -114,7 +114,7 @@ export const trainingCommands = ({ config, seasonManager, messages, announcer, r
         await reply.plain(`${EMOJIS.ROBOT} Posting to the team, trainer and rules chats...`)
         const now = new Date()
         // A failed announcement must not skip the quiz, which goes out even if training is cancelled
-        const report = { ...await announcer.announce(seasonManager.nextTraining(now), now), quiz: await rulesQuiz.sendScheduled() }
+        const report = { ...await announcer.announce(seasonManager.nextTraining(now), now), quiz: await rulesQuiz.sendScheduled(new Date()) }
         const header = hasFailure(report) ? `${EMOJIS.WARNING} Some posts failed:` : `${EMOJIS.CHECK_MARK} Done:`
         await reply.plain(`${header}\n\n${describeReport(report, { ...PART_NAMES, ...QUIZ_PART_NAMES })}`)
       }
