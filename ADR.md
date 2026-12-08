@@ -231,7 +231,7 @@ by its test fake, the second implementation.
 
 **Context:** two words for one concept, or one word for two, makes code and logs ambiguous.
 
-**Decision:** names come from the [project glossary](README.md#glossary): one word per concept, one concept per
+**Decision:** names come from the [project glossary](docs/development.md#glossary): one word per concept, one concept per
 word. A constant carries its unit. A comment explains a non-obvious why, never what the code
 does. No lint rule is disabled inline. A type cast is allowed only at a library boundary,
 with the reason. Everything else is the linter's decision, not a discussion.
@@ -270,7 +270,7 @@ everywhere it is declared, in the same change (stack ADR-005).
 **Context:** a diagram of the modules and their dependencies drifts as soon as the structure
 changes, and a stale one misleads more than none.
 
-**Decision:** the Mermaid diagram in `README.md#architecture` shows the modules and the files
+**Decision:** the Mermaid diagram in `docs/architecture.md` shows the modules and the files
 that carry each flow, the composition root and the external services. A change to the repo structure (a
 module added, removed or renamed, a dependency between modules changed) updates the diagram in
 the same change.
@@ -278,7 +278,7 @@ the same change.
 **Why:** a reader gets the architecture from one picture, and it stays true because the change
 that breaks it fixes it.
 
-**Consequence:** the diagram is edited by hand, not generated (generating it in CI is out of scope).
+**Consequence:** the diagram is regenerated with gitdiagram.com and pasted in; nothing generates it in CI.
 
 **Enforced by:** review.
 

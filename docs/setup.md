@@ -1,0 +1,55 @@
+# Setup and deployment
+
+## Prerequisites
+
+- Node.js at the `NODE_VERSION` of `Dockerfile` (local runs), Docker with Compose (deployment)
+- A bot token from [@BotFather](https://t.me/BotFather)
+
+## Chat ids
+
+1. Add the bot to the chat and send a message
+2. Open `https://api.telegram.org/bot<YOUR_BOT_TOKEN>/getUpdates` while the bot is not running
+   (Telegram answers a conflict while it polls)
+3. Find `"chat":{"id":-100…}` (negative for groups); a topic's id is its `message_thread_id`
+
+## MTProto
+
+The Bot API cannot read reactions (*"Only users can use this method"*), so the bot also logs in
+as **your own Telegram account** to read reactions and chat history.
+
+1. On [my.telegram.org](https://my.telegram.org), log in with the account that is in the team
+   chat (the code arrives in the Telegram app), open **API development tools**, create an app
+   (platform `Other`), and copy `api_id` and `api_hash` into `.env`.
+2. Run `npm run mtproto:login` on your machine (it needs a terminal): phone, in-app code, 2FA
+   password. Paste the printed string into `.env` as `TELEGRAM_SESSION`.
+
+> ⚠️ `TELEGRAM_SESSION` grants **full access to your account**: treat it like a password, never
+> commit, log or paste it. Revoke it in Telegram → Settings → Devices.
+
+The account must be a member of the team chat (reactions), the trainer chat (sent cancellation
+notices) and the rules chat (asked questions); at startup the bot logs an error for each it
+cannot see. Reactions must be on in the team chat, with 👍 available.
+
+## Run
+
+```bash
+npm run docker:up   # bot + Ollama in Docker, pulls the model
+npm run dev         # or the bot alone; point OLLAMA_HOST at an Ollama, or set OLLAMA_ENABLED=false
+```
+
+It is up when the log says `Dot started` and `GET /health` answers 200.
+
+## Deployment
+
+Dokploy redeploys on every push to `main`, with `docker-compose.yml` plus
+`docker-compose.prod.yml` (only the bot joins `dokploy-network`). Secrets live in `.env` on the
+host.
+
+`docker-compose.yml` runs `frisbee-bot` (healthcheck on `/health`, starts without waiting for
+Ollama), `ollama` (port 11434 on `127.0.0.1` only) and `ollama-setup` (pulls `OLLAMA_MODEL`
+once). On SIGTERM the bot stops everything within 5 s.
+
+## Release
+
+On `main`, after a user-visible change ships: `npm run release -- patch|minor|major` (bumps,
+commits, tags `vX.Y.Z`), then `git push --follow-tags`. `/status` shows the version.
