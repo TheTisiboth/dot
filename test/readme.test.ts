@@ -18,6 +18,7 @@ import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 
 const readme = readFileSync('README.md', 'utf8')
+const configuration = readFileSync('docs/configuration.md', 'utf8')
 
 /** Every command, as the admin chat's /help lists them. */
 const adminHelp = (): string => {
@@ -36,11 +37,10 @@ const adminHelp = (): string => {
   }))
 }
 
-test('every env var the code or .env.example knows is in the README configuration table', () => {
-  const table = readme.slice(readme.indexOf('## Configuration'), readme.indexOf('## Commands'))
+test('every env var the code or .env.example knows is in the configuration table', () => {
   const exampleVars = [...readFileSync('.env.example', 'utf8').matchAll(/^([A-Z0-9_]+)=/gm)].map(m => m[1])
   const vars = new Set([...Object.keys(envVars.shape), ...exampleVars])
-  assert.deepEqual([...vars].filter(name => !table.includes(`\`${name}\``)), [])
+  assert.deepEqual([...vars].filter(name => !configuration.includes(`\`${name}\``)), [])
 })
 
 test('the README command list is the admin chat /help, as a block', () => {

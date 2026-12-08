@@ -1,0 +1,49 @@
+# Rules quiz
+
+With each announcement, the bot posts a quiz poll on the rules of Ultimate to the rules chat.
+Voters see the right option as soon as they vote; `RULES_ANSWER_DELAY_MINUTES` later it replies
+with the answer, explanation and rule link, behind a spoiler.
+
+- Indoor (EUF) questions in winter, outdoor ones in summer.
+- The least-asked questions come first, counted from the rules chat history; the difficulty
+  changes from one question to the next when possible.
+- `RULES_SIGNALS_EVERY_OTHER=true` alternates hand signals and the rest, each with its own round.
+- `/quiz_preview [id]` shows a question and its answer in the current chat; without an id, the
+  one the scheduler would pick.
+
+## Practice
+
+In a private chat, `/quiz` sends a random question of the next training's mode, with its answer.
+Buttons: `Another`, `Indoor`, `Outdoor`, `Signals`. One question every 5 s per chat. Practice
+never reads or posts in the rules chat, so the rotation is unchanged.
+
+## Adding questions
+
+The bank lives in `src/quiz/data/`, one `QuizBatch` file per source document (`source` with
+`title` and `url`, then `questions`); a new file joins `QUIZ_BATCHES` in `index.ts`.
+
+```ts
+{
+  id: 'in_01',               // Hashtag-safe, never renamed once posted
+  difficulty: 'easy',        // easy | medium | hard
+  modes: INDOOR_ONLY,        // ALL_MODES, OUTDOOR_ONLY or INDOOR_ONLY
+  ref: '9.5.1',              // Optional: WFDF rule number, linked on urules.org
+  question: 'What is the standard size of an indoor field (EUF)?',
+  answer: '40 × 20 metres',
+  wrong: ['100 × 37 metres', '60 × 30 metres', '30 × 15 metres'],  // Shuffled with the answer
+  explanation: 'Indoors (EUF), the field is 40 × 20 metres...',     // Optional
+  image: 'assets/signals/01-foul.png',  // Optional: photo sent before the poll
+  answerImage: 'assets/...png'          // Optional: photo sent with the answer
+}
+```
+
+The bot remembers asked questions by id: never rename one once posted. `npm test` checks the bank
+against Telegram's poll limits; `/quiz_preview <id>` shows a new question.
+
+Hand-signal images in `assets/signals/` are cropped from the WFDF Hand Signals PDF.
+
+**Sources and licence.** Questions are adapted from the
+[WFDF Rules of Ultimate 2025-2028](https://rules.wfdf.sport/) and related WFDF rules documents,
+© World Flying Disc Federation, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Indoor questions are adapted from the
+[EUF Indoor Rules Appendix](https://www.ultimatefederation.eu/rules-of-ultimate).

@@ -1,6 +1,6 @@
 # dot — Telegram bot for Ultimate Frisbee trainings
 
-Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`README.md#glossary`](README.md#glossary). Layout: [`README.md#project-structure`](README.md#project-structure)
+Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md#glossary`](docs/development.md#glossary). Layout: [`docs/architecture.md`](docs/architecture.md)
 
 ## Commands
 
@@ -19,7 +19,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`README.md#glossary`
 - DOT-008 Smallest complete change; no abstraction without a second caller, no unused option, no dependency for a few lines; a port's test fake is its second implementation
 - DOT-009 Glossary names; constants carry units; why-comments only; never `eslint-disable`; casts only at library boundaries
 - DOT-010 Behavior change or restructure, never both; small changes, merged when checks pass
-- DOT-011 Structure change (module added, removed, renamed, dependency changed) updates the README architecture diagram in the same PR
+- DOT-011 Structure change (module added, removed, renamed, dependency changed) updates the diagrams in `docs/architecture.md` in the same PR
 
 Breaking a guideline means changing `ADR.md` in the same PR, with the reason.
 
