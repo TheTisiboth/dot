@@ -5,7 +5,7 @@ import { Api } from 'telegram'
 import { type MtprotoClient, MtprotoConnection } from '#adapters/mtproto/client'
 import { History } from '#adapters/mtproto/history'
 import { quizHistory } from '#adapters/mtproto/quizHistory'
-import { quizTag } from '#quiz/tag'
+import { quizTag } from '#quiz/domain/tag'
 
 const poll = (text: string): Api.MessageMediaPoll =>
   new Api.MessageMediaPoll({

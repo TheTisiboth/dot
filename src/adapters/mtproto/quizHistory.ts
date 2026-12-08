@@ -1,6 +1,6 @@
 import { type Api } from 'telegram'
 import { type History, SEARCH_PAGE_SIZE, pollQuestion, repliesTo, sentAt } from './history'
-import { parseQuizTag } from '#quiz/tag'
+import { parseQuizTag } from '#quiz/domain/tag'
 import { type LatestQuiz, type QuizHistory } from '#quiz/ports'
 
 const quizIdOf = (message: Api.Message): string | undefined => {

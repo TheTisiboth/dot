@@ -1,11 +1,8 @@
 import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question'
-import { type SeasonType } from '#training/domain/season'
 
 type Random = () => number
 
 export const randomItem = <T>(items: T[], random: Random): T => items[Math.floor(random() * items.length)]
-
-export const modeFor = (season: SeasonType): QuizMode => season === 'winter' ? 'indoor' : 'outdoor'
 
 const countAsks = (askedIds: string[]): Map<string, number> => {
   const counts = new Map<string, number>()

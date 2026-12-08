@@ -1,22 +1,23 @@
-import { type SeasonManager } from '#training/domain/season'
-import { modeFor, pickQuestion } from './picker'
-import { answerTimeFor } from './answer'
+import { pickQuestion } from '#quiz/domain/picker'
+import { answerTimeFor } from '#quiz/domain/answer'
 import { type QuizPublisher } from './publisher'
 import type { BotConfig } from '#config/env'
-import { findQuizQuestion, isSignalQuestion, QUIZ_QUESTIONS } from './data'
-import { type PartResult } from '#training/application/announcer'
-import { type QuizQuestion } from './question'
+import { findQuizQuestion, isSignalQuestion, QUIZ_QUESTIONS } from '#quiz/data'
+import { type QuizQuestion } from '#quiz/domain/question'
+import { type PartResult } from '#shared/report'
 import { withTimeout } from '#shared/async'
 import { armAt } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { errorMessage, log } from '#shared/logger'
 import { type ChatTarget } from '#shared/chat'
-import { type LatestQuiz, type QuizHistory } from './ports'
+import { type LatestQuiz, type NextTraining, type QuizHistory } from '#quiz/ports'
 
 // Above the history read's own bound (each MTProto request times out and retries once), so a stuck
 // post always ends in a logged error rather than silence. It also frees the queue for the next post.
 const POST_TIMEOUT_MS = 3 * 60_000
 const RETRY_DELAY_MS = 10 * 60_000
+
+export const QUIZ_PART_NAMES = { quiz: 'Quiz question' } as const
 
 /**
  * Posts the rules quiz: one poll the day before each training, picked from the rules chat history,
@@ -25,7 +26,7 @@ const RETRY_DELAY_MS = 10 * 60_000
 export class RulesQuizService {
   private readonly config: BotConfig['rulesQuiz']
   private readonly publisher: QuizPublisher
-  private readonly seasonManager: SeasonManager
+  private readonly nextTraining: NextTraining
   private readonly history: QuizHistory
   // Posts and answers run one after another: two overlapping ones would read the same history,
   // and could post the same question or answer the same poll twice
@@ -38,15 +39,15 @@ export class RulesQuizService {
   private lastPosted?: LatestQuiz
   private readonly answeredIds = new Set<number>()
 
-  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, seasonManager: SeasonManager, history: QuizHistory) {
+  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory) {
     this.config = config
     this.publisher = publisher
-    this.seasonManager = seasonManager
+    this.nextTraining = nextTraining
     this.history = history
   }
 
   /**
-   * Called by the training job: never throws, so a quiz failure never affects the training post.
+   * Called by the day-before run: never throws, so a quiz failure never affects the training posts.
    * A failed post is retried once, later: a network blip at send time must not cost the quiz.
    */
   async sendScheduled(): Promise<PartResult> {
@@ -208,7 +209,7 @@ export class RulesQuizService {
 
   /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
   async pickNext(chat: ChatTarget = this.rulesChat()): Promise<QuizQuestion> {
-    const mode = modeFor(this.seasonManager.nextTraining(new Date()).season)
+    const mode = this.nextTraining.mode()
     const askedIds = await this.history.getAskedQuizIds(chat.chatId, chat.threadId)
     const isFocus = this.config.signalsEveryOther ? isSignalQuestion : undefined
     return pickQuestion(QUIZ_QUESTIONS, mode, askedIds, Math.random, isFocus)

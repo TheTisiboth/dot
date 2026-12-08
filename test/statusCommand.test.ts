@@ -8,8 +8,8 @@ import { AttendanceMonitor } from '#training/application/attendance'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { SeasonManager } from '#training/domain/season'
-import { RulesQuizService } from '#quiz/service'
-import { answerTimeFor } from '#quiz/answer'
+import { RulesQuizService } from '#quiz/application/service'
+import { answerTimeFor } from '#quiz/domain/answer'
 import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDate } from '#shared/formatters'
 import { makeFakeBot } from './fakes/bot'
@@ -20,6 +20,7 @@ import { HOUR_MS, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
+import { type NextTraining } from '#quiz/ports'
 
 // A supergroup id, so the announcement gets a t.me link
 const TEAM_CHAT_ID = '-1001234'
@@ -34,13 +35,14 @@ const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>;
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
   const seasonManager = new SeasonManager(config)
+  const nextTraining: NextTraining = { mode: () => 'outdoor' }
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
   const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), seasonManager, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined })
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined })
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
-  routeCommands(bot, [statusCommand({ config, seasonManager, attendance, rulesQuiz, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId)
+  routeCommands(bot, [statusCommand({ config, seasonManager, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId)
 
   const admin = { chatId: Number(config.telegram.adminChatId) }
   const status = async (): Promise<string> => {

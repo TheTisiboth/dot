@@ -1,10 +1,11 @@
 import * as cron from 'node-cron'
 import { type SeasonManager, type Training } from '#training/domain/season'
 import { type AttendanceMonitor } from '#training/application/attendance'
-import { type AnnounceReport, type Announcer, describeReport, hasFailure } from '#training/application/announcer'
+import { type Announcer, PART_NAMES } from '#training/application/announcer'
 import type { BotConfig } from '#config/env'
-import { type RulesQuizService } from '#quiz/service'
+import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
 import { log } from '#shared/logger'
+import { type PartResult, describeReport, hasFailure } from '#shared/report'
 import { atTime } from '#shared/time'
 import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDateLocale, formatTime, getDayName } from '#shared/formatters'
@@ -12,6 +13,9 @@ import { type Messenger } from '#training/ports'
 
 // Long enough for a network blip to pass, short enough that the team still reads the post the day before
 const RETRY_DELAY_MS = 10 * 60_000
+
+const DAY_BEFORE_PARTS = { ...PART_NAMES, ...QUIZ_PART_NAMES }
+type DayBeforeReport = Record<keyof typeof DAY_BEFORE_PARTS, PartResult>
 
 interface ScheduleDeps {
   config: Pick<BotConfig, 'telegram'>;
@@ -27,11 +31,11 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
   const toAdmin = messenger({ chatId: config.telegram.adminChatId })
   let retryTimer: NodeJS.Timeout | undefined
 
-  const alertFailures = async (report: AnnounceReport): Promise<void> => {
+  const alertFailures = async (report: DayBeforeReport): Promise<void> => {
     if (!hasFailure(report)) return
 
     try {
-      await toAdmin.plain(`${EMOJIS.WARNING} Some scheduled posts failed:\n\n${describeReport(report, true)}`)
+      await toAdmin.plain(`${EMOJIS.WARNING} Some scheduled posts failed:\n\n${describeReport(report, DAY_BEFORE_PARTS, true)}`)
     } catch (error) {
       log.error('Alerting the admin chat', error)
     }
@@ -40,7 +44,9 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
   /** The cron job: a failed announcement is retried once, later; whatever still failed is reported to the admin chat. */
   const runScheduled = async (training: Training): Promise<void> => {
     clearTimeout(retryTimer)
-    const report = await announcer.announceTraining(new Date(), training)
+    const parts = await announcer.announce(training, new Date())
+    // A failed announcement must not skip the quiz, which goes out even if training is cancelled
+    const report = { ...parts, quiz: await rulesQuiz.sendScheduled() }
     if (report.announcement.status !== 'failed') {
       await alertFailures(report)
       return

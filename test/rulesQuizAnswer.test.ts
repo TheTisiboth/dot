@@ -1,8 +1,8 @@
 import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answerTimeFor, buildAnswer, ruleLink } from '#quiz/answer'
-import { type QuizQuestion } from '#quiz/question'
+import { answerTimeFor, buildAnswer, ruleLink } from '#quiz/domain/answer'
+import { type QuizQuestion } from '#quiz/domain/question'
 
 const source = { title: 'WFDF Rules of Ultimate 2025-2028 (CC BY 4.0)', url: 'https://rules.wfdf.sport/rules.pdf' }
 

@@ -1,4 +1,5 @@
 import { type ChatTarget } from '#shared/chat'
+import { type QuizMode } from '#quiz/domain/question'
 
 /** Rows of buttons under a message; a tap sends its callback data back to the bot. */
 export interface Buttons {
@@ -31,4 +32,10 @@ export interface QuizHistory {
   getAskedQuizIds: (chatId: string, threadId: number | undefined) => Promise<string[]>;
   /** The newest quiz poll, and whether the bot already replied to it (the answer). */
   getLatestQuiz: (chatId: string, threadId: number | undefined) => Promise<LatestQuiz | undefined>;
+}
+
+/** What the quiz needs to know of the next training. */
+export interface NextTraining {
+  /** The rules its questions are asked for. */
+  mode: () => QuizMode;
 }

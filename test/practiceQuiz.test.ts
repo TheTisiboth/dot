@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import { type Command, publishCommandMenus, routeCommands } from '#commands/registry'
 import { PRACTICE_INTERVAL_MS, practiceCommand, quizCommands } from '#commands/quiz'
 import { publicCommands } from '#commands/public'
-import { quizPublisher } from '#quiz/publisher'
-import { RulesQuizService } from '#quiz/service'
+import { quizPublisher } from '#quiz/application/publisher'
+import { RulesQuizService } from '#quiz/application/service'
 import { type QuizHistory } from '#quiz/ports'
 import { findQuizQuestion, isSignalQuestion } from '#quiz/data'
-import { parseQuizTag } from '#quiz/tag'
+import { parseQuizTag } from '#quiz/domain/tag'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { SeasonManager } from '#training/domain/season'
 import { llmWriter } from '#adapters/ollama/llmWriter'
@@ -20,6 +20,7 @@ import { HOUR_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
+import { type NextTraining } from '#quiz/ports'
 
 const config = testConfig()
 const DM = { chatId: 555, private: true }
@@ -39,16 +40,19 @@ const recordingHistory = () => {
   return { reads, history }
 }
 
+// Summer in the test config: outdoor rules
+const nextTraining: NextTraining = { mode: () => 'outdoor' }
+
 const build = ({ random }: { random?: () => number } = {}) => {
   const bot = makeFakeBot()
   const seasonManager = new SeasonManager(config)
   const publisher = quizPublisher(senderFor(bot.api))
   const { reads, history } = recordingHistory()
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, seasonManager, history)
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, history)
   const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),
-    practiceCommand({ publisher, seasonManager, random }),
+    practiceCommand({ publisher, nextTraining, random }),
     ...quizCommands(rulesQuiz, publisher)
   ]
   routeCommands(bot, commands, config.telegram.adminChatId)

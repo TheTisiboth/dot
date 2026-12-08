@@ -4,7 +4,9 @@ import { type SeasonManager, type Training } from '#training/domain/season'
 import { type TrainingMessages } from '#training/application/messages'
 import * as templates from '#training/domain/templates'
 import { type Attendance } from '#training/domain/templates'
-import { type Announcer, describeReport, hasFailure } from '#training/application/announcer'
+import { type Announcer, PART_NAMES } from '#training/application/announcer'
+import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
+import { describeReport, hasFailure } from '#shared/report'
 import { type AttendanceMonitor } from '#training/application/attendance'
 import type { BotConfig } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
@@ -20,6 +22,7 @@ interface TrainingCommandsDeps {
   seasonManager: SeasonManager;
   messages: TrainingMessages;
   announcer: Announcer;
+  rulesQuiz: Pick<RulesQuizService, 'sendScheduled'>;
   attendance: AttendanceMonitor;
   /** Offers the LLM / template toggle. */
   llmEnabled: boolean;
@@ -64,7 +67,7 @@ const menuFor = (llmEnabled: boolean) => (mode: Mode): InlineKeyboardMarkup => {
 }
 
 /** Admin commands to preview and send the training messages before the scheduler does. */
-export const trainingCommands = ({ config, api, seasonManager, messages, announcer, attendance, llmEnabled }: TrainingCommandsDeps): Command[] => {
+export const trainingCommands = ({ config, api, seasonManager, messages, announcer, rulesQuiz, attendance, llmEnabled }: TrainingCommandsDeps): Command[] => {
   const announcement = (now: Date) => messages.announcement(seasonManager.nextTraining(now))
   const menu = menuFor(llmEnabled)
 
@@ -143,9 +146,11 @@ export const trainingCommands = ({ config, api, seasonManager, messages, announc
       adminOnly: true,
       run: async ({ reply }) => {
         await reply.plain(`${EMOJIS.ROBOT} Posting to the team, trainer and rules chats...`)
-        const report = await announcer.announceTraining(new Date())
+        const now = new Date()
+        // A failed announcement must not skip the quiz, which goes out even if training is cancelled
+        const report = { ...await announcer.announce(seasonManager.nextTraining(now), now), quiz: await rulesQuiz.sendScheduled() }
         const header = hasFailure(report) ? `${EMOJIS.WARNING} Some posts failed:` : `${EMOJIS.CHECK_MARK} Done:`
-        await reply.plain(`${header}\n\n${describeReport(report)}`)
+        await reply.plain(`${header}\n\n${describeReport(report, { ...PART_NAMES, ...QUIZ_PART_NAMES })}`)
       }
     },
     {
