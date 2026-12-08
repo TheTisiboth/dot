@@ -1,4 +1,4 @@
-import { type ChatTarget } from '../shared/chat'
+import { type ChatTarget } from '#shared/chat'
 
 /** Rows of buttons under a message; a tap sends its callback data back to the bot. */
 export interface Buttons {

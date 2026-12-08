@@ -1,5 +1,5 @@
-import type { BotConfig } from '../../config/env'
-import { hoursBefore } from '../../shared/time'
+import type { BotConfig } from '#config/env'
+import { hoursBefore } from '#shared/time'
 import { type Training } from './season'
 
 export type CheckName = 'reminder' | 'cancellation'

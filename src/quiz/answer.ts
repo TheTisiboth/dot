@@ -1,5 +1,5 @@
 import { type QuizBatch, type QuizQuestion } from './question'
-import { escapeHtml, link } from '../shared/formatters'
+import { escapeHtml, link } from '#shared/formatters'
 
 /** The answer follows the poll after a delay, so early voters get to think before it shows up. */
 export function answerTimeFor(postedAt: Date, delayMinutes: number): Date {

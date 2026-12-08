@@ -1,7 +1,7 @@
 import { type Training } from './season'
-import { EMOJIS } from '../../shared/emojis'
+import { EMOJIS } from '#shared/emojis'
 import { MARKERS, CANCELLATION_SIGNATURE } from './markers'
-import { escapeHtml, formatClock, locationLink } from '../../shared/formatters'
+import { escapeHtml, formatClock, locationLink } from '#shared/formatters'
 
 export interface Attendance {
   count: number;

@@ -357,6 +357,7 @@ assets/signals/      # Hand-signal images
 
 A feature folder owns its types and declares in `ports.ts` what it needs from outside. `shared/` imports no
 feature; features import no I/O library nor adapter; adapters import none of each other (lint). Files are camelCase.
+Imports across folders go through the `#` alias for `src/` (`#shared/time`), siblings stay `./` (lint).
 
 ### Target layout
 

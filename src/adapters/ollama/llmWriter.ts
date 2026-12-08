@@ -1,7 +1,7 @@
 import type { Ollama } from 'ollama'
-import { type BotConfig } from '../../config/env'
-import { withTimeout } from '../../shared/async'
-import { log } from '../../shared/logger'
+import { type BotConfig } from '#config/env'
+import { withTimeout } from '#shared/async'
+import { log } from '#shared/logger'
 
 // Generous: a cold model on the Pi's CPU takes over a minute; past this the template goes out instead
 export const LLM_TIMEOUT_MS = 5 * 60_000

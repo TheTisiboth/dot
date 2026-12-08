@@ -1,9 +1,9 @@
 import type { Api, Bot } from 'grammy'
 import type { InlineKeyboardMarkup, MaybeInaccessibleMessage, User } from 'grammy/types'
-import { EMOJIS } from '../shared/emojis'
-import { log } from '../shared/logger'
-import { type ChatTarget } from '../shared/chat'
-import { type Sender, senderFor } from '../adapters/telegram/sender'
+import { EMOJIS } from '#shared/emojis'
+import { log } from '#shared/logger'
+import { type ChatTarget } from '#shared/chat'
+import { type Sender, senderFor } from '#adapters/telegram/sender'
 
 export interface CommandContext {
   /** The text after the command, trimmed; empty when there is none. */

@@ -1,4 +1,4 @@
-import { EMOJIS } from '../../shared/emojis'
+import { EMOJIS } from '#shared/emojis'
 
 // Prepended in code (never by the LLM). Cosmetic only - the LLM does not reliably respect the
 // prompt's emoji allowlist, so a marker emoji is not safe to identify a message by.

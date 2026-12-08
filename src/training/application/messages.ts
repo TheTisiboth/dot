@@ -1,10 +1,10 @@
-import { type Training } from '../domain/season'
-import { MARKERS } from '../domain/markers'
-import { escapeHtml, locationLink } from '../../shared/formatters'
-import { type TextWriter } from '../ports'
-import * as prompts from '../domain/prompts'
-import * as templates from '../domain/templates'
-import { type Attendance } from '../domain/templates'
+import { type Training } from '#training/domain/season'
+import { MARKERS } from '#training/domain/markers'
+import { escapeHtml, locationLink } from '#shared/formatters'
+import { type TextWriter } from '#training/ports'
+import * as prompts from '#training/domain/prompts'
+import * as templates from '#training/domain/templates'
+import { type Attendance } from '#training/domain/templates'
 
 export type TrainingMessages = ReturnType<typeof trainingMessages>
 

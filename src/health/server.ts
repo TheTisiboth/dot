@@ -1,10 +1,10 @@
 import { createServer, type Server } from 'node:http'
 import type { Api } from 'grammy'
-import { withTimeout } from '../shared/async'
-import { EMOJIS } from '../shared/emojis'
-import { errorMessage, log } from '../shared/logger'
-import type { LlmWriter } from '../adapters/ollama/llmWriter'
-import type { MtprotoConnection } from '../adapters/mtproto/client'
+import { withTimeout } from '#shared/async'
+import { EMOJIS } from '#shared/emojis'
+import { errorMessage, log } from '#shared/logger'
+import type { LlmWriter } from '#adapters/ollama/llmWriter'
+import type { MtprotoConnection } from '#adapters/mtproto/client'
 
 // Fixed: the compose port mapping and healthcheck use it
 export const HEALTH_PORT = 3004

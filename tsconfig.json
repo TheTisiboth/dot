@@ -23,7 +23,8 @@
     "noPropertyAccessFromIndexSignature": false,
     "allowUnusedLabels": false,
     "allowUnreachableCode": false,
-    "moduleResolution": "bundler"
+    "moduleResolution": "bundler",
+    "paths": { "#*": ["./src/*"] }
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "**/*.test.ts"],

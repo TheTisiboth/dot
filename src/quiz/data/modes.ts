@@ -1,4 +1,4 @@
-import { type QuizMode } from '../question'
+import { type QuizMode } from '#quiz/question'
 
 export const ALL_MODES: QuizMode[] = ['outdoor', 'indoor']
 

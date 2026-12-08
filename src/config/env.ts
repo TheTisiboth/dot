@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type DateConfig, type TimeOfDay } from '../shared/time'
+import { type DateConfig, type TimeOfDay } from '#shared/time'
 
 const flag = z.string().transform(value => value === 'true')
 const number = z.coerce.number({ error: 'must be a number' })
