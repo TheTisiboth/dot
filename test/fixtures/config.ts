@@ -1,4 +1,4 @@
-import { loadConfig } from '../../src/config/env'
+import { loadConfig } from '#config/env'
 
 // The whole environment of a test: neither .env nor the shell reach it
 const TEST_ENV = {

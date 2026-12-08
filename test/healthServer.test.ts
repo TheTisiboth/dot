@@ -4,8 +4,8 @@ import { once } from 'node:events'
 import { get as httpGet } from 'node:http'
 import { type AddressInfo } from 'node:net'
 import { Api } from 'grammy'
-import { startHealthServer, type HealthDependencies } from '../src/health/server'
-import { pollingOutageLogger } from '../src/adapters/telegram/botApi'
+import { startHealthServer, type HealthDependencies } from '#health/server'
+import { pollingOutageLogger } from '#adapters/telegram/botApi'
 
 const PROBE_TIMEOUT_MS = 50
 const never = () => new Promise<never>(() => {})

@@ -2,7 +2,7 @@ import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { type Api, GrammyError, InputFile } from 'grammy'
-import { senderFor } from '../src/adapters/telegram/sender'
+import { senderFor } from '#adapters/telegram/sender'
 
 const TOPIC = { chatId: '-100', threadId: 7 }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { loadConfig } from '../src/config/env'
+import { loadConfig } from '#config/env'
 
 const VALID = {
   TELEGRAM_BOT_TOKEN: '1000:test-token',

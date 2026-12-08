@@ -1,4 +1,4 @@
-import { CANCELLATION_SIGNATURE } from '../../src/training/domain/markers'
+import { CANCELLATION_SIGNATURE } from '#training/domain/markers'
 
 /** What the chat history holds; tests change it between runs to play a restart. */
 export interface ChatHistory {

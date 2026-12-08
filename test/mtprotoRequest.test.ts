@@ -1,9 +1,9 @@
 import './helpers/testEnv'
 import { test, beforeEach, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { type MtprotoClient, MtprotoConnection } from '../src/adapters/mtproto/client'
-import { History } from '../src/adapters/mtproto/history'
-import { trainingHistory } from '../src/adapters/mtproto/trainingHistory'
+import { type MtprotoClient, MtprotoConnection } from '#adapters/mtproto/client'
+import { History } from '#adapters/mtproto/history'
+import { trainingHistory } from '#adapters/mtproto/trainingHistory'
 
 const flush = async () => await new Promise(resolve => setImmediate(resolve))
 
