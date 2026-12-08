@@ -6,7 +6,7 @@ import { readEnv } from './config'
 import { type BotConfig, loadConfig } from './config/env'
 import { createMtprotoClient } from './adapters/mtproto/client'
 import { buildApp } from './app'
-import { HEALTH_PORT } from './health/server'
+import { HEALTH_PORT } from './adapters/http/server'
 import { log } from './shared/logger'
 
 const loadConfigOrExit = (): BotConfig => {

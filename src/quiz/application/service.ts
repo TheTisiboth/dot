@@ -207,6 +207,11 @@ export class RulesQuizService {
     return await this.history.getLatestQuiz(chat.chatId, chat.threadId)
   }
 
+  /** The question with `id`, if the bank still has it. */
+  find(id: string): QuizQuestion | undefined {
+    return findQuizQuestion(id)
+  }
+
   /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
   async pickNext(chat: ChatTarget = this.rulesChat()): Promise<QuizQuestion> {
     const mode = this.nextTraining.mode()

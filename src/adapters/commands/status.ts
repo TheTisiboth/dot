@@ -1,16 +1,18 @@
 import { type SeasonManager, type Training } from '#training/domain/season'
-import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
-import { CHECK_LABELS, type CheckStatus, type CheckStatuses } from '#training/domain/attendance'
+import { type AttendanceMonitor, CHECK_LABELS, type LiveCount } from '#training/application/attendance'
+import { type CheckStatus, type CheckStatuses } from '#training/domain/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizMode } from '#quiz/domain/question'
 import { type NextTraining } from '#quiz/ports'
-import { type Check } from '#health/server'
 import type { BotConfig } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { capitalize, formatClock, formatDate, getDayName, locationLink } from '#shared/formatters'
-import { type ChatTarget } from '#shared/chat'
-import { messageLink } from '#adapters/telegram/sender'
+import { type ChatTarget, messageLink } from '#shared/chat'
 import { type Command } from './registry'
+
+// The /health probes' shape, declared here: adapters never import each other
+interface Check { status: 'ok' | 'disabled' | 'down' }
+export type Dependencies = () => Promise<Record<string, Check>>
 
 interface StatusDeps {
   config: Pick<BotConfig, 'telegram' | 'rulesQuiz'>;
@@ -19,7 +21,7 @@ interface StatusDeps {
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
   /** The `/health` probes. */
-  dependencies: () => Promise<Record<string, Check>>;
+  dependencies: Dependencies;
   startedAt: Date;
   version: string;
 }

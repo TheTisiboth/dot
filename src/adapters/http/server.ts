@@ -3,8 +3,6 @@ import type { Api } from 'grammy'
 import { withTimeout } from '#shared/async'
 import { EMOJIS } from '#shared/emojis'
 import { errorMessage, log } from '#shared/logger'
-import type { LlmWriter } from '#adapters/ollama/llmWriter'
-import type { MtprotoConnection } from '#adapters/mtproto/client'
 
 // Fixed: the compose port mapping and healthcheck use it
 export const HEALTH_PORT = 3004
@@ -21,8 +19,8 @@ export interface Check {
 
 export interface HealthDependencies {
   api: Pick<Api, 'getMe'>;
-  reader: Pick<MtprotoConnection, 'isConnected'>;
-  llm: Pick<LlmWriter, 'enabled' | 'ping'>;
+  reader: { isConnected: () => boolean };
+  llm: { enabled: boolean; ping: () => Promise<void> };
 }
 
 const probe = async (name: string, run: () => Promise<unknown>, timeoutMs: number): Promise<Check> => {

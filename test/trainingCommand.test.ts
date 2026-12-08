@@ -1,8 +1,8 @@
 import './helpers/testEnv'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { routeCommands } from '#commands/registry'
-import { publicCommands } from '#commands/public'
+import { routeCommands } from '#adapters/commands/registry'
+import { publicCommands } from '#adapters/commands/public'
 import { AttendanceMonitor, LIVE_COUNT_TIMEOUT_MS } from '#training/application/attendance'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
@@ -35,7 +35,7 @@ const build = ({ env = {}, mtprotoUp = true, read }: { env?: Record<string, stri
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
   const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
-  routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId)
+  routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId, senderFor(bot.api))
 
   const training = async (): Promise<string> => {
     await bot.command('/training', PLAYER)

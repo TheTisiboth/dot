@@ -1,8 +1,9 @@
 import './helpers/testEnv'
 import { test, mock, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { type ButtonContext, type Command, type CommandContext, parseCommand, publishCommandMenus, routeCommands } from '#commands/registry'
+import { type ButtonContext, type Command, type CommandContext, parseCommand, publishCommandMenus, routeCommands } from '#adapters/commands/registry'
 import { BOT_USERNAME, makeFakeBot } from './fakes/bot'
+import { senderFor } from '#adapters/telegram/sender'
 
 const ADMIN = { chatId: 100 }
 const PLAYER = { chatId: 555 }
@@ -23,7 +24,7 @@ const withButtons = (name: string, { adminOnly = false } = {}) => {
 
 const route = (...commands: Command[]) => {
   const bot = makeFakeBot()
-  routeCommands(bot, commands, String(ADMIN.chatId))
+  routeCommands(bot, commands, String(ADMIN.chatId), senderFor(bot.api))
   return bot
 }
 

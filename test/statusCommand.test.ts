@@ -1,9 +1,9 @@
 import './helpers/testEnv'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { routeCommands } from '#commands/registry'
-import { statusCommand } from '#commands/status'
-import { type Check } from '#health/server'
+import { routeCommands } from '#adapters/commands/registry'
+import { statusCommand } from '#adapters/commands/status'
+import { type Check } from '#adapters/http/server'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
@@ -42,7 +42,7 @@ const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>;
   const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined })
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
-  routeCommands(bot, [statusCommand({ config, seasonManager, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId)
+  routeCommands(bot, [statusCommand({ config, seasonManager, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 
   const admin = { chatId: Number(config.telegram.adminChatId) }
   const status = async (): Promise<string> => {

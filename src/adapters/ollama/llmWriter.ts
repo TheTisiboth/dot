@@ -8,8 +8,6 @@ export const LLM_TIMEOUT_MS = 5 * 60_000
 
 export type LlmClient = Pick<Ollama, 'chat' | 'list'>
 
-export type LlmWriter = ReturnType<typeof llmWriter>
-
 /** One line per paragraph, exactly one empty line between them. */
 const normalizeWhitespace = (message: string): string =>
   message
