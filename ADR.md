@@ -58,6 +58,9 @@ Recorded choices:
 - Inbound adapters may call the domain objects `app.ts` hands them (`SeasonManager` queries:
   next training, schedule): a use case per query would be a pass-through with no second caller
   (DOT-008).
+- A run spanning features stays in the inbound adapter that triggers it: the day-before run
+  (announcement, then quiz) is composed by the scheduler, with its retry, and by `/send_to_all`,
+  without. Features never import each other, and a module above them for one line is not worth it.
 - An adapter declares the shape it needs from another one (the status command's dependency
   checks, the health server's MTProto and LLM probes); `app.ts` passes the real one.
 

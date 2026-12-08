@@ -341,7 +341,7 @@ src/
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv
 ├── training/            # Training hexagon
-│   ├── domain/          # Seasons, attendance check times, markers, templates, LLM prompts
+│   ├── domain/          # Seasons, attendance check times, skip rules, markers, templates, LLM prompts
 │   ├── application/     # Announcer, attendance checks, LLM messages, previews
 │   └── ports.ts         # Messenger, TrainingHistory, TextWriter, Timer
 ├── quiz/                # Rules quiz hexagon
@@ -436,6 +436,7 @@ end
 subgraph group_training["Training hexagon"]
   node_season["Season and exceptions<br/>[domain/season.ts]"]
   node_checkplan["Attendance check times<br/>[domain/attendance.ts]"]
+  node_skips["Skip rules<br/>[domain/skips.ts]"]
   node_templates["Message templates<br/>[domain/templates.ts]"]
   node_markers["Message markers<br/>[domain/markers.ts]"]
   node_announcer["Training announcer<br/>[application/announcer.ts]"]
@@ -507,10 +508,14 @@ node_commands -.->|"dispatches handlers"| node_trainingcommands
 node_commands -.->|"dispatches handlers"| node_quizcommands
 node_commands -.->|"dispatches handlers"| node_statuscommands
 node_publiccommands -->|"reads schedule"| node_season
+node_publiccommands -->|"reads countable live count"| node_attendance
 node_trainingcommands -->|"reads schedule"| node_season
 node_trainingcommands -->|"drafts previews"| node_preview
 node_trainingcommands -->|"sends announcement and requests"| node_announcer
 node_preview -->|"uses templates"| node_templates
+node_preview -->|"asks why not sent"| node_skips
+node_announcer -->|"asks what to skip"| node_skips
+node_attendance -->|"asks what to skip"| node_skips
 node_preview -->|"requests LLM text"| node_messages
 node_trainingcommands -->|"requests live count"| node_attendance
 node_trainingcommands -->|"sends quiz with /send_to_all"| node_quizservice
@@ -543,7 +548,7 @@ classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 class node_main,node_runtime,node_config,node_health,node_commands,node_publiccommands,node_trainingcommands,node_quizcommands,node_statuscommands,node_schedule,node_timer toneBlue
-class node_season,node_checkplan,node_announcer,node_messages,node_templates,node_attendance,node_preview,node_markers,node_trainingports,node_ollama toneAmber
+class node_season,node_checkplan,node_skips,node_announcer,node_messages,node_templates,node_attendance,node_preview,node_markers,node_trainingports,node_ollama toneAmber
 class node_quizservice,node_quizpicker,node_questionbank,node_quizpublisher,node_quizpost,node_quizpractice,node_quizports toneMint
 class node_botapi,node_sender,node_mtproto,node_mtprotohistory,node_traininghistory,node_quizhistory,node_llm toneRose
 class node_member,node_telegram,node_healthconsumer toneIndigo

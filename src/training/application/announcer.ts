@@ -1,6 +1,7 @@
 import { type Training } from '#training/domain/season'
 import { type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
+import { skipReason } from '#training/domain/skips'
 import { type AttendanceMonitor } from './attendance'
 import type { BotConfig } from '#config/env'
 import { errorMessage, log } from '#shared/logger'
@@ -32,9 +33,10 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
   const { enableTrainerMessages } = config.telegram
 
   const sendKeyRequest = async (training: Training): Promise<PartResult> => {
-    if (!training.keyRequestEnabled) {
-      log.scheduler(`Key request disabled for ${training.season}, skipping`)
-      return { status: 'skipped', reason: `off for ${training.season}` }
+    const reason = skipReason('keyRequest', training, enableTrainerMessages)
+    if (reason) {
+      log.scheduler(`⏭️  Key request skipped - ${reason}`)
+      return { status: 'skipped', reason }
     }
 
     return await attempt('Sending key request', async () => {
@@ -44,9 +46,10 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
   }
 
   const sendTrainerRequest = async (training: Training): Promise<PartResult> => {
-    if (!enableTrainerMessages) {
-      log.scheduler('Trainer messages disabled, skipping trainer request')
-      return { status: 'skipped', reason: 'trainer requests off' }
+    const reason = skipReason('trainerRequest', training, enableTrainerMessages)
+    if (reason) {
+      log.scheduler(`⏭️  Trainer request skipped - ${reason}`)
+      return { status: 'skipped', reason }
     }
 
     return await attempt('Sending trainer request', async () => {
@@ -63,10 +66,11 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
 
   /** Key and trainer requests wait for the announcement, so a retry never posts them twice. */
   const announce = async (training: Training, now: Date): Promise<AnnounceReport> => {
-    if (training.cancelled) {
-      log.scheduler('⏭️  Training cancelled - nothing sent to team or trainers')
-      const cancelled: PartResult = { status: 'skipped', reason: 'training cancelled' }
-      return { announcement: cancelled, keyRequest: cancelled, trainerRequest: cancelled }
+    const reason = skipReason('announcement', training, enableTrainerMessages)
+    if (reason) {
+      log.scheduler(`⏭️  Nothing sent to team or trainers - ${reason}`)
+      const skipped: PartResult = { status: 'skipped', reason }
+      return { announcement: skipped, keyRequest: skipped, trainerRequest: skipped }
     }
 
     const announcement = await attempt('Sending announcement', async () => {

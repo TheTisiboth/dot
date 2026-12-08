@@ -20,7 +20,7 @@ const COUNT_CACHE_MS = 60_000
 interface PublicCommandsDeps {
   teamChat: ChatTarget;
   seasonManager: SeasonManager;
-  attendance: Pick<AttendanceMonitor, 'liveCount' | 'announcementOf'>;
+  attendance: Pick<AttendanceMonitor, 'liveCount' | 'isCountable'>;
   /** Whether MTProto is connected: the count is not read when it is not. */
   mtprotoUp: () => boolean;
 }
@@ -30,9 +30,7 @@ export const publicCommands = ({ teamChat, seasonManager, attendance, mtprotoUp 
 
   /** The count once the announcement exists, read at most once per COUNT_CACHE_MS. */
   const countOf = async (training: Training, now: Date): Promise<LiveCount> => {
-    const notAnnouncedYet = attendance.announcementOf(training) === undefined
-      && seasonManager.nextAnnouncement(now).training.startsAt.getTime() === training.startsAt.getTime()
-    if (training.cancelled || notAnnouncedYet) return 'no announcement'
+    if (!attendance.isCountable(training, now)) return 'no announcement'
 
     const startsAt = training.startsAt.getTime()
     if (cached?.startsAt !== startsAt || now.getTime() - cached.readAt >= COUNT_CACHE_MS) {

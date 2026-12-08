@@ -9,6 +9,7 @@ import { log } from '#shared/logger'
 import { hoursBefore } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { type CheckName, type CheckStatuses, planChecks } from '#training/domain/attendance'
+import { skipReason } from '#training/domain/skips'
 import { type ChatPoster, type Messenger, type Timer, type TrainingHistory } from '#training/ports'
 
 export const CHECK_LABELS: Record<CheckName, string> = { reminder: 'Attendance reminder', cancellation: 'Cancellation notice' }
@@ -118,6 +119,13 @@ export class AttendanceMonitor {
     return this.posts.get(training.startsAt.getTime())
   }
 
+  /** Whether `training` has an announcement to count: not cancelled, nor still waiting for its announcement. */
+  isCountable(training: Training, now: Date): boolean {
+    const announcementToCome = this.announcementOf(training) === undefined
+      && this.seasonManager.nextAnnouncement(now).training.startsAt.getTime() === training.startsAt.getTime()
+    return !training.cancelled && !announcementToCome
+  }
+
   /** Exposed for the /attendance admin command. */
   async inspect(now: Date): Promise<AttendanceCheck | null> {
     return await this.getAttendance(this.seasonManager.nextTraining(now))
@@ -199,8 +207,9 @@ export class AttendanceMonitor {
         return
       }
 
-      if (!this.config.telegram.enableTrainerMessages) {
-        log.scheduler('⏭️  Trainer messages disabled - not sending cancellation notice')
+      const reason = skipReason('cancellationNotice', training, this.config.telegram.enableTrainerMessages)
+      if (reason) {
+        log.scheduler(`⏭️  Cancellation notice skipped - ${reason}`)
         return
       }
 
