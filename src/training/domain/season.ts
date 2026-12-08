@@ -1,7 +1,7 @@
-import { type BotConfig, type TrainingLocation } from '../config/env'
-import { EMOJIS } from '../shared/emojis'
-import { type DateConfig, type TimeOfDay, createDateFromMonthDay, atTime, getDateBefore, minutesBefore } from '../shared/time'
-import { capitalize, formatClock, formatDateShort, formatTime, getDayName, locationLink } from '../shared/formatters'
+import { type BotConfig, type TrainingLocation } from '../../config/env'
+import { EMOJIS } from '../../shared/emojis'
+import { type DateConfig, type TimeOfDay, createDateFromMonthDay, atTime, getDateBefore, minutesBefore } from '../../shared/time'
+import { capitalize, formatClock, formatDateShort, formatTime, getDayName, locationLink } from '../../shared/formatters'
 
 export type SeasonType = 'winter' | 'summer'
 
@@ -43,7 +43,7 @@ export class SeasonManager {
     this.exceptionalTraining = exceptionalTraining
   }
 
-  seasonOn(date: Date = new Date()): SeasonType {
+  seasonOn(date: Date): SeasonType {
     const winterStart = this.seasons.winter.startDate
     const summerStart = this.seasons.summer.startDate
 
@@ -66,7 +66,7 @@ export class SeasonManager {
     return winterStarted ? 'winter' : 'summer'
   }
 
-  seasonConfigOn(date: Date = new Date()): SeasonConfig {
+  seasonConfigOn(date: Date): SeasonConfig {
     const season = this.seasonOn(date)
     return {
       season,
@@ -116,29 +116,25 @@ export class SeasonManager {
   }
 
   /** The next training after `after`: which one is picked by its configured time, which EXCEPTIONAL_TIME does not move. */
-  nextTraining(after: Date = new Date()): Training {
+  nextTraining(after: Date): Training {
     return this.toTraining(this.nextPractice(after))
   }
 
   /** The next training whose announcement is still ahead. The cron fires at the practice's configured time, which EXCEPTIONAL_TIME does not move. */
-  nextAnnouncement(now: Date = new Date()): { announcesAt: Date; training: Training } {
+  nextAnnouncement(now: Date): { announcesAt: Date; training: Training } {
     let practice = this.nextPractice(now)
     if (addDays(practice.at, -1) <= now) practice = this.nextPractice(addDays(practice.at, 1))
     return { announcesAt: addDays(practice.at, -1), training: this.toTraining(practice) }
   }
 
-  getTrainingDaysString(season?: SeasonType): string {
-    const seasonConfig = season
-      ? { season, ...this.seasons[season] }
-      : this.seasonConfigOn()
-
-    return seasonConfig.practices
+  getTrainingDaysString(season: SeasonType): string {
+    return this.seasons[season].practices
       .map(practice => `${getDayName(practice.day)} at ${formatTime(practice.time)}`)
       .join(', ')
   }
 
   /** The /info schedule: every season with its dates, practices and location. */
-  scheduleText(now: Date = new Date()): string {
+  scheduleText(now: Date): string {
     const { winter, summer } = this.seasons
     return `${EMOJIS.CALENDAR} Training schedule
 

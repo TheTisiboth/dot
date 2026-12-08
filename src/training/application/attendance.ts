@@ -1,27 +1,18 @@
-import { type SeasonManager, type Training } from './season'
-import { type TrainingMessages } from './messages/messages'
-import * as templates from './messages/templates'
-import { type Attendance } from './messages/templates'
-import { CANCELLATION_SIGNATURE } from './markers'
-import type { BotConfig } from '../config/env'
-import { withTimeout } from '../shared/async'
-import { log } from '../shared/logger'
-import { armAt, hoursBefore } from '../shared/time'
-import { formatDateTimeLocale } from '../shared/formatters'
-import { type ChatPoster, type Messenger, type TrainingHistory } from './ports'
-
-type CheckName = 'reminder' | 'cancellation'
+import { type SeasonManager, type Training } from '../domain/season'
+import { type TrainingMessages } from './messages'
+import * as templates from '../domain/templates'
+import { type Attendance } from '../domain/templates'
+import { CANCELLATION_SIGNATURE } from '../domain/markers'
+import type { BotConfig } from '../../config/env'
+import { withTimeout } from '../../shared/async'
+import { log } from '../../shared/logger'
+import { hoursBefore } from '../../shared/time'
+import { formatDateTimeLocale } from '../../shared/formatters'
+import { CHECK_LABELS, type CheckName, type CheckStatuses, planChecks } from '../domain/attendance'
+import { type ChatPoster, type Messenger, type Timer, type TrainingHistory } from '../ports'
 
 // A command reply waits for it: past this, the reply goes out without the count
 export const LIVE_COUNT_TIMEOUT_MS = 5_000
-
-export const CHECK_LABELS: Record<CheckName, string> = { reminder: 'Attendance reminder', cancellation: 'Cancellation notice' }
-
-/** Where one check of a training stands. */
-export type CheckStatus = { state: 'armed'; at: Date } | { state: 'fired'; at: Date } | { state: 'skipped'; reason: string }
-
-/** A check missing here is not armed (yet). */
-export type CheckStatuses = Partial<Record<CheckName, CheckStatus>>
 
 interface AttendanceCheck extends Attendance {
   announcementId: number
@@ -39,81 +30,78 @@ export class AttendanceMonitor {
   private readonly history: TrainingHistory
   private readonly toTeam: ChatPoster
   private readonly toTrainers: ChatPoster
+  private readonly timer: Timer
 
   // Keyed by training start: consecutive days can have two trainings announced at once
   private readonly posts = new Map<number, number>()
-  private readonly timers = new Map<number, NodeJS.Timeout[]>()
+  private readonly timers = new Map<number, Array<() => void>>()
   private readonly statuses = new Map<number, CheckStatuses>()
 
-  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, seasonManager: SeasonManager, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger) {
+  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, seasonManager: SeasonManager, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer) {
     this.config = config
     this.seasonManager = seasonManager
     this.messages = messages
     this.history = history
     this.toTeam = messenger(config.telegram.teamChat)
     this.toTrainers = messenger(config.telegram.trainerChat)
+    this.timer = timer
   }
 
   /** The announcement just posted: its 👍 reactions are the attendance count. */
-  track(training: Training, messageId: number): void {
-    const now = Date.now()
-    for (const byTraining of [this.posts, this.timers, this.statuses]) for (const startsAt of byTraining.keys()) if (startsAt < now) byTraining.delete(startsAt)
+  track(training: Training, messageId: number, now: Date): void {
+    for (const byTraining of [this.posts, this.timers, this.statuses]) for (const startsAt of byTraining.keys()) if (startsAt < now.getTime()) byTraining.delete(startsAt)
 
     this.posts.set(training.startsAt.getTime(), messageId)
-    this.arm(training)
+    this.arm(training, now)
   }
 
   /** On startup: the next training's checks, which the restart dropped. */
-  armTimers(): void {
-    this.arm(this.seasonManager.nextTraining())
+  armTimers(now: Date): void {
+    this.arm(this.seasonManager.nextTraining(now), now)
   }
 
   /**
    * Arms one-shot timers for the attendance checks of `training`, replacing any it had.
    * A boundary that already passed fires immediately (catch-up); the history check keeps that from double-posting.
    */
-  private arm(training: Training): void {
+  private arm(training: Training, now: Date): void {
     const key = training.startsAt.getTime()
-    this.timers.get(key)?.forEach(clearTimeout)
+    this.timers.get(key)?.forEach(cancel => { cancel() })
     this.timers.delete(key)
 
+    const plan = planChecks(training, this.config.attendance, now)
     if (training.cancelled) {
       log.scheduler('⏭️  Attendance checks skipped - training cancelled')
-      const skipped = { state: 'skipped', reason: 'training cancelled' } as const
-      this.statuses.set(key, { reminder: skipped, cancellation: skipped })
+      this.statuses.set(key, plan)
       return
     }
 
     const statuses: CheckStatuses = {}
     this.statuses.set(key, statuses)
-    const { reminderHoursBefore, cancelHoursBefore } = this.config.attendance
-    this.timers.set(key, [
-      this.armTimer(statuses, 'reminder', hoursBefore(training.startsAt, reminderHoursBefore), training.startsAt, () => this.runReminderCheck(training)),
-      this.armTimer(statuses, 'cancellation', hoursBefore(training.startsAt, cancelHoursBefore), training.startsAt, () => this.runCancellationCheck(training))
-    ].filter(timer => timer !== undefined))
-  }
-
-  private armTimer(statuses: CheckStatuses, name: CheckName, firesAt: Date, trainingAt: Date, check: () => Promise<void>): NodeJS.Timeout | undefined {
-    const now = new Date()
-    const label = CHECK_LABELS[name]
-
-    if (now > trainingAt) {
-      log.scheduler(`⏭️  ${label} skipped - training already started`)
-      statuses[name] = { state: 'skipped', reason: 'training already started' }
-      return undefined
+    const checks: Record<CheckName, () => Promise<void>> = {
+      reminder: () => this.runReminderCheck(training),
+      cancellation: () => this.runCancellationCheck(training)
     }
+    this.timers.set(key, (['reminder', 'cancellation'] as const).flatMap(name => {
+      const status = plan[name]
+      const label = CHECK_LABELS[name]
+      statuses[name] = status
+      if (status.state === 'skipped') {
+        log.scheduler(`⏭️  ${label} skipped - ${status.reason}`)
+        return []
+      }
 
-    log.scheduler(`⏰ ${label} armed for ${firesAt <= now ? 'now (catch-up)' : formatDateTimeLocale(firesAt)}`)
-    statuses[name] = { state: 'armed', at: firesAt }
-    return armAt(firesAt, () => {
-      statuses[name] = { state: 'fired', at: new Date() }
-      void check()
-    })
+      log.scheduler(`⏰ ${label} armed for ${status.at <= now ? 'now (catch-up)' : formatDateTimeLocale(status.at)}`)
+      return [this.timer(status.at, firedAt => {
+        statuses[name] = { state: 'fired', at: firedAt }
+        void checks[name]()
+      })]
+    }))
   }
 
   /** Disarms every pending check. */
   stop(): void {
-    this.timers.forEach(timers => { timers.forEach(clearTimeout) })
+    this.timers.forEach(cancels => { cancels.forEach(cancel => { cancel() }) })
     this.timers.clear()
     this.statuses.clear()
   }
@@ -129,15 +117,15 @@ export class AttendanceMonitor {
   }
 
   /** Exposed for the /attendance admin command. */
-  async inspect(): Promise<AttendanceCheck | null> {
-    return await this.getAttendance(this.seasonManager.nextTraining())
+  async inspect(now: Date): Promise<AttendanceCheck | null> {
+    return await this.getAttendance(this.seasonManager.nextTraining(now))
   }
 
   /** The next training's count for a command reply; never throws. Pass `readable` false when MTProto is down: a read would hold the reply for its connect timeout. */
-  async liveCount(readable: boolean): Promise<LiveCount> {
+  async liveCount(readable: boolean, now: Date): Promise<LiveCount> {
     if (!readable) return 'unreadable'
     try {
-      return await withTimeout(this.inspect(), LIVE_COUNT_TIMEOUT_MS, `Live attendance not read within ${LIVE_COUNT_TIMEOUT_MS / 1000}s`) ?? 'no announcement'
+      return await withTimeout(this.inspect(now), LIVE_COUNT_TIMEOUT_MS, `Live attendance not read within ${LIVE_COUNT_TIMEOUT_MS / 1000}s`) ?? 'no announcement'
     } catch (error) {
       log.error('Reading the live attendance', error)
       return 'unreadable'

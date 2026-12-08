@@ -1,11 +1,11 @@
 import type { Api } from 'grammy'
 import type { InlineKeyboardMarkup } from 'grammy/types'
-import { type SeasonManager, type Training } from '../training/season'
-import { type TrainingMessages } from '../training/messages/messages'
-import * as templates from '../training/messages/templates'
-import { type Attendance } from '../training/messages/templates'
-import { type Announcer, describeReport, hasFailure } from '../training/announcer'
-import { type AttendanceMonitor } from '../training/attendance'
+import { type SeasonManager, type Training } from '../training/domain/season'
+import { type TrainingMessages } from '../training/application/messages'
+import * as templates from '../training/domain/templates'
+import { type Attendance } from '../training/domain/templates'
+import { type Announcer, describeReport, hasFailure } from '../training/application/announcer'
+import { type AttendanceMonitor } from '../training/application/attendance'
 import type { BotConfig } from '../config/env'
 import { EMOJIS } from '../shared/emojis'
 import { formatClock, formatDate } from '../shared/formatters'
@@ -65,7 +65,7 @@ const menuFor = (llmEnabled: boolean) => (mode: Mode): InlineKeyboardMarkup => {
 
 /** Admin commands to preview and send the training messages before the scheduler does. */
 export const trainingCommands = ({ config, api, seasonManager, messages, announcer, attendance, llmEnabled }: TrainingCommandsDeps): Command[] => {
-  const announcement = () => messages.announcement(seasonManager.nextTraining())
+  const announcement = (now: Date) => messages.announcement(seasonManager.nextTraining(now))
   const menu = menuFor(llmEnabled)
 
   /** Why the scheduler would not send `part` for `training`, as the announcer and attendance monitor decide. */
@@ -115,7 +115,7 @@ export const trainingCommands = ({ config, api, seasonManager, messages, announc
         const parts = target === 'all' ? SCHEDULED_RUN : PREVIEWS.filter(part => part === target)
         if (parts.length === 0) throw new Error(`Unknown preview button: ${data}`)
 
-        const training = seasonManager.nextTraining()
+        const training = seasonManager.nextTraining(new Date())
         if (mode === 'llm' && parts.some(part => LLM_WRITTEN.includes(part))) await reply.plain(WRITING)
         for (const part of parts) {
           const reason = notSent(part, training)
@@ -131,8 +131,9 @@ export const trainingCommands = ({ config, api, seasonManager, messages, announc
       adminOnly: true,
       run: async ({ reply }) => {
         await reply.plain(`${EMOJIS.ROBOT} Posting the announcement to the team chat...`)
-        const fallback = () => templates.announcement(seasonManager.nextTraining())
-        await senderFor(api)(config.telegram.teamChat).text(await announcement(), { fallback })
+        const now = new Date()
+        const fallback = () => templates.announcement(seasonManager.nextTraining(now))
+        await senderFor(api)(config.telegram.teamChat).text(await announcement(now), { fallback })
         await reply.plain(`${EMOJIS.CHECK_MARK} Announcement posted.`)
       }
     },
@@ -142,7 +143,7 @@ export const trainingCommands = ({ config, api, seasonManager, messages, announc
       adminOnly: true,
       run: async ({ reply }) => {
         await reply.plain(`${EMOJIS.ROBOT} Posting to the team, trainer and rules chats...`)
-        const report = await announcer.announceTraining()
+        const report = await announcer.announceTraining(new Date())
         const header = hasFailure(report) ? `${EMOJIS.WARNING} Some posts failed:` : `${EMOJIS.CHECK_MARK} Done:`
         await reply.plain(`${header}\n\n${describeReport(report)}`)
       }
@@ -152,7 +153,7 @@ export const trainingCommands = ({ config, api, seasonManager, messages, announc
       description: 'Show how many players are in so far',
       adminOnly: true,
       run: async ({ reply }) => {
-        const check = await attendance.inspect()
+        const check = await attendance.inspect(new Date())
         if (!check) {
           await reply.plain(`${EMOJIS.WARNING} No announcement for the next training yet: nothing to count.`)
           return

@@ -4,7 +4,7 @@ import { QUIZ_QUESTIONS, findQuizQuestion, isSignalQuestion } from '../quiz/data
 import { modeFor, randomItem } from '../quiz/picker'
 import { type QuizMode, type QuizQuestion } from '../quiz/question'
 import { EMOJIS } from '../shared/emojis'
-import { type SeasonManager } from '../training/season'
+import { type SeasonManager } from '../training/domain/season'
 import { type ChatTarget } from '../shared/chat'
 import { type Buttons } from '../quiz/ports'
 import { type Command } from './registry'
@@ -91,7 +91,7 @@ export const practiceCommand = ({ publisher, seasonManager, random = Math.random
     name: 'quiz',
     description: 'Practise with a random rules quiz question (private chat)',
     privateOnly: true,
-    run: ({ chat }) => practise(chat, modeFor(seasonManager.nextTraining().season)),
+    run: ({ chat }) => practise(chat, modeFor(seasonManager.nextTraining(new Date()).season)),
     onButton: async ({ data, chat }) => { if (isPracticePool(data)) await practise(chat, data) }
   }
 }

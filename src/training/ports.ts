@@ -26,3 +26,6 @@ export interface TextWriter {
   /** The generated plain text, or null on any failure (the caller falls back to its template). */
   write: (label: string, prompt: string) => Promise<string | null>;
 }
+
+/** Runs `run` once at `at`, at once when `at` already passed, passing it the time it fired. Returns its cancel. */
+export type Timer = (at: Date, run: (firedAt: Date) => void) => () => void

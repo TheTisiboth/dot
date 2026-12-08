@@ -1,14 +1,14 @@
 import * as cron from 'node-cron'
-import { type SeasonManager, type Training } from './season'
-import { type AttendanceMonitor } from './attendance'
-import { type AnnounceReport, type Announcer, describeReport, hasFailure } from './announcer'
-import type { BotConfig } from '../config/env'
-import { type RulesQuizService } from '../quiz/service'
-import { log } from '../shared/logger'
-import { atTime } from '../shared/time'
-import { EMOJIS } from '../shared/emojis'
-import { formatClock, formatDateLocale, formatTime, getDayName } from '../shared/formatters'
-import { type Messenger } from './ports'
+import { type SeasonManager, type Training } from '../../training/domain/season'
+import { type AttendanceMonitor } from '../../training/application/attendance'
+import { type AnnounceReport, type Announcer, describeReport, hasFailure } from '../../training/application/announcer'
+import type { BotConfig } from '../../config/env'
+import { type RulesQuizService } from '../../quiz/service'
+import { log } from '../../shared/logger'
+import { atTime } from '../../shared/time'
+import { EMOJIS } from '../../shared/emojis'
+import { formatClock, formatDateLocale, formatTime, getDayName } from '../../shared/formatters'
+import { type Messenger } from '../../training/ports'
 
 // Long enough for a network blip to pass, short enough that the team still reads the post the day before
 const RETRY_DELAY_MS = 10 * 60_000
@@ -40,7 +40,7 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
   /** The cron job: a failed announcement is retried once, later; whatever still failed is reported to the admin chat. */
   const runScheduled = async (training: Training): Promise<void> => {
     clearTimeout(retryTimer)
-    const report = await announcer.announceTraining(training)
+    const report = await announcer.announceTraining(new Date(), training)
     if (report.announcement.status !== 'failed') {
       await alertFailures(report)
       return
@@ -48,7 +48,7 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
 
     log.scheduler(`🔁 Announcement retry in ${RETRY_DELAY_MS / 60_000} min`)
     retryTimer = setTimeout(() => {
-      void announcer.announce(training).then(parts => alertFailures({ ...parts, quiz: report.quiz }))
+      void announcer.announce(training, new Date()).then(parts => alertFailures({ ...parts, quiz: report.quiz }))
     }, RETRY_DELAY_MS)
   }
 
@@ -82,7 +82,7 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
   })
 
   // Re-arm on startup: a restart must not silently drop an attendance check or a quiz answer
-  attendance.armTimers()
+  attendance.armTimers(new Date())
   void rulesQuiz.armAnswer()
   logNextAnnouncement()
 

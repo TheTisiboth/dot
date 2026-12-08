@@ -3,14 +3,14 @@ import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Api } from 'grammy'
 import { llmWriter } from '../src/adapters/ollama/llmWriter'
-import { trainingMessages } from '../src/training/messages/messages'
-import * as templates from '../src/training/messages/templates'
+import { trainingMessages } from '../src/training/application/messages'
+import * as templates from '../src/training/domain/templates'
 import { type TrainingHistory } from '../src/training/ports'
-import { AttendanceMonitor } from '../src/training/attendance'
-import { PART_NAMES, announcer } from '../src/training/announcer'
-import { startSchedule } from '../src/training/schedule'
-import { SeasonManager } from '../src/training/season'
-import { CANCELLATION_SIGNATURE, isKeyRequest } from '../src/training/markers'
+import { AttendanceMonitor } from '../src/training/application/attendance'
+import { PART_NAMES, announcer } from '../src/training/application/announcer'
+import { startSchedule } from '../src/adapters/scheduler/schedule'
+import { SeasonManager } from '../src/training/domain/season'
+import { CANCELLATION_SIGNATURE, isKeyRequest } from '../src/training/domain/markers'
 import { EMOJIS } from '../src/shared/emojis'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory } from './fakes/trainingHistory'
@@ -19,6 +19,7 @@ import { at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '../src/adapters/telegram/sender'
+import { timer } from '../src/adapters/scheduler/timer'
 
 // testConfig keeps the default attendance timing: reminder 3h, cancellation 1h before the training
 const config = testConfig()
@@ -29,7 +30,7 @@ const RETRY_DELAY_MS = 10 * MINUTE_MS
 const THRESHOLD = config.seasons.summer.minAttendance
 
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
-  new AttendanceMonitor(config, new SeasonManager(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot))
+  new AttendanceMonitor(config, new SeasonManager(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot), timer)
 
 const build = ({ failingChat, history, env }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string> } = {}) => {
   const botConfig = testConfig(env)
@@ -38,7 +39,7 @@ const build = ({ failingChat, history, env }: { failingChat?: string; history?: 
   const quiz = makeFakeRulesQuiz()
   const seasonManager = new SeasonManager(botConfig)
   const messages = trainingMessages(llmWriter(botConfig.ollama, null))
-  const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, reader, senderFor(bot.api))
+  const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, reader, senderFor(bot.api), timer)
   const trainingAnnouncer = announcer({ config: botConfig, seasonManager, messages, attendance, messenger: senderFor(bot.api), rulesQuiz: quiz })
   const start = () => { startSchedule({ config: botConfig, seasonManager, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api) }) }
   return { start, announcer: trainingAnnouncer, attendance, bot, reader, quiz }
@@ -78,7 +79,7 @@ test('the key request is skipped when the season disables it', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
   const { announcer, bot } = build({ env: { SUMMER_KEY_MESSAGE_ENABLED: 'false' } })
 
-  await announcer.announceTraining()
+  await announcer.announceTraining(new Date())
 
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
   assert.equal(bot.sent.some(message => isKeyRequest(message.text)), false)
@@ -88,7 +89,7 @@ test('the trainer request is skipped when trainer messages are disabled', async 
   startAt(beforeTraining(24 * HOUR_MS))
   const { announcer, bot } = build({ env: { ENABLE_TRAINER_MESSAGES: 'false' } })
 
-  await announcer.announceTraining()
+  await announcer.announceTraining(new Date())
 
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 2)
@@ -98,7 +99,7 @@ test('the quiz goes out even when the announcement fails', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
   const { announcer, quiz } = build({ failingChat: TEAM_CHAT })
 
-  await announcer.announceTraining()
+  await announcer.announceTraining(new Date())
 
   assert.deepEqual(quiz.calls, ['sendScheduled'])
 })
@@ -157,18 +158,18 @@ test('an announcement Telegram cannot parse is sent again as the template', asyn
   const { announcer, bot } = build()
   bot.rejectNextParse = true
 
-  const report = await announcer.announceTraining()
+  const report = await announcer.announceTraining(new Date())
 
   const [announcement] = bot.sentTo(TEAM_CHAT)
   assert.equal(report.announcement.status, 'sent')
-  assert.equal(announcement.text, templates.announcement(new SeasonManager(config).nextTraining()))
+  assert.equal(announcement.text, templates.announcement(new SeasonManager(config).nextTraining(new Date())))
   assert.equal(announcement.options.parse_mode, 'HTML')
 })
 
 test('the announcement arms the attendance check on the post it just sent', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
   const { announcer, bot } = build({ history: { postId: undefined, thumbsUp: 1 } })
-  await announcer.announceTraining()
+  await announcer.announceTraining(new Date())
   const [announcement] = bot.sentTo(TEAM_CHAT)
   const before = bot.sent.length
 
@@ -182,7 +183,7 @@ test('the announcement arms the attendance check on the post it just sent', asyn
 test('below the threshold at reminder time, one reminder replies to the post', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { thumbsUp: THRESHOLD - 1 } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(HOUR_MS - 1)
   assert.equal(bot.sent.length, 0)
@@ -196,7 +197,7 @@ test('below the threshold at reminder time, one reminder replies to the post', a
 test('at the threshold, neither reminder nor cancellation is sent', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { thumbsUp: THRESHOLD } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(4 * HOUR_MS)
 
@@ -206,7 +207,7 @@ test('at the threshold, neither reminder nor cancellation is sent', async () => 
 test('the threshold comes from the season of the training', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { thumbsUp: 2 }, env: { SUMMER_MIN_ATTENDANCE: '2' } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(4 * HOUR_MS)
 
@@ -216,7 +217,7 @@ test('the threshold comes from the season of the training', async () => {
 test('a reminder already in the chat is not sent again', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { reminder: true } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(2 * HOUR_MS)
 
@@ -226,7 +227,7 @@ test('a reminder already in the chat is not sent again', async () => {
 test('below the threshold at cancellation time, one notice goes to the trainer chat only', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot } = build({ history: { reminder: true } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(2 * HOUR_MS)
 
@@ -238,7 +239,7 @@ test('below the threshold at cancellation time, one notice goes to the trainer c
 test('a cancellation already in the trainer chat is not sent again', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot } = build({ history: { reminder: true, cancellation: true } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(2 * HOUR_MS)
 
@@ -248,7 +249,7 @@ test('a cancellation already in the trainer chat is not sent again', async () =>
 test('no cancellation is sent when trainer messages are disabled', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot } = build({ history: { reminder: true }, env: { ENABLE_TRAINER_MESSAGES: 'false' } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(2 * HOUR_MS)
 
@@ -258,7 +259,7 @@ test('no cancellation is sent when trainer messages are disabled', async () => {
 test('a missing training post never sends a reminder or a cancellation', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { postId: undefined } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(4 * HOUR_MS)
 
@@ -268,12 +269,12 @@ test('a missing training post never sends a reminder or a cancellation', async (
 test('a restart after the reminder time catches the reminder up once', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot, reader } = build()
-  attendance.armTimers()
+  attendance.armTimers(new Date())
   await advance(0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
 
   reader.chat.reminder = true
-  attendanceFor(bot.api, reader).armTimers()
+  attendanceFor(bot.api, reader).armTimers(new Date())
   await advance(30 * MINUTE_MS)
 
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
@@ -282,13 +283,13 @@ test('a restart after the reminder time catches the reminder up once', async () 
 test('a restart after both boundaries catches each up once', async () => {
   startAt(beforeTraining(30 * MINUTE_MS))
   const { attendance, bot, reader } = build()
-  attendance.armTimers()
+  attendance.armTimers(new Date())
   await advance(0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
 
   Object.assign(reader.chat, { reminder: true, cancellation: true })
-  attendanceFor(bot.api, reader).armTimers()
+  attendanceFor(bot.api, reader).armTimers(new Date())
   await advance(20 * MINUTE_MS)
 
   assert.equal(bot.sent.length, 2)
@@ -297,8 +298,8 @@ test('a restart after both boundaries catches each up once', async () => {
 test('re-arming replaces the pending checks instead of adding to them', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build()
-  attendance.armTimers()
-  attendance.armTimers()
+  attendance.armTimers(new Date())
+  attendance.armTimers(new Date())
 
   await advance(HOUR_MS)
 
@@ -309,7 +310,7 @@ test('a training moved earlier that already started arms no check', async () => 
   // The next practice is still today's 19:30 one, but EXCEPTIONAL_TIME moved it to 18:00
   startAt(beforeTraining(HOUR_MS))
   const { attendance, bot } = build({ env: { EXCEPTIONAL_TIME: '18:00' } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   await advance(HOUR_MS)
 
@@ -334,7 +335,7 @@ test('a moved training is announced to team and trainers with its new place and 
 test('the checks of a moved training fire relative to its new start and quote it', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ env: MOVED })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   // Regular 19:30 start: reminder due in 1h; moved to 20:15: in 1h45
   await advance(HOUR_MS)
@@ -366,7 +367,7 @@ test('the attendance inspection reports count, threshold and post', async () => 
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance: monitor } = build({ history: { thumbsUp: 5 } })
 
-  const attendance = await monitor.inspect()
+  const attendance = await monitor.inspect(new Date())
 
   assert.equal(attendance?.count, 5)
   assert.equal(attendance?.threshold, THRESHOLD)
@@ -376,14 +377,14 @@ test('the attendance inspection reports count, threshold and post', async () => 
 test('once the training started, the inspection finds no post until the next announcement', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
   const { announcer, attendance, bot } = build({ history: { postId: undefined } })
-  await announcer.announceTraining()
-  assert.equal((await attendance.inspect())?.announcementId, bot.sentTo(TEAM_CHAT)[0].messageId)
+  await announcer.announceTraining(new Date())
+  assert.equal((await attendance.inspect(new Date()))?.announcementId, bot.sentTo(TEAM_CHAT)[0].messageId)
 
   await advance(25 * HOUR_MS)
-  assert.equal(await attendance.inspect(), null)
+  assert.equal(await attendance.inspect(new Date()), null)
 
-  await announcer.announceTraining()
-  assert.equal((await attendance.inspect())?.announcementId, bot.sentTo(TEAM_CHAT).at(-2)?.messageId)
+  await announcer.announceTraining(new Date())
+  assert.equal((await attendance.inspect(new Date()))?.announcementId, bot.sentTo(TEAM_CHAT).at(-2)?.messageId)
 })
 
 // Tue 20:30 and Wed 19:00: the Tuesday 19:00 tick is for Wednesday, while Tuesday's training is still ahead
@@ -427,8 +428,8 @@ test('with practices on consecutive days, each training checks the 👍 of its o
 test('the check states follow the timers: armed for their time, then fired', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance } = build({ history: { thumbsUp: THRESHOLD } })
-  attendance.armTimers()
-  const training = new SeasonManager(config).nextTraining()
+  attendance.armTimers(new Date())
+  const training = new SeasonManager(config).nextTraining(new Date())
 
   assert.deepEqual(attendance.checksOf(training), {
     reminder: { state: 'armed', at: beforeTraining(3 * HOUR_MS) },
@@ -443,9 +444,9 @@ test('the check states follow the timers: armed for their time, then fired', asy
 test('the checks of a cancelled training are skipped, and a training not announced yet has none armed', () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
   const seasonManager = new SeasonManager(config)
-  const training = seasonManager.nextTraining()
+  const training = seasonManager.nextTraining(new Date())
 
   assert.equal(attendance.checksOf(training).reminder?.state, 'skipped')
   assert.equal(attendance.checksOf(training).cancellation?.state, 'skipped')

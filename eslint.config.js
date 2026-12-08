@@ -43,6 +43,9 @@ export default tseslint.config(
         zones: [
           { target: './src/shared', from: './src', except: ['./shared'], message: 'shared/ knows no feature (DOT-001)' },
           { target: ['./src/training', './src/quiz'], from: './src/adapters', message: 'features reach adapters through their ports (DOT-001)' },
+          { target: './src/training/domain', from: './src', except: ['./training/domain', './shared', './config'], message: 'domain/ imports its own domain, shared/ and config (DOT-001)' },
+          // shortcut: quiz stays allowed until training and quiz are decoupled (#168)
+          { target: './src/training/application', from: './src', except: ['./training/domain', './training/application', './training/ports.ts', './shared', './config', './quiz'], message: 'application/ imports its own domain and ports, shared/ and config (DOT-001)' },
           ...['telegram', 'mtproto', 'ollama'].map(adapter => (
             { target: `./src/adapters/${adapter}`, from: './src/adapters', except: [`./${adapter}`], message: 'adapters never import each other (DOT-001)' }
           )),
@@ -60,6 +63,15 @@ export default tseslint.config(
       'no-restricted-imports': ['error', {
         patterns: [{ regex: '^(grammy|telegram|ollama)(/|$)', message: 'features import no I/O library, they go through their ports (DOT-001)' }],
       }],
+    },
+  },
+  {
+    files: ['src/training/domain/**/*.ts', 'src/training/application/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error',
+        { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: 'the core never reads the clock: time is a parameter (DOT-001, DOT-002)' },
+        { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: 'the core never reads the clock: time is a parameter (DOT-001, DOT-002)' },
+      ],
     },
   },
   {

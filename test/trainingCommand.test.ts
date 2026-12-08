@@ -3,10 +3,10 @@ import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { routeCommands } from '../src/commands/registry'
 import { publicCommands } from '../src/commands/public'
-import { AttendanceMonitor, LIVE_COUNT_TIMEOUT_MS } from '../src/training/attendance'
+import { AttendanceMonitor, LIVE_COUNT_TIMEOUT_MS } from '../src/training/application/attendance'
 import { llmWriter } from '../src/adapters/ollama/llmWriter'
-import { trainingMessages } from '../src/training/messages/messages'
-import { SeasonManager } from '../src/training/season'
+import { trainingMessages } from '../src/training/application/messages'
+import { SeasonManager } from '../src/training/domain/season'
 import { EMOJIS } from '../src/shared/emojis'
 import { countdown, getDayName } from '../src/shared/formatters'
 import { makeFakeBot } from './fakes/bot'
@@ -15,6 +15,7 @@ import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '../src/adapters/telegram/sender'
+import { timer } from '../src/adapters/scheduler/timer'
 
 // A supergroup id, so the announcement gets a t.me link
 const TEAM_CHAT_ID = '-1001234'
@@ -33,7 +34,7 @@ const build = ({ env = {}, mtprotoUp = true, read }: { env?: Record<string, stri
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api))
+  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
   routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId)
 
   const training = async (): Promise<string> => {
@@ -112,7 +113,7 @@ test('after the announcement, /training shows the count, the players needed and 
 test('an announcement this process posted early is counted before the usual announcement time', async () => {
   startAt(BEFORE_ANNOUNCEMENT)
   const { training, attendance, seasonManager } = build()
-  attendance.track(seasonManager.nextTraining(), TRAINING_POST_ID)
+  attendance.track(seasonManager.nextTraining(new Date()), TRAINING_POST_ID, new Date())
 
   const reply = await training()
   attendance.stop()

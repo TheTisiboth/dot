@@ -38,8 +38,8 @@ these two import adapters. Features never import each other: what one needs from
 through a port (quiz gets the season mode through `NextTraining`). `shared/` knows no domain.
 
 Import rules:
-- `domain/` imports its own domain and `shared/`.
-- `application/` imports its own domain, its own ports and `shared/`.
+- `domain/` imports its own domain, `shared/` and `config/`.
+- `application/` imports its own domain, its own ports, `shared/` and `config/`.
 - No feature imports a library that talks to the outside (`grammy`, `telegram`, `ollama`,
   `node-cron`).
 - Adapters never import each other.
@@ -47,6 +47,8 @@ Import rules:
   arguments.
 
 Recorded choices:
+- Settings reach the core as the config module's types: validated once there (DOT-004), never
+  copied into a domain type.
 - No mapping objects between layers: domain types cross ports, library types stop at the
   adapter that parses them (DOT-004).
 - No `Clock` port: time stays a parameter (DOT-002), read by the inbound adapter.

@@ -1,10 +1,10 @@
-import { type SeasonManager } from '../training/season'
+import { type SeasonManager } from '../training/domain/season'
 import { modeFor, pickQuestion } from './picker'
 import { answerTimeFor } from './answer'
 import { type QuizPublisher } from './publisher'
 import type { BotConfig } from '../config/env'
 import { findQuizQuestion, isSignalQuestion, QUIZ_QUESTIONS } from './data'
-import { type PartResult } from '../training/announcer'
+import { type PartResult } from '../training/application/announcer'
 import { type QuizQuestion } from './question'
 import { withTimeout } from '../shared/async'
 import { armAt } from '../shared/time'
@@ -208,7 +208,7 @@ export class RulesQuizService {
 
   /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
   async pickNext(chat: ChatTarget = this.rulesChat()): Promise<QuizQuestion> {
-    const mode = modeFor(this.seasonManager.nextTraining().season)
+    const mode = modeFor(this.seasonManager.nextTraining(new Date()).season)
     const askedIds = await this.history.getAskedQuizIds(chat.chatId, chat.threadId)
     const isFocus = this.config.signalsEveryOther ? isSignalQuestion : undefined
     return pickQuestion(QUIZ_QUESTIONS, mode, askedIds, Math.random, isFocus)

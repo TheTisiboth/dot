@@ -1,4 +1,4 @@
-import { type Training } from '../season'
+import { type Training } from './season'
 import { formatClock } from '../../shared/formatters'
 import { type Attendance } from './templates'
 

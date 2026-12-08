@@ -7,12 +7,12 @@ import { publicCommands } from '../src/commands/public'
 import { quizCommands } from '../src/commands/quiz'
 import { trainingCommands } from '../src/commands/training'
 import { type LlmClient, llmWriter } from '../src/adapters/ollama/llmWriter'
-import { trainingMessages } from '../src/training/messages/messages'
-import { AttendanceMonitor } from '../src/training/attendance'
-import { announcer } from '../src/training/announcer'
-import { SeasonManager } from '../src/training/season'
+import { trainingMessages } from '../src/training/application/messages'
+import { AttendanceMonitor } from '../src/training/application/attendance'
+import { announcer } from '../src/training/application/announcer'
+import { SeasonManager } from '../src/training/domain/season'
 import { EMOJIS } from '../src/shared/emojis'
-import { MARKERS } from '../src/training/markers'
+import { MARKERS } from '../src/training/domain/markers'
 import { formatDate } from '../src/shared/formatters'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, TRAINING_POST_ID } from './fakes/trainingHistory'
@@ -21,6 +21,7 @@ import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '../src/adapters/telegram/sender'
+import { timer } from '../src/adapters/scheduler/timer'
 
 const config = testConfig()
 const ADMIN = { chatId: Number(config.telegram.adminChatId) }
@@ -43,7 +44,7 @@ const build = ({ failingChat, env, llm = null }: { failingChat?: string; env?: R
   const seasonManager = new SeasonManager(botConfig)
   const writer = llmWriter(botConfig.ollama, llm)
   const messages = trainingMessages(writer)
-  const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, makeFakeTrainingHistory({ thumbsUp: ATTENDING }), senderFor(bot.api))
+  const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, makeFakeTrainingHistory({ thumbsUp: ATTENDING }), senderFor(bot.api), timer)
   const trainingAnnouncer = announcer({ config: botConfig, seasonManager, messages, attendance, messenger: senderFor(bot.api), rulesQuiz: quiz })
   const commands: Command[] = [
     ...publicCommands({ teamChat: botConfig.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),
@@ -294,7 +295,7 @@ test('a command added to the list appears in /help', async () => {
   const bot = makeFakeBot()
   const toy: Command = { name: 'toy', description: 'Play', usage: '<n>', run: async () => {} }
   const seasonManager = new SeasonManager(config)
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api))
+  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
   routeCommands(bot, [...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }), toy], config.telegram.adminChatId)
 
   await bot.command('/help', PLAYER)

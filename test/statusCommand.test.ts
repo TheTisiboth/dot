@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import { routeCommands } from '../src/commands/registry'
 import { statusCommand } from '../src/commands/status'
 import { type Check } from '../src/health/server'
-import { AttendanceMonitor } from '../src/training/attendance'
+import { AttendanceMonitor } from '../src/training/application/attendance'
 import { llmWriter } from '../src/adapters/ollama/llmWriter'
-import { trainingMessages } from '../src/training/messages/messages'
-import { SeasonManager } from '../src/training/season'
+import { trainingMessages } from '../src/training/application/messages'
+import { SeasonManager } from '../src/training/domain/season'
 import { RulesQuizService } from '../src/quiz/service'
 import { answerTimeFor } from '../src/quiz/answer'
 import { EMOJIS } from '../src/shared/emojis'
@@ -19,6 +19,7 @@ import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '../src/adapters/telegram/sender'
+import { timer } from '../src/adapters/scheduler/timer'
 
 // A supergroup id, so the announcement gets a t.me link
 const TEAM_CHAT_ID = '-1001234'
@@ -36,7 +37,7 @@ const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>;
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api))
+  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), seasonManager, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined })
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
   routeCommands(bot, [statusCommand({ config, seasonManager, attendance, rulesQuiz, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId)
@@ -68,7 +69,7 @@ test('before the announcement is due, /status shows the next training and when t
 test('after the announcement, /status links it, counts the players and shows both checks armed', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { status, attendance, seasonManager } = build()
-  attendance.track(seasonManager.nextTraining(), POST_ID)
+  attendance.track(seasonManager.nextTraining(new Date()), POST_ID, new Date())
 
   const reply = await status()
 
@@ -81,7 +82,7 @@ test('after the announcement, /status links it, counts the players and shows bot
 test('for a cancelled training, /status flags it and arms no check', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { status, attendance } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
-  attendance.armTimers()
+  attendance.armTimers(new Date())
 
   const reply = await status()
 
@@ -104,7 +105,7 @@ test('with a quiz answer pending, /status names the question and when its answer
 test('with MTProto down, /status says so without reading the history, and still shows the rest', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { status, attendance, seasonManager, dependencies, rulesQuiz, historyReads } = build()
-  attendance.track(seasonManager.nextTraining(), POST_ID)
+  attendance.track(seasonManager.nextTraining(new Date()), POST_ID, new Date())
   const question = await rulesQuiz.postNext()
   dependencies.mtproto = { status: 'down' }
 
