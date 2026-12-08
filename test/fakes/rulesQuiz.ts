@@ -1,4 +1,4 @@
-import { QUIZ_QUESTIONS } from '#quiz/data'
+import { QUIZ_QUESTIONS, findQuizQuestion } from '#quiz/data'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
 import { type QuizQuestion } from '#quiz/domain/question'
@@ -13,6 +13,7 @@ export const makeFakeRulesQuiz = () => {
     calls: [] as string[],
     sendScheduled: async () => { fake.calls.push('sendScheduled'); return { status: 'sent' } as const },
     armAnswer: async () => { fake.calls.push('armAnswer') },
+    find: findQuizQuestion,
     pickNext: async () => { fake.calls.push('pickNext'); return question },
     postNext: async () => { fake.calls.push('postNext'); return question },
     answerLatest: async () => { fake.calls.push('answerLatest'); return question }

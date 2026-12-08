@@ -3,7 +3,16 @@ import type { InlineKeyboardMarkup, MaybeInaccessibleMessage, User } from 'gramm
 import { EMOJIS } from '#shared/emojis'
 import { log } from '#shared/logger'
 import { type ChatTarget } from '#shared/chat'
-import { type Sender, senderFor } from '#adapters/telegram/sender'
+
+/** Answers in one chat: the Telegram sender, handed over by app.ts. */
+interface Reply {
+  /** HTML. */
+  text: (html: string, options?: { buttons?: InlineKeyboardMarkup }) => Promise<unknown>;
+  /** Plain text: for content that may hold HTML characters. */
+  plain: (text: string) => Promise<unknown>;
+}
+
+export type ReplyIn = (chat: ChatTarget) => Reply
 
 export interface CommandContext {
   /** The text after the command, trimmed; empty when there is none. */
@@ -11,7 +20,7 @@ export interface CommandContext {
   /** Where the command was typed. */
   chat: ChatTarget;
   /** Answers in the chat and topic the command came from. */
-  reply: Sender;
+  reply: Reply;
   /** The commands that exist in this chat: the public ones, plus the admin ones in the admin chat. */
   commands: readonly Command[];
 }
@@ -48,7 +57,7 @@ export const parseCommand = (text: string, botUsername: string): { name: string;
 }
 
 /** Sends each command to its handler, and each button tap to its command; any other message goes on to the next middleware. */
-export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatId: string): void => {
+export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatId: string, replyIn: ReplyIn): void => {
   bot.on('message:text', async (ctx, next) => {
     const parsed = parseCommand(ctx.msg.text, ctx.me.username ?? '')
     const command = parsed && commands.find(({ name }) => name === parsed.name)
@@ -56,7 +65,7 @@ export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatI
 
     const here = (String(ctx.msg.chat.id) === adminChatId ? commands : publicOnly(commands))
       .filter(({ privateOnly }) => !privateOnly || ctx.msg.chat.type === 'private')
-    await guarded(bot.api, command, ctx.msg, ctx.msg.from, adminChatId, `/${command.name}`, (chat, reply) =>
+    await guarded(replyIn, command, ctx.msg, ctx.msg.from, adminChatId, `/${command.name}`, (chat, reply) =>
       command.run({ args: parsed.args, chat, reply, commands: here }))
   })
 
@@ -72,15 +81,15 @@ export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatI
     if (!command || !onButton || !message) return
 
     const setButtons = (buttons: InlineKeyboardMarkup) => bot.api.editMessageReplyMarkup(message.chat.id, message.message_id, { reply_markup: buttons })
-    await guarded(bot.api, command, message, from, adminChatId, `/${name} button ${buttonData}`, (chat, reply) =>
+    await guarded(replyIn, command, message, from, adminChatId, `/${name} button ${buttonData}`, (chat, reply) =>
       onButton({ data: buttonData, chat, reply, setButtons }))
   })
 }
 
 /** The admin guard, logging and error reply every command and button tap goes through. */
 const guarded = async (
-  api: Api, { name, adminOnly, privateOnly }: Command, msg: MaybeInaccessibleMessage, from: User | undefined, adminChatId: string,
-  label: string, handle: (chat: ChatTarget, reply: Sender) => Promise<unknown>
+  replyIn: ReplyIn, { name, adminOnly, privateOnly }: Command, msg: MaybeInaccessibleMessage, from: User | undefined, adminChatId: string,
+  label: string, handle: (chat: ChatTarget, reply: Reply) => Promise<unknown>
 ): Promise<void> => {
   const user = from?.username || from?.id
   if (adminOnly && String(msg.chat.id) !== adminChatId) {
@@ -92,7 +101,7 @@ const guarded = async (
 
   log.command(label, msg.chat.id, user, msg.message_thread_id)
   const chat = originOf(msg)
-  const reply = senderFor(api)(chat)
+  const reply = replyIn(chat)
 
   try {
     await handle(chat, reply)

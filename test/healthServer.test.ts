@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { get as httpGet } from 'node:http'
 import { type AddressInfo } from 'node:net'
 import { Api } from 'grammy'
-import { startHealthServer, type HealthDependencies } from '#health/server'
+import { startHealthServer, type HealthDependencies } from '#adapters/http/server'
 import { pollingOutageLogger } from '#adapters/telegram/botApi'
 
 const PROBE_TIMEOUT_MS = 50

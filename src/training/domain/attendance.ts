@@ -4,8 +4,6 @@ import { type Training } from './season'
 
 export type CheckName = 'reminder' | 'cancellation'
 
-export const CHECK_LABELS: Record<CheckName, string> = { reminder: 'Attendance reminder', cancellation: 'Cancellation notice' }
-
 /** Where one check of a training stands. */
 export type CheckStatus = { state: 'armed'; at: Date } | { state: 'fired'; at: Date } | { state: 'skipped'; reason: string }
 

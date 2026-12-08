@@ -15,8 +15,9 @@ check it, a tool does.
 
 ## DOT-001: Module boundaries, hexagonal architecture
 
-**Status:** Accepted. Code moves to it in the sub-issues of #176; each rule below becomes a
-lint rule in the change that brings code under it.
+**Status:** Accepted. All code follows it since #176; every import rule below is a lint rule.
+One exception left: the quiz application still reads the clock (post time, answer timer), marked
+as a shortcut in the lint config.
 
 **Context:** without a rule, code lands wherever the last similar file was, and domain rules
 leak into shared helpers. Grouping by feature alone still let features build on library types
@@ -40,6 +41,8 @@ through a port (quiz gets the season mode through `NextTraining`). `shared/` kno
 Import rules:
 - `domain/` imports its own domain, `shared/` and `config/`.
 - `application/` imports its own domain, its own ports, `shared/` and `config/`.
+- Inbound adapters import use cases and ports; from `domain/` (and the quiz `data/`) only types.
+- Only `main.ts` and `app.ts` import adapters; adapters never import them.
 - No feature imports a library that talks to the outside (`grammy`, `telegram`, `ollama`,
   `node-cron`).
 - Adapters never import each other.
@@ -54,6 +57,11 @@ Recorded choices:
 - No `Clock` port: time stays a parameter (DOT-002), read by the inbound adapter.
 - One hexagon per feature, not global layers: code stays grouped by feature.
 - Entry point and composition root stay separate files.
+- Inbound adapters may call the domain objects `app.ts` hands them (`SeasonManager` queries:
+  next training, schedule): a use case per query would be a pass-through with no second caller
+  (DOT-008).
+- An adapter declares the shape it needs from another one (the status command's dependency
+  checks, the health server's MTProto and LLM probes); `app.ts` passes the real one.
 
 **Why:** a feature is read, changed, removed or tested in one place, without Telegram, Ollama
 or cron, and a helper is reused without dragging a feature along. Replacing a technology

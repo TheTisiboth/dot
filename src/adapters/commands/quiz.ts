@@ -1,8 +1,6 @@
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
-import { QUIZ_QUESTIONS, findQuizQuestion, isSignalQuestion } from '#quiz/data'
-import { randomItem } from '#quiz/domain/picker'
-import { type QuizMode, type QuizQuestion } from '#quiz/domain/question'
+import { type PracticePool, practiceQuestion } from '#quiz/application/practice'
 import { EMOJIS } from '#shared/emojis'
 import { type ChatTarget } from '#shared/chat'
 import { type Buttons, type NextTraining } from '#quiz/ports'
@@ -16,7 +14,7 @@ export const quizCommands = (rulesQuiz: RulesQuizService, publisher: QuizPublish
     usage: '[id]',
     adminOnly: true,
     run: async ({ args: id, chat, reply }) => {
-      const question = id ? findQuizQuestion(id) : await rulesQuiz.pickNext()
+      const question = id ? rulesQuiz.find(id) : await rulesQuiz.pickNext()
       if (!question) {
         await reply.plain(`${EMOJIS.CROSS_MARK} No quiz question with id ${id}.`)
         return
@@ -49,11 +47,7 @@ export const quizCommands = (rulesQuiz: RulesQuizService, publisher: QuizPublish
 // Keeps a tapping spree from flooding the chat (and the bot's Telegram send quota)
 export const PRACTICE_INTERVAL_MS = 5_000
 
-type PracticePool = QuizMode | 'signals'
 const isPracticePool = (data: string): data is PracticePool => data === 'signals' || data === 'indoor' || data === 'outdoor'
-
-const practiceQuestions = (pool: PracticePool): QuizQuestion[] =>
-  pool === 'signals' ? QUIZ_QUESTIONS.filter(q => isSignalQuestion(q.id)) : QUIZ_QUESTIONS.filter(q => q.modes.includes(pool))
 
 // The pool rides in the button data: nothing to remember between taps, nor to lose on restart
 const practiceButtons = (pool: PracticePool): Buttons => ({
@@ -83,7 +77,7 @@ export const practiceCommand = ({ publisher, nextTraining, random = Math.random 
     const now = Date.now()
     if (now - (lastSentAt.get(chat.chatId) ?? -Infinity) < PRACTICE_INTERVAL_MS) return
     lastSentAt.set(chat.chatId, now)
-    await publisher.preview(chat, randomItem(practiceQuestions(pool), random), practiceButtons(pool))
+    await publisher.preview(chat, practiceQuestion(pool, random), practiceButtons(pool))
   }
 
   return {

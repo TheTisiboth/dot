@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { envVars } from '#config/env'
-import { allCommands } from '#commands'
-import { commandList } from '#commands/registry'
+import { allCommands } from '#adapters/commands'
+import { commandList } from '#adapters/commands/registry'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { AttendanceMonitor } from '#training/application/attendance'
@@ -30,7 +30,7 @@ const adminHelp = (): string => {
   const rulesQuiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({
-    config, api: bot.api, seasonManager, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api) }), attendance, rulesQuiz, publisher,
+    config, seasonManager, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api) }), attendance, rulesQuiz, publisher,
     nextTraining: { mode: () => 'indoor' },
     llmEnabled: false, mtprotoUp: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
   }))

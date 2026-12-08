@@ -2,10 +2,10 @@ import './helpers/testEnv'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatTime } from '#shared/formatters'
-import { type Command, publishCommandMenus, routeCommands } from '#commands/registry'
-import { publicCommands } from '#commands/public'
-import { quizCommands } from '#commands/quiz'
-import { trainingCommands } from '#commands/training'
+import { type Command, publishCommandMenus, routeCommands } from '#adapters/commands/registry'
+import { publicCommands } from '#adapters/commands/public'
+import { quizCommands } from '#adapters/commands/quiz'
+import { trainingCommands } from '#adapters/commands/training'
 import { type LlmClient, llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { AttendanceMonitor } from '#training/application/attendance'
@@ -48,10 +48,10 @@ const build = ({ failingChat, env, llm = null }: { failingChat?: string; env?: R
   const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api) })
   const commands: Command[] = [
     ...publicCommands({ teamChat: botConfig.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),
-    ...trainingCommands({ config: botConfig, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, rulesQuiz: quiz, attendance, llmEnabled: writer.enabled }),
+    ...trainingCommands({ config: botConfig, seasonManager, messages, announcer: trainingAnnouncer, rulesQuiz: quiz, attendance, llmEnabled: writer.enabled }),
     ...quizCommands(quiz, publisher)
   ]
-  routeCommands(bot, commands, botConfig.telegram.adminChatId)
+  routeCommands(bot, commands, botConfig.telegram.adminChatId, senderFor(bot.api))
   return { bot, quiz, publisher, commands }
 }
 
@@ -296,7 +296,7 @@ test('a command added to the list appears in /help', async () => {
   const toy: Command = { name: 'toy', description: 'Play', usage: '<n>', run: async () => {} }
   const seasonManager = new SeasonManager(config)
   const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
-  routeCommands(bot, [...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }), toy], config.telegram.adminChatId)
+  routeCommands(bot, [...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }), toy], config.telegram.adminChatId, senderFor(bot.api))
 
   await bot.command('/help', PLAYER)
 

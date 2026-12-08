@@ -57,6 +57,10 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
     })
   }
 
+  /** The announcement alone, untracked: /send_to_team. Resolves to its message id. */
+  const postAnnouncement = async (training: Training): Promise<number> =>
+    await toTeam.text(await messages.announcement(training), { fallback: () => templates.announcement(training) })
+
   /** Key and trainer requests wait for the announcement, so a retry never posts them twice. */
   const announce = async (training: Training, now: Date): Promise<AnnounceReport> => {
     if (training.cancelled) {
@@ -66,9 +70,7 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
     }
 
     const announcement = await attempt('Sending announcement', async () => {
-      const message = await messages.announcement(training)
-      const messageId = await toTeam.text(message, { fallback: () => templates.announcement(training) })
-      attendance.track(training, messageId, now)
+      attendance.track(training, await postAnnouncement(training), now)
 
       log.scheduler(`Announcement sent to team - ${training.season} at ${training.location.name} (${formatClock(training.startsAt)})`)
     })
@@ -85,7 +87,7 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
     }
   }
 
-  return { announce }
+  return { announce, postAnnouncement }
 }
 
 /** Each part fails on its own: one lost message never keeps the next from going out. */

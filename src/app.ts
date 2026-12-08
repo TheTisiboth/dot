@@ -17,9 +17,9 @@ import { startSchedule } from './adapters/scheduler/schedule'
 import { RulesQuizService } from './quiz/application/service'
 import { quizPublisher } from './quiz/application/publisher'
 import { type NextTraining } from './quiz/ports'
-import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './health/server'
-import { publishCommandMenus, routeCommands } from './commands/registry'
-import { allCommands } from './commands'
+import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './adapters/http/server'
+import { publishCommandMenus, routeCommands } from './adapters/commands/registry'
+import { allCommands } from './adapters/commands'
 import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
 import { log } from './shared/logger'
@@ -69,11 +69,11 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const trainingAnnouncer = announcer({ config, messages, attendance, messenger })
   const dependencies = { api: bot.api, reader: mtproto, llm }
   const commands = allCommands({
-    config, api: bot.api, seasonManager, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining,
+    config, seasonManager, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
   })
-  routeCommands(bot, commands, adminChatId)
+  routeCommands(bot, commands, adminChatId, messenger)
 
   const reportUnresolvedChats = async (): Promise<void> => {
     for (const { name, error } of await history.unresolvedChats(readChats)) {

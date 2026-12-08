@@ -332,67 +332,39 @@ CI runs `verify`, `test:coverage`, `build`, `smoke` and `docker build`. Engineer
 
 ### Project structure
 
+The [hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (ports and adapters), one hexagon per
+feature; everything that touches the outside world is an adapter. Rules: [DOT-001](ADR.md).
+
 ```
 src/
-├── main.ts          # Entry point: config, clients, process signals
-├── app.ts           # Wiring, start, stop
-├── config/          # One zod schema over env, readEnv
-├── commands/        # Registry (routing, admin guard, menus, /help), public, training, quiz, status
-├── training/        # Training hexagon
-│   ├── domain/      # Seasons, attendance check times, markers, templates, LLM prompts
-│   ├── application/ # Announcer, attendance checks, LLM messages
-│   └── ports.ts     # Messenger, TrainingHistory, TextWriter, Timer
-├── quiz/            # Rules quiz hexagon
-│   ├── domain/      # Questions, picker, tag, poll and answer formatting
-│   ├── application/ # Quiz service (post question, post answer), publisher (incl. practice)
-│   ├── ports.ts     # Messenger, QuizHistory, NextTraining (season mode, implemented in app.ts)
-│   └── data/        # Question bank
-├── adapters/        # Outbound ones implement the features' ports, inbound ones call use cases
-│   ├── telegram/    # Sender, Bot API helpers
-│   ├── mtproto/     # MTProto client and history, training and quiz history lookups
-│   ├── ollama/      # LLM writer
-│   └── scheduler/   # Daily cron and retry, check timers
-├── health/          # Health server
-└── shared/          # Domain-free helpers: chat target, time, formatting, logger, async, emojis
-scripts/             # mtproto:login, smoke
-assets/signals/      # Hand-signal images
+├── main.ts              # Entry point: config, real clients, process signals
+├── app.ts               # Composition root: wires adapters to ports, start, stop
+├── config/              # One zod schema over env, readEnv
+├── training/            # Training hexagon
+│   ├── domain/          # Seasons, attendance check times, markers, templates, LLM prompts
+│   ├── application/     # Announcer, attendance checks, LLM messages, previews
+│   └── ports.ts         # Messenger, TrainingHistory, TextWriter, Timer
+├── quiz/                # Rules quiz hexagon
+│   ├── domain/          # Questions, picker, tag, poll and answer formatting
+│   ├── application/     # Quiz service (post question, post answer), publisher, practice
+│   ├── ports.ts         # Messenger, QuizHistory, NextTraining (season mode, implemented in app.ts)
+│   └── data/            # Question bank
+├── adapters/
+│   ├── telegram/        # Outbound: sender, Bot API helpers
+│   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups
+│   ├── ollama/          # Outbound: LLM writer
+│   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, quiz, status
+│   ├── scheduler/       # Inbound: daily cron and retry, check timers
+│   └── http/            # Inbound: health server
+└── shared/              # Domain-free helpers: chat target, time, formatting, logger, async, emojis, reports
+scripts/                 # mtproto:login, smoke
+assets/signals/          # Hand-signal images
 ```
 
 A feature folder owns its types and declares in `ports.ts` what it needs from outside. `shared/` imports no
-feature; features import no I/O library, adapter nor other feature; adapters import none of each other (lint). Files are camelCase.
-Imports across folders go through the `#` alias for `src/` (`#shared/time`), siblings stay `./` (lint).
-
-### Target layout
-
-Where the code is moving ([#176](https://github.com/TheTisiboth/dot/issues/176)): the
-[hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (ports and adapters), one hexagon per feature;
-everything that touches the outside world is an adapter. Rules:
-[DOT-001](ADR.md). Until a folder has moved, [Project structure](#project-structure) and
-[Architecture](#architecture) describe the code as it is.
-
-```
-src/
-├── main.ts              # Entry point: env, real clients, process signals
-├── app.ts               # Composition root: the only other file importing adapters
-├── training/
-│   ├── domain/          # Pure types and decisions
-│   ├── application/     # Use cases
-│   └── ports.ts         # What training needs from the outside
-├── quiz/
-│   ├── domain/
-│   ├── application/
-│   ├── ports.ts         # Includes NextTraining: the season mode, implemented in app.ts
-│   └── data/            # Question bank
-├── adapters/
-│   ├── telegram/        # Outbound: Bot API sends
-│   ├── mtproto/         # Outbound: chat history, reactions
-│   ├── ollama/          # Outbound: LLM text
-│   ├── commands/        # Inbound: bot commands
-│   ├── scheduler/       # Inbound: cron jobs, timers
-│   └── http/            # Inbound: health server
-├── config/
-└── shared/
-```
+feature; features import no I/O library, adapter nor other feature; inbound adapters call use cases and take only
+types from `domain/`; adapters import none of each other; only `main.ts` and `app.ts` import adapters (lint).
+Files are camelCase. Imports across folders go through the `#` alias for `src/` (`#shared/time`), siblings stay `./` (lint).
 
 ```mermaid
 flowchart LR
@@ -446,19 +418,19 @@ flowchart TD
 
 subgraph group_runtime["Runtime and configuration"]
   node_main["Entry point<br/>[main.ts]"]
-  node_runtime["Bot runtime<br/>[app.ts]"]
+  node_runtime["Composition root<br/>[app.ts]"]
   node_config["Validated settings<br/>[env.ts]"]
-  node_health["Health endpoints<br/>[server.ts]"]
-  node_commands["Command handlers<br/>[registry.ts]"]
-  node_publiccommands["Public commands<br/>[public.ts]"]
-  node_trainingcommands["Training commands<br/>[training.ts]"]
-  node_quizcommands["Quiz commands<br/>[quiz.ts]"]
-  node_statuscommands["Status command<br/>[status.ts]"]
 end
 
-subgraph group_scheduler["Scheduler adapter"]
+subgraph group_inbound["Inbound adapters"]
+  node_commands["Command handlers<br/>[commands/registry.ts]"]
+  node_publiccommands["Public commands<br/>[commands/public.ts]"]
+  node_trainingcommands["Training commands<br/>[commands/training.ts]"]
+  node_quizcommands["Quiz commands<br/>[commands/quiz.ts]"]
+  node_statuscommands["Status command<br/>[commands/status.ts]"]
   node_schedule["Daily cron and retry<br/>[scheduler/schedule.ts]"]
   node_timer["Check timers<br/>[scheduler/timer.ts]"]
+  node_health["Health endpoints<br/>[http/server.ts]"]
 end
 
 subgraph group_training["Training hexagon"]
@@ -469,6 +441,7 @@ subgraph group_training["Training hexagon"]
   node_announcer["Training announcer<br/>[application/announcer.ts]"]
   node_messages["Training messages<br/>[application/messages.ts]"]
   node_attendance["Attendance checks<br/>[application/attendance.ts]"]
+  node_preview["Message previews<br/>[application/preview.ts]"]
   node_trainingports["Training ports<br/>[ports.ts]"]
 end
 
@@ -478,6 +451,7 @@ subgraph group_quiz["Quiz hexagon"]
   node_questionbank["Rules question bank<br/>[data/index.ts]"]
   node_quizpublisher["Quiz publisher<br/>[application/publisher.ts]"]
   node_quizpost["Poll and answer formatting<br/>[domain/post.ts, domain/answer.ts]"]
+  node_quizpractice["Practice questions<br/>[application/practice.ts]"]
   node_quizports["Quiz ports<br/>[ports.ts]"]
 end
 
@@ -534,12 +508,18 @@ node_commands -.->|"dispatches handlers"| node_quizcommands
 node_commands -.->|"dispatches handlers"| node_statuscommands
 node_publiccommands -->|"reads schedule"| node_season
 node_trainingcommands -->|"reads schedule"| node_season
-node_trainingcommands -->|"requests previews and sends"| node_announcer
+node_trainingcommands -->|"drafts previews"| node_preview
+node_trainingcommands -->|"sends announcement and requests"| node_announcer
+node_preview -->|"uses templates"| node_templates
+node_preview -->|"requests LLM text"| node_messages
 node_trainingcommands -->|"requests live count"| node_attendance
 node_trainingcommands -->|"sends quiz with /send_to_all"| node_quizservice
 node_statuscommands -->|"reads dependency status"| node_health
 node_statuscommands -->|"reads next actions"| node_quizservice
 node_quizcommands -->|"invokes quiz actions"| node_quizservice
+node_quizcommands -->|"picks practice question"| node_quizpractice
+node_quizcommands -->|"previews"| node_quizpublisher
+node_quizpractice -->|"picks from"| node_questionbank
 node_quizservice -->|"selects question"| node_quizpicker
 node_quizservice -->|"looks up questions"| node_questionbank
 node_quizservice -->|"posts and answers"| node_quizpublisher
@@ -561,10 +541,10 @@ classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
 classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
-class node_main,node_runtime,node_config,node_health,node_commands,node_publiccommands,node_trainingcommands,node_quizcommands,node_statuscommands toneBlue
-class node_season,node_checkplan,node_announcer,node_messages,node_templates,node_attendance,node_markers,node_trainingports,node_ollama toneAmber
-class node_quizservice,node_quizpicker,node_questionbank,node_quizpublisher,node_quizpost,node_quizports toneMint
-class node_botapi,node_sender,node_mtproto,node_mtprotohistory,node_traininghistory,node_quizhistory,node_llm,node_schedule,node_timer toneRose
+class node_main,node_runtime,node_config,node_health,node_commands,node_publiccommands,node_trainingcommands,node_quizcommands,node_statuscommands,node_schedule,node_timer toneBlue
+class node_season,node_checkplan,node_announcer,node_messages,node_templates,node_attendance,node_preview,node_markers,node_trainingports,node_ollama toneAmber
+class node_quizservice,node_quizpicker,node_questionbank,node_quizpublisher,node_quizpost,node_quizpractice,node_quizports toneMint
+class node_botapi,node_sender,node_mtproto,node_mtprotohistory,node_traininghistory,node_quizhistory,node_llm toneRose
 class node_member,node_telegram,node_healthconsumer toneIndigo
 ```
 

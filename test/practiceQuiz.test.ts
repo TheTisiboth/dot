@@ -1,9 +1,9 @@
 import './helpers/testEnv'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { type Command, publishCommandMenus, routeCommands } from '#commands/registry'
-import { PRACTICE_INTERVAL_MS, practiceCommand, quizCommands } from '#commands/quiz'
-import { publicCommands } from '#commands/public'
+import { type Command, publishCommandMenus, routeCommands } from '#adapters/commands/registry'
+import { PRACTICE_INTERVAL_MS, practiceCommand, quizCommands } from '#adapters/commands/quiz'
+import { publicCommands } from '#adapters/commands/public'
 import { quizPublisher } from '#quiz/application/publisher'
 import { RulesQuizService } from '#quiz/application/service'
 import { type QuizHistory } from '#quiz/ports'
@@ -55,7 +55,7 @@ const build = ({ random }: { random?: () => number } = {}) => {
     practiceCommand({ publisher, nextTraining, random }),
     ...quizCommands(rulesQuiz, publisher)
   ]
-  routeCommands(bot, commands, config.telegram.adminChatId)
+  routeCommands(bot, commands, config.telegram.adminChatId, senderFor(bot.api))
   return { bot, commands, reads }
 }
 

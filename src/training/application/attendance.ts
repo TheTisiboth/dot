@@ -8,8 +8,10 @@ import { withTimeout } from '#shared/async'
 import { log } from '#shared/logger'
 import { hoursBefore } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
-import { CHECK_LABELS, type CheckName, type CheckStatuses, planChecks } from '#training/domain/attendance'
+import { type CheckName, type CheckStatuses, planChecks } from '#training/domain/attendance'
 import { type ChatPoster, type Messenger, type Timer, type TrainingHistory } from '#training/ports'
+
+export const CHECK_LABELS: Record<CheckName, string> = { reminder: 'Attendance reminder', cancellation: 'Cancellation notice' }
 
 // A command reply waits for it: past this, the reply goes out without the count
 export const LIVE_COUNT_TIMEOUT_MS = 5_000
