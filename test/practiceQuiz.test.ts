@@ -48,7 +48,7 @@ const build = ({ random }: { random?: () => number } = {}) => {
   const seasonManager = new SeasonManager(config)
   const publisher = quizPublisher(senderFor(bot.api))
   const { reads, history } = recordingHistory()
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, history)
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, history, timer)
   const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),

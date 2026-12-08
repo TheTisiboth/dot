@@ -6,11 +6,10 @@ import { findQuizQuestion, isSignalQuestion, QUIZ_QUESTIONS } from '#quiz/data'
 import { type QuizQuestion } from '#quiz/domain/question'
 import { type PartResult } from '#shared/report'
 import { withTimeout } from '#shared/async'
-import { armAt } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { errorMessage, log } from '#shared/logger'
 import { type ChatTarget } from '#shared/chat'
-import { type LatestQuiz, type NextTraining, type QuizHistory } from '#quiz/ports'
+import { type LatestQuiz, type NextTraining, type QuizHistory, type Timer } from '#quiz/ports'
 
 // Above the history read's own bound (each MTProto request times out and retries once), so a stuck
 // post always ends in a logged error rather than silence. It also frees the queue for the next post.
@@ -28,65 +27,66 @@ export class RulesQuizService {
   private readonly publisher: QuizPublisher
   private readonly nextTraining: NextTraining
   private readonly history: QuizHistory
+  private readonly timer: Timer
   // Posts and answers run one after another: two overlapping ones would read the same history,
   // and could post the same question or answer the same poll twice
   private queue: Promise<unknown> = Promise.resolve()
-  private answerTimer?: NodeJS.Timeout
-  private retryTimer?: NodeJS.Timeout
+  private cancelAnswer?: () => void
+  private cancelRetry?: () => void
   private pendingAnswer?: { quizMessageId: number; questionId: string; at: Date }
   // What this process posted and answered. Search only sees a message seconds after it is sent, so
   // right after /quiz_post it would miss the new poll, and right after an answer, the answer
   private lastPosted?: LatestQuiz
   private readonly answeredIds = new Set<number>()
 
-  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory) {
+  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory, timer: Timer) {
     this.config = config
     this.publisher = publisher
     this.nextTraining = nextTraining
     this.history = history
+    this.timer = timer
   }
 
   /**
    * Called by the day-before run: never throws, so a quiz failure never affects the training posts.
    * A failed post is retried once, later: a network blip at send time must not cost the quiz.
    */
-  async sendScheduled(): Promise<PartResult> {
+  async sendScheduled(now: Date): Promise<PartResult> {
     if (!this.config.enabled) {
       log.scheduler('Rules quiz disabled, skipping')
       return { status: 'skipped', reason: 'off' }
     }
 
-    clearTimeout(this.retryTimer)
+    this.cancelRetry?.()
     log.scheduler('❓ Sending rules quiz')
 
     try {
-      await this.postNext()
+      await this.postNext(now)
       return { status: 'sent' }
     } catch (error) {
       log.error('Sending rules quiz', error)
       log.scheduler(`🔁 Rules quiz retry in ${RETRY_DELAY_MS / 60_000} min`)
-      this.retryTimer = setTimeout(() => { void this.retryScheduled() }, RETRY_DELAY_MS)
+      this.cancelRetry = this.timer(new Date(now.getTime() + RETRY_DELAY_MS), firedAt => { void this.retryScheduled(firedAt) })
       return { status: 'failed', error: `${errorMessage(error)}, retrying in ${RETRY_DELAY_MS / 60_000} min` }
     }
   }
 
-  private async retryScheduled(): Promise<void> {
+  private async retryScheduled(now: Date): Promise<void> {
     try {
-      await this.postNext()
+      await this.postNext(now)
     } catch (error) {
       log.error('Retrying rules quiz (giving up until the next training)', error)
     }
   }
 
-  /** Posts the next question to the rules chat, even when the quiz is disabled (used by /quiz_post). */
-  async postNext(): Promise<QuizQuestion> {
+  /** Posts the next question to the rules chat, even when the quiz is disabled (used by /quiz_post). The answer is due from `now`. */
+  async postNext(now: Date): Promise<QuizQuestion> {
     const { question, quizMessageId } = await this.enqueue(() =>
       withTimeout(this.pickAndPost(), POST_TIMEOUT_MS, `Rules quiz post timed out after ${POST_TIMEOUT_MS / 60_000} min`)
     )
-    const postedAt = new Date()
-    this.lastPosted = { messageId: quizMessageId, questionId: question.id, postedAt, answered: false }
+    this.lastPosted = { messageId: quizMessageId, questionId: question.id, postedAt: now, answered: false }
     // Armed from the post itself, not a history lookup that would not see this poll yet
-    if (this.config.enabled) this.armAnswerFor(quizMessageId, question.id, postedAt)
+    if (this.config.enabled) this.armAnswerFor(quizMessageId, question.id, now, now)
     return question
   }
 
@@ -99,25 +99,25 @@ export class RulesQuizService {
    * Arms the answer for the newest poll found in the history, on startup. A time already passed
    * fires at once (catch-up); the history check keeps it from answering twice. Never throws.
    */
-  async armAnswer(): Promise<void> {
+  async armAnswer(now: Date): Promise<void> {
     if (!this.config.enabled) return
 
     try {
       const latest = await this.findLatestQuiz(this.rulesChat())
-      if (latest && !latest.answered) this.armAnswerFor(latest.messageId, latest.questionId, latest.postedAt)
+      if (latest && !latest.answered) this.armAnswerFor(latest.messageId, latest.questionId, latest.postedAt, now)
     } catch (error) {
       log.error('Arming rules quiz answer', error)
     }
   }
 
-  private armAnswerFor(quizMessageId: number, questionId: string, postedAt: Date): void {
-    clearTimeout(this.answerTimer)
+  private armAnswerFor(quizMessageId: number, questionId: string, postedAt: Date, now: Date): void {
+    this.cancelAnswer?.()
 
     const answerAt = answerTimeFor(postedAt, this.config.answerDelayMinutes)
-    log.scheduler(`⏰ Rules quiz answer armed for ${answerAt <= new Date() ? 'now (catch-up)' : formatDateTimeLocale(answerAt)}`)
+    log.scheduler(`⏰ Rules quiz answer armed for ${answerAt <= now ? 'now (catch-up)' : formatDateTimeLocale(answerAt)}`)
 
     this.pendingAnswer = { quizMessageId, questionId, at: answerAt }
-    this.answerTimer = armAt(answerAt, () => {
+    this.cancelAnswer = this.timer(answerAt, () => {
       this.pendingAnswer = undefined
       void this.answerOnTimer(quizMessageId)
     })
@@ -125,8 +125,8 @@ export class RulesQuizService {
 
   /** Disarms the pending answer and retry. */
   stop(): void {
-    clearTimeout(this.answerTimer)
-    clearTimeout(this.retryTimer)
+    this.cancelAnswer?.()
+    this.cancelRetry?.()
     this.pendingAnswer = undefined
   }
 

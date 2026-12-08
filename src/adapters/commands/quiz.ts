@@ -27,7 +27,7 @@ export const quizCommands = (rulesQuiz: RulesQuizService, publisher: QuizPublish
     description: 'Post the next quiz question to the rules chat',
     adminOnly: true,
     run: async ({ reply }) => {
-      const question = await rulesQuiz.postNext()
+      const question = await rulesQuiz.postNext(new Date())
       await reply.plain(`${EMOJIS.CHECK_MARK} Quiz question posted: ${question.id} (${question.difficulty})`)
     }
   },

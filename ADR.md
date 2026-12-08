@@ -16,8 +16,6 @@ check it, a tool does.
 ## DOT-001: Module boundaries, hexagonal architecture
 
 **Status:** Accepted. All code follows it since #176; every import rule below is a lint rule.
-One exception left: the quiz application still reads the clock (post time, answer timer), marked
-as a shortcut in the lint config.
 
 **Context:** without a rule, code lands wherever the last similar file was, and domain rules
 leak into shared helpers. Grouping by feature alone still let features build on library types

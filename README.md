@@ -347,7 +347,7 @@ src/
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
 │   ├── application/     # Quiz service (post question, post answer), publisher, practice
-│   ├── ports.ts         # Messenger, QuizHistory, NextTraining (season mode, implemented in app.ts)
+│   ├── ports.ts         # Messenger, QuizHistory, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank
 ├── adapters/
 │   ├── telegram/        # Outbound: sender, Bot API helpers
@@ -523,10 +523,11 @@ node_quizpractice -->|"picks from"| node_questionbank
 node_quizservice -->|"selects question"| node_quizpicker
 node_quizservice -->|"looks up questions"| node_questionbank
 node_quizservice -->|"posts and answers"| node_quizpublisher
-node_quizservice -->|"checks prior posts, reads next training mode"| node_quizports
+node_quizservice -->|"checks prior posts, reads next training mode, arms answer timer"| node_quizports
 node_quizpublisher -->|"formats"| node_quizpost
 node_quizpublisher -->|"sends polls and answers"| node_quizports
 node_sender -.->|"implements Messenger"| node_quizports
+node_timer -.->|"implements Timer"| node_quizports
 node_quizhistory -.->|"implements QuizHistory"| node_quizports
 node_quizhistory -->|"reads chat history"| node_mtprotohistory
 node_sender -->|"calls send methods"| node_botapi
