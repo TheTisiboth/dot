@@ -89,7 +89,7 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
   })
 
   // Re-arm on startup: a restart must not silently drop an attendance check or a quiz answer
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
   void rulesQuiz.armAnswer(new Date())
   logNextAnnouncement()
 

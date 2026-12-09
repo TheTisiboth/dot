@@ -1,7 +1,7 @@
 import type { BotConfig } from '#config/env'
 import { hoursBefore } from '#shared/time'
 import { type Training } from './calendar'
-import { type TrainingPost } from './posts'
+import { type TrainingPost, skipReason } from './posts'
 
 /** The 👍 count of an announcement against the players a training needs. */
 export interface Attendance {
@@ -37,3 +37,7 @@ export const planChecks = (
     cancellationNotice: { state: 'armed', at: hoursBefore(training.startsAt, cancelHoursBefore) }
   }
 }
+
+/** Why a due check sends nothing, or undefined when it sends its post: only below the threshold, and only when the training gets that post. */
+export const checkSkipReason = (name: CheckName, training: Training, { count, threshold }: Attendance, trainerMessages: boolean): string | undefined =>
+  count >= threshold ? `attendance reached (${count}/${threshold})` : skipReason(name, training, trainerMessages)
