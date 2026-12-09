@@ -23,11 +23,13 @@ One word per concept, one concept per word, in code, logs and docs.
 |---|---|---|
 | dot | The product: this bot | "Ultimate Frisbee Training Bot", `ultimate-frisbee-bot` |
 | Training | One practice: start, location, season | "practice day", "training info" |
+| Training calendar | The seasons and their practices: which training is next, when it is announced, the schedule (`trainingCalendar`) | "season manager" |
 | Announcement | Team-chat post 24h before; its 👍 count is the attendance | "poll", "scheduled message", "reminder", "team message" |
 | Key request | Who brings the hall key | "key message" |
 | Trainer request | Trainer-chat post asking who coaches | "trainer check message" |
 | Attendance reminder | Reply to the announcement when below threshold | "reminder" alone |
 | Cancellation notice | Trainer-chat post when still below threshold | "cancellation message" |
+| Attendance check | The timed run that may send an attendance reminder or a cancellation notice, keyed by the post it sends | "reminder check", "cancellation check" |
 | Quiz question / answer | Rules quiz. "Poll" only means a Telegram poll | "rule" in command names |
 | Team / trainer / rules / admin chat | A `ChatTarget` (chat id + optional topic) | bare `chatId` |
 | Use case | One action a feature performs, in its `application/` | "handler" (that is the inbound adapter's part) |
