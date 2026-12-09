@@ -12,13 +12,13 @@ export type Messenger = (chat: ChatTarget) => ChatPoster
 
 /** What the training jobs read back from the chat history, so a restart loses nothing. */
 export interface TrainingHistory {
-  getThumbsUpCount: (chatId: string, messageId: number) => Promise<number>;
+  getThumbsUpCount: (chat: ChatTarget, messageId: number) => Promise<number>;
   /** The training post, found again after a restart, when its id is no longer in memory. */
-  findAnnouncement: (chatId: string, threadId: number | undefined, trainingAt: Date) => Promise<number | undefined>;
+  findAnnouncement: (chat: ChatTarget, trainingAt: Date) => Promise<number | undefined>;
   /** Whether the bot already replied to the training post, so a restart cannot send a second attendance reminder. */
-  hasBotReplyTo: (chatId: string, threadId: number | undefined, replyToId: number) => Promise<boolean>;
+  hasBotReplyTo: (chat: ChatTarget, replyToId: number) => Promise<boolean>;
   /** Whether the bot already posted a message containing `needle` since `since`. */
-  hasBotMessageContaining: (chatId: string, threadId: number | undefined, needle: string, since: Date) => Promise<boolean>;
+  hasBotMessageContaining: (chat: ChatTarget, needle: string, since: Date) => Promise<boolean>;
 }
 
 /** Writes a message from a prompt. */

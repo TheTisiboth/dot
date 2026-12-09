@@ -11,8 +11,8 @@ const ANNOUNCEMENT_LOOKBACK_HOURS = 48
 
 /** The training history, read off the messages the bot sent. */
 export const trainingHistory = (history: History): TrainingHistory => ({
-  async getThumbsUpCount(chatId: string, messageId: number): Promise<number> {
-    const [message] = await history.messagesByIds(chatId, [messageId])
+  async getThumbsUpCount(chat, messageId) {
+    const [message] = await history.messagesByIds(chat, [messageId])
     return message ? reactionCount(message, EMOJIS.THUMBS_UP) : 0
   },
 
@@ -22,12 +22,12 @@ export const trainingHistory = (history: History): TrainingHistory => ({
    * command replies never contain one, so they cannot be mistaken for it. The key request, posted
    * right after it, also carries a 👍 and is skipped explicitly.
    */
-  async findAnnouncement(chatId: string, threadId: number | undefined, trainingAt: Date): Promise<number | undefined> {
+  async findAnnouncement(chat, trainingAt) {
     const windowStart = hoursBefore(trainingAt, ANNOUNCEMENT_LOOKBACK_HOURS)
-    const messages = await history.searchBotMessages(chatId, threadId, { isRecent: message => sentAt(message) >= windowStart })
+    const messages = await history.searchBotMessages(chat, { isRecent: message => sentAt(message) >= windowStart })
 
     const announcement = messages.find(message =>
-      !isRealReply(message, threadId)
+      !isRealReply(message, chat.threadId)
       && message.message?.includes(EMOJIS.THUMBS_UP)
       && !isKeyRequest(message.message)
       && sentAt(message) <= trainingAt
@@ -43,21 +43,16 @@ export const trainingHistory = (history: History): TrainingHistory => ({
    * model does not reliably respect the prompt's emoji allowlist, so it can open with the very emoji
    * we use as a marker - which would make the post look like an attendance reminder that had already been sent.
    */
-  async hasBotReplyTo(chatId: string, threadId: number | undefined, replyToId: number): Promise<boolean> {
+  async hasBotReplyTo(chat, replyToId) {
     // A reply is newer than the message it replies to, and message ids grow with time
-    const messages = await history.searchBotMessages(chatId, threadId, { isRecent: message => message.id > replyToId })
+    const messages = await history.searchBotMessages(chat, { isRecent: message => message.id > replyToId })
 
     return messages.some(message => repliesTo(message, replyToId))
   },
 
   /** Whether the bot already posted a message containing `needle`, used for the template-only cancellation. */
-  async hasBotMessageContaining(
-    chatId: string,
-    threadId: number | undefined,
-    needle: string,
-    since: Date
-  ): Promise<boolean> {
-    const messages = await history.searchBotMessages(chatId, threadId, { isRecent: message => sentAt(message) >= since })
+  async hasBotMessageContaining(chat, needle, since) {
+    const messages = await history.searchBotMessages(chat, { isRecent: message => sentAt(message) >= since })
 
     return messages.some(message => message.message?.includes(needle))
   }

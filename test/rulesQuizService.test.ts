@@ -13,6 +13,7 @@ import { parseQuizTag } from '#quiz/domain/tag'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { type NextTraining } from '#quiz/ports'
+import { type ChatTarget } from '#shared/chat'
 import { timer } from '#adapters/scheduler/timer'
 
 interface Call {
@@ -53,7 +54,7 @@ const bot = (() => {
 const seasonOf = (season: SeasonType): NextTraining => ({ mode: () => season === 'winter' ? 'indoor' : 'outdoor' })
 
 const reader = {
-  getAskedQuizIds: async (chatId: string, threadId: number | undefined) => {
+  getAskedQuizIds: async ({ chatId, threadId }: ChatTarget) => {
     historyReads.push({ chatId, threadId })
     if (historyError) throw historyError
     return askedIds
