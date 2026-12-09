@@ -1,5 +1,6 @@
 import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question'
 import { quizTag } from './tag'
+import { type Random } from './picker'
 
 // Bot API sendPoll limits
 export const POLL_LIMITS = { question: 300, option: 100 } as const
@@ -15,8 +16,6 @@ export interface QuizPost {
   /** Index of the right answer in `options`, for the quiz-type poll */
   correctOptionId: number;
 }
-
-type Random = () => number
 
 const shuffle = <T>(items: T[], random: Random): T[] =>
   items

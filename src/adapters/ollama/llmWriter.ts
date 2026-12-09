@@ -43,10 +43,9 @@ export const llmWriter = ({ model }: Pick<BotConfig['ollama'], 'model'>, client:
         }
       }), LLM_TIMEOUT_MS, `Ollama did not answer within ${LLM_TIMEOUT_MS / 60_000} min`)
 
-      const text = response.message.content?.replace(/^\s+|\s+$/g, '')
-      if (!text) throw new Error('Empty response from Ollama')
+      const message = normalizeWhitespace(response.message.content ?? '')
+      if (!message) throw new Error('Empty response from Ollama')
 
-      const message = normalizeWhitespace(text)
       log.messageGen(`${label} generated (${message.length} chars) using ${model}`)
       return message
     } catch (error) {

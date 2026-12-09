@@ -157,7 +157,7 @@ export class RulesQuizService {
 
   private async pickAndPost(): Promise<{ question: QuizQuestion; quizMessageId: number }> {
     const chat = this.rulesChat()
-    const question = await this.pickNext(chat)
+    const question = await this.pickNext()
     const quizMessageId = await this.publisher.post(chat, question)
     log.scheduler(`❓ Rules quiz posted: ${question.id} (${question.difficulty})`)
     return { question, quizMessageId }
@@ -166,10 +166,10 @@ export class RulesQuizService {
   private async answerLatestQuiz(onlyQuizMessageId?: number): Promise<QuizQuestion | undefined> {
     const chat = this.rulesChat()
     const latest = this.unansweredPost(onlyQuizMessageId) ?? await this.findLatestQuiz(chat)
-    const skipReason = this.answerSkipReason(latest, onlyQuizMessageId)
+    const reason = this.answerSkipReason(latest, onlyQuizMessageId)
 
-    if (!latest || skipReason) {
-      log.scheduler(`⏭️  Rules quiz answer skipped - ${skipReason}`)
+    if (!latest || reason) {
+      log.scheduler(`⏭️  Rules quiz answer skipped - ${reason}`)
       return undefined
     }
 
@@ -213,7 +213,8 @@ export class RulesQuizService {
   }
 
   /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
-  async pickNext(chat: ChatTarget = this.rulesChat()): Promise<QuizQuestion> {
+  async pickNext(): Promise<QuizQuestion> {
+    const chat = this.rulesChat()
     const mode = this.nextTraining.mode()
     const askedIds = await this.history.getAskedQuizIds(chat.chatId, chat.threadId)
     const isFocus = this.config.signalsEveryOther ? isSignalQuestion : undefined

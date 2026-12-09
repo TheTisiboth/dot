@@ -1,6 +1,6 @@
 import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question'
 
-type Random = () => number
+export type Random = () => number
 
 export const randomItem = <T>(items: T[], random: Random): T => items[Math.floor(random() * items.length)]
 

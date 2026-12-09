@@ -129,6 +129,12 @@ test('an empty LLM reply falls back to the template', async () => {
   assert.ok(message.includes(EMOJIS.THUMBS_UP))
 })
 
+test('an LLM reply comes out one line per paragraph, one empty line between them', async () => {
+  reply.content = '\n  Come play!  \n\n\n   React 👍.\nSee you there\n\n'
+  const message = await generator.trainerRequest(training)
+  assert.equal(message, 'Come play!\n\nReact 👍.\n\nSee you there')
+})
+
 test('the prompts carry the facts the LLM must state', () => {
   const time = formatClock(training.startsAt)
 
