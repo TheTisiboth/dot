@@ -5,11 +5,12 @@
   "description": "Telegram bot for Ultimate Frisbee training notifications with seasonal scheduling",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "build": "tsc && tsc-alias",
+    "postinstall": "prisma generate",
+    "dev": "prisma migrate deploy && tsx src/seed.ts && tsx watch src/main.ts",
+    "build": "prisma generate && tsc && tsc-alias",
     "start": "node dist/main.js",
     "test": "tsx --test test/*.test.ts",
-    "test:coverage": "tsx --test --experimental-test-coverage --test-coverage-lines=84 --test-coverage-branches=87 --test-coverage-functions=93 --test-coverage-include-all --test-coverage-include='src/**' --test-coverage-exclude='src/quiz/data/**' test/*.test.ts",
+    "test:coverage": "tsx --test --experimental-test-coverage --test-coverage-lines=84 --test-coverage-branches=87 --test-coverage-functions=93 --test-coverage-include-all --test-coverage-include='src/**' --test-coverage-exclude='src/quiz/data/**' --test-coverage-exclude='src/adapters/db/generated/**' test/*.test.ts",
     "smoke": "tsx scripts/smoke.ts",
     "lint": "eslint .",
     "format": "eslint . --fix",
@@ -17,6 +18,8 @@
     "check": "npm run type-check && npm run lint && knip",
     "verify": "npm run check && npm test",
     "mtproto:login": "tsx scripts/mtprotoLogin.ts",
+    "db:seed": "tsx src/seed.ts",
+    "db:sync": "tsx src/seed.ts --sync",
     "docker:up": "docker compose up --build",
     "release": "npm version"
   },
@@ -29,10 +32,13 @@
   ],
   "license": "MIT",
   "dependencies": {
+    "@prisma/adapter-better-sqlite3": "~7.10.1",
+    "@prisma/client": "~7.10.1",
     "dotenv": "^18.0.10",
     "grammy": "^1.48.0",
     "node-cron": "^4.6.0",
     "ollama": "^0.6.4",
+    "prisma": "~7.10.1",
     "telegram": "^2.26.22",
     "zod": "^4.6.7"
   },

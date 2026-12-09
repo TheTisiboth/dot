@@ -9,6 +9,7 @@ Rules: [DOT-001](../ADR.md).
 ```
 src/
 ├── main.ts              # Entry point: config, real clients, process signals
+├── seed.ts              # Entry point: the quiz bank's fixture into an empty database, or `--sync` over it
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv
 ├── training/            # Training hexagon
@@ -18,23 +19,25 @@ src/
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
 │   ├── application/     # Quiz service (post question, post answer), publisher, practice
-│   ├── ports.ts         # Messenger, QuizHistory, Timer, NextTraining (season mode, implemented in app.ts)
-│   └── data/            # Question bank
+│   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
+│   └── data/            # Question bank fixture, loaded by the seed
 ├── adapters/
 │   ├── telegram/        # Outbound: sender, polling outage logger
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups
 │   ├── ollama/          # Outbound: LLM writer
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync; client generated in generated/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, quiz, status
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   └── http/            # Inbound: health server
 └── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports
+prisma/                  # Schema and migrations
 scripts/                 # mtproto:login, smoke
 assets/signals/          # Hand-signal images
 ```
 
 A feature folder owns its types and declares in `ports.ts` what it needs from outside. `shared/` imports no
 feature; features import no I/O library, adapter nor other feature; inbound adapters call use cases and take only
-types from `domain/`; adapters import none of each other; only `main.ts` and `app.ts` import adapters (lint).
+types from `domain/`; adapters import none of each other; only the entry points (`main.ts`, `seed.ts`) and `app.ts` import adapters (lint).
 Files are camelCase. Imports across folders go through the `#` alias for `src/` (`#shared/time`), siblings stay `./` (lint).
 
 ```mermaid
@@ -59,6 +62,7 @@ subgraph group_outbound["Outbound adapters"]
   node_telegram["telegram/"]
   node_mtproto["mtproto/"]
   node_ollama["ollama/"]
+  node_db["db/"]
 end
 
 node_main -->|"builds clients, starts"| node_app
@@ -74,7 +78,7 @@ classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 class node_main,node_app,node_commands,node_scheduler,node_http toneBlue
 class node_application,node_domain,node_ports toneAmber
-class node_telegram,node_mtproto,node_ollama toneRose
+class node_telegram,node_mtproto,node_ollama,node_db toneRose
 ```
 
 ## Flows
@@ -91,6 +95,7 @@ subgraph group_core_orchestration["Core orchestration"]
   node_main_entry["Main entrypoint<br/>[main.ts]"]
   node_app_composition["App composition<br/>[app.ts]"]
   node_config_env["Environment config<br/>[env.ts]"]
+  node_seed["Seed<br/>[seed.ts]"]
 end
 
 subgraph group_training_workflow["Training workflow"]
@@ -104,7 +109,7 @@ end
 subgraph group_quiz_workflow["Rules quiz"]
   node_quiz_service["Quiz service<br/>[service.ts]"]
   node_quiz_publisher["Quiz publisher<br/>[publisher.ts]"]
-  node_quiz_data["Quiz question bank"]
+  node_quiz_data["Quiz bank fixture"]
 end
 
 subgraph group_telegram_adapters["Telegram adapters"]
@@ -115,6 +120,7 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_training_history["Training history<br/>[trainingHistory.ts]"]
   node_quiz_history["Quiz history<br/>[quizHistory.ts]"]
   node_llm_writer["Ollama writer<br/>[llmWriter.ts]"]
+  node_quiz_bank["Quiz bank<br/>[quizBank.ts]"]
   node_command_registry["Command registry<br/>[registry.ts]"]
   node_command_bundle["Command bundle<br/>[index.ts]"]
   node_training_commands["Training commands<br/>[training.ts]"]
@@ -127,6 +133,7 @@ node_player_actor(("Team player"))
 node_monitor_actor(("Monitoring service"))
 node_telegram_service["Telegram service"]
 node_ollama_service["Ollama service"]
+node_database["SQLite database"]
 
 node_main_entry -->|"builds app"| node_app_composition
 node_main_entry -->|"loads config"| node_config_env
@@ -159,7 +166,11 @@ node_mtproto_history -->|"requests via"| node_mtproto_client
 node_training_history -->|"extends search"| node_mtproto_history
 node_quiz_history -->|"extends search"| node_mtproto_history
 node_quiz_service -->|"posts question"| node_quiz_publisher
-node_quiz_service -->|"reads bank"| node_quiz_data
+node_quiz_service -.->|"reads bank"| node_quiz_bank
+node_app_composition -->|"wires bank"| node_quiz_bank
+node_seed -->|"loads fixture"| node_quiz_data
+node_seed -->|"seeds"| node_quiz_bank
+node_quiz_bank -->|"queries"| node_database
 node_quiz_service -->|"reads history"| node_quiz_history
 node_quiz_publisher -.->|"sends quiz"| node_telegram_sender
 node_telegram_sender -.->|"writes via API"| node_telegram_service
@@ -169,6 +180,7 @@ node_command_bundle -->|"includes status"| node_status_commands
 node_command_bundle -->|"includes quiz"| node_quiz_commands
 node_training_commands -->|"uses registry"| node_command_registry
 node_health_server -->|"probes Telegram"| node_telegram_service
+node_health_server -->|"probes database"| node_database
 node_health_server -->|"probes MTProto"| node_mtproto_client
 node_health_server -.->|"probes Ollama"| node_ollama_service
 node_monitor_actor -.->|"probes health"| node_health_server
@@ -198,6 +210,8 @@ click node_training_commands "https://github.com/thetisiboth/dot/blob/main/src/a
 click node_status_commands "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/status.ts"
 click node_quiz_commands "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/quiz.ts"
 click node_health_server "https://github.com/thetisiboth/dot/blob/main/src/adapters/http/server.ts"
+click node_seed "https://github.com/thetisiboth/dot/blob/main/src/seed.ts"
+click node_quiz_bank "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizBank.ts"
 
 classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
 classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
@@ -206,9 +220,9 @@ classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
-class node_main_entry,node_app_composition,node_config_env toneBlue
+class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks toneAmber
 class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
-class node_player_actor,node_monitor_actor,node_telegram_service,node_ollama_service toneIndigo
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
+class node_player_actor,node_monitor_actor,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

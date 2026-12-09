@@ -12,17 +12,18 @@ const never = () => new Promise<never>(() => {})
 const down = async () => { throw new Error('unreachable') }
 
 interface Check { status: string }
-interface Body { status: string; checks: Record<'telegram' | 'mtproto' | 'ollama', Check> }
+interface Body { status: string; checks: Record<'telegram' | 'database' | 'mtproto' | 'ollama', Check> }
 
-interface Scenario { telegram?: () => Promise<unknown>; mtproto?: boolean; ollama?: (() => Promise<void>) | 'disabled' }
+interface Scenario { telegram?: () => Promise<unknown>; database?: () => Promise<void>; mtproto?: boolean; ollama?: (() => Promise<void>) | 'disabled' }
 
-const dependencies = ({ telegram = async () => ({}), mtproto = true, ollama = async () => {} }: Scenario = {}): HealthDependencies => ({
+const dependencies = ({ telegram = async () => ({}), database = async () => {}, mtproto = true, ollama = async () => {} }: Scenario = {}): HealthDependencies => ({
   api: { getMe: telegram } as HealthDependencies['api'],
   reader: { isConnected: () => mtproto },
   llm: {
     enabled: ollama !== 'disabled',
     ping: ollama === 'disabled' ? down : ollama
-  }
+  },
+  database: { ping: database }
 })
 
 afterEach(() => { mock.restoreAll() })
@@ -43,7 +44,15 @@ test('/health is 200 and every dependency ok when all answer', async () => {
   const { code, body } = await get({}, '/health')
 
   assert.equal(code, 200)
-  assert.deepEqual(Object.values(body.checks).map(check => check.status), ['ok', 'ok', 'ok'])
+  assert.deepEqual(Object.values(body.checks).map(check => check.status), ['ok', 'ok', 'ok', 'ok'])
+})
+
+test('/health is 503 with the database down, and /health/database too: the bot needs it', async () => {
+  const all = await get({ database: down }, '/health')
+  assert.equal(all.code, 503)
+  assert.equal(all.body.checks.database.status, 'down')
+
+  assert.equal((await get({ database: down }, '/health/database')).code, 503)
 })
 
 test('/health stays 200 with Ollama down, and /health/ollama is 503', async () => {

@@ -1,4 +1,4 @@
-import { type QuizBatch, type QuizQuestion } from '#quiz/domain/question'
+import { type BankQuestion, type QuizBatch } from '#quiz/domain/question'
 import { annotations } from './annotations'
 import { changes } from './changes'
 import { indoor } from './indoor'
@@ -9,13 +9,9 @@ import { signals } from './signals'
 
 export const QUIZ_BATCHES: QuizBatch[] = [signals, rulesCh01to08, rulesCh09to14, rulesCh15to20, indoor, annotations, changes]
 
-export const QUIZ_QUESTIONS: QuizQuestion[] = QUIZ_BATCHES.flatMap(batch => batch.questions)
+/** The bank as written in these files: the fixture the seed loads into the database, its source of truth. */
+export const QUIZ_QUESTIONS: BankQuestion[] = QUIZ_BATCHES.flatMap(batch =>
+  batch.questions.map(question => ({ ...question, source: batch.source, signal: batch === signals }))
+)
 
-export const findQuizQuestion = (id: string): QuizQuestion | undefined => QUIZ_QUESTIONS.find(q => q.id === id)
-
-export const findQuizBatch = (id: string): QuizBatch | undefined =>
-  QUIZ_BATCHES.find(batch => batch.questions.some(q => q.id === id))
-
-const SIGNAL_IDS = new Set(signals.questions.map(q => q.id))
-
-export const isSignalQuestion = (id: string): boolean => SIGNAL_IDS.has(id)
+export const findQuizQuestion = (id: string): BankQuestion | undefined => QUIZ_QUESTIONS.find(q => q.id === id)

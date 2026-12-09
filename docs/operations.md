@@ -4,19 +4,30 @@
 
 Port 3004. Each dependency is `ok`, `disabled` or `down`; probes time out after 5 s.
 
-- `GET /health`: 503 only when Telegram is down (MTProto and Ollama are optional). Used by the
-  compose healthcheck. Body: `status`, then `checks.telegram|mtproto|ollama` with `status`,
-  `responseTimeMs`, `error`.
-- `GET /health/telegram`, `/health/mtproto`, `/health/ollama`: one dependency, 503 when it is
-  not `ok` (Ollama disabled included).
+- `GET /health`: 503 only when Telegram or the database is down (MTProto and Ollama are optional).
+  Used by the compose healthcheck. Body: `status`, then `checks.telegram|database|mtproto|ollama`
+  with `status`, `responseTimeMs`, `error`.
+- `GET /health/telegram`, `/health/database`, `/health/mtproto`, `/health/ollama`: one dependency,
+  503 when it is not `ok` (Ollama disabled included).
 
 MTProto status is the connection state; a request that finds the connection dead reconnects and
 retries once. Uptime Kuma monitors `http://frisbee-bot:3004/health` and `/health/ollama` every 60 s.
 
+## Database
+
+The SQLite file lives on the `dot_data` volume, at `/data/dot.db` in the container. To read its rows,
+copy it out and open it locally:
+
+```bash
+docker cp frisbee-bot:/data/dot.db ./dot-copy.db
+npx prisma studio --url "file://$PWD/dot-copy.db"   # or sqlite3 dot-copy.db
+```
+
 ## Troubleshooting
 
 **Bot exits right after starting:** the log names every invalid variable; "Telegram polling
-stopped" means a wrong token or another instance polling with it.
+stopped" means a wrong token or another instance polling with it; a Prisma error means the
+database could not be migrated, seeded or opened (is `/data` on the volume, writable by `node`?).
 
 **Messages not sent:** chat ids correct (negative for groups), bot a member (admin in a channel).
 Failed scheduled posts are reported in the admin chat.

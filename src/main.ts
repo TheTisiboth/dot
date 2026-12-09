@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { readEnv } from './config'
 import { type BotConfig, loadConfig } from './config/env'
 import { createMtprotoClient } from './adapters/mtproto/client'
+import { openDatabase } from './adapters/db/database'
 import { buildApp } from './app'
 import { HEALTH_PORT } from './adapters/http/server'
 import { log } from './shared/logger'
@@ -24,7 +25,8 @@ const { version } = z.object({ version: z.string() }).parse(JSON.parse(readFileS
 const app = buildApp(config, {
   bot: new Bot(config.telegram.token),
   mtproto: createMtprotoClient(config.mtproto),
-  ollama: config.ollama.enabled ? new Ollama({ host: config.ollama.host }) : null
+  ollama: config.ollama.enabled ? new Ollama({ host: config.ollama.host }) : null,
+  database: openDatabase(config.database.url)
 }, HEALTH_PORT, version)
 
 process.on('unhandledRejection', (reason) => {
@@ -52,7 +54,10 @@ process.on('SIGTERM', () => { shutdown('SIGTERM') })
 process.on('SIGINT', () => { shutdown('SIGINT') })
 
 // Polling only gives up on a rejected token or a second poller (409, e.g. a deploy overlap): exit so Docker restarts it
-void app.start((error) => {
+app.start((error) => {
   log.error('Telegram polling stopped', error)
+  process.exit(1)
+}).catch((error: unknown) => {
+  log.error('Starting', error)
   process.exit(1)
 })

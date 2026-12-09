@@ -24,6 +24,8 @@ import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
 import { log } from './shared/logger'
 import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
+import { type Database, pingDatabase } from './adapters/db/database'
+import { quizBank } from './adapters/db/quizBank'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
 export const SHUTDOWN_DEADLINE_MS = 5_000
@@ -33,16 +35,17 @@ export interface Clients {
   bot: Bot;
   mtproto: MtprotoClient;
   ollama: Ollama | null;
+  database: Database;
 }
 
 export interface App {
-  /** Starts every service; resolves once polling runs. `onPollingStopped` is called when polling gives up. */
+  /** Starts every service; resolves once polling runs, rejects when the database cannot be read. `onPollingStopped` is called when polling gives up. */
   start: (onPollingStopped: (error: unknown) => void) => Promise<void>;
   stop: () => Promise<void>;
 }
 
 /** Builds and wires every service; nothing talks to the outside until `start`. */
-export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollama }: Clients, healthPort: number, version: string): App => {
+export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollama, database }: Clients, healthPort: number, version: string): App => {
   bot.api.config.use(pollingOutageLogger())
   // grammY awaits each update before the next: not awaiting keeps a slow command (LLM) from holding up the others
   bot.use((_ctx, next) => {
@@ -64,12 +67,13 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const messenger = senderFor(bot.api)
   const publisher = quizPublisher(messenger)
   const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, quizHistory(history), timer)
+  const bank = quizBank(database)
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, quizHistory(history), timer, bank)
   const attendance = new AttendanceMonitor(config, calendar, messages, trainingHistory(history), messenger, timer)
   const trainingAnnouncer = announcer({ config, messages, attendance, messenger })
-  const dependencies = { api: bot.api, reader: mtproto, llm }
+  const dependencies = { api: bot.api, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
-    config, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining,
+    config, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining, bank,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
   })
@@ -85,6 +89,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   let stopSchedule: (() => Promise<void>) | undefined
 
   const start = async (onPollingStopped: (error: unknown) => void): Promise<void> => {
+    // Before anything runs: the quiz and, later, the history live there
+    await pingDatabase(database)
     health = startHealthServer(dependencies, healthPort, PROBE_TIMEOUT_MS)
     publishCommandMenus(bot.api, commands, adminChatId).catch((error: unknown) => {
       log.error('Registering bot commands', error)
@@ -123,7 +129,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
       bot.stop(),
       stopSchedule?.(),
       new Promise(resolve => { if (health) health.close(resolve); else resolve(undefined) }),
-      mtproto.disconnect()
+      mtproto.disconnect(),
+      database.$disconnect()
     ])
     try {
       await withTimeout(stopped, SHUTDOWN_DEADLINE_MS, `Shutdown did not finish within ${SHUTDOWN_DEADLINE_MS / 1000}s`)

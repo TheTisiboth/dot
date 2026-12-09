@@ -30,6 +30,19 @@ The account must be a member of the team chat (reactions), the trainer chat (sen
 notices) and the rules chat (asked questions); at startup the bot logs an error for each it
 cannot see. Reactions must be on in the team chat, with 👍 available.
 
+## Database
+
+A SQLite file (`DATABASE_URL`), through Prisma. Each start applies the migrations of `prisma/migrations/`,
+then the seed, then runs the bot; any failure stops the start.
+
+- **Seed:** fills an empty quiz bank from the files of `src/quiz/data/`, its fixture; does nothing once
+  the bank holds questions. The database is then the bank's source of truth: questions are edited there.
+- **Sync, by hand only:** writes every fixture question over its row and inserts the new ones, overwriting
+  edits made in the database to those questions; deletes nothing. `npm run db:sync` locally,
+  `docker exec frisbee-bot node dist/seed.js --sync` in production.
+- **Schema change:** edit `prisma/schema.prisma`, then `npx prisma migrate dev --name <change>`, and commit
+  the migration it writes.
+
 ## Run
 
 ```bash
@@ -37,7 +50,8 @@ npm run docker:up   # bot + Ollama in Docker, pulls the model
 npm run dev         # or the bot alone; point OLLAMA_HOST at an Ollama, or set OLLAMA_ENABLED=false
 ```
 
-It is up when the log says `Dot started` and `GET /health` answers 200.
+Both apply the migrations and the seed first: locally, `data/dot.db` gets the whole quiz bank. It is up when
+the log says `Dot started` and `GET /health` answers 200.
 
 ## Deployment
 

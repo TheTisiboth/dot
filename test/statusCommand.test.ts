@@ -14,7 +14,7 @@ import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDate } from '#shared/formatters'
 import { makeFakeBot } from './fakes/bot'
 import { type ChatHistory, makeFakeTrainingHistory } from './fakes/trainingHistory'
-import { makeFakeQuizPublisher } from './fakes/rulesQuiz'
+import { makeFakeQuizBank, makeFakeQuizPublisher } from './fakes/rulesQuiz'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
@@ -40,7 +40,7 @@ const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>;
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
   const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer)
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, makeFakeQuizBank())
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
   routeCommands(bot, [statusCommand({ config, calendar, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 

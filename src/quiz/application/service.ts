@@ -2,14 +2,13 @@ import { pickQuestion } from '#quiz/domain/picker'
 import { answerTimeFor } from '#quiz/domain/answer'
 import { type QuizPublisher } from './publisher'
 import type { BotConfig } from '#config/env'
-import { findQuizQuestion, isSignalQuestion, QUIZ_QUESTIONS } from '#quiz/data'
-import { type QuizQuestion } from '#quiz/domain/question'
+import { type BankQuestion } from '#quiz/domain/question'
 import { type PartResult } from '#shared/report'
 import { withTimeout } from '#shared/async'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { errorMessage, log } from '#shared/logger'
 import { type ChatTarget } from '#shared/chat'
-import { type LatestQuiz, type NextTraining, type QuizHistory, type Timer } from '#quiz/ports'
+import { type LatestQuiz, type NextTraining, type QuizBank, type QuizHistory, type Timer } from '#quiz/ports'
 
 // Above the history read's own bound (each MTProto request times out and retries once), so a stuck
 // post always ends in a logged error rather than silence. It also frees the queue for the next post.
@@ -28,6 +27,7 @@ export class RulesQuizService {
   private readonly nextTraining: NextTraining
   private readonly history: QuizHistory
   private readonly timer: Timer
+  private readonly bank: QuizBank
   // Posts and answers run one after another: two overlapping ones would read the same history,
   // and could post the same question or answer the same poll twice
   private queue: Promise<unknown> = Promise.resolve()
@@ -39,12 +39,13 @@ export class RulesQuizService {
   private lastPosted?: LatestQuiz
   private readonly answeredIds = new Set<number>()
 
-  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory, timer: Timer) {
+  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory, timer: Timer, bank: QuizBank) {
     this.config = config
     this.publisher = publisher
     this.nextTraining = nextTraining
     this.history = history
     this.timer = timer
+    this.bank = bank
   }
 
   /**
@@ -80,7 +81,7 @@ export class RulesQuizService {
   }
 
   /** Posts the next question to the rules chat, even when the quiz is disabled (used by /quiz_post). The answer is due from `now`. */
-  async postNext(now: Date): Promise<QuizQuestion> {
+  async postNext(now: Date): Promise<BankQuestion> {
     const { question, quizMessageId } = await this.enqueue(() =>
       withTimeout(this.pickAndPost(), POST_TIMEOUT_MS, `Rules quiz post timed out after ${POST_TIMEOUT_MS / 60_000} min`)
     )
@@ -91,7 +92,7 @@ export class RulesQuizService {
   }
 
   /** Answers the newest poll now, unless it already was (used by /quiz_answer and the answer timer). */
-  async answerLatest(): Promise<QuizQuestion | undefined> {
+  async answerLatest(): Promise<BankQuestion | undefined> {
     return await this.enqueue(() => this.answerLatestQuiz())
   }
 
@@ -155,7 +156,7 @@ export class RulesQuizService {
     return await run
   }
 
-  private async pickAndPost(): Promise<{ question: QuizQuestion; quizMessageId: number }> {
+  private async pickAndPost(): Promise<{ question: BankQuestion; quizMessageId: number }> {
     const chat = this.rulesChat()
     const question = await this.pickNext()
     const quizMessageId = await this.publisher.post(chat, question)
@@ -163,7 +164,7 @@ export class RulesQuizService {
     return { question, quizMessageId }
   }
 
-  private async answerLatestQuiz(onlyQuizMessageId?: number): Promise<QuizQuestion | undefined> {
+  private async answerLatestQuiz(onlyQuizMessageId?: number): Promise<BankQuestion | undefined> {
     const chat = this.rulesChat()
     const latest = this.unansweredPost(onlyQuizMessageId) ?? await this.history.getLatestQuiz(chat)
     const reason = this.answerSkipReason(latest, onlyQuizMessageId)
@@ -173,7 +174,7 @@ export class RulesQuizService {
       return undefined
     }
 
-    const question = findQuizQuestion(latest.questionId)
+    const question = await this.bank.find(latest.questionId)
     if (!question) {
       log.warn('Rules quiz', `Question ${latest.questionId} is no longer in the bank - not answering`)
       return undefined
@@ -204,16 +205,17 @@ export class RulesQuizService {
   }
 
   /** The question with `id`, if the bank still has it. */
-  find(id: string): QuizQuestion | undefined {
-    return findQuizQuestion(id)
+  async find(id: string): Promise<BankQuestion | undefined> {
+    return await this.bank.find(id)
   }
 
   /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
-  async pickNext(): Promise<QuizQuestion> {
+  async pickNext(): Promise<BankQuestion> {
     const mode = this.nextTraining.mode()
-    const askedIds = await this.history.getAskedQuizIds(this.rulesChat())
-    const isFocus = this.config.signalsEveryOther ? isSignalQuestion : undefined
-    return pickQuestion(QUIZ_QUESTIONS, mode, askedIds, Math.random, isFocus)
+    const [questions, askedIds] = await Promise.all([this.bank.all(), this.history.getAskedQuizIds(this.rulesChat())])
+    const signalIds = new Set(questions.filter(q => q.signal).map(q => q.id))
+    const isFocus = this.config.signalsEveryOther ? (id: string) => signalIds.has(id) : undefined
+    return pickQuestion(questions, mode, askedIds, Math.random, isFocus)
   }
 
   private rulesChat(): ChatTarget {

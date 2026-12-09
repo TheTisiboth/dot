@@ -3,7 +3,7 @@ import { type QuizPublisher } from '#quiz/application/publisher'
 import { type PracticePool, practiceQuestion } from '#quiz/application/practice'
 import { EMOJIS } from '#shared/emojis'
 import { type ChatTarget } from '#shared/chat'
-import { type Buttons, type NextTraining } from '#quiz/ports'
+import { type Buttons, type NextTraining, type QuizBank } from '#quiz/ports'
 import { type Command } from './registry'
 
 /** Admin commands to drive the rules quiz by hand. */
@@ -14,7 +14,7 @@ export const quizCommands = (rulesQuiz: RulesQuizService, publisher: QuizPublish
     usage: '[id]',
     adminOnly: true,
     run: async ({ args: id, chat, reply }) => {
-      const question = id ? rulesQuiz.find(id) : await rulesQuiz.pickNext()
+      const question = id ? await rulesQuiz.find(id) : await rulesQuiz.pickNext()
       if (!question) {
         await reply.plain(`${EMOJIS.CROSS_MARK} No quiz question with id ${id}.`)
         return
@@ -62,6 +62,7 @@ const practiceButtons = (pool: PracticePool): Buttons => ({
 interface PracticeDeps {
   publisher: QuizPublisher;
   nextTraining: NextTraining;
+  bank: QuizBank;
   random?: () => number;
 }
 
@@ -69,7 +70,7 @@ interface PracticeDeps {
  * /quiz in a private chat: a random question and its answer, never the rules chat's. Its history
  * is the quiz memory and is read in the rules chat only, so practice changes nothing there.
  */
-export const practiceCommand = ({ publisher, nextTraining, random = Math.random }: PracticeDeps): Command => {
+export const practiceCommand = ({ publisher, nextTraining, bank, random = Math.random }: PracticeDeps): Command => {
   // shortcut: lost on restart, which only lifts the limit for a few seconds
   const lastSentAt = new Map<string, number>()
 
@@ -77,7 +78,7 @@ export const practiceCommand = ({ publisher, nextTraining, random = Math.random 
     const now = Date.now()
     if (now - (lastSentAt.get(chat.chatId) ?? -Infinity) < PRACTICE_INTERVAL_MS) return
     lastSentAt.set(chat.chatId, now)
-    await publisher.preview(chat, practiceQuestion(pool, random), practiceButtons(pool))
+    await publisher.preview(chat, await practiceQuestion(bank, pool, random), practiceButtons(pool))
   }
 
   return {

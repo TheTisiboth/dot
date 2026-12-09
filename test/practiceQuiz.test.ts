@@ -7,7 +7,7 @@ import { publicCommands } from '#adapters/commands/public'
 import { quizPublisher } from '#quiz/application/publisher'
 import { RulesQuizService } from '#quiz/application/service'
 import { type QuizHistory } from '#quiz/ports'
-import { findQuizQuestion, isSignalQuestion } from '#quiz/data'
+import { findQuizQuestion } from '#quiz/data'
 import { parseQuizTag } from '#quiz/domain/tag'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { trainingCalendar } from '#training/domain/calendar'
@@ -15,6 +15,7 @@ import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory } from './fakes/trainingHistory'
+import { makeFakeQuizBank } from './fakes/rulesQuiz'
 import { beforeTraining } from './fixtures/dates'
 import { HOUR_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
@@ -48,11 +49,12 @@ const build = ({ random }: { random?: () => number } = {}) => {
   const calendar = trainingCalendar(config)
   const publisher = quizPublisher(senderFor(bot.api))
   const { reads, history } = recordingHistory()
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, history, timer)
+  const bank = makeFakeQuizBank()
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, history, timer, bank)
   const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
-    practiceCommand({ publisher, nextTraining, random }),
+    practiceCommand({ publisher, nextTraining, bank, random }),
     ...quizCommands(rulesQuiz, publisher)
   ]
   routeCommands(bot, commands, config.telegram.adminChatId, senderFor(bot.api))
@@ -119,7 +121,7 @@ test('a signal question sends its image before the poll', async () => {
   const sent = await sentBy(bot, () => bot.tap('quiz:signals', { ...DM, messageId: 1 }))
 
   const question = questionOf(sent[1].text)
-  assert.ok(isSignalQuestion(question.id) && question.image)
+  assert.ok(question.signal && question.image)
   assert.deepEqual(sent.map(({ kind }) => kind), ['photo', 'poll', 'message'])
 })
 
@@ -145,7 +147,7 @@ test('each button asks from its own pool, Another from the one just asked', asyn
     const answer = sent.at(-1)
     assert.ok(poll && answer)
     const question = questionOf(poll.text)
-    assert.ok(pool === 'signals' ? isSignalQuestion(question.id) : question.modes.includes(pool as 'indoor' | 'outdoor'), pool)
+    assert.ok(pool === 'signals' ? question.signal : question.modes.includes(pool as 'indoor' | 'outdoor'), pool)
     assert.equal(callbackData(answer.options.reply_markup)[0], `quiz:${pool}`)
     await advance(PRACTICE_INTERVAL_MS)
   }

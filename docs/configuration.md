@@ -14,6 +14,8 @@ the default.
 | `TRAINER_CHAT_THREAD_ID` | | Trainer chat topic |
 | `ADMIN_CHAT_ID` | required | Admin chat: admin commands, failure alerts |
 | `ENABLE_TRAINER_MESSAGES` | `true` | Trainer request and cancellation notice |
+| **Database** ([setup](setup.md#database)) | | |
+| `DATABASE_URL` | required | SQLite file, `file:<path>`, e.g. `file:./data/dot.db`; Docker sets `file:/data/dot.db`, on the `dot_data` volume |
 | **MTProto** ([setup](setup.md#mtproto)) | | |
 | `TELEGRAM_API_ID` | required | From my.telegram.org |
 | `TELEGRAM_API_HASH` | required | From my.telegram.org |

@@ -8,7 +8,8 @@ import { quizPublisher } from '#quiz/application/publisher'
 import { answerTimeFor } from '#quiz/domain/answer'
 import { type LatestQuiz, type QuizHistory } from '#quiz/ports'
 import { type SeasonType } from '#training/domain/calendar'
-import { type QuizQuestion } from '#quiz/domain/question'
+import { type BankQuestion } from '#quiz/domain/question'
+import { makeFakeQuizBank } from './fakes/rulesQuiz'
 import { parseQuizTag } from '#quiz/domain/tag'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
@@ -63,13 +64,14 @@ const reader = {
 } as unknown as QuizHistory
 
 const publisher = quizPublisher(senderFor(bot))
+const bank = makeFakeQuizBank()
 
 const RULES_QUIZ = testConfig().rulesQuiz
 const DISABLED = { ...RULES_QUIZ, enabled: false }
 
-const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => new RulesQuizService(rulesQuiz, publisher, seasonOf(season), reader, timer)
+const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => new RulesQuizService(rulesQuiz, publisher, seasonOf(season), reader, timer, bank)
 
-const question = (id: string): QuizQuestion => {
+const question = (id: string): BankQuestion => {
   const q = findQuizQuestion(id)
   assert.ok(q, id)
   return q
@@ -168,7 +170,7 @@ test('a hung history read ends in an error, then one retry later posts the quiz'
   const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
     // Like a request on a dead MTProto connection: never settles
     getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
-  } as unknown as QuizHistory, timer)
+  } as unknown as QuizHistory, timer, bank)
 
   const sent = quiz.sendScheduled(new Date())
   await flush()
@@ -187,7 +189,7 @@ test('a hung post does not block the next one', async () => {
   let hang = true
   const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
     getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
-  } as unknown as QuizHistory, timer)
+  } as unknown as QuizHistory, timer, bank)
 
   const stuck = assert.rejects(quiz.postNext(new Date()), /timed out/)
   await flush()
@@ -219,7 +221,7 @@ test('overlapping posts run one after another, so they never read the same histo
       ...calls.filter(c => c.method === 'sendPoll').map(c => parseQuizTag(c.content as string) as string).reverse(),
       ...before
     ]
-  } as unknown as QuizHistory, timer)
+  } as unknown as QuizHistory, timer, bank)
 
   const [first, second] = await Promise.all([quiz.postNext(new Date()), quiz.postNext(new Date())])
   assert.equal(first.id, indoor[0])

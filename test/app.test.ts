@@ -6,6 +6,8 @@ import { SHUTDOWN_DEADLINE_MS, buildApp } from '#app'
 import type { MtprotoClient } from '#adapters/mtproto/client'
 import { testConfig } from './fixtures/config'
 import { settle } from './helpers/clock'
+import { migratedDatabase } from './helpers/database'
+import { openDatabase } from '#adapters/db/database'
 
 afterEach(() => { mock.timers.reset() })
 
@@ -58,7 +60,7 @@ test('a started app, once stopped, leaves no open handle: polling, cron, timers,
   const before = process.getActiveResourcesInfo()
   const bot = offlineBot()
   let disconnected = false
-  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto({ disconnect: async () => { disconnected = true } }), ollama: null }, 0, '0.0.0')
+  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto({ disconnect: async () => { disconnected = true } }), ollama: null, database: await migratedDatabase() }, 0, '0.0.0')
 
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
   assert.ok(bot.isRunning())
@@ -73,9 +75,10 @@ test('a started app, once stopped, leaves no open handle: polling, cron, timers,
 })
 
 test('stop resolves within the deadline when the MTProto disconnect hangs', async () => {
+  const database = await migratedDatabase()
   // Before building: timers armed for real could not be cleared once setTimeout is mocked
   mock.timers.enable({ apis: ['setTimeout'] })
-  const app = buildApp(testConfig(), { bot: offlineBot(), mtproto: fakeMtproto({ disconnect: () => new Promise(() => {}) }), ollama: null }, 0, '0.0.0')
+  const app = buildApp(testConfig(), { bot: offlineBot(), mtproto: fakeMtproto({ disconnect: () => new Promise(() => {}) }), ollama: null, database }, 0, '0.0.0')
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
 
   let stopped = false
@@ -86,4 +89,14 @@ test('stop resolves within the deadline when the MTProto disconnect hangs', asyn
   mock.timers.tick(SHUTDOWN_DEADLINE_MS)
   await stopping
   assert.ok(stopped)
+})
+
+test('a database the bot cannot open stops the start, before polling begins', async () => {
+  const bot = offlineBot()
+  const database = openDatabase('file:/nonexistent/dir/dot.db')
+  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto(), ollama: null, database }, 0, '0.0.0')
+
+  await assert.rejects(app.start(error => { assert.fail(`polling stopped: ${String(error)}`) }))
+  assert.equal(bot.isRunning(), false)
+  await database.$disconnect()
 })

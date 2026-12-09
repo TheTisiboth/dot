@@ -21,6 +21,7 @@ export interface HealthDependencies {
   api: Pick<Api, 'getMe'>;
   reader: { isConnected: () => boolean };
   llm: { enabled: boolean; ping: () => Promise<void> };
+  database: { ping: () => Promise<void> };
 }
 
 const probe = async (name: string, run: () => Promise<unknown>, timeoutMs: number): Promise<Check> => {
@@ -33,8 +34,9 @@ const probe = async (name: string, run: () => Promise<unknown>, timeoutMs: numbe
   }
 }
 
-const dependencyChecks = ({ api, reader, llm }: HealthDependencies, timeoutMs: number): Record<string, () => Promise<Check>> => ({
+const dependencyChecks = ({ api, reader, llm, database }: HealthDependencies, timeoutMs: number): Record<string, () => Promise<Check>> => ({
   telegram: () => probe('Telegram', () => api.getMe(), timeoutMs),
+  database: () => probe('Database', () => database.ping(), timeoutMs),
   mtproto: async () => ({ status: reader.isConnected() ? 'ok' : 'down' }),
   ollama: async () => llm.enabled
     ? probe('Ollama', () => llm.ping(), timeoutMs)
@@ -52,8 +54,8 @@ const respond = async (path: string, checks: Record<string, () => Promise<Check>
   const timestamp = new Date().toISOString()
   if (path === '/health') {
     const results = await runAll(checks)
-    // Only Telegram is vital: without MTProto or Ollama the bot still posts, with templates as the LLM fallback
-    const status = results.telegram.status === 'ok' ? 'ok' : 'down'
+    // Only Telegram and the database are vital: without MTProto or Ollama the bot still posts, with templates as the LLM fallback
+    const status = results.telegram.status === 'ok' && results.database.status === 'ok' ? 'ok' : 'down'
     return { code: status === 'ok' ? 200 : 503, body: { status, checks: results, timestamp } }
   }
   const name = path.startsWith('/health/') ? path.slice('/health/'.length) : ''
@@ -62,7 +64,7 @@ const respond = async (path: string, checks: Record<string, () => Promise<Check>
   return { code: result.status === 'ok' ? 200 : 503, body: { name, ...result, timestamp } }
 }
 
-/** `GET /health`: 503 only when Telegram is down. `GET /health/<telegram|mtproto|ollama>`: 503 when that one is not ok. */
+/** `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|mtproto|ollama>`: 503 when that one is not ok. */
 export const startHealthServer = (dependencies: HealthDependencies, port: number, timeoutMs: number): Server => {
   const checks = dependencyChecks(dependencies, timeoutMs)
   const server = createServer((req, res) => {
