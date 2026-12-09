@@ -21,7 +21,8 @@ const toQuestion = (row: Row): BankQuestion => ({
   ...(row.image !== null && { image: row.image }),
   ...(row.answerImage !== null && { answerImage: row.answerImage }),
   source: { title: row.sourceTitle, url: row.sourceUrl },
-  signal: row.signal
+  signal: row.signal,
+  ...(row.skip && { skip: true })
 })
 
 const toRow = (question: BankQuestion): Prisma.QuizQuestionCreateInput => ({
@@ -37,12 +38,13 @@ const toRow = (question: BankQuestion): Prisma.QuizQuestionCreateInput => ({
   answerImage: question.answerImage ?? null,
   sourceTitle: question.source.title,
   sourceUrl: question.source.url,
-  signal: question.signal
+  signal: question.signal,
+  skip: question.skip ?? false
 })
 
 /** The question bank, read from the database: its source of truth. */
 export const quizBank = (database: Database): QuizBank => ({
-  all: async () => (await database.quizQuestion.findMany({ orderBy: { id: 'asc' } })).map(toQuestion),
+  asked: async () => (await database.quizQuestion.findMany({ where: { skip: false }, orderBy: { id: 'asc' } })).map(toQuestion),
   find: async id => {
     const row = await database.quizQuestion.findUnique({ where: { id } })
     return row ? toQuestion(row) : undefined

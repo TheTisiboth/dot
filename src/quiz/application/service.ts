@@ -212,7 +212,7 @@ export class RulesQuizService {
   /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
   async pickNext(): Promise<BankQuestion> {
     const mode = this.nextTraining.mode()
-    const [questions, askedIds] = await Promise.all([this.bank.all(), this.history.getAskedQuizIds(this.rulesChat())])
+    const [questions, askedIds] = await Promise.all([this.bank.asked(), this.history.getAskedQuizIds(this.rulesChat())])
     const signalIds = new Set(questions.filter(q => q.signal).map(q => q.id))
     const isFocus = this.config.signalsEveryOther ? (id: string) => signalIds.has(id) : undefined
     return pickQuestion(questions, mode, askedIds, Math.random, isFocus)

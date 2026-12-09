@@ -13,7 +13,7 @@ test('the seed fills an empty bank with every fixture question, unchanged', asyn
 
   assert.equal(await seedQuizQuestions(database, QUIZ_QUESTIONS), QUIZ_QUESTIONS.length)
 
-  assert.deepEqual(await quizBank(database).all(), byId(QUIZ_QUESTIONS))
+  assert.deepEqual(await quizBank(database).asked(), byId(QUIZ_QUESTIONS.filter(q => !q.skip)))
 })
 
 test('a second seed inserts nothing and keeps what was edited in the database', async () => {
@@ -39,7 +39,7 @@ test('the sync writes the fixture over its rows, inserts new questions and keeps
   const bank = quizBank(database)
   assert.deepEqual(await bank.find(first.id), first)
   assert.deepEqual(await bank.find(added.id), added)
-  assert.equal((await bank.all()).length, QUIZ_QUESTIONS.length + 1)
+  assert.equal(await database.quizQuestion.count(), QUIZ_QUESTIONS.length + 1)
 })
 
 test('an unknown id finds no question', async () => {
@@ -56,4 +56,15 @@ test('a question edited by hand into a malformed shape is refused rather than po
   await database.quizQuestion.update({ where: { id: first.id }, data: { modes: [] } })
 
   await assert.rejects(quizBank(database).find(first.id))
+})
+
+test('a skipped question is never asked, but still found for a quiz posted before', async () => {
+  const database = await migratedDatabase()
+  const [first, second] = QUIZ_QUESTIONS
+  const skipped = { ...second, skip: true as const }
+  await seedQuizQuestions(database, [first, skipped])
+
+  const bank = quizBank(database)
+  assert.deepEqual((await bank.asked()).map(q => q.id), [first.id])
+  assert.deepEqual(await bank.find(skipped.id), skipped)
 })
