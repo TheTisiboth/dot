@@ -1,31 +1,43 @@
 import { type Training } from '#training/domain/season'
 import * as templates from '#training/domain/templates'
-import { type Attendance } from '#training/domain/templates'
-import { type TrainingPost, skipReason } from '#training/domain/skips'
+import { type Attendance } from '#training/domain/attendance'
+import { type TrainingPost, skipReason } from '#training/domain/posts'
 import type { BotConfig } from '#config/env'
 import { type TrainingMessages } from './messages'
 
-export type PreviewPart = TrainingPost
+/** Who writes a preview: the LLM, or the template the bot falls back to. */
 export type Writer = 'llm' | 'template'
 
+/** The posts the LLM writes when it is on; the others are template-only. */
+export const LLM_WRITTEN: readonly TrainingPost[] = ['announcement', 'trainerRequest', 'attendanceReminder']
+
 // Both are only ever sent below the threshold
-export const sampleAttendance = ({ minAttendance }: Training): Attendance => ({ count: Math.floor(minAttendance / 2), threshold: minAttendance })
+const sampleAttendance = ({ minAttendance }: Training): Attendance => ({ count: Math.floor(minAttendance / 2), threshold: minAttendance })
 
-/** Why the scheduler would not send `part` for `training`: the rule the announcer and attendance checks follow. */
-export const notSentReason = (part: PreviewPart, training: Training, config: Pick<BotConfig, 'telegram'>): string | undefined =>
-  skipReason(part, training, config.telegram.enableTrainerMessages)
+/** Why the scheduler would not send `post` for `training`: the rule the announcer and attendance checks follow. */
+export const notSentReason = (post: TrainingPost, training: Training, config: Pick<BotConfig, 'telegram'>): string | undefined =>
+  skipReason(post, training, config.telegram.enableTrainerMessages)
 
-/** `part` as `training` would get it, from the LLM or the template; nothing is sent. */
-export const draft = async (part: PreviewPart, training: Training, writer: Writer, messages: TrainingMessages, config: Pick<BotConfig, 'attendance'>): Promise<string> => {
+/** A post as a training would get it; `sample` is the made-up attendance it shows, if it shows one. */
+export interface Draft {
+  text: string;
+  sample?: Attendance;
+}
+
+/** `post` as `training` would get it, from the LLM or the template; nothing is sent. */
+export const draft = async (post: TrainingPost, training: Training, writer: Writer, messages: TrainingMessages, config: Pick<BotConfig, 'attendance'>): Promise<Draft> => {
   const llm = writer === 'llm'
-  switch (part) {
-    case 'announcement': return llm ? await messages.announcement(training) : templates.announcement(training)
-    case 'keyRequest': return templates.keyRequest()
-    case 'trainerRequest': return llm ? await messages.trainerRequest(training) : templates.trainerRequest(training)
+  switch (post) {
+    case 'announcement': return { text: llm ? await messages.announcement(training) : templates.announcement(training) }
+    case 'keyRequest': return { text: templates.keyRequest() }
+    case 'trainerRequest': return { text: llm ? await messages.trainerRequest(training) : templates.trainerRequest(training) }
     case 'attendanceReminder': {
       const sample = sampleAttendance(training)
-      return llm ? await messages.attendanceReminder(training, sample) : templates.attendanceReminder(training, sample)
+      return { text: llm ? await messages.attendanceReminder(training, sample) : templates.attendanceReminder(training, sample), sample }
     }
-    case 'cancellationNotice': return templates.cancellationNotice(training, sampleAttendance(training), config.attendance.cancelHoursBefore)
+    case 'cancellationNotice': {
+      const sample = sampleAttendance(training)
+      return { text: templates.cancellationNotice(training, sample, config.attendance.cancelHoursBefore), sample }
+    }
   }
 }

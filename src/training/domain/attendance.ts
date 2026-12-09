@@ -1,8 +1,16 @@
 import type { BotConfig } from '#config/env'
 import { hoursBefore } from '#shared/time'
 import { type Training } from './season'
+import { type TrainingPost } from './posts'
 
-export type CheckName = 'reminder' | 'cancellation'
+/** The 👍 count of an announcement against the players a training needs. */
+export interface Attendance {
+  count: number;
+  threshold: number;
+}
+
+/** The posts an attendance check may send, named after them. */
+export type CheckName = Extract<TrainingPost, 'attendanceReminder' | 'cancellationNotice'>
 
 /** Where one check of a training stands. */
 export type CheckStatus = { state: 'armed'; at: Date } | { state: 'fired'; at: Date } | { state: 'skipped'; reason: string }
@@ -18,14 +26,14 @@ export const planChecks = (
 ): Record<CheckName, Exclude<CheckStatus, { state: 'fired' }>> => {
   if (training.cancelled) {
     const skipped = { state: 'skipped', reason: 'training cancelled' } as const
-    return { reminder: skipped, cancellation: skipped }
+    return { attendanceReminder: skipped, cancellationNotice: skipped }
   }
   if (now > training.startsAt) {
     const skipped = { state: 'skipped', reason: 'training already started' } as const
-    return { reminder: skipped, cancellation: skipped }
+    return { attendanceReminder: skipped, cancellationNotice: skipped }
   }
   return {
-    reminder: { state: 'armed', at: hoursBefore(training.startsAt, reminderHoursBefore) },
-    cancellation: { state: 'armed', at: hoursBefore(training.startsAt, cancelHoursBefore) }
+    attendanceReminder: { state: 'armed', at: hoursBefore(training.startsAt, reminderHoursBefore) },
+    cancellationNotice: { state: 'armed', at: hoursBefore(training.startsAt, cancelHoursBefore) }
   }
 }

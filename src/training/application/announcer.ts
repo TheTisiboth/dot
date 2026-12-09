@@ -1,7 +1,7 @@
 import { type Training } from '#training/domain/season'
-import { type TrainingMessages } from './messages'
+import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
-import { skipReason } from '#training/domain/skips'
+import { type TrainingPost, skipReason } from '#training/domain/posts'
 import { type AttendanceMonitor } from './attendance'
 import type { BotConfig } from '#config/env'
 import { errorMessage, log } from '#shared/logger'
@@ -9,13 +9,7 @@ import { formatClock } from '#shared/formatters'
 import { type PartResult } from '#shared/report'
 import { type Messenger } from '#training/ports'
 
-export const PART_NAMES = {
-  announcement: 'Announcement',
-  keyRequest: 'Key request',
-  trainerRequest: 'Trainer request'
-} as const
-
-export type AnnounceReport = Record<keyof typeof PART_NAMES, PartResult>
+export type AnnounceReport = Record<Extract<TrainingPost, 'announcement' | 'keyRequest' | 'trainerRequest'>, PartResult>
 
 interface AnnouncerDeps {
   config: Pick<BotConfig, 'telegram'>;
@@ -32,33 +26,25 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
   const toTrainers = messenger(config.telegram.trainerChat)
   const { enableTrainerMessages } = config.telegram
 
-  const sendKeyRequest = async (training: Training): Promise<PartResult> => {
-    const reason = skipReason('keyRequest', training, enableTrainerMessages)
+  /** Sends `post` unless `training` skips it. */
+  const sendUnlessSkipped = async (post: TrainingPost, training: Training, send: () => Promise<void>): Promise<PartResult> => {
+    const reason = skipReason(post, training, enableTrainerMessages)
     if (reason) {
-      log.scheduler(`⏭️  Key request skipped - ${reason}`)
+      log.scheduler(`⏭️  ${POST_NAMES[post]} skipped - ${reason}`)
       return { status: 'skipped', reason }
     }
-
-    return await attempt('Sending key request', async () => {
-      await toTeam.text(templates.keyRequest())
-      log.scheduler('Key request sent to team')
-    })
+    return await attempt(`Sending ${POST_NAMES[post].toLowerCase()}`, send)
   }
 
-  const sendTrainerRequest = async (training: Training): Promise<PartResult> => {
-    const reason = skipReason('trainerRequest', training, enableTrainerMessages)
-    if (reason) {
-      log.scheduler(`⏭️  Trainer request skipped - ${reason}`)
-      return { status: 'skipped', reason }
-    }
+  const sendKeyRequest = (training: Training): Promise<PartResult> => sendUnlessSkipped('keyRequest', training, async () => {
+    await toTeam.text(templates.keyRequest())
+    log.scheduler('Key request sent to team')
+  })
 
-    return await attempt('Sending trainer request', async () => {
-      const trainerRequest = await messages.trainerRequest(training)
-      await toTrainers.text(trainerRequest, { fallback: () => templates.trainerRequest(training) })
-
-      log.scheduler(`Trainer request sent - ${training.season} at ${training.location.name} (${formatClock(training.startsAt)})`)
-    })
-  }
+  const sendTrainerRequest = (training: Training): Promise<PartResult> => sendUnlessSkipped('trainerRequest', training, async () => {
+    await toTrainers.text(await messages.trainerRequest(training), { fallback: () => templates.trainerRequest(training) })
+    log.scheduler(`Trainer request sent - ${training.season} at ${training.location.name} (${formatClock(training.startsAt)})`)
+  })
 
   /** The announcement alone, untracked: /send_to_team. Resolves to its message id. */
   const postAnnouncement = async (training: Training): Promise<number> =>

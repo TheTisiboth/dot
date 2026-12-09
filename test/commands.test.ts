@@ -7,7 +7,8 @@ import { publicCommands } from '#adapters/commands/public'
 import { quizCommands } from '#adapters/commands/quiz'
 import { trainingCommands } from '#adapters/commands/training'
 import { type LlmClient, llmWriter } from '#adapters/ollama/llmWriter'
-import { trainingMessages } from '#training/application/messages'
+import { POST_NAMES, trainingMessages } from '#training/application/messages'
+import { QUIZ_PART_NAMES } from '#quiz/application/service'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { SeasonManager } from '#training/domain/season'
@@ -183,6 +184,18 @@ test('/send_to_all reports a failed announcement instead of success', async () =
   const report = bot.sentTo(ADMIN.chatId).at(-1)
   assert.ok(report?.text.includes('Telegram is down'))
   assert.equal(report?.text.startsWith(EMOJIS.CHECK_MARK), false)
+})
+
+test('/send_to_all reports each part once, in the order they go out, the quiz last', async () => {
+  startAt(beforeTraining(24 * HOUR_MS))
+  const { bot } = build()
+
+  await bot.command('/send_to_all', ADMIN)
+
+  const report = bot.sentTo(ADMIN.chatId).at(-1)?.text ?? ''
+  const names = [POST_NAMES.announcement, POST_NAMES.keyRequest, POST_NAMES.trainerRequest, QUIZ_PART_NAMES.quiz]
+  const lines = report.split('\n').filter(line => names.some(name => line.startsWith(`${name}:`)))
+  assert.deepEqual(lines.map(line => names.findIndex(name => line.startsWith(`${name}:`))), [0, 1, 2, 3])
 })
 
 test('/quiz_preview previews the named question in the admin chat', async () => {

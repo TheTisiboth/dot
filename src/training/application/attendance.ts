@@ -1,18 +1,15 @@
 import { type SeasonManager, type Training } from '#training/domain/season'
-import { type TrainingMessages } from './messages'
+import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
-import { type Attendance } from '#training/domain/templates'
 import { CANCELLATION_SIGNATURE } from '#training/domain/markers'
 import type { BotConfig } from '#config/env'
 import { withTimeout } from '#shared/async'
 import { log } from '#shared/logger'
 import { hoursBefore } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
-import { type CheckName, type CheckStatuses, planChecks } from '#training/domain/attendance'
-import { skipReason } from '#training/domain/skips'
+import { type Attendance, type CheckName, type CheckStatuses, planChecks } from '#training/domain/attendance'
+import { skipReason } from '#training/domain/posts'
 import { type ChatPoster, type Messenger, type Timer, type TrainingHistory } from '#training/ports'
-
-export const CHECK_LABELS: Record<CheckName, string> = { reminder: 'Attendance reminder', cancellation: 'Cancellation notice' }
 
 // A command reply waits for it: past this, the reply goes out without the count
 export const LIVE_COUNT_TIMEOUT_MS = 5_000
@@ -82,12 +79,12 @@ export class AttendanceMonitor {
     const statuses: CheckStatuses = {}
     this.statuses.set(key, statuses)
     const checks: Record<CheckName, () => Promise<void>> = {
-      reminder: () => this.runReminderCheck(training),
-      cancellation: () => this.runCancellationCheck(training)
+      attendanceReminder: () => this.runReminderCheck(training),
+      cancellationNotice: () => this.runCancellationCheck(training)
     }
-    this.timers.set(key, (['reminder', 'cancellation'] as const).flatMap(name => {
+    this.timers.set(key, (['attendanceReminder', 'cancellationNotice'] as const).flatMap(name => {
       const status = plan[name]
-      const label = CHECK_LABELS[name]
+      const label = POST_NAMES[name]
       statuses[name] = status
       if (status.state === 'skipped') {
         log.scheduler(`⏭️  ${label} skipped - ${status.reason}`)

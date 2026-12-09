@@ -3,11 +3,7 @@ import { EMOJIS } from '#shared/emojis'
 import { MARKERS, CANCELLATION_SIGNATURE } from './markers'
 import { formatClock } from '#shared/formatters'
 import { escapeHtml, locationLink } from '#shared/html'
-
-export interface Attendance {
-  count: number;
-  threshold: number;
-}
+import { type Attendance } from './attendance'
 
 const startTimeText = ({ startsAt, throwingAt }: Training): string =>
   throwingAt

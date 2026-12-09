@@ -1,6 +1,6 @@
 import { type Training } from './season'
 import { formatClock } from '#shared/formatters'
-import { type Attendance } from './templates'
+import { type Attendance } from './attendance'
 
 // Prompt wording the small model is tuned on, independent of the template wording
 const startTimeText = ({ startsAt, throwingAt }: Training): string =>

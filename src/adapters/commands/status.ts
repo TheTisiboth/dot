@@ -1,5 +1,6 @@
 import { type SeasonManager, type Training } from '#training/domain/season'
-import { type AttendanceMonitor, CHECK_LABELS, type LiveCount } from '#training/application/attendance'
+import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
+import { POST_NAMES } from '#training/application/messages'
 import { type CheckStatus, type CheckStatuses } from '#training/domain/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizMode } from '#quiz/domain/question'
@@ -92,8 +93,8 @@ ${trainingSection(snapshot.training)}
 ${EMOJIS.MEGAPHONE} <b>Announcement</b>
 ${announcementLine(snapshot, config.telegram.teamChat)}
 ${countLine(snapshot.count)}
-${CHECK_LABELS.reminder}: ${checkLine(snapshot.checks.reminder)}
-${CHECK_LABELS.cancellation}: ${checkLine(snapshot.checks.cancellation)}
+${POST_NAMES.attendanceReminder}: ${checkLine(snapshot.checks.attendanceReminder)}
+${POST_NAMES.cancellationNotice}: ${checkLine(snapshot.checks.cancellationNotice)}
 
 ${quizSection(config.rulesQuiz, snapshot.quizMode, snapshot.answerDue)}
 

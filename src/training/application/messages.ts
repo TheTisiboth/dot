@@ -4,9 +4,19 @@ import { escapeHtml, locationLink } from '#shared/html'
 import { type TextWriter } from '#training/ports'
 import * as prompts from '#training/domain/prompts'
 import * as templates from '#training/domain/templates'
-import { type Attendance } from '#training/domain/templates'
+import { type Attendance } from '#training/domain/attendance'
+import { type TrainingPost } from '#training/domain/posts'
 
 export type TrainingMessages = ReturnType<typeof trainingMessages>
+
+/** Each post's name in logs, replies and reports, in the order a training gets them. */
+export const POST_NAMES: Record<TrainingPost, string> = {
+  announcement: 'Announcement',
+  keyRequest: 'Key request',
+  trainerRequest: 'Trainer request',
+  attendanceReminder: 'Attendance reminder',
+  cancellationNotice: 'Cancellation notice'
+}
 
 /** LLM text is untrusted: escaped whole, then the location name is linked. */
 const toHtml = (message: string, training: Training): string =>

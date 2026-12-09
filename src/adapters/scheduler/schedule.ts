@@ -1,7 +1,8 @@
 import * as cron from 'node-cron'
 import { type SeasonManager, type Training } from '#training/domain/season'
 import { type AttendanceMonitor } from '#training/application/attendance'
-import { type Announcer, PART_NAMES } from '#training/application/announcer'
+import { type AnnounceReport, type Announcer } from '#training/application/announcer'
+import { POST_NAMES } from '#training/application/messages'
 import type { BotConfig } from '#config/env'
 import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
 import { log } from '#shared/logger'
@@ -14,8 +15,8 @@ import { type Messenger } from '#training/ports'
 // Long enough for a network blip to pass, short enough that the team still reads the post the day before
 const RETRY_DELAY_MS = 10 * 60_000
 
-const DAY_BEFORE_PARTS = { ...PART_NAMES, ...QUIZ_PART_NAMES }
-type DayBeforeReport = Record<keyof typeof DAY_BEFORE_PARTS, PartResult>
+const DAY_BEFORE_PARTS = { ...POST_NAMES, ...QUIZ_PART_NAMES }
+type DayBeforeReport = AnnounceReport & Record<keyof typeof QUIZ_PART_NAMES, PartResult>
 
 interface ScheduleDeps {
   config: Pick<BotConfig, 'telegram'>;
