@@ -15,6 +15,9 @@ export function getDayName(dayIndex: number): string {
   return DAY_NAMES[dayIndex]
 }
 
+/** Weekday and date: "Wednesday, Jun 9, 2027" */
+export const formatDay = (date: Date): string => `${getDayName(date.getDay())}, ${formatDate(date)}`
+
 const twoDigits = (value: number) => String(value).padStart(2, '0')
 
 /** HH:MM */

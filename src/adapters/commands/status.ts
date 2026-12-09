@@ -7,7 +7,7 @@ import { type QuizMode } from '#quiz/domain/question'
 import { type NextTraining } from '#quiz/ports'
 import type { BotConfig } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
-import { capitalize, formatClock, formatDate, getDayName } from '#shared/formatters'
+import { capitalize, formatClock, formatDay } from '#shared/formatters'
 import { locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
 import { type Command } from './registry'
@@ -43,7 +43,7 @@ const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', databas
 const DEPENDENCY_STATES: Record<Check['status'], string> = { ok: `${EMOJIS.CHECK_MARK} ok`, down: `${EMOJIS.CROSS_MARK} down`, disabled: 'off' }
 const MINUTES_PER_DAY = 24 * 60
 
-const when = (date: Date): string => `${getDayName(date.getDay())}, ${formatDate(date)} at ${formatClock(date)}`
+const when = (date: Date): string => `${formatDay(date)} at ${formatClock(date)}`
 
 const uptime = (startedAt: Date, now: Date): string => {
   const minutes = Math.floor((now.getTime() - startedAt.getTime()) / 60_000)

@@ -1,7 +1,7 @@
 import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
 import { EMOJIS } from '#shared/emojis'
-import { countdown, formatClock, formatDate, getDayName } from '#shared/formatters'
+import { countdown, formatClock, formatDay } from '#shared/formatters'
 import { locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
 import { type Command, commandList } from './registry'
@@ -81,7 +81,7 @@ const nextTrainingText = (training: Training, count: LiveCount, teamChat: ChatTa
 
   return `${EMOJIS.RUNNER} Next training, ${countdown(training.startsAt, now)}
 
-${EMOJIS.CALENDAR} ${getDayName(training.startsAt.getDay())}, ${formatDate(training.startsAt)}
+${EMOJIS.CALENDAR} ${formatDay(training.startsAt)}
 ${timeLines}
 ${EMOJIS.LOCATION} ${locationLink(training.location)}${cancelled}${countLine(count, teamChat)}`
 }
