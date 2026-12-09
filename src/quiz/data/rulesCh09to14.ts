@@ -110,6 +110,7 @@ export const rulesCh09to14: QuizBatch = {
     },
     {
       id: 'r9_10',
+      skip: true,
       difficulty: 'hard',
       modes: OUTDOOR_ONLY,
       ref: '9.6',
@@ -120,6 +121,7 @@ export const rulesCh09to14: QuizBatch = {
     },
     {
       id: 'r9_11',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '9.5.5.2',
@@ -304,6 +306,7 @@ export const rulesCh09to14: QuizBatch = {
     },
     {
       id: 'r11_08',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '11.3.4',
@@ -334,6 +337,7 @@ export const rulesCh09to14: QuizBatch = {
     },
     {
       id: 'r11_11',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '11.6',
