@@ -295,8 +295,8 @@ that breaks it fixes it.
 
 **Status:** Accepted
 
-**Context:** the training rows of the database (sent posts, and their reactions with Telegram
-user ids once #174 lands) only matter around their training. Neither SQLite nor PostgreSQL
+**Context:** the training rows of the database (sent posts, and the reactions to them with
+Telegram user ids) only matter around their training. Neither SQLite nor PostgreSQL
 expires rows by itself.
 
 **Decision:** training rows are deleted once their training started more than

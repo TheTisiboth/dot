@@ -5,10 +5,10 @@
 Port 3004. Each dependency is `ok`, `disabled` or `down`; probes time out after 5 s.
 
 - `GET /health`: 503 only when Telegram or the database is down (MTProto and Ollama are optional).
-  Used by the compose healthcheck. Body: `status`, then `checks.telegram|database|mtproto|ollama`
+  Used by the compose healthcheck. Body: `status`, then `checks.telegram|database|reactions|mtproto|ollama`
   with `status`, `responseTimeMs`, `error`.
-- `GET /health/telegram`, `/health/database`, `/health/mtproto`, `/health/ollama`: one dependency,
-  503 when it is not `ok` (Ollama disabled included).
+- `GET /health/telegram`, `/health/database`, `/health/reactions` (the bot is an admin of the team chat),
+  `/health/mtproto`, `/health/ollama`: one dependency, 503 when it is not `ok` (Ollama disabled included).
 
 MTProto status is the connection state; a request that finds the connection dead reconnects and
 retries once. Uptime Kuma monitors `http://frisbee-bot:3004/health` and `/health/ollama` every 60 s.
@@ -29,8 +29,10 @@ While MTProto and the database both hold the history (epic #177), each read of i
 `DATABASE_PRIMARY` names and is checked against the other: the quiz at each pick (the asked ids, counted
 per question) and at the startup re-arm (the latest poll, its question, answered or not); the training
 posts at each attendance check and re-arm (the announcement of the training, whether the reminder or the
-cancellation notice went out). Right after the first deploy, a training announced by the previous version
-shows one mismatch: its posts are not in the database. Every comparison is
+cancellation notice went out, the 👍 count). Right after the first deploy, a training announced by the
+previous version shows one mismatch: its posts are not in the database. Expected 👍 count differences, not
+bugs: reactions made before the bot became an admin of the team chat, a reaction landing seconds before a
+check, an outage over 24h (Telegram drops the updates it kept). Every comparison is
 logged (`Shadow check, …: … matches …`); a mismatch is also sent to the admin chat. A failed or slow
 (over 60s) check is logged and never affects the quiz. `/status` shows which store is read.
 

@@ -63,9 +63,23 @@ model TrainingMessage {
   /// announcement, keyRequest, trainerRequest, attendanceReminder or cancellationNotice
   post       String
   sentAt     DateTime
+  reactions  MessageReaction[]
 
   @@id([chatId, messageId])
   @@index([chatId, trainingAt])
   /// The weekly purge deletes by training start, across chats (ADR DOT-012)
   @@index([trainingAt])
+}
+
+/// A member's latest reaction to a training post, as the Bot API pushes it. Holds a Telegram user id, so it goes with its post (ADR DOT-012)
+model MessageReaction {
+  chatId    String
+  messageId Int
+  /// `user:<id>`, or `chat:<id>` for an anonymous admin reacting as the group
+  actor     String
+  /// Whether the reaction holds 👍: the attendance count is the rows where it does
+  thumbsUp  Boolean
+  message   TrainingMessage @relation(fields: [chatId, messageId], references: [chatId, messageId], onDelete: Cascade)
+
+  @@id([chatId, messageId, actor])
 }

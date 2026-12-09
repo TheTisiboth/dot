@@ -12,6 +12,13 @@
    (Telegram answers a conflict while it polls)
 3. Find `"chat":{"id":-100…}` (negative for groups); a topic's id is its `message_thread_id`
 
+## Team chat admin
+
+Make the bot an admin of the team chat, every right switched off: Telegram sends a bot the reactions of a
+group only while it is an admin there, and the database counts the 👍 from them. As an admin the bot
+receives every message of the chat; it handles only commands and reactions, and logs no message text.
+`/status` and `GET /health/reactions` say when the bot is no longer an admin.
+
 ## MTProto
 
 The Bot API cannot read reactions (*"Only users can use this method"*), so the bot also logs in
@@ -47,7 +54,10 @@ then the seed, then runs the bot; any failure stops the start.
   cancellation notice) is written right after it goes out, however it was triggered; a crash in between
   can send it once more. No import: posts sent before the database are only looked up in the chat.
 - `DATABASE_PRIMARY` picks which store the bot reads the history from, the other is checked against it
-  ([operations](operations.md#storage-comparison)). The 👍 count is always read through MTProto.
+  ([operations](operations.md#storage-comparison)).
+- **Reactions:** each reaction to a training post in the team chat is kept as its member's latest one
+  (whether it holds 👍), from the Bot API's updates ([team chat admin](#team-chat-admin)); the 👍 count is
+  the rows that do. They go with their post when it is purged.
 - **Retention:** training rows are deleted 14 days after their training, by a job at startup and each
   Monday 04:30; quiz rows are kept ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)).
   While `TRAINING_PURGE_ENABLED` is off, the job only logs how many rows it would delete.

@@ -12,12 +12,13 @@ const never = () => new Promise<never>(() => {})
 const down = async () => { throw new Error('unreachable') }
 
 interface Check { status: string }
-interface Body { status: string; checks: Record<'telegram' | 'database' | 'mtproto' | 'ollama', Check> }
+interface Body { status: string; checks: Record<'telegram' | 'database' | 'reactions' | 'mtproto' | 'ollama', Check> }
 
-interface Scenario { telegram?: () => Promise<unknown>; database?: () => Promise<void>; mtproto?: boolean; ollama?: (() => Promise<void>) | 'disabled' }
+interface Scenario { telegram?: () => Promise<unknown>; database?: () => Promise<void>; teamChatStatus?: string; mtproto?: boolean; ollama?: (() => Promise<void>) | 'disabled' }
 
-const dependencies = ({ telegram = async () => ({}), database = async () => {}, mtproto = true, ollama = async () => {} }: Scenario = {}): HealthDependencies => ({
-  api: { getMe: telegram } as HealthDependencies['api'],
+const dependencies = ({ telegram = async () => ({ id: 7 }), database = async () => {}, teamChatStatus = 'administrator', mtproto = true, ollama = async () => {} }: Scenario = {}): HealthDependencies => ({
+  api: { getMe: telegram, getChatMember: async () => ({ status: teamChatStatus }) } as unknown as HealthDependencies['api'],
+  teamChatId: '-100',
   reader: { isConnected: () => mtproto },
   llm: {
     enabled: ollama !== 'disabled',
@@ -44,7 +45,7 @@ test('/health is 200 and every dependency ok when all answer', async () => {
   const { code, body } = await get({}, '/health')
 
   assert.equal(code, 200)
-  assert.deepEqual(Object.values(body.checks).map(check => check.status), ['ok', 'ok', 'ok', 'ok'])
+  assert.deepEqual(Object.values(body.checks).map(check => check.status), ['ok', 'ok', 'ok', 'ok', 'ok'])
 })
 
 test('/health is 503 with the database down, and /health/database too: the bot needs it', async () => {
@@ -53,6 +54,12 @@ test('/health is 503 with the database down, and /health/database too: the bot n
   assert.equal(all.body.checks.database.status, 'down')
 
   assert.equal((await get({ database: down }, '/health/database')).code, 503)
+})
+
+test('/health stays 200 when the bot is no admin of the team chat, and /health/reactions is 503', async () => {
+  assert.equal((await get({ teamChatStatus: 'member' }, '/health')).code, 200)
+  assert.equal((await get({ teamChatStatus: 'member' }, '/health/reactions')).code, 503)
+  assert.equal((await get({ teamChatStatus: 'creator' }, '/health/reactions')).code, 200)
 })
 
 test('/health stays 200 with Ollama down, and /health/ollama is 503', async () => {

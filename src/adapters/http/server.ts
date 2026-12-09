@@ -18,7 +18,9 @@ export interface Check {
 }
 
 export interface HealthDependencies {
-  api: Pick<Api, 'getMe'>;
+  api: Pick<Api, 'getMe' | 'getChatMember'>;
+  /** Reactions reach the bot only while it is an admin there. */
+  teamChatId: string;
   reader: { isConnected: () => boolean };
   llm: { enabled: boolean; ping: () => Promise<void> };
   database: { ping: () => Promise<void> };
@@ -34,9 +36,15 @@ const probe = async (name: string, run: () => Promise<unknown>, timeoutMs: numbe
   }
 }
 
-const dependencyChecks = ({ api, reader, llm, database }: HealthDependencies, timeoutMs: number): Record<string, () => Promise<Check>> => ({
+const isTeamChatAdmin = async (api: HealthDependencies['api'], teamChatId: string): Promise<void> => {
+  const { status } = await api.getChatMember(teamChatId, (await api.getMe()).id)
+  if (status !== 'administrator' && status !== 'creator') throw new Error(`the bot is ${status} of the team chat, not an admin: no reaction reaches it`)
+}
+
+const dependencyChecks = ({ api, teamChatId, reader, llm, database }: HealthDependencies, timeoutMs: number): Record<string, () => Promise<Check>> => ({
   telegram: () => probe('Telegram', () => api.getMe(), timeoutMs),
   database: () => probe('Database', () => database.ping(), timeoutMs),
+  reactions: () => probe('Reactions', () => isTeamChatAdmin(api, teamChatId), timeoutMs),
   mtproto: async () => ({ status: reader.isConnected() ? 'ok' : 'down' }),
   ollama: async () => llm.enabled
     ? probe('Ollama', () => llm.ping(), timeoutMs)
@@ -54,7 +62,7 @@ const respond = async (path: string, checks: Record<string, () => Promise<Check>
   const timestamp = new Date().toISOString()
   if (path === '/health') {
     const results = await runAll(checks)
-    // Only Telegram and the database are vital: without MTProto or Ollama the bot still posts, with templates as the LLM fallback
+    // Only Telegram and the database are vital: without reactions, MTProto or Ollama the bot still posts, with templates as the LLM fallback
     const status = results.telegram.status === 'ok' && results.database.status === 'ok' ? 'ok' : 'down'
     return { code: status === 'ok' ? 200 : 503, body: { status, checks: results, timestamp } }
   }
@@ -64,7 +72,7 @@ const respond = async (path: string, checks: Record<string, () => Promise<Check>
   return { code: result.status === 'ok' ? 200 : 503, body: { name, ...result, timestamp } }
 }
 
-/** `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|mtproto|ollama>`: 503 when that one is not ok. */
+/** `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|reactions|mtproto|ollama>`: 503 when that one is not ok. */
 export const startHealthServer = (dependencies: HealthDependencies, port: number, timeoutMs: number): Server => {
   const checks = dependencyChecks(dependencies, timeoutMs)
   const server = createServer((req, res) => {
