@@ -1,7 +1,6 @@
 import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
-import { CANCELLATION_SIGNATURE } from '#training/domain/markers'
 import type { BotConfig } from '#config/env'
 import { withTimeout } from '#shared/async'
 import { log } from '#shared/logger'
@@ -175,7 +174,7 @@ export class AttendanceMonitor {
         return
       }
 
-      if (await this.history.hasBotReplyTo(teamChat, announcementId)) {
+      if (await this.history.hasAttendanceReminder(teamChat, announcementId)) {
         log.scheduler('⏭️  Attendance reminder already sent - skipping')
         return
       }
@@ -212,7 +211,7 @@ export class AttendanceMonitor {
 
       const { trainerChat } = this.config.telegram
       const since = hoursBefore(training.startsAt, this.config.attendance.cancelHoursBefore + 1)
-      if (await this.history.hasBotMessageContaining(trainerChat, CANCELLATION_SIGNATURE, since)) {
+      if (await this.history.hasCancellationNotice(trainerChat, since)) {
         log.scheduler('⏭️  Cancellation notice already sent - skipping')
         return
       }

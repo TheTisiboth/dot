@@ -1,5 +1,3 @@
-import { CANCELLATION_SIGNATURE } from '#training/domain/markers'
-
 /** What the chat history holds; tests change it between runs to play a restart. */
 export interface ChatHistory {
   /** The training post, or undefined when it cannot be found */
@@ -19,8 +17,7 @@ export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}) => {
     chat,
     findAnnouncement: async () => chat.postId,
     getThumbsUpCount: async () => chat.thumbsUp,
-    hasBotReplyTo: async () => chat.attendanceReminder,
-    hasBotMessageContaining: async (_chat: unknown, text: string) =>
-      text === CANCELLATION_SIGNATURE && chat.cancellationNotice
+    hasAttendanceReminder: async () => chat.attendanceReminder,
+    hasCancellationNotice: async () => chat.cancellationNotice
   }
 }
