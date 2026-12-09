@@ -1,6 +1,6 @@
 import { type Training } from '#training/domain/season'
 import { MARKERS } from '#training/domain/markers'
-import { escapeHtml, locationLink } from '#shared/formatters'
+import { escapeHtml, locationLink } from '#shared/html'
 import { type TextWriter } from '#training/ports'
 import * as prompts from '#training/domain/prompts'
 import * as templates from '#training/domain/templates'

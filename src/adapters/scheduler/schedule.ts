@@ -6,7 +6,7 @@ import type { BotConfig } from '#config/env'
 import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
 import { log } from '#shared/logger'
 import { type PartResult, describeReport, hasFailure } from '#shared/report'
-import { atTime } from '#shared/time'
+import { DAY_MS, atTime } from '#shared/time'
 import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDateLocale, formatTime, getDayName } from '#shared/formatters'
 import { type Messenger } from '#training/ports'
@@ -61,7 +61,7 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
   const logNextAnnouncement = (): void => {
     const now = new Date()
     const { announcesAt, training } = seasonManager.nextAnnouncement(now)
-    const daysUntil = Math.round((announcesAt.getTime() - now.getTime()) / (24 * 60 * 60_000))
+    const daysUntil = Math.round((announcesAt.getTime() - now.getTime()) / DAY_MS)
 
     log.scheduler(`🔔 Next announcement: ${getDayName(announcesAt.getDay())}, ${formatDateLocale(announcesAt)} at ${formatClock(announcesAt)} (in ${daysUntil} days)`)
     log.scheduler(`📅 For training: ${getDayName(training.startsAt.getDay())}, ${formatDateLocale(training.startsAt)} at ${formatClock(training.startsAt)}`)

@@ -1,7 +1,8 @@
 import { type SeasonManager, type Training } from '#training/domain/season'
 import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
 import { EMOJIS } from '#shared/emojis'
-import { countdown, formatClock, formatDate, getDayName, locationLink } from '#shared/formatters'
+import { countdown, formatClock, formatDate, getDayName } from '#shared/formatters'
+import { locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
 import { type Command, commandList } from './registry'
 
