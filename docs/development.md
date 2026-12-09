@@ -1,5 +1,8 @@
 # Development
 
+Node 26, pinned in `mise.toml` (the `NODE_VERSION` of `Dockerfile`). Without mise activated in the shell, prefix
+the commands below with `mise exec --`: an older Node fails tests and slows the suite to minutes.
+
 ```bash
 npm install
 npm run dev             # the bot from src/, restarts on change

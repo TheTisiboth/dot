@@ -4,6 +4,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 
 ## Commands
 
+- Node 26 (`mise.toml`): without mise activated in the shell, prefix every command with `mise exec --` (`mise exec -- npm run verify`); an older Node fails ~30 tests and slows the suite to minutes
 - Before every push: `npm run verify` (type-check, lint + format, knip, tests); CI also runs coverage (`npm run test:coverage`), build, ESM smoke and `docker build`
 - `npm run dev` runs the bot locally; `npm run build` compiles to `dist/`
 
