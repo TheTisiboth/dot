@@ -55,8 +55,8 @@ Recorded choices:
 - No `Clock` port: time stays a parameter (DOT-002), read by the inbound adapter.
 - One hexagon per feature, not global layers: code stays grouped by feature.
 - Entry point and composition root stay separate files.
-- Inbound adapters may call the domain objects `app.ts` hands them (`SeasonManager` queries:
-  next training, schedule): a use case per query would be a pass-through with no second caller
+- Inbound adapters may call the domain objects `app.ts` hands them (training calendar
+  queries: next training, schedule): a use case per query would be a pass-through with no second caller
   (DOT-008).
 - A run spanning features stays in the inbound adapter that triggers it: the day-before run
   (announcement, then quiz) is composed by the scheduler, with its retry, and by `/send_to_all`,
