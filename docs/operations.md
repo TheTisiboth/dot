@@ -16,10 +16,11 @@ retries once. Uptime Kuma monitors `http://frisbee-bot:3004/health` and `/health
 ## Database
 
 The SQLite file lives on the `dot_data` volume, at `/data/dot.db` in the container. To read its rows,
-copy it out and open it locally (`sqlite3`, or `npx prisma studio` with `DATABASE_URL` pointing at the copy):
+copy it out and open it locally:
 
 ```bash
 docker cp frisbee-bot:/data/dot.db ./dot-copy.db
+npx prisma studio --url "file://$PWD/dot-copy.db"   # or sqlite3 dot-copy.db
 ```
 
 ## Troubleshooting
