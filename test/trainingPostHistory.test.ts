@@ -88,10 +88,10 @@ test('a training post from before the lookback window is not taken, and older pa
 test('the reminder reply is found behind 150 messages from other people, so it is sent once', async () => {
   const lines = [trainingPost, ...chatter(2, beforeTraining(20 * HOUR_MS))]
   const { reader } = readerOver(lines)
-  assert.equal(await reader.hasBotReplyTo(TEAM, POST_ID), false)
+  assert.equal(await reader.hasAttendanceReminder(TEAM, POST_ID), false)
 
   lines.push({ id: 200, at: beforeTraining(3 * HOUR_MS), text: 'reminder', fromBot: true, replyTo: POST_ID }, ...chatter(201, beforeTraining(2 * HOUR_MS)))
-  assert.equal(await reader.hasBotReplyTo(TEAM, POST_ID), true)
+  assert.equal(await reader.hasAttendanceReminder(TEAM, POST_ID), true)
 })
 
 test('the cancellation is found behind 150 messages, only when sent after `since`', async () => {
@@ -99,10 +99,10 @@ test('the cancellation is found behind 150 messages, only when sent after `since
   const cancellation = (at: Date): Line => ({ id: 1, at, text: `${CANCELLATION_SIGNATURE} …`, fromBot: true })
 
   const recent = readerOver([cancellation(beforeTraining(HOUR_MS)), ...chatter(2, beforeTraining(HOUR_MS / 2))]).reader
-  assert.equal(await recent.hasBotMessageContaining(TRAINERS, CANCELLATION_SIGNATURE, since), true)
+  assert.equal(await recent.hasCancellationNotice(TRAINERS, since), true)
 
   const stale = readerOver([cancellation(beforeTraining(7 * 24 * HOUR_MS))]).reader
-  assert.equal(await stale.hasBotMessageContaining(TRAINERS, CANCELLATION_SIGNATURE, since), false)
+  assert.equal(await stale.hasCancellationNotice(TRAINERS, since), false)
 })
 
 test('a failed bot username lookup is retried on the next search', async () => {

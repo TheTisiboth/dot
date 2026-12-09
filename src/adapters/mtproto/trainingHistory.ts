@@ -1,7 +1,7 @@
 import { type History, isRealReply, reactionCount, repliesTo, sentAt } from './history'
 import { EMOJIS } from '#shared/emojis'
 import { hoursBefore } from '#shared/time'
-import { isKeyRequest } from '#training/domain/markers'
+import { CANCELLATION_SIGNATURE, isKeyRequest } from '#training/domain/markers'
 import { type TrainingHistory } from '#training/ports'
 
 // How far back to look for the training post. The cron posts it ~24h before training, but a
@@ -37,23 +37,23 @@ export const trainingHistory = (history: History): TrainingHistory => ({
   },
 
   /**
-   * Whether the bot already replied to the training post, so a restart cannot send a second attendance reminder.
+   * The attendance reminder is the bot's reply to the announcement.
    *
    * Matched structurally rather than on a text marker: the training post is LLM-generated and the
    * model does not reliably respect the prompt's emoji allowlist, so it can open with the very emoji
    * we use as a marker - which would make the post look like an attendance reminder that had already been sent.
    */
-  async hasBotReplyTo(chat, replyToId) {
+  async hasAttendanceReminder(chat, announcementId) {
     // A reply is newer than the message it replies to, and message ids grow with time
-    const messages = await history.searchBotMessages(chat, { isRecent: message => message.id > replyToId })
+    const messages = await history.searchBotMessages(chat, { isRecent: message => message.id > announcementId })
 
-    return messages.some(message => repliesTo(message, replyToId))
+    return messages.some(message => repliesTo(message, announcementId))
   },
 
-  /** Whether the bot already posted a message containing `needle`, used for the template-only cancellation. */
-  async hasBotMessageContaining(chat, needle, since) {
+  /** Found by its signature: the cancellation notice is template-only. */
+  async hasCancellationNotice(chat, since) {
     const messages = await history.searchBotMessages(chat, { isRecent: message => sentAt(message) >= since })
 
-    return messages.some(message => message.message?.includes(needle))
+    return messages.some(message => message.message?.includes(CANCELLATION_SIGNATURE))
   }
 })

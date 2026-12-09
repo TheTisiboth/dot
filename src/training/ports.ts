@@ -15,10 +15,10 @@ export interface TrainingHistory {
   getThumbsUpCount: (chat: ChatTarget, messageId: number) => Promise<number>;
   /** The training post, found again after a restart, when its id is no longer in memory. */
   findAnnouncement: (chat: ChatTarget, trainingAt: Date) => Promise<number | undefined>;
-  /** Whether the bot already replied to the training post, so a restart cannot send a second attendance reminder. */
-  hasBotReplyTo: (chat: ChatTarget, replyToId: number) => Promise<boolean>;
-  /** Whether the bot already posted a message containing `needle` since `since`. */
-  hasBotMessageContaining: (chat: ChatTarget, needle: string, since: Date) => Promise<boolean>;
+  /** Whether the attendance reminder for this announcement was sent, so a restart cannot send a second one. */
+  hasAttendanceReminder: (chat: ChatTarget, announcementId: number) => Promise<boolean>;
+  /** Whether a cancellation notice was sent since `since`, so a restart cannot send a second one. */
+  hasCancellationNotice: (chat: ChatTarget, since: Date) => Promise<boolean>;
 }
 
 /** Writes a message from a prompt. */
