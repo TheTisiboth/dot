@@ -24,3 +24,9 @@ export interface QuizBatch {
   source: { title: string; url: string };
   questions: QuizQuestion[];
 }
+
+/** A question as the bank keeps it: with the document it comes from, and whether it is a hand signal. */
+export interface BankQuestion extends QuizQuestion {
+  source: QuizBatch['source'];
+  signal: boolean;
+}

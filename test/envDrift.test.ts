@@ -9,8 +9,9 @@ const RUNTIME_VARS = ['TZ']
 
 const codeVars = new Set(Object.keys(envVars.shape))
 
+// The generated Prisma client only names DATABASE_URL in its doc comments
 const sourcesOutsideConfig = readdirSync('src', { recursive: true, encoding: 'utf8' })
-  .filter(file => file.endsWith('.ts') && !file.startsWith('config/'))
+  .filter(file => file.endsWith('.ts') && !file.startsWith('config/') && !file.startsWith('adapters/db/generated/'))
 
 const botService = /^ {2}frisbee-bot:\n([\s\S]*?)(?=^ {2}\S)/m.exec(readFileSync('docker-compose.yml', 'utf8'))?.[1] ?? ''
 const composeEntries = [...botService.matchAll(/^\s+- ([A-Z0-9_]+)=(.*)$/gm)].map(([, name, value]) => ({ name, value }))

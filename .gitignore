@@ -5,3 +5,6 @@ dist/
 *.log
 *.tsbuildinfo
 /.idea/*
+# Local SQLite database, and the Prisma client generated from prisma/schema.prisma
+/data/
+src/adapters/db/generated/

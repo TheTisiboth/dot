@@ -1,5 +1,5 @@
 import { type ChatTarget } from '#shared/chat'
-import { type QuizMode } from '#quiz/domain/question'
+import { type BankQuestion, type QuizMode } from '#quiz/domain/question'
 
 /** Rows of buttons under a message; a tap sends its callback data back to the bot. */
 export interface Buttons {
@@ -32,6 +32,12 @@ export interface QuizHistory {
   getAskedQuizIds: (chat: ChatTarget) => Promise<string[]>;
   /** The newest quiz poll, and whether the bot already replied to it (the answer). */
   getLatestQuiz: (chat: ChatTarget) => Promise<LatestQuiz | undefined>;
+}
+
+/** The question bank, kept in the database. */
+export interface QuizBank {
+  all: () => Promise<BankQuestion[]>;
+  find: (id: string) => Promise<BankQuestion | undefined>;
 }
 
 /** What the quiz needs to know of the next training. */

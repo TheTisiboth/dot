@@ -1,0 +1,4 @@
+{
+  // The Prisma client generated in src/adapters/db/generated (gitignored, so knip skips it) imports its runtime
+  "ignoreDependencies": ["@prisma/client"]
+}

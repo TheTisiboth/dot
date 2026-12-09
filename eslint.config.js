@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint'
 const parentImports = { regex: '^\\.\\./', message: "imports across folders use the alias: '#shared/time', not '../shared/time'" }
 
 export default tseslint.config(
-  { ignores: ['dist/', '**/*.js'] },
+  { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   stylistic.configs.customize({ indent: 2, quotes: 'single', semi: false, braceStyle: '1tbs' }),
@@ -54,7 +54,7 @@ export default tseslint.config(
           { target: './src/quiz/domain', from: './src', except: ['./quiz/domain', './shared', './config'], message: 'domain/ imports its own domain, shared/ and config (DOT-001)' },
           { target: './src/quiz/data', from: './src', except: ['./quiz/data', './quiz/domain'], message: 'data/ imports only its domain types (DOT-001)' },
           { target: './src/quiz/application', from: './src', except: ['./quiz/domain', './quiz/data', './quiz/application', './quiz/ports.ts', './shared', './config'], message: 'application/ imports its own domain, data and ports, shared/ and config (DOT-001)' },
-          ...['telegram', 'mtproto', 'ollama', 'commands', 'scheduler', 'http'].map(adapter => (
+          ...['telegram', 'mtproto', 'ollama', 'db', 'commands', 'scheduler', 'http'].map(adapter => (
             { target: `./src/adapters/${adapter}`, from: './src/adapters', except: [`./${adapter}`], message: 'adapters never import each other (DOT-001)' }
           )),
         ],

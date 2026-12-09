@@ -1,0 +1,35 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/adapters/db/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// The rules quiz bank: the database is its source of truth, seeded once from src/quiz/data/
+model QuizQuestion {
+  /// Hashtag-safe and never renamed once posted: the bot finds asked questions by it
+  id          String  @id
+  /// easy | medium | hard
+  difficulty  String
+  /// JSON array of outdoor | indoor
+  modes       Json
+  /// WFDF rule number, linked on urules.org
+  ref         String?
+  question    String
+  answer      String
+  /// JSON array of the wrong options, shuffled with the answer when posting
+  wrong       Json
+  explanation String?
+  /// Photo sent before the poll, relative to the app root
+  image       String?
+  /// Photo sent with the answer, relative to the app root
+  answerImage String?
+  sourceTitle String
+  sourceUrl   String
+  /// A hand signal question: RULES_SIGNALS_EVERY_OTHER alternates them with the others
+  signal      Boolean
+}

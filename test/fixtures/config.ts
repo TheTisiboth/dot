@@ -9,6 +9,7 @@ const TEST_ENV = {
   TELEGRAM_API_ID: '1',
   TELEGRAM_API_HASH: 'hash',
   TELEGRAM_SESSION: `1${'A'.repeat(60)}`,
+  DATABASE_URL: 'file:./data/test.db',
   WINTER_START_DATE: '9:15',
   WINTER_LOCATION: 'Hall',
   WINTER_PRACTICE_DAYS: '2:20:30,6:21:00',

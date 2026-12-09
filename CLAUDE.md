@@ -10,7 +10,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 
 ## Guidelines ([`ADR.md`](ADR.md))
 
-- DOT-001 Hexagonal architecture (ports and adapters), one hexagon per feature: `domain/` pure, `application/` use cases, `ports.ts` in domain types; `shared/` knows no domain; I/O in `src/adapters/` (inbound call use cases and take only types from `domain/`, outbound implement ports, never import each other); only `main.ts`/`app.ts` import adapters; features never import each other nor `grammy`/`telegram`/`ollama`/`node-cron`; no clock reads in `domain/`/`application/`
+- DOT-001 Hexagonal architecture (ports and adapters), one hexagon per feature: `domain/` pure, `application/` use cases, `ports.ts` in domain types; `shared/` knows no domain; I/O in `src/adapters/` (inbound call use cases and take only types from `domain/`, outbound implement ports, never import each other); only entry points (`main.ts`, `seed.ts`) and `app.ts` import adapters; features never import each other nor `grammy`/`telegram`/`ollama`/`node-cron`; no clock reads in `domain/`/`application/`
 - DOT-002 Decisions are pure functions; time is an input, randomness only where a test controls it (`Math.random` OK otherwise); I/O only fetches, calls, sends
 - DOT-003 Dependencies and config come through parameters; no mutable globals, no env reads, no self-built clients; constants OK; class only for state/lifecycle
 - DOT-004 Validate/escape external input once at the boundary into typed values; times parsed once with explicit zone; trust inside

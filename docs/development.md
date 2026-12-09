@@ -9,6 +9,8 @@ npm run dev             # the bot from src/, restarts on change
 npm run verify          # type-check, lint, knip, tests: before every push
 npm run test:coverage   # tests with coverage thresholds
 npm run format          # fix lint and formatting
+npm run db:seed         # fill an empty quiz bank from its fixture (npm run dev does it too)
+npm run db:sync         # write the fixture over the bank's questions, by hand only
 ```
 
 The other scripts are in `package.json`. CI runs `verify`, `test:coverage`, `build`, `smoke` and

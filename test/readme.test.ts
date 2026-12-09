@@ -12,7 +12,7 @@ import { announcer } from '#training/application/announcer'
 import { trainingCalendar } from '#training/domain/calendar'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory } from './fakes/trainingHistory'
-import { makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
+import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
@@ -32,7 +32,7 @@ const adminHelp = (): string => {
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({
     config, calendar, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api) }), attendance, rulesQuiz, publisher,
-    nextTraining: { mode: () => 'indoor' },
+    nextTraining: { mode: () => 'indoor' }, bank: makeFakeQuizBank(),
     llmEnabled: false, mtprotoUp: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
   }))
 }

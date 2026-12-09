@@ -16,6 +16,8 @@ test
 
 # Rebuilt inside the image
 node_modules
+src/adapters/db/generated
+data
 dist
 build
 coverage

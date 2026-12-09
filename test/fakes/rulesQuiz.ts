@@ -1,7 +1,8 @@
 import { QUIZ_QUESTIONS, findQuizQuestion } from '#quiz/data'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
-import { type QuizQuestion } from '#quiz/domain/question'
+import { type BankQuestion } from '#quiz/domain/question'
+import { type QuizBank } from '#quiz/ports'
 
 interface QuizTarget { chatId: string; threadId?: number }
 
@@ -13,7 +14,7 @@ export const makeFakeRulesQuiz = () => {
     calls: [] as string[],
     sendScheduled: async () => { fake.calls.push('sendScheduled'); return { status: 'sent' } as const },
     armAnswer: async () => { fake.calls.push('armAnswer') },
-    find: findQuizQuestion,
+    find: async (id: string) => findQuizQuestion(id),
     pickNext: async () => { fake.calls.push('pickNext'); return question },
     postNext: async () => { fake.calls.push('postNext'); return question },
     answerLatest: async () => { fake.calls.push('answerLatest'); return question }
@@ -25,7 +26,7 @@ export const makeFakeRulesQuiz = () => {
 
 /** Records where previews went; posts and answers are the service's, faked above. */
 export const makeFakeQuizPublisher = () => {
-  const previews: Array<{ target: QuizTarget; question: QuizQuestion }> = []
+  const previews: Array<{ target: QuizTarget; question: BankQuestion }> = []
   const publisher: QuizPublisher = {
     post: async () => 0,
     answer: async () => undefined,
@@ -33,3 +34,9 @@ export const makeFakeQuizPublisher = () => {
   }
   return { ...publisher, previews }
 }
+
+/** The bank from the fixture, as the seed leaves the database: its second implementation. */
+export const makeFakeQuizBank = (questions: BankQuestion[] = QUIZ_QUESTIONS): QuizBank => ({
+  all: async () => questions,
+  find: async id => questions.find(question => question.id === id)
+})

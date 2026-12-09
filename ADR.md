@@ -31,16 +31,16 @@ hexagon. A feature owns its types and its user-facing text.
 
 Everything that touches the outside world is an adapter in `src/adapters/`, one folder per
 technology. Inbound adapters (commands, scheduler, HTTP) call use cases; outbound adapters
-(Telegram, MTProto, Ollama) implement ports. `main.ts` is the entry point (environment, real
-clients, process signals); `app.ts` is the composition root that plugs adapters into ports. Only
-these two import adapters. Features never import each other: what one needs from another comes
+(Telegram, MTProto, Ollama, the database) implement ports. `main.ts` is the entry point (environment, real
+clients, process signals), and `seed.ts` the one that fills the database; `app.ts` is the composition root
+that plugs adapters into ports. Only these import adapters. Features never import each other: what one needs from another comes
 through a port (quiz gets the season mode through `NextTraining`). `shared/` knows no domain.
 
 Import rules:
 - `domain/` imports its own domain, `shared/` and `config/`.
 - `application/` imports its own domain, its own ports, `shared/` and `config/`.
 - Inbound adapters import use cases and ports; from `domain/` (and the quiz `data/`) only types.
-- Only `main.ts` and `app.ts` import adapters; adapters never import them.
+- Only the entry points (`main.ts`, `seed.ts`) and `app.ts` import adapters; adapters never import them.
 - No feature imports a library that talks to the outside (`grammy`, `telegram`, `ollama`,
   `node-cron`).
 - Adapters never import each other.
@@ -170,7 +170,10 @@ rethrow.
 **Context:** the process is redeployed at any time; state held only in memory disappears
 with it.
 
-**Decision:** the process holds no state it cannot rebuild from its source of truth. A
+**Decision:** the process holds no state it cannot rebuild from its source of truth: the chat
+history, and the SQLite database for what lives there (the quiz bank since #170; the history once
+the database is primary, #177). The database is required: a start that cannot migrate, seed or
+open it stops. A
 scheduled action is re-armed at startup and checks "already done?" before acting, so a
 restart neither drops nor repeats it. The bot recognises its own output by structure or by
 a marker set in code, never by generated text.
@@ -193,7 +196,9 @@ being trusted.
 
 **Decision:** the runtime's built-in test runner, no mocking library. Test names are
 sentences about behavior. Pure functions are tested directly; I/O through small hand-written
-fakes passed as dependencies. Tests assert outcomes and invariants, not exact wording. A bug
+fakes passed as dependencies, except the database: its adapter is tested against a real
+in-memory SQLite with the migrations applied, since a fake would check none of the queries. Tests
+assert outcomes and invariants, not exact wording. A bug
 fix ships with the test that failed before it.
 
 **Why:** tests survive refactors and copy edits, and fail only when behavior breaks.
@@ -219,7 +224,9 @@ lines do. Validation, error handling and security are never what gets cut.
 **Why:** less code is less to read, test and break.
 
 **Consequence:** removing unused code is always a valid change. A port (DOT-001) is justified
-by its test fake, the second implementation.
+by its test fake, the second implementation. Prisma is accepted for the database (#170): versioned
+migrations and typed queries are more than a few lines, and SQLite through `better-sqlite3` keeps
+it to one file on a volume.
 
 **Enforced by:** knip (unused files, exports, dependencies), review.
 
