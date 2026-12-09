@@ -11,6 +11,7 @@ import { announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
 import { startSchedule } from '#adapters/scheduler/schedule'
 import { trainingCalendar } from '#training/domain/calendar'
+import { checkSkipReason } from '#training/domain/attendance'
 import { CANCELLATION_SIGNATURE, isKeyRequest } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
@@ -187,7 +188,7 @@ test('the announcement arms the attendance check on the post it just sent', asyn
 test('below the threshold at reminder time, one reminder replies to the post', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { thumbsUp: THRESHOLD - 1 } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(HOUR_MS - 1)
   assert.equal(bot.sent.length, 0)
@@ -201,7 +202,7 @@ test('below the threshold at reminder time, one reminder replies to the post', a
 test('at the threshold, neither reminder nor cancellation is sent', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { thumbsUp: THRESHOLD } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(4 * HOUR_MS)
 
@@ -211,7 +212,7 @@ test('at the threshold, neither reminder nor cancellation is sent', async () => 
 test('the threshold comes from the season of the training', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { thumbsUp: 2 }, env: { SUMMER_MIN_ATTENDANCE: '2' } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(4 * HOUR_MS)
 
@@ -221,7 +222,7 @@ test('the threshold comes from the season of the training', async () => {
 test('a reminder already in the chat is not sent again', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { attendanceReminder: true } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
 
@@ -231,7 +232,7 @@ test('a reminder already in the chat is not sent again', async () => {
 test('below the threshold at cancellation time, one notice goes to the trainer chat only', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot } = build({ history: { attendanceReminder: true } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
 
@@ -243,7 +244,7 @@ test('below the threshold at cancellation time, one notice goes to the trainer c
 test('a cancellation already in the trainer chat is not sent again', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot } = build({ history: { attendanceReminder: true, cancellationNotice: true } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
 
@@ -253,7 +254,7 @@ test('a cancellation already in the trainer chat is not sent again', async () =>
 test('no cancellation is sent when trainer messages are disabled', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot } = build({ history: { attendanceReminder: true }, env: { ENABLE_TRAINER_MESSAGES: 'false' } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
 
@@ -263,7 +264,7 @@ test('no cancellation is sent when trainer messages are disabled', async () => {
 test('a missing training post never sends a reminder or a cancellation', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ history: { postId: undefined } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(4 * HOUR_MS)
 
@@ -273,12 +274,12 @@ test('a missing training post never sends a reminder or a cancellation', async (
 test('a restart after the reminder time catches the reminder up once', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot, reader } = build()
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
   await advance(0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
 
   reader.chat.attendanceReminder = true
-  attendanceFor(bot.api, reader).armTimers(new Date())
+  attendanceFor(bot.api, reader).armNextChecks(new Date())
   await advance(30 * MINUTE_MS)
 
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
@@ -287,13 +288,13 @@ test('a restart after the reminder time catches the reminder up once', async () 
 test('a restart after both boundaries catches each up once', async () => {
   startAt(beforeTraining(30 * MINUTE_MS))
   const { attendance, bot, reader } = build()
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
   await advance(0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
 
   Object.assign(reader.chat, { attendanceReminder: true, cancellationNotice: true })
-  attendanceFor(bot.api, reader).armTimers(new Date())
+  attendanceFor(bot.api, reader).armNextChecks(new Date())
   await advance(20 * MINUTE_MS)
 
   assert.equal(bot.sent.length, 2)
@@ -302,8 +303,8 @@ test('a restart after both boundaries catches each up once', async () => {
 test('re-arming replaces the pending checks instead of adding to them', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build()
-  attendance.armTimers(new Date())
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(HOUR_MS)
 
@@ -314,7 +315,7 @@ test('a training moved earlier that already started arms no check', async () => 
   // The next practice is still today's 19:30 one, but EXCEPTIONAL_TIME moved it to 18:00
   startAt(beforeTraining(HOUR_MS))
   const { attendance, bot } = build({ env: { EXCEPTIONAL_TIME: '18:00' } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   await advance(HOUR_MS)
 
@@ -339,7 +340,7 @@ test('a moved training is announced to team and trainers with its new place and 
 test('the checks of a moved training fire relative to its new start and quote it', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance, bot } = build({ env: MOVED })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   // Regular 19:30 start: reminder due in 1h; moved to 20:15: in 1h45
   await advance(HOUR_MS)
@@ -367,28 +368,28 @@ test('a cancelled training sends nothing to team or trainers, but the quiz still
   assert.deepEqual(quiz.calls, ['armAnswer', 'sendScheduled'])
 })
 
-test('the attendance inspection reports count, threshold and post', async () => {
+test('the count of the next training reports count, threshold and post', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance: monitor } = build({ history: { thumbsUp: 5 } })
 
-  const attendance = await monitor.inspect(new Date())
+  const attendance = await monitor.countNext(new Date())
 
   assert.equal(attendance?.count, 5)
   assert.equal(attendance?.threshold, THRESHOLD)
   assert.equal(attendance?.announcementId, TRAINING_POST_ID)
 })
 
-test('once the training started, the inspection finds no post until the next announcement', async () => {
+test('once the training started, the next count finds no post until the next announcement', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
   const { announceNext, attendance, bot } = build({ history: { postId: undefined } })
   await announceNext()
-  assert.equal((await attendance.inspect(new Date()))?.announcementId, bot.sentTo(TEAM_CHAT)[0].messageId)
+  assert.equal((await attendance.countNext(new Date()))?.announcementId, bot.sentTo(TEAM_CHAT)[0].messageId)
 
   await advance(25 * HOUR_MS)
-  assert.equal(await attendance.inspect(new Date()), null)
+  assert.equal(await attendance.countNext(new Date()), undefined)
 
   await announceNext()
-  assert.equal((await attendance.inspect(new Date()))?.announcementId, bot.sentTo(TEAM_CHAT).at(-2)?.messageId)
+  assert.equal((await attendance.countNext(new Date()))?.announcementId, bot.sentTo(TEAM_CHAT).at(-2)?.messageId)
 })
 
 // Tue 20:30 and Wed 19:00: the Tuesday 19:00 tick is for Wednesday, while Tuesday's training is still ahead
@@ -432,7 +433,7 @@ test('with practices on consecutive days, each training checks the 👍 of its o
 test('the check states follow the timers: armed for their time, then fired', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance } = build({ history: { thumbsUp: THRESHOLD } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
   const training = trainingCalendar(config).nextTraining(new Date())
 
   assert.deepEqual(attendance.checksOf(training), {
@@ -448,11 +449,29 @@ test('the check states follow the timers: armed for their time, then fired', asy
 test('the checks of a cancelled training are skipped, and a training not announced yet has none armed', () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
   const calendar = trainingCalendar(config)
   const training = calendar.nextTraining(new Date())
 
   assert.equal(attendance.checksOf(training).attendanceReminder?.state, 'skipped')
   assert.equal(attendance.checksOf(training).cancellationNotice?.state, 'skipped')
   assert.deepEqual(attendance.checksOf(calendar.nextTraining(training.startsAt)), {})
+})
+
+test('a due check sends nothing once attendance reaches the threshold', () => {
+  const training = trainingCalendar(config).nextTraining(at(2027, 6, 1))
+  const reached = { count: training.minAttendance, threshold: training.minAttendance }
+
+  assert.ok(checkSkipReason('attendanceReminder', training, reached, true))
+  assert.ok(checkSkipReason('cancellationNotice', training, reached, true))
+})
+
+test('below the threshold both checks send, but trainer requests off keep the cancellation notice back', () => {
+  const training = trainingCalendar(config).nextTraining(at(2027, 6, 1))
+  const below = { count: training.minAttendance - 1, threshold: training.minAttendance }
+
+  assert.equal(checkSkipReason('attendanceReminder', training, below, true), undefined)
+  assert.equal(checkSkipReason('cancellationNotice', training, below, true), undefined)
+  assert.equal(checkSkipReason('attendanceReminder', training, below, false), undefined)
+  assert.ok(checkSkipReason('cancellationNotice', training, below, false))
 })

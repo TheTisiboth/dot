@@ -116,7 +116,7 @@ export const trainingCommands = ({ config, calendar, messages, announcer, rulesQ
       description: 'Show how many players are in so far',
       adminOnly: true,
       run: async ({ reply }) => {
-        const check = await attendance.inspect(new Date())
+        const check = await attendance.countNext(new Date())
         if (!check) {
           await reply.plain(`${EMOJIS.WARNING} No announcement for the next training yet: nothing to count.`)
           return

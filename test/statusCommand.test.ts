@@ -84,7 +84,7 @@ test('after the announcement, /status links it, counts the players and shows bot
 test('for a cancelled training, /status flags it and arms no check', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { status, attendance } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
-  attendance.armTimers(new Date())
+  attendance.armNextChecks(new Date())
 
   const reply = await status()
 

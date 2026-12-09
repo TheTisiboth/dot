@@ -6,20 +6,26 @@ import { withTimeout } from '#shared/async'
 import { log } from '#shared/logger'
 import { hoursBefore } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
-import { type Attendance, type CheckName, type CheckStatuses, planChecks } from '#training/domain/attendance'
-import { skipReason } from '#training/domain/posts'
+import { type Attendance, type CheckName, type CheckStatuses, checkSkipReason, planChecks } from '#training/domain/attendance'
 import { type ChatPoster, type Messenger, type Timer, type TrainingHistory } from '#training/ports'
 
 // A command reply waits for it: past this, the reply goes out without the count
 export const LIVE_COUNT_TIMEOUT_MS = 5_000
 
-interface AttendanceCheck extends Attendance {
+/** The 👍 count of a training's announcement, read now. */
+interface AttendanceCount extends Attendance {
   announcementId: number
   training: Training
 }
 
 /** What the team chat history says of the next training: its 👍 count, or why there is none. */
-export type LiveCount = AttendanceCheck | 'no announcement' | 'unreadable'
+export type LiveCount = AttendanceCount | 'no announcement' | 'unreadable'
+
+/** What a due check does past its skip rules: look for the post a restart may already have sent, else send its own. */
+interface CheckSteps {
+  sentAlready: (count: AttendanceCount) => Promise<boolean>;
+  send: (count: AttendanceCount) => Promise<void>;
+}
 
 /** The attendance reminder and the cancellation notice, read off the announcement's 👍 count. */
 export class AttendanceMonitor {
@@ -36,6 +42,27 @@ export class AttendanceMonitor {
   private readonly timers = new Map<number, Array<() => void>>()
   private readonly statuses = new Map<number, CheckStatuses>()
 
+  private readonly steps: Record<CheckName, CheckSteps> = {
+    attendanceReminder: {
+      sentAlready: ({ announcementId }) => this.history.hasAttendanceReminder(this.config.telegram.teamChat, announcementId),
+      send: async ({ training, announcementId, count, threshold }) => {
+        await this.toTeam.text(await this.messages.attendanceReminder(training, { count, threshold }), {
+          replyTo: announcementId,
+          fallback: () => templates.attendanceReminder(training, { count, threshold })
+        })
+        log.scheduler(`📣 Attendance reminder sent to team (${count}/${threshold})`)
+      }
+    },
+    cancellationNotice: {
+      sentAlready: ({ training }) =>
+        this.history.hasCancellationNotice(this.config.telegram.trainerChat, hoursBefore(training.startsAt, this.config.attendance.cancelHoursBefore + 1)),
+      send: async ({ training, count, threshold }) => {
+        await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.config.attendance.cancelHoursBefore))
+        log.scheduler(`❌ Cancellation notice sent to trainers (${count}/${threshold})`)
+      }
+    }
+  }
+
   constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer) {
     this.config = config
     this.calendar = calendar
@@ -48,15 +75,20 @@ export class AttendanceMonitor {
 
   /** The announcement just posted: its 👍 reactions are the attendance count. */
   track(training: Training, messageId: number, now: Date): void {
-    for (const byTraining of [this.posts, this.timers, this.statuses]) for (const startsAt of byTraining.keys()) if (startsAt < now.getTime()) byTraining.delete(startsAt)
-
+    this.forgetStarted(now)
     this.posts.set(training.startsAt.getTime(), messageId)
     this.arm(training, now)
   }
 
   /** On startup: the next training's checks, which the restart dropped. */
-  armTimers(now: Date): void {
+  armNextChecks(now: Date): void {
     this.arm(this.calendar.nextTraining(now), now)
+  }
+
+  private forgetStarted(now: Date): void {
+    for (const byTraining of [this.posts, this.timers, this.statuses]) {
+      for (const startsAt of byTraining.keys()) if (startsAt < now.getTime()) byTraining.delete(startsAt)
+    }
   }
 
   /**
@@ -77,10 +109,6 @@ export class AttendanceMonitor {
 
     const statuses: CheckStatuses = {}
     this.statuses.set(key, statuses)
-    const checks: Record<CheckName, () => Promise<void>> = {
-      attendanceReminder: () => this.runReminderCheck(training),
-      cancellationNotice: () => this.runCancellationCheck(training)
-    }
     this.timers.set(key, (['attendanceReminder', 'cancellationNotice'] as const).flatMap(name => {
       const status = plan[name]
       const label = POST_NAMES[name]
@@ -93,7 +121,7 @@ export class AttendanceMonitor {
       log.scheduler(`⏰ ${label} armed for ${status.at <= now ? 'now (catch-up)' : formatDateTimeLocale(status.at)}`)
       return [this.timer(status.at, firedAt => {
         statuses[name] = { state: 'fired', at: firedAt }
-        void checks[name]()
+        void this.runCheck(name, training)
       })]
     }))
   }
@@ -122,16 +150,16 @@ export class AttendanceMonitor {
     return !training.cancelled && !announcementToCome
   }
 
-  /** Exposed for the /attendance admin command. */
-  async inspect(now: Date): Promise<AttendanceCheck | null> {
-    return await this.getAttendance(this.calendar.nextTraining(now))
+  /** The next training's count, for the /attendance admin command. */
+  async countNext(now: Date): Promise<AttendanceCount | undefined> {
+    return await this.readAttendance(this.calendar.nextTraining(now))
   }
 
   /** The next training's count for a command reply; never throws. Pass `readable` false when MTProto is down: a read would hold the reply for its connect timeout. */
   async liveCount(readable: boolean, now: Date): Promise<LiveCount> {
     if (!readable) return 'unreadable'
     try {
-      return await withTimeout(this.inspect(now), LIVE_COUNT_TIMEOUT_MS, `Live attendance not read within ${LIVE_COUNT_TIMEOUT_MS / 1000}s`) ?? 'no announcement'
+      return await withTimeout(this.countNext(now), LIVE_COUNT_TIMEOUT_MS, `Live attendance not read within ${LIVE_COUNT_TIMEOUT_MS / 1000}s`) ?? 'no announcement'
     } catch (error) {
       log.error('Reading the live attendance', error)
       return 'unreadable'
@@ -140,16 +168,16 @@ export class AttendanceMonitor {
 
   /**
    * Reads the live 👍 count off the training post.
-   * Returns null when the post cannot be found, so a missing post never cancels a training.
+   * Undefined when the post cannot be found, so a missing post never cancels a training.
    */
-  private async getAttendance(training: Training): Promise<AttendanceCheck | null> {
+  private async readAttendance(training: Training): Promise<AttendanceCount | undefined> {
     const trainingAt = training.startsAt
     const { teamChat } = this.config.telegram
 
     const announcementId = this.posts.get(trainingAt.getTime()) ?? await this.history.findAnnouncement(teamChat, trainingAt)
     if (announcementId === undefined) {
       log.warn('Attendance', 'Training post not found - skipping check')
-      return null
+      return undefined
     }
     this.posts.set(trainingAt.getTime(), announcementId)
 
@@ -161,66 +189,27 @@ export class AttendanceMonitor {
     return { announcementId, count, threshold, training }
   }
 
-  private async runReminderCheck(training: Training): Promise<void> {
+  /** A due check: reads the count, then sends its post unless the count, the training or the history says not to. */
+  private async runCheck(name: CheckName, training: Training): Promise<void> {
+    const label = POST_NAMES[name]
     try {
-      const attendance = await this.getAttendance(training)
-      if (!attendance) return
+      const count = await this.readAttendance(training)
+      if (!count) return
 
-      const { announcementId, count, threshold } = attendance
-      const { teamChat } = this.config.telegram
-
-      if (count >= threshold) {
-        log.scheduler(`⏭️  Attendance reminder skipped - attendance reached (${count}/${threshold})`)
-        return
-      }
-
-      if (await this.history.hasAttendanceReminder(teamChat, announcementId)) {
-        log.scheduler('⏭️  Attendance reminder already sent - skipping')
-        return
-      }
-
-      const message = await this.messages.attendanceReminder(training, { count, threshold })
-      await this.toTeam.text(message, {
-        replyTo: announcementId,
-        fallback: () => templates.attendanceReminder(training, { count, threshold })
-      })
-
-      log.scheduler(`📣 Attendance reminder sent to team (${count}/${threshold})`)
-    } catch (error) {
-      log.error('Sending attendance reminder', error)
-    }
-  }
-
-  private async runCancellationCheck(training: Training): Promise<void> {
-    try {
-      const attendance = await this.getAttendance(training)
-      if (!attendance) return
-
-      const { count, threshold } = attendance
-
-      if (count >= threshold) {
-        log.scheduler(`⏭️  Cancellation notice skipped - attendance reached (${count}/${threshold})`)
-        return
-      }
-
-      const reason = skipReason('cancellationNotice', training, this.config.telegram.enableTrainerMessages)
+      const reason = checkSkipReason(name, training, count, this.config.telegram.enableTrainerMessages)
       if (reason) {
-        log.scheduler(`⏭️  Cancellation notice skipped - ${reason}`)
+        log.scheduler(`⏭️  ${label} skipped - ${reason}`)
         return
       }
 
-      const { trainerChat } = this.config.telegram
-      const since = hoursBefore(training.startsAt, this.config.attendance.cancelHoursBefore + 1)
-      if (await this.history.hasCancellationNotice(trainerChat, since)) {
-        log.scheduler('⏭️  Cancellation notice already sent - skipping')
+      if (await this.steps[name].sentAlready(count)) {
+        log.scheduler(`⏭️  ${label} already sent - skipping`)
         return
       }
 
-      await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.config.attendance.cancelHoursBefore))
-
-      log.scheduler(`❌ Cancellation notice sent to trainers (${count}/${threshold})`)
+      await this.steps[name].send(count)
     } catch (error) {
-      log.error('Sending cancellation notice', error)
+      log.error(`Sending ${label.toLowerCase()}`, error)
     }
   }
 }
