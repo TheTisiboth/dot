@@ -140,7 +140,7 @@ const configSchema = envVars
         throwingMinutesBefore: env.SUMMER_THROWING_MINUTES_BEFORE
       }
     },
-    exceptionalTraining: { location: env.EXCEPTIONAL_LOCATION, time: env.EXCEPTIONAL_TIME, isCancelled: env.EXCEPTIONAL_CANCELLED },
+    exceptionalTraining: { location: env.EXCEPTIONAL_LOCATION, time: env.EXCEPTIONAL_TIME, cancelled: env.EXCEPTIONAL_CANCELLED },
     rulesQuiz: {
       enabled: env.RULES_QUIZ_ENABLED,
       chat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },

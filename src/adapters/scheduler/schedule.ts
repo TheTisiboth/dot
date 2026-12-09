@@ -64,8 +64,10 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
     const { announcesAt, training } = calendar.nextAnnouncement(now)
     const daysUntil = Math.round((announcesAt.getTime() - now.getTime()) / DAY_MS)
 
-    log.scheduler(`🔔 Next announcement: ${getDayName(announcesAt.getDay())}, ${formatDateLocale(announcesAt)} at ${formatClock(announcesAt)} (in ${daysUntil} days)`)
-    log.scheduler(`📅 For training: ${getDayName(training.startsAt.getDay())}, ${formatDateLocale(training.startsAt)} at ${formatClock(training.startsAt)}`)
+    const dayAt = (date: Date): string => `${getDayName(date.getDay())}, ${formatDateLocale(date)} at ${formatClock(date)}`
+
+    log.scheduler(`🔔 Next announcement: ${dayAt(announcesAt)} (in ${daysUntil} days)`)
+    log.scheduler(`📅 For training: ${dayAt(training.startsAt)}`)
   }
 
   const tasks = calendar.practiceTimes().map(practiceTime => {

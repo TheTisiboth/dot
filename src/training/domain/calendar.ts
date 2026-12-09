@@ -57,7 +57,7 @@ export const trainingCalendar = ({ seasons, exceptionalTraining }: Pick<BotConfi
   }
 
   const toTraining = ({ at, seasonConfig }: Practice): Training => {
-    const { time, location, isCancelled } = exceptionalTraining
+    const { time, location, cancelled } = exceptionalTraining
     const startsAt = time ? atTime(at, time) : at
     const { throwingMinutesBefore } = seasonConfig
 
@@ -68,7 +68,7 @@ export const trainingCalendar = ({ seasons, exceptionalTraining }: Pick<BotConfi
       season: seasonConfig.season,
       minAttendance: seasonConfig.minAttendance,
       keyRequestEnabled: seasonConfig.keyRequestEnabled,
-      cancelled: isCancelled ?? false
+      cancelled: cancelled ?? false
     }
   }
 
