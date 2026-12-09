@@ -57,6 +57,7 @@ services:
 
       # SQLite database, on the dot_data volume
       - DATABASE_URL=file:/data/dot.db
+      - DATABASE_PRIMARY=${DATABASE_PRIMARY:-false}
 
       # MTProto user account (required to read reactions - bots cannot)
       - TELEGRAM_API_ID=${TELEGRAM_API_ID}

@@ -8,7 +8,7 @@ import { withTimeout } from '#shared/async'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { errorMessage, log } from '#shared/logger'
 import { type ChatTarget } from '#shared/chat'
-import { type LatestQuiz, type NextTraining, type QuizBank, type QuizHistory, type Timer } from '#quiz/ports'
+import { type LatestQuiz, type NextTraining, type QuizBank, type QuizHistory, type QuizStore, type Timer } from '#quiz/ports'
 
 // Above the history read's own bound (each MTProto request times out and retries once), so a stuck
 // post always ends in a logged error rather than silence. It also frees the queue for the next post.
@@ -28,6 +28,7 @@ export class RulesQuizService {
   private readonly history: QuizHistory
   private readonly timer: Timer
   private readonly bank: QuizBank
+  private readonly store: Pick<QuizStore, 'recordPost' | 'recordAnswer'>
   // Posts and answers run one after another: two overlapping ones would read the same history,
   // and could post the same question or answer the same poll twice
   private queue: Promise<unknown> = Promise.resolve()
@@ -39,13 +40,14 @@ export class RulesQuizService {
   private lastPosted?: LatestQuiz
   private readonly answeredIds = new Set<number>()
 
-  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory, timer: Timer, bank: QuizBank) {
+  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory, timer: Timer, bank: QuizBank, store: Pick<QuizStore, 'recordPost' | 'recordAnswer'>) {
     this.config = config
     this.publisher = publisher
     this.nextTraining = nextTraining
     this.history = history
     this.timer = timer
     this.bank = bank
+    this.store = store
   }
 
   /**
@@ -83,7 +85,7 @@ export class RulesQuizService {
   /** Posts the next question to the rules chat, even when the quiz is disabled (used by /quiz_post). The answer is due from `now`. */
   async postNext(now: Date): Promise<BankQuestion> {
     const { question, quizMessageId } = await this.enqueue(() =>
-      withTimeout(this.pickAndPost(), POST_TIMEOUT_MS, `Rules quiz post timed out after ${POST_TIMEOUT_MS / 60_000} min`)
+      withTimeout(this.pickAndPost(now), POST_TIMEOUT_MS, `Rules quiz post timed out after ${POST_TIMEOUT_MS / 60_000} min`)
     )
     this.lastPosted = { messageId: quizMessageId, questionId: question.id, postedAt: now, answered: false }
     // Armed from the post itself, not a history lookup that would not see this poll yet
@@ -156,12 +158,22 @@ export class RulesQuizService {
     return await run
   }
 
-  private async pickAndPost(): Promise<{ question: BankQuestion; quizMessageId: number }> {
+  private async pickAndPost(now: Date): Promise<{ question: BankQuestion; quizMessageId: number }> {
     const chat = this.rulesChat()
     const question = await this.pickNext()
     const quizMessageId = await this.publisher.post(chat, question)
     log.scheduler(`❓ Rules quiz posted: ${question.id} (${question.difficulty})`)
+    await this.record('post', () => this.store.recordPost(chat, { messageId: quizMessageId, questionId: question.id, postedAt: now }))
     return { question, quizMessageId }
+  }
+
+  /** The poll or answer is out: a failed write must not throw, or the post would be retried and sent twice. */
+  private async record(what: string, write: () => Promise<void>): Promise<void> {
+    try {
+      await write()
+    } catch (error) {
+      log.error(`Recording the rules quiz ${what} in the database`, error)
+    }
   }
 
   private async answerLatestQuiz(onlyQuizMessageId?: number): Promise<BankQuestion | undefined> {
@@ -182,6 +194,7 @@ export class RulesQuizService {
 
     await this.publisher.answer(chat, question, latest.messageId)
     this.answeredIds.add(latest.messageId)
+    await this.record('answer', () => this.store.recordAnswer(chat, latest.messageId))
     log.scheduler(`✅ Rules quiz answered: ${question.id}`)
     return question
   }

@@ -65,6 +65,7 @@ export const envVars = z.object({
     .min(50, 'looks truncated. Re-generate it with `npm run mtproto:login`'),
 
   DATABASE_URL: required.startsWith('file:', 'must be a SQLite file URL, e.g. file:./data/dot.db'),
+  DATABASE_PRIMARY: flag.default(false),
 
   OLLAMA_ENABLED: flag.default(false),
   OLLAMA_HOST: z.url('must be a valid URL').default('http://localhost:11434'),
@@ -119,7 +120,7 @@ const configSchema = envVars
       enableTrainerMessages: env.ENABLE_TRAINER_MESSAGES
     },
     mtproto: { apiId: env.TELEGRAM_API_ID, apiHash: env.TELEGRAM_API_HASH, session: env.TELEGRAM_SESSION },
-    database: { url: env.DATABASE_URL },
+    database: { url: env.DATABASE_URL, primary: env.DATABASE_PRIMARY },
     ollama: { enabled: env.OLLAMA_ENABLED, host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     attendance: { reminderHoursBefore: env.REMINDER_HOURS_BEFORE, cancelHoursBefore: env.CANCEL_HOURS_BEFORE },
     seasons: {

@@ -1,7 +1,7 @@
 import { type Api } from 'telegram'
 import { type History, SEARCH_PAGE_SIZE, pollQuestion, repliesTo, sentAt } from './history'
 import { parseQuizTag } from '#quiz/domain/tag'
-import { type QuizHistory } from '#quiz/ports'
+import { type QuizArchive, type QuizHistory } from '#quiz/ports'
 
 const quizIdOf = (message: Api.Message): string | undefined => {
   const question = pollQuestion(message)
@@ -9,7 +9,7 @@ const quizIdOf = (message: Api.Message): string | undefined => {
 }
 
 /** The quiz history, read off the polls the bot sent. */
-export const quizHistory = (history: History): QuizHistory => ({
+export const quizHistory = (history: History): QuizHistory & QuizArchive => ({
   /** Ids of the quiz questions already posted, newest first. */
   async getAskedQuizIds(chat) {
     const messages = await history.searchBotMessages(chat)
@@ -40,5 +40,16 @@ export const quizHistory = (history: History): QuizHistory => ({
     }
 
     return undefined
+  },
+
+  async getPostedQuizzes(chat) {
+    const messages = await history.searchBotMessages(chat)
+
+    return messages.flatMap(message => {
+      const questionId = quizIdOf(message)
+      if (!questionId) return []
+      const answer = messages.find(reply => repliesTo(reply, message.id))
+      return [{ messageId: message.id, questionId, postedAt: sentAt(message), ...(answer && { answeredAt: sentAt(answer) }) }]
+    })
   }
 })

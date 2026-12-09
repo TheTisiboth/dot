@@ -9,7 +9,7 @@ Rules: [DOT-001](../ADR.md).
 ```
 src/
 ├── main.ts              # Entry point: config, real clients, process signals
-├── seed.ts              # Entry point: the quiz bank's fixture into an empty database, or `--sync` over it
+├── seed.ts              # Entry point: the quiz bank's fixture into an empty database, or `--sync` over it; `--dev` adds sample rows
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv
 ├── training/            # Training hexagon
@@ -18,18 +18,18 @@ src/
 │   └── ports.ts         # Messenger, TrainingHistory, TextWriter, Timer
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
-│   ├── application/     # Quiz service (post question, post answer), publisher, practice
+│   ├── application/     # Quiz service (post question, post answer), publisher, practice, history import and comparison
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── adapters/
 │   ├── telegram/        # Outbound: sender, polling outage logger
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups
 │   ├── ollama/          # Outbound: LLM writer
-│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync; client generated in generated/
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts; client generated in generated/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, quiz, status
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   └── http/            # Inbound: health server
-└── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports
+└── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports, shadow check
 prisma/                  # Schema and migrations
 scripts/                 # mtproto:login, smoke
 assets/signals/          # Hand-signal images
@@ -121,6 +121,7 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_quiz_history["Quiz history<br/>[quizHistory.ts]"]
   node_llm_writer["Ollama writer<br/>[llmWriter.ts]"]
   node_quiz_bank["Quiz bank<br/>[quizBank.ts]"]
+  node_quiz_posts["Quiz posts<br/>[quizPosts.ts]"]
   node_command_registry["Command registry<br/>[registry.ts]"]
   node_command_bundle["Command bundle<br/>[index.ts]"]
   node_training_commands["Training commands<br/>[training.ts]"]
@@ -171,7 +172,10 @@ node_app_composition -->|"wires bank"| node_quiz_bank
 node_seed -->|"loads fixture"| node_quiz_data
 node_seed -->|"seeds"| node_quiz_bank
 node_quiz_bank -->|"queries"| node_database
-node_quiz_service -->|"reads history"| node_quiz_history
+node_quiz_service -->|"reads history (DATABASE_PRIMARY picks which, the other checked)"| node_quiz_history
+node_quiz_service -->|"reads history, records posts"| node_quiz_posts
+node_app_composition -->|"imports chat history once"| node_quiz_posts
+node_quiz_posts -->|"queries"| node_database
 node_quiz_publisher -.->|"sends quiz"| node_telegram_sender
 node_telegram_sender -.->|"writes via API"| node_telegram_service
 node_mtproto_client -->|"connects via"| node_telegram_service
@@ -212,6 +216,7 @@ click node_quiz_commands "https://github.com/thetisiboth/dot/blob/main/src/adapt
 click node_health_server "https://github.com/thetisiboth/dot/blob/main/src/adapters/http/server.ts"
 click node_seed "https://github.com/thetisiboth/dot/blob/main/src/seed.ts"
 click node_quiz_bank "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizBank.ts"
+click node_quiz_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizPosts.ts"
 
 classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
 classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
@@ -223,6 +228,6 @@ classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks toneAmber
 class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

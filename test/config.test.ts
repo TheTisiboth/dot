@@ -92,6 +92,11 @@ test('a boolean set to anything but true is false', () => {
   assert.equal(load({ OLLAMA_ENABLED: 'true' }).ollama.enabled, true)
 })
 
+test('the quiz history is read from MTProto until DATABASE_PRIMARY is true', () => {
+  assert.equal(load({}).database.primary, false)
+  assert.equal(load({ DATABASE_PRIMARY: 'true' }).database.primary, true)
+})
+
 test('a season can have a single practice', () => {
   assert.equal(load({ WINTER_PRACTICE_DAYS: '2:20:30' }).seasons.winter.practices.length, 1)
 })

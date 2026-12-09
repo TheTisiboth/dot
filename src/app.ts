@@ -16,19 +16,25 @@ import { announcer } from './training/application/announcer'
 import { startSchedule } from './adapters/scheduler/schedule'
 import { RulesQuizService } from './quiz/application/service'
 import { quizPublisher } from './quiz/application/publisher'
-import { type NextTraining } from './quiz/ports'
+import { type Messenger, type NextTraining, type QuizHistory } from './quiz/ports'
+import { importQuizHistory } from './quiz/application/importHistory'
+import { askedIdsDifference, latestQuizDifference } from './quiz/application/historyDifference'
 import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './adapters/http/server'
 import { publishCommandMenus, routeCommands } from './adapters/commands/registry'
 import { allCommands } from './adapters/commands'
 import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
+import { type ShadowCheck, shadowed } from './shared/shadow'
 import { log } from './shared/logger'
 import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
 import { type Database, pingDatabase } from './adapters/db/database'
 import { quizBank } from './adapters/db/quizBank'
+import { quizPosts } from './adapters/db/quizPosts'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
 export const SHUTDOWN_DEADLINE_MS = 5_000
+// The MTProto read of a whole rules chat takes seconds; past this, the comparison is dropped rather than holding the quiz
+const SHADOW_TIMEOUT_MS = 60_000
 
 /** The outside world the app talks to, built by the entry point. */
 export interface Clients {
@@ -68,7 +74,9 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const publisher = quizPublisher(messenger)
   const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
   const bank = quizBank(database)
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, quizHistory(history), timer, bank)
+  const chatQuizzes = quizHistory(history)
+  const storedQuizzes = quizPosts(database)
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, messenger), timer, bank, storedQuizzes)
   const attendance = new AttendanceMonitor(config, calendar, messages, trainingHistory(history), messenger, timer)
   const trainingAnnouncer = announcer({ config, messages, attendance, messenger })
   const dependencies = { api: bot.api, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
@@ -105,6 +113,12 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     } catch (error) {
       log.error('Connecting MTProto reader - attendance checks will not run until it recovers', error)
     }
+    // Before the answer is re-armed, which reads it with DATABASE_PRIMARY
+    if (rulesChat) {
+      await importQuizHistory(rulesChat, chatQuizzes, storedQuizzes).catch((error: unknown) => {
+        log.error('Importing the quiz history - retried at the next start, while the database holds none', error)
+      })
+    }
 
     stopSchedule = startSchedule({ config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger })
 
@@ -140,4 +154,18 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }
 
   return { start, stop }
+}
+
+/** The quiz history read from the primary store, each read checked against the other one (epic #177). */
+const comparedQuizHistory = (config: BotConfig, chat: QuizHistory, stored: QuizHistory, messenger: Messenger): QuizHistory => {
+  const [primary, shadow] = config.database.primary ? [stored, chat] : [chat, stored]
+  const check: ShadowCheck = {
+    names: config.database.primary ? ['the database', 'MTProto'] : ['MTProto', 'the database'],
+    timeoutMs: SHADOW_TIMEOUT_MS,
+    report: text => messenger({ chatId: config.telegram.adminChatId }).plain(text)
+  }
+  return {
+    getAskedQuizIds: target => shadowed('asked quiz ids', () => primary.getAskedQuizIds(target), () => shadow.getAskedQuizIds(target), askedIdsDifference, check),
+    getLatestQuiz: target => shadowed('latest quiz', () => primary.getLatestQuiz(target), () => shadow.getLatestQuiz(target), latestQuizDifference, check)
+  }
 }
