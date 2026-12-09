@@ -6,7 +6,7 @@ import { log } from '#shared/logger'
 /** Sends to one chat and topic; each method resolves to the sent message's id. */
 export interface Sender {
   /** HTML; `fallback` is sent instead when Telegram cannot parse it, so the message is not lost. */
-  text: (html: string, options?: { replyTo?: number; linkPreview?: boolean; fallback?: () => string; buttons?: InlineKeyboardMarkup }) => Promise<number>;
+  text: (html: string, options?: { replyTo?: number; linkPreview?: boolean; fallback?: string; buttons?: InlineKeyboardMarkup }) => Promise<number>;
   /** Plain text: for content that may hold HTML characters. */
   plain: (text: string, options?: { replyTo?: number }) => Promise<number>;
   /** A local image; the caption is HTML. */
@@ -41,7 +41,7 @@ export const senderFor = (api: Api) => ({ chatId, threadId }: ChatTarget): Sende
       } catch (error) {
         if (!fallback || !isParseError(error)) throw error
         log.error('Telegram rejected the message, sending the template instead', error)
-        return (await api.sendMessage(chatId, fallback(), options)).message_id
+        return (await api.sendMessage(chatId, fallback, options)).message_id
       }
     },
 

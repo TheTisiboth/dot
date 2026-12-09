@@ -42,13 +42,16 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
   })
 
   const sendTrainerRequest = (training: Training): Promise<PartResult> => sendUnlessSkipped('trainerRequest', training, async () => {
-    await toTrainers.text(await messages.trainerRequest(training), { fallback: () => templates.trainerRequest(training) })
+    const { html, template } = await messages.trainerRequest(training)
+    await toTrainers.text(html, { fallback: template })
     log.scheduler(`Trainer request sent - ${training.season} at ${training.location.name} (${formatClock(training.startsAt)})`)
   })
 
   /** The announcement alone, untracked: /send_to_team. Resolves to its message id. */
-  const postAnnouncement = async (training: Training): Promise<number> =>
-    await toTeam.text(await messages.announcement(training), { fallback: () => templates.announcement(training) })
+  const postAnnouncement = async (training: Training): Promise<number> => {
+    const { html, template } = await messages.announcement(training)
+    return await toTeam.text(html, { fallback: template })
+  }
 
   /** Key and trainer requests wait for the announcement, so a retry never posts them twice. */
   const announce = async (training: Training, now: Date): Promise<AnnounceReport> => {

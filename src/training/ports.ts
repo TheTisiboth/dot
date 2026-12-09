@@ -3,7 +3,7 @@ import { type ChatTarget } from '#shared/chat'
 /** Posts to one chat; each method resolves to the sent message's id. */
 export interface ChatPoster {
   /** HTML; `fallback` is sent instead when the chat cannot parse it, so the message is not lost. */
-  text: (html: string, options?: { replyTo?: number; fallback?: () => string }) => Promise<number>;
+  text: (html: string, options?: { replyTo?: number; fallback?: string }) => Promise<number>;
   /** Plain text: for content that may hold HTML characters. */
   plain: (text: string) => Promise<number>;
 }

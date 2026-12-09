@@ -28,12 +28,12 @@ export interface Draft {
 export const draft = async (post: TrainingPost, training: Training, writer: Writer, messages: TrainingMessages, config: Pick<BotConfig, 'attendance'>): Promise<Draft> => {
   const llm = writer === 'llm'
   switch (post) {
-    case 'announcement': return { text: llm ? await messages.announcement(training) : templates.announcement(training) }
+    case 'announcement': return { text: llm ? (await messages.announcement(training)).html : templates.announcement(training) }
     case 'keyRequest': return { text: templates.keyRequest() }
-    case 'trainerRequest': return { text: llm ? await messages.trainerRequest(training) : templates.trainerRequest(training) }
+    case 'trainerRequest': return { text: llm ? (await messages.trainerRequest(training)).html : templates.trainerRequest(training) }
     case 'attendanceReminder': {
       const sample = sampleAttendance(training)
-      return { text: llm ? await messages.attendanceReminder(training, sample) : templates.attendanceReminder(training, sample), sample }
+      return { text: llm ? (await messages.attendanceReminder(training, sample)).html : templates.attendanceReminder(training, sample), sample }
     }
     case 'cancellationNotice': {
       const sample = sampleAttendance(training)
