@@ -12,7 +12,7 @@ import { LLM_TIMEOUT_MS, llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import * as prompts from '#training/domain/prompts'
 import * as templates from '#training/domain/templates'
-import { SeasonManager } from '#training/domain/season'
+import { trainingCalendar } from '#training/domain/calendar'
 import { at } from './fixtures/dates'
 import { testConfig } from './fixtures/config'
 
@@ -28,7 +28,7 @@ after(() => { ollama.close() })
 const config = testConfig()
 const generator = trainingMessages(llmWriter(config.ollama, new Ollama({ host: `http://127.0.0.1:${(ollama.address() as AddressInfo).port}` })))
 // Tue 2027-01-05 20:30, a winter practice
-const training = new SeasonManager(config).nextTraining(at(2027, 1, 4))
+const training = trainingCalendar(config).nextTraining(at(2027, 1, 4))
 const attendance = { count: 3, threshold: 8 }
 
 beforeEach(() => { reply = { status: 200, content: 'Come play!\n\nSo far 3 of 8, react 👍.' } })

@@ -1,4 +1,4 @@
-import { type Training } from './season'
+import { type Training } from './calendar'
 
 /** The messages a training gets. */
 export type TrainingPost = 'announcement' | 'keyRequest' | 'trainerRequest' | 'attendanceReminder' | 'cancellationNotice'

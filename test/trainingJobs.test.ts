@@ -10,7 +10,7 @@ import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
 import { startSchedule } from '#adapters/scheduler/schedule'
-import { SeasonManager } from '#training/domain/season'
+import { trainingCalendar } from '#training/domain/calendar'
 import { CANCELLATION_SIGNATURE, isKeyRequest } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
@@ -32,19 +32,19 @@ const RETRY_DELAY_MS = 10 * MINUTE_MS
 const THRESHOLD = config.seasons.summer.minAttendance
 
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
-  new AttendanceMonitor(config, new SeasonManager(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot), timer)
+  new AttendanceMonitor(config, trainingCalendar(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot), timer)
 
 const build = ({ failingChat, history, env }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string> } = {}) => {
   const botConfig = testConfig(env)
   const bot = makeFakeBot({ failingChat })
   const reader = makeFakeTrainingHistory(history)
   const quiz = makeFakeRulesQuiz()
-  const seasonManager = new SeasonManager(botConfig)
+  const calendar = trainingCalendar(botConfig)
   const messages = trainingMessages(llmWriter(botConfig.ollama, null))
-  const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, reader, senderFor(bot.api), timer)
+  const attendance = new AttendanceMonitor(botConfig, calendar, messages, reader, senderFor(bot.api), timer)
   const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api) })
-  const announceNext = () => { const now = new Date(); return trainingAnnouncer.announce(seasonManager.nextTraining(now), now) }
-  const start = () => { startSchedule({ config: botConfig, seasonManager, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api) }) }
+  const announceNext = () => { const now = new Date(); return trainingAnnouncer.announce(calendar.nextTraining(now), now) }
+  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api) }) }
   return { start, announceNext, attendance, bot, reader, quiz }
 }
 
@@ -166,7 +166,7 @@ test('an announcement Telegram cannot parse is sent again as the template', asyn
 
   const [announcement] = bot.sentTo(TEAM_CHAT)
   assert.equal(report.announcement.status, 'sent')
-  assert.equal(announcement.text, templates.announcement(new SeasonManager(config).nextTraining(new Date())))
+  assert.equal(announcement.text, templates.announcement(trainingCalendar(config).nextTraining(new Date())))
   assert.equal(announcement.options.parse_mode, 'HTML')
 })
 
@@ -433,7 +433,7 @@ test('the check states follow the timers: armed for their time, then fired', asy
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance } = build({ history: { thumbsUp: THRESHOLD } })
   attendance.armTimers(new Date())
-  const training = new SeasonManager(config).nextTraining(new Date())
+  const training = trainingCalendar(config).nextTraining(new Date())
 
   assert.deepEqual(attendance.checksOf(training), {
     attendanceReminder: { state: 'armed', at: beforeTraining(3 * HOUR_MS) },
@@ -449,10 +449,10 @@ test('the checks of a cancelled training are skipped, and a training not announc
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
   attendance.armTimers(new Date())
-  const seasonManager = new SeasonManager(config)
-  const training = seasonManager.nextTraining(new Date())
+  const calendar = trainingCalendar(config)
+  const training = calendar.nextTraining(new Date())
 
   assert.equal(attendance.checksOf(training).attendanceReminder?.state, 'skipped')
   assert.equal(attendance.checksOf(training).cancellationNotice?.state, 'skipped')
-  assert.deepEqual(attendance.checksOf(seasonManager.nextTraining(training.startsAt)), {})
+  assert.deepEqual(attendance.checksOf(calendar.nextTraining(training.startsAt)), {})
 })

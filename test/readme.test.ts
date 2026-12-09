@@ -9,7 +9,7 @@ import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
-import { SeasonManager } from '#training/domain/season'
+import { trainingCalendar } from '#training/domain/calendar'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory } from './fakes/trainingHistory'
 import { makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
@@ -24,14 +24,14 @@ const configuration = readFileSync('docs/configuration.md', 'utf8')
 const adminHelp = (): string => {
   const config = testConfig()
   const bot = makeFakeBot()
-  const seasonManager = new SeasonManager(config)
+  const calendar = trainingCalendar(config)
   const writer = llmWriter(config.ollama, null)
   const messages = trainingMessages(writer)
-  const attendance = new AttendanceMonitor(config, seasonManager, messages, makeFakeTrainingHistory(), senderFor(bot.api), timer)
+  const attendance = new AttendanceMonitor(config, calendar, messages, makeFakeTrainingHistory(), senderFor(bot.api), timer)
   const rulesQuiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({
-    config, seasonManager, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api) }), attendance, rulesQuiz, publisher,
+    config, calendar, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api) }), attendance, rulesQuiz, publisher,
     nextTraining: { mode: () => 'indoor' },
     llmEnabled: false, mtprotoUp: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
   }))

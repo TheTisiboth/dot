@@ -1,5 +1,5 @@
 import type { InlineKeyboardMarkup } from 'grammy/types'
-import { type SeasonManager, type Training } from '#training/domain/season'
+import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { POST_NAMES, type TrainingMessages } from '#training/application/messages'
 import { LLM_WRITTEN, type Writer, draft, notSentReason } from '#training/application/preview'
 import { type Announcer } from '#training/application/announcer'
@@ -16,7 +16,7 @@ const WRITING = `${EMOJIS.ROBOT} Writing it with the LLM...`
 
 interface TrainingCommandsDeps {
   config: Pick<BotConfig, 'telegram' | 'attendance'>;
-  seasonManager: SeasonManager;
+  calendar: TrainingCalendar;
   messages: TrainingMessages;
   announcer: Announcer;
   rulesQuiz: Pick<RulesQuizService, 'sendScheduled'>;
@@ -49,7 +49,7 @@ const menuFor = (llmEnabled: boolean) => (writer: Writer): InlineKeyboardMarkup 
 }
 
 /** Admin commands to preview and send the training messages before the scheduler does. */
-export const trainingCommands = ({ config, seasonManager, messages, announcer, rulesQuiz, attendance, llmEnabled }: TrainingCommandsDeps): Command[] => {
+export const trainingCommands = ({ config, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }: TrainingCommandsDeps): Command[] => {
   const menu = menuFor(llmEnabled)
 
   const preview = async (post: TrainingPost, training: Training, writer: Writer, reason: string | undefined): Promise<string> => {
@@ -78,7 +78,7 @@ export const trainingCommands = ({ config, seasonManager, messages, announcer, r
         const posts = target === 'all' ? SCHEDULED_RUN : PREVIEWS.filter(post => post === target)
         if (posts.length === 0) throw new Error(`Unknown preview button: ${data}`)
 
-        const training = seasonManager.nextTraining(new Date())
+        const training = calendar.nextTraining(new Date())
         if (writer === 'llm' && posts.some(post => LLM_WRITTEN.includes(post))) await reply.plain(WRITING)
         for (const post of posts) {
           const reason = notSentReason(post, training, config)
@@ -94,7 +94,7 @@ export const trainingCommands = ({ config, seasonManager, messages, announcer, r
       adminOnly: true,
       run: async ({ reply }) => {
         await reply.plain(`${EMOJIS.ROBOT} Posting the announcement to the team chat...`)
-        await announcer.postAnnouncement(seasonManager.nextTraining(new Date()))
+        await announcer.postAnnouncement(calendar.nextTraining(new Date()))
         await reply.plain(`${EMOJIS.CHECK_MARK} Announcement posted.`)
       }
     },
@@ -106,7 +106,7 @@ export const trainingCommands = ({ config, seasonManager, messages, announcer, r
         await reply.plain(`${EMOJIS.ROBOT} Posting to the team, trainer and rules chats...`)
         const now = new Date()
         // A failed announcement must not skip the quiz, which goes out even if training is cancelled
-        const report = { ...await announcer.announce(seasonManager.nextTraining(now), now), quiz: await rulesQuiz.sendScheduled(new Date()) }
+        const report = { ...await announcer.announce(calendar.nextTraining(now), now), quiz: await rulesQuiz.sendScheduled(new Date()) }
         const header = hasFailure(report) ? `${EMOJIS.WARNING} Some posts failed:` : `${EMOJIS.CHECK_MARK} Done:`
         await reply.plain(`${header}\n\n${describeReport(report, { ...POST_NAMES, ...QUIZ_PART_NAMES })}`)
       }

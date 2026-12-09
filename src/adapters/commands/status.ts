@@ -1,4 +1,4 @@
-import { type SeasonManager, type Training } from '#training/domain/season'
+import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
 import { POST_NAMES } from '#training/application/messages'
 import { type CheckStatus, type CheckStatuses } from '#training/domain/attendance'
@@ -18,7 +18,7 @@ export type Dependencies = () => Promise<Record<string, Check>>
 
 interface StatusDeps {
   config: Pick<BotConfig, 'telegram' | 'rulesQuiz'>;
-  seasonManager: SeasonManager;
+  calendar: TrainingCalendar;
   attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
@@ -30,7 +30,7 @@ interface StatusDeps {
 
 interface Snapshot {
   training: Training;
-  nextAnnouncement: ReturnType<SeasonManager['nextAnnouncement']>;
+  nextAnnouncement: ReturnType<TrainingCalendar['nextAnnouncement']>;
   announcementId?: number;
   count: LiveCount;
   checks: CheckStatuses;
@@ -104,19 +104,19 @@ ${dependencyLines(snapshot.dependencies)}
 ${EMOJIS.CLOCK} dot ${version}, up ${uptime(startedAt, now)}`
 
 /** Admin command: what the bot will do next, read from the services; it changes nothing. */
-export const statusCommand = ({ config, seasonManager, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version }: StatusDeps): Command => ({
+export const statusCommand = ({ config, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version }: StatusDeps): Command => ({
   name: 'status',
   description: 'Show what the bot will do next',
   adminOnly: true,
   run: async ({ reply }) => {
     const now = new Date()
-    const training = seasonManager.nextTraining(now)
+    const training = calendar.nextTraining(now)
     const checks = await dependencies()
     const count = await attendance.liveCount(checks.mtproto?.status === 'ok', now)
 
     const snapshot: Snapshot = {
       training,
-      nextAnnouncement: seasonManager.nextAnnouncement(now),
+      nextAnnouncement: calendar.nextAnnouncement(now),
       announcementId: typeof count === 'object' ? count.announcementId : attendance.announcementOf(training),
       count,
       checks: attendance.checksOf(training),

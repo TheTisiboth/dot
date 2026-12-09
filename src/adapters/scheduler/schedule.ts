@@ -1,5 +1,5 @@
 import * as cron from 'node-cron'
-import { type SeasonManager, type Training } from '#training/domain/season'
+import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type AttendanceMonitor } from '#training/application/attendance'
 import { type AnnounceReport, type Announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
@@ -20,7 +20,7 @@ type DayBeforeReport = AnnounceReport & Record<keyof typeof QUIZ_PART_NAMES, Par
 
 interface ScheduleDeps {
   config: Pick<BotConfig, 'telegram'>;
-  seasonManager: SeasonManager;
+  calendar: TrainingCalendar;
   announcer: Announcer;
   attendance: AttendanceMonitor;
   rulesQuiz: RulesQuizService;
@@ -28,7 +28,7 @@ interface ScheduleDeps {
 }
 
 /** Registers a daily cron per practice time, and re-arms on startup what a restart would drop. Returns its stop. */
-export const startSchedule = ({ config, seasonManager, announcer, attendance, rulesQuiz, messenger }: ScheduleDeps): () => Promise<void> => {
+export const startSchedule = ({ config, calendar, announcer, attendance, rulesQuiz, messenger }: ScheduleDeps): () => Promise<void> => {
   const toAdmin = messenger({ chatId: config.telegram.adminChatId })
   let retryTimer: NodeJS.Timeout | undefined
 
@@ -61,14 +61,14 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
 
   const logNextAnnouncement = (): void => {
     const now = new Date()
-    const { announcesAt, training } = seasonManager.nextAnnouncement(now)
+    const { announcesAt, training } = calendar.nextAnnouncement(now)
     const daysUntil = Math.round((announcesAt.getTime() - now.getTime()) / DAY_MS)
 
     log.scheduler(`🔔 Next announcement: ${getDayName(announcesAt.getDay())}, ${formatDateLocale(announcesAt)} at ${formatClock(announcesAt)} (in ${daysUntil} days)`)
     log.scheduler(`📅 For training: ${getDayName(training.startsAt.getDay())}, ${formatDateLocale(training.startsAt)} at ${formatClock(training.startsAt)}`)
   }
 
-  const tasks = seasonManager.getAllPracticeTimes().map(practiceTime => {
+  const tasks = calendar.practiceTimes().map(practiceTime => {
     const time = formatTime(practiceTime)
     log.scheduler(`⏰ Registered daily announcement check at ${time}`)
 
@@ -77,7 +77,7 @@ export const startSchedule = ({ config, seasonManager, announcer, attendance, ru
       tomorrow.setDate(tomorrow.getDate() + 1)
 
       // The tick knows which training it is for: "the next one" can be an earlier one today
-      const training = seasonManager.trainingStartingAt(atTime(tomorrow, practiceTime))
+      const training = calendar.trainingStartingAt(atTime(tomorrow, practiceTime))
       if (training) {
         log.scheduler(`✅ Training tomorrow (${formatDateLocale(tomorrow)}) at ${time} - sending announcement`)
         await runScheduled(training)

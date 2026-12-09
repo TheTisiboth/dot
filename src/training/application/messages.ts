@@ -1,4 +1,4 @@
-import { type Training } from '#training/domain/season'
+import { type Training } from '#training/domain/calendar'
 import { MARKERS } from '#training/domain/markers'
 import { escapeHtml, locationLink } from '#shared/html'
 import { type TextWriter } from '#training/ports'

@@ -11,7 +11,7 @@ import { POST_NAMES, trainingMessages } from '#training/application/messages'
 import { QUIZ_PART_NAMES } from '#quiz/application/service'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
-import { SeasonManager } from '#training/domain/season'
+import { trainingCalendar } from '#training/domain/calendar'
 import { EMOJIS } from '#shared/emojis'
 import { MARKERS } from '#training/domain/markers'
 import { formatDate } from '#shared/formatters'
@@ -42,14 +42,14 @@ const build = ({ failingChat, env, llm = null }: { failingChat?: string; env?: R
   const bot = makeFakeBot({ failingChat })
   const quiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
-  const seasonManager = new SeasonManager(botConfig)
+  const calendar = trainingCalendar(botConfig)
   const writer = llmWriter(botConfig.ollama, llm)
   const messages = trainingMessages(writer)
-  const attendance = new AttendanceMonitor(botConfig, seasonManager, messages, makeFakeTrainingHistory({ thumbsUp: ATTENDING }), senderFor(bot.api), timer)
+  const attendance = new AttendanceMonitor(botConfig, calendar, messages, makeFakeTrainingHistory({ thumbsUp: ATTENDING }), senderFor(bot.api), timer)
   const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api) })
   const commands: Command[] = [
-    ...publicCommands({ teamChat: botConfig.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),
-    ...trainingCommands({ config: botConfig, seasonManager, messages, announcer: trainingAnnouncer, rulesQuiz: quiz, attendance, llmEnabled: writer.enabled }),
+    ...publicCommands({ teamChat: botConfig.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
+    ...trainingCommands({ config: botConfig, calendar, messages, announcer: trainingAnnouncer, rulesQuiz: quiz, attendance, llmEnabled: writer.enabled }),
     ...quizCommands(quiz, publisher)
   ]
   routeCommands(bot, commands, botConfig.telegram.adminChatId, senderFor(bot.api))
@@ -307,9 +307,9 @@ test('/help outside the admin chat lists the public commands only', async () => 
 test('a command added to the list appears in /help', async () => {
   const bot = makeFakeBot()
   const toy: Command = { name: 'toy', description: 'Play', usage: '<n>', run: async () => {} }
-  const seasonManager = new SeasonManager(config)
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
-  routeCommands(bot, [...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }), toy], config.telegram.adminChatId, senderFor(bot.api))
+  const calendar = trainingCalendar(config)
+  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
+  routeCommands(bot, [...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }), toy], config.telegram.adminChatId, senderFor(bot.api))
 
   await bot.command('/help', PLAYER)
 

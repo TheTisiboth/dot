@@ -1,4 +1,4 @@
-import { type SeasonManager, type Training } from '#training/domain/season'
+import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
 import { EMOJIS } from '#shared/emojis'
 import { countdown, formatClock, formatDate, getDayName } from '#shared/formatters'
@@ -20,13 +20,13 @@ const COUNT_CACHE_MS = 60_000
 
 interface PublicCommandsDeps {
   teamChat: ChatTarget;
-  seasonManager: SeasonManager;
+  calendar: TrainingCalendar;
   attendance: Pick<AttendanceMonitor, 'liveCount' | 'isCountable'>;
   /** Whether MTProto is connected: the count is not read when it is not. */
   mtprotoUp: () => boolean;
 }
 
-export const publicCommands = ({ teamChat, seasonManager, attendance, mtprotoUp }: PublicCommandsDeps): Command[] => {
+export const publicCommands = ({ teamChat, calendar, attendance, mtprotoUp }: PublicCommandsDeps): Command[] => {
   let cached: { startsAt: number; readAt: number; count: Promise<LiveCount> } | undefined
 
   /** The count once the announcement exists, read at most once per COUNT_CACHE_MS. */
@@ -54,14 +54,14 @@ export const publicCommands = ({ teamChat, seasonManager, attendance, mtprotoUp 
     {
       name: 'info',
       description: 'Show the season schedules',
-      run: ({ reply }) => reply.text(seasonManager.scheduleText(new Date()))
+      run: ({ reply }) => reply.text(calendar.scheduleText(new Date()))
     },
     {
       name: 'training',
       description: 'Show the next training',
       run: async ({ reply }) => {
         const now = new Date()
-        const training = seasonManager.nextTraining(now)
+        const training = calendar.nextTraining(now)
         await reply.text(nextTrainingText(training, await countOf(training, now), teamChat, now))
       }
     }
