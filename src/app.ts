@@ -2,7 +2,7 @@ import type { Server } from 'node:http'
 import type { Bot } from 'grammy'
 import type { Ollama } from 'ollama'
 import type { BotConfig } from './config/env'
-import { SeasonManager } from './training/domain/season'
+import { trainingCalendar } from './training/domain/calendar'
 import { llmWriter } from './adapters/ollama/llmWriter'
 import { trainingMessages } from './training/application/messages'
 import { type MtprotoClient, MtprotoConnection } from './adapters/mtproto/client'
@@ -48,7 +48,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   bot.use((_ctx, next) => {
     next().catch((error: unknown) => { log.error('Bot error', error) })
   })
-  const seasonManager = new SeasonManager(config)
+  const calendar = trainingCalendar(config)
   const llm = llmWriter(config.ollama, ollama)
   const messages = trainingMessages(llm)
   const mtproto = new MtprotoConnection(mtprotoClient)
@@ -63,13 +63,13 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }
   const messenger = senderFor(bot.api)
   const publisher = quizPublisher(messenger)
-  const nextTraining: NextTraining = { mode: () => seasonManager.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
+  const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, quizHistory(history), timer)
-  const attendance = new AttendanceMonitor(config, seasonManager, messages, trainingHistory(history), messenger, timer)
+  const attendance = new AttendanceMonitor(config, calendar, messages, trainingHistory(history), messenger, timer)
   const trainingAnnouncer = announcer({ config, messages, attendance, messenger })
   const dependencies = { api: bot.api, reader: mtproto, llm }
   const commands = allCommands({
-    config, seasonManager, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining,
+    config, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
   })
@@ -100,7 +100,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
       log.error('Connecting MTProto reader - attendance checks will not run until it recovers', error)
     }
 
-    stopSchedule = startSchedule({ config, seasonManager, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger })
+    stopSchedule = startSchedule({ config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger })
 
     await new Promise<void>(resolve => {
       bot.start({ onStart: () => { resolve() } }).catch((error: unknown) => {
@@ -110,9 +110,9 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     })
 
     const now = new Date()
-    const seasonConfig = seasonManager.seasonConfigOn(now)
+    const seasonConfig = calendar.seasonConfigOn(now)
     const llmName = config.ollama.enabled ? `Ollama (${config.ollama.model})` : 'Template-only'
-    log.bot(`${EMOJIS.FRISBEE} Dot started | ${EMOJIS.CALENDAR} ${seasonConfig.season} at ${seasonConfig.location.name} | ${EMOJIS.RUNNER} ${seasonManager.getTrainingDaysString(seasonConfig.season)} | ${EMOJIS.ROBOT} LLM: ${llmName} | ${EMOJIS.THUMBS_UP} min ${seasonConfig.minAttendance}`)
+    log.bot(`${EMOJIS.FRISBEE} Dot started | ${EMOJIS.CALENDAR} ${seasonConfig.season} at ${seasonConfig.location.name} | ${EMOJIS.RUNNER} ${calendar.trainingDaysText(seasonConfig.season)} | ${EMOJIS.ROBOT} LLM: ${llmName} | ${EMOJIS.THUMBS_UP} min ${seasonConfig.minAttendance}`)
   }
 
   /** Stops every service, giving up after SHUTDOWN_DEADLINE_MS: a hanging one must not hold the exit. */

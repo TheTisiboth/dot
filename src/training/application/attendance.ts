@@ -1,4 +1,4 @@
-import { type SeasonManager, type Training } from '#training/domain/season'
+import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
 import { CANCELLATION_SIGNATURE } from '#training/domain/markers'
@@ -25,7 +25,7 @@ export type LiveCount = AttendanceCheck | 'no announcement' | 'unreadable'
 /** The attendance reminder and the cancellation notice, read off the announcement's 👍 count. */
 export class AttendanceMonitor {
   private readonly config: Pick<BotConfig, 'telegram' | 'attendance'>
-  private readonly seasonManager: SeasonManager
+  private readonly calendar: TrainingCalendar
   private readonly messages: TrainingMessages
   private readonly history: TrainingHistory
   private readonly toTeam: ChatPoster
@@ -37,9 +37,9 @@ export class AttendanceMonitor {
   private readonly timers = new Map<number, Array<() => void>>()
   private readonly statuses = new Map<number, CheckStatuses>()
 
-  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, seasonManager: SeasonManager, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer) {
+  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer) {
     this.config = config
-    this.seasonManager = seasonManager
+    this.calendar = calendar
     this.messages = messages
     this.history = history
     this.toTeam = messenger(config.telegram.teamChat)
@@ -57,7 +57,7 @@ export class AttendanceMonitor {
 
   /** On startup: the next training's checks, which the restart dropped. */
   armTimers(now: Date): void {
-    this.arm(this.seasonManager.nextTraining(now), now)
+    this.arm(this.calendar.nextTraining(now), now)
   }
 
   /**
@@ -119,13 +119,13 @@ export class AttendanceMonitor {
   /** Whether `training` has an announcement to count: not cancelled, nor still waiting for its announcement. */
   isCountable(training: Training, now: Date): boolean {
     const announcementToCome = this.announcementOf(training) === undefined
-      && this.seasonManager.nextAnnouncement(now).training.startsAt.getTime() === training.startsAt.getTime()
+      && this.calendar.nextAnnouncement(now).training.startsAt.getTime() === training.startsAt.getTime()
     return !training.cancelled && !announcementToCome
   }
 
   /** Exposed for the /attendance admin command. */
   async inspect(now: Date): Promise<AttendanceCheck | null> {
-    return await this.getAttendance(this.seasonManager.nextTraining(now))
+    return await this.getAttendance(this.calendar.nextTraining(now))
   }
 
   /** The next training's count for a command reply; never throws. Pass `readable` false when MTProto is down: a read would hold the reply for its connect timeout. */

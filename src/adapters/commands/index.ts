@@ -1,5 +1,5 @@
 import type { BotConfig } from '#config/env'
-import { type SeasonManager } from '#training/domain/season'
+import { type TrainingCalendar } from '#training/domain/calendar'
 import { type TrainingMessages } from '#training/application/messages'
 import { type Announcer } from '#training/application/announcer'
 import { type AttendanceMonitor } from '#training/application/attendance'
@@ -14,7 +14,7 @@ import { type Command } from './registry'
 
 interface CommandDeps {
   config: BotConfig;
-  seasonManager: SeasonManager;
+  calendar: TrainingCalendar;
   messages: TrainingMessages;
   announcer: Announcer;
   attendance: AttendanceMonitor;
@@ -29,10 +29,10 @@ interface CommandDeps {
 }
 
 /** Every command the bot has, in the order /help lists them: the one place that says which exist. */
-export const allCommands = ({ config, seasonManager, messages, announcer, attendance, rulesQuiz, publisher, nextTraining, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
-  ...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp }),
+export const allCommands = ({ config, calendar, messages, announcer, attendance, rulesQuiz, publisher, nextTraining, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
+  ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp }),
   practiceCommand({ publisher, nextTraining }),
-  ...trainingCommands({ config, seasonManager, messages, announcer, rulesQuiz, attendance, llmEnabled }),
+  ...trainingCommands({ config, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
   ...quizCommands(rulesQuiz, publisher),
-  statusCommand({ config, seasonManager, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version })
+  statusCommand({ config, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version })
 ]

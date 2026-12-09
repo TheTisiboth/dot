@@ -2,13 +2,13 @@ import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatDateShort, formatTime } from '#shared/formatters'
-import { SeasonManager } from '#training/domain/season'
+import { trainingCalendar } from '#training/domain/calendar'
 import { SEASON_DATES, SUMMER_TRAINING, at } from './fixtures/dates'
 import { HOUR_MS } from './helpers/clock'
 import { testConfig } from './fixtures/config'
 
 const config = testConfig()
-const seasons = new SeasonManager(config)
+const seasons = trainingCalendar(config)
 
 test('the season switches exactly on each start date', () => {
   assert.equal(seasons.seasonOn(SEASON_DATES.lastWinterDay), 'winter')
@@ -24,7 +24,7 @@ test('winter spans the new year', () => {
 })
 
 test('the seasons follow their start dates when winter starts in January', () => {
-  const januaryWinter = new SeasonManager(testConfig({ WINTER_START_DATE: '1:10' }))
+  const januaryWinter = trainingCalendar(testConfig({ WINTER_START_DATE: '1:10' }))
 
   assert.equal(seasons.seasonOn(at(2027, 1, 9)), 'winter')
 
@@ -70,11 +70,11 @@ test('the training follows the season of its own day', () => {
 })
 
 test('every practice time of both seasons gets a check', () => {
-  assert.deepEqual(new Set(seasons.getAllPracticeTimes().map(formatTime)), new Set(['20:30', '21:00', '19:00', '19:30']))
+  assert.deepEqual(new Set(seasons.practiceTimes().map(formatTime)), new Set(['20:30', '21:00', '19:00', '19:30']))
 })
 
 test('an exceptional training overrides location and time but keeps the date', () => {
-  const exceptional = new SeasonManager(testConfig({ EXCEPTIONAL_LOCATION: 'Beach', EXCEPTIONAL_TIME: '18:00', EXCEPTIONAL_CANCELLED: 'true' }))
+  const exceptional = trainingCalendar(testConfig({ EXCEPTIONAL_LOCATION: 'Beach', EXCEPTIONAL_TIME: '18:00', EXCEPTIONAL_CANCELLED: 'true' }))
   const next = exceptional.nextTraining(at(2027, 6, 9, 10))
 
   assert.deepEqual(next.startsAt, at(2027, 6, 9, 18, 0))
@@ -83,12 +83,12 @@ test('an exceptional training overrides location and time but keeps the date', (
 })
 
 test('the training days of a season list each of its practice times', () => {
-  const days = seasons.getTrainingDaysString('winter')
+  const days = seasons.trainingDaysText('winter')
   for (const { time } of config.seasons.winter.practices) assert.ok(days.includes(formatTime(time)))
 })
 
 test('/info ends a season the day before the next season starts, in the year it next starts', () => {
-  const marchSummer = new SeasonManager(testConfig({ SUMMER_START_DATE: '3:1' }))
+  const marchSummer = trainingCalendar(testConfig({ SUMMER_START_DATE: '3:1' }))
   const feb28 = formatDateShort({ month: 2, day: 28 })
   const feb29 = formatDateShort({ month: 2, day: 29 })
   const winterEnd = (now: Date) => [feb28, feb29].filter(end => marchSummer.scheduleText(now).includes(end))
@@ -98,12 +98,12 @@ test('/info ends a season the day before the next season starts, in the year it 
   assert.deepEqual(winterEnd(at(2028, 2, 29)), [feb29])
   assert.deepEqual(winterEnd(at(2028, 3, 1)), [feb28])
 
-  const januaryWinter = new SeasonManager(testConfig({ WINTER_START_DATE: '1:1' }))
+  const januaryWinter = trainingCalendar(testConfig({ WINTER_START_DATE: '1:1' }))
   assert.ok(januaryWinter.scheduleText(at(2026, 6, 1)).includes(formatDateShort({ month: 12, day: 31 })))
 })
 
 test('the next announcement is the one still ahead, at the configured time even when the training is moved', () => {
-  const moved = new SeasonManager(testConfig({ EXCEPTIONAL_TIME: '18:00' }))
+  const moved = trainingCalendar(testConfig({ EXCEPTIONAL_TIME: '18:00' }))
 
   const ahead = moved.nextAnnouncement(at(2027, 6, 8, 10))
   assert.deepEqual(ahead.announcesAt, at(2027, 6, 8, 19, 30))

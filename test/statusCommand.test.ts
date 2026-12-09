@@ -7,7 +7,7 @@ import { type Check } from '#adapters/http/server'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
-import { SeasonManager } from '#training/domain/season'
+import { trainingCalendar } from '#training/domain/calendar'
 import { RulesQuizService } from '#quiz/application/service'
 import { answerTimeFor } from '#quiz/domain/answer'
 import { EMOJIS } from '#shared/emojis'
@@ -34,15 +34,15 @@ const CANCELLATION_AT = formatClock(beforeTraining(HOUR_MS))
 const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>; history?: Partial<ChatHistory> } = {}) => {
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
-  const seasonManager = new SeasonManager(config)
+  const calendar = trainingCalendar(config)
   const nextTraining: NextTraining = { mode: () => 'outdoor' }
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
+  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer)
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
-  routeCommands(bot, [statusCommand({ config, seasonManager, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
+  routeCommands(bot, [statusCommand({ config, calendar, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 
   const admin = { chatId: Number(config.telegram.adminChatId) }
   const status = async (): Promise<string> => {
@@ -51,7 +51,7 @@ const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>;
     assert.equal(replies.length, 1)
     return replies[0].text
   }
-  return { bot, seasonManager, attendance, rulesQuiz, dependencies, status, historyReads: () => historyReads }
+  return { bot, calendar, attendance, rulesQuiz, dependencies, status, historyReads: () => historyReads }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -70,8 +70,8 @@ test('before the announcement is due, /status shows the next training and when t
 
 test('after the announcement, /status links it, counts the players and shows both checks armed', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
-  const { status, attendance, seasonManager } = build()
-  attendance.track(seasonManager.nextTraining(new Date()), POST_ID, new Date())
+  const { status, attendance, calendar } = build()
+  attendance.track(calendar.nextTraining(new Date()), POST_ID, new Date())
 
   const reply = await status()
 
@@ -106,8 +106,8 @@ test('with a quiz answer pending, /status names the question and when its answer
 
 test('with MTProto down, /status says so without reading the history, and still shows the rest', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
-  const { status, attendance, seasonManager, dependencies, rulesQuiz, historyReads } = build()
-  attendance.track(seasonManager.nextTraining(new Date()), POST_ID, new Date())
+  const { status, attendance, calendar, dependencies, rulesQuiz, historyReads } = build()
+  attendance.track(calendar.nextTraining(new Date()), POST_ID, new Date())
   const question = await rulesQuiz.postNext(new Date())
   dependencies.mtproto = { status: 'down' }
 

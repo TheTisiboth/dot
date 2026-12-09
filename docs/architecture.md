@@ -12,7 +12,7 @@ src/
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv
 ├── training/            # Training hexagon
-│   ├── domain/          # Seasons, posts and skip rules, attendance checks, markers, templates, LLM prompts
+│   ├── domain/          # Training calendar, posts and skip rules, attendance checks, markers, templates, LLM prompts
 │   ├── application/     # Announcer, attendance checks, LLM messages, previews
 │   └── ports.ts         # Messenger, TrainingHistory, TextWriter, Timer
 ├── quiz/                # Rules quiz hexagon
@@ -94,7 +94,7 @@ subgraph group_core_orchestration["Core orchestration"]
 end
 
 subgraph group_training_workflow["Training workflow"]
-  node_season_manager["Season manager<br/>[season.ts]"]
+  node_training_calendar["Training calendar<br/>[calendar.ts]"]
   node_training_messages["Training messages<br/>[messages.ts]"]
   node_training_templates["Templates and prompts<br/>[templates.ts]"]
   node_training_announcer["Training announcer<br/>[announcer.ts]"]
@@ -131,7 +131,7 @@ node_ollama_service["Ollama service"]
 node_main_entry -->|"builds app"| node_app_composition
 node_main_entry -->|"loads config"| node_config_env
 node_main_entry -->|"creates client"| node_mtproto_client
-node_app_composition -->|"creates manager"| node_season_manager
+node_app_composition -->|"creates calendar"| node_training_calendar
 node_app_composition -->|"wires writer"| node_llm_writer
 node_app_composition -->|"wires messages"| node_training_messages
 node_app_composition -->|"creates connection"| node_mtproto_client
@@ -147,7 +147,7 @@ node_scheduler -->|"triggers quiz"| node_quiz_service
 node_training_announcer -->|"uses messages"| node_training_messages
 node_training_announcer -->|"tracks attendance"| node_attendance_checks
 node_attendance_checks -->|"uses messages"| node_training_messages
-node_attendance_checks -->|"uses season"| node_season_manager
+node_attendance_checks -->|"uses calendar"| node_training_calendar
 node_attendance_checks -->|"reads history"| node_training_history
 node_attendance_checks -.->|"reads reactions"| node_mtproto_client
 node_attendance_checks -.->|"sends messages"| node_telegram_sender
@@ -177,7 +177,7 @@ node_player_actor -.->|"reacts thumbs-up"| node_telegram_service
 click node_main_entry "https://github.com/thetisiboth/dot/blob/main/src/main.ts"
 click node_app_composition "https://github.com/thetisiboth/dot/blob/main/src/app.ts"
 click node_config_env "https://github.com/thetisiboth/dot/blob/main/src/config/env.ts"
-click node_season_manager "https://github.com/thetisiboth/dot/blob/main/src/training/domain/season.ts"
+click node_training_calendar "https://github.com/thetisiboth/dot/blob/main/src/training/domain/calendar.ts"
 click node_training_messages "https://github.com/thetisiboth/dot/blob/main/src/training/application/messages.ts"
 click node_training_templates "https://github.com/thetisiboth/dot/blob/main/src/training/domain/templates.ts"
 click node_training_announcer "https://github.com/thetisiboth/dot/blob/main/src/training/application/announcer.ts"
@@ -207,7 +207,7 @@ classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env toneBlue
-class node_season_manager,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks toneAmber
+class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks toneAmber
 class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
 class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_telegram_service,node_ollama_service toneIndigo

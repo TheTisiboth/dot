@@ -1,4 +1,4 @@
-import { type Training } from './season'
+import { type Training } from './calendar'
 import { EMOJIS } from '#shared/emojis'
 import { MARKERS, CANCELLATION_SIGNATURE } from './markers'
 import { formatClock } from '#shared/formatters'

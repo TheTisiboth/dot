@@ -10,7 +10,7 @@ import { type QuizHistory } from '#quiz/ports'
 import { findQuizQuestion, isSignalQuestion } from '#quiz/data'
 import { parseQuizTag } from '#quiz/domain/tag'
 import { AttendanceMonitor } from '#training/application/attendance'
-import { SeasonManager } from '#training/domain/season'
+import { trainingCalendar } from '#training/domain/calendar'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { makeFakeBot } from './fakes/bot'
@@ -45,13 +45,13 @@ const nextTraining: NextTraining = { mode: () => 'outdoor' }
 
 const build = ({ random }: { random?: () => number } = {}) => {
   const bot = makeFakeBot()
-  const seasonManager = new SeasonManager(config)
+  const calendar = trainingCalendar(config)
   const publisher = quizPublisher(senderFor(bot.api))
   const { reads, history } = recordingHistory()
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, history, timer)
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
+  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
   const commands: Command[] = [
-    ...publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => true }),
+    ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
     practiceCommand({ publisher, nextTraining, random }),
     ...quizCommands(rulesQuiz, publisher)
   ]

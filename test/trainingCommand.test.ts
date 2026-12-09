@@ -6,7 +6,7 @@ import { publicCommands } from '#adapters/commands/public'
 import { AttendanceMonitor, LIVE_COUNT_TIMEOUT_MS } from '#training/application/attendance'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
-import { SeasonManager } from '#training/domain/season'
+import { trainingCalendar } from '#training/domain/calendar'
 import { EMOJIS } from '#shared/emojis'
 import { countdown, getDayName } from '#shared/formatters'
 import { makeFakeBot } from './fakes/bot'
@@ -30,18 +30,18 @@ const WEEKDAY = getDayName(SUMMER_TRAINING.at.getDay())
 const build = ({ env = {}, mtprotoUp = true, read }: { env?: Record<string, string>; mtprotoUp?: boolean; read?: () => Promise<number> } = {}) => {
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
-  const seasonManager = new SeasonManager(config)
+  const calendar = trainingCalendar(config)
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
-  const attendance = new AttendanceMonitor(config, seasonManager, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
-  routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, seasonManager, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId, senderFor(bot.api))
+  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
+  routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId, senderFor(bot.api))
 
   const training = async (): Promise<string> => {
     await bot.command('/training', PLAYER)
     return bot.sentTo(PLAYER.chatId).at(-1)?.text ?? ''
   }
-  return { training, attendance, seasonManager, threshold: config.seasons.summer.minAttendance, historyReads: () => historyReads }
+  return { training, attendance, calendar, threshold: config.seasons.summer.minAttendance, historyReads: () => historyReads }
 }
 
 const minutesBeforeTraining = (minutes: number) => beforeTraining(minutes * MINUTE_MS)
@@ -112,8 +112,8 @@ test('after the announcement, /training shows the count, the players needed and 
 
 test('an announcement this process posted early is counted before the usual announcement time', async () => {
   startAt(BEFORE_ANNOUNCEMENT)
-  const { training, attendance, seasonManager } = build()
-  attendance.track(seasonManager.nextTraining(new Date()), TRAINING_POST_ID, new Date())
+  const { training, attendance, calendar } = build()
+  attendance.track(calendar.nextTraining(new Date()), TRAINING_POST_ID, new Date())
 
   const reply = await training()
   attendance.stop()

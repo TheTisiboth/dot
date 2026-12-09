@@ -1,4 +1,4 @@
-import { type Training } from '#training/domain/season'
+import { type Training } from '#training/domain/calendar'
 import * as templates from '#training/domain/templates'
 import { type Attendance } from '#training/domain/attendance'
 import { type TrainingPost, skipReason } from '#training/domain/posts'

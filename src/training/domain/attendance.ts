@@ -1,6 +1,6 @@
 import type { BotConfig } from '#config/env'
 import { hoursBefore } from '#shared/time'
-import { type Training } from './season'
+import { type Training } from './calendar'
 import { type TrainingPost } from './posts'
 
 /** The 👍 count of an announcement against the players a training needs. */
