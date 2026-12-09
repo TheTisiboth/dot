@@ -1,6 +1,6 @@
 import { type BotConfig, type TrainingLocation } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
-import { type DateConfig, type TimeOfDay, createDateFromMonthDay, atTime, getDateBefore, minutesBefore } from '#shared/time'
+import { type DateConfig, type TimeOfDay, atTime, getDateBefore, minutesBefore } from '#shared/time'
 import { capitalize, formatClock, formatDateShort, formatTime, getDayName, locationLink } from '#shared/formatters'
 
 export type SeasonType = 'winter' | 'summer'
@@ -44,20 +44,9 @@ export class SeasonManager {
   }
 
   seasonOn(date: Date): SeasonType {
-    const winterStart = this.seasons.winter.startDate
-    const summerStart = this.seasons.summer.startDate
-
-    const currentYear = date.getFullYear()
-    const winterStartDate = createDateFromMonthDay(
-      winterStart.month,
-      winterStart.day,
-      currentYear
-    )
-    const summerStartDate = createDateFromMonthDay(
-      summerStart.month,
-      summerStart.day,
-      currentYear
-    )
+    const startThisYear = ({ month, day }: DateConfig): Date => new Date(date.getFullYear(), month - 1, day)
+    const winterStartDate = startThisYear(this.seasons.winter.startDate)
+    const summerStartDate = startThisYear(this.seasons.summer.startDate)
 
     const winterStarted = date >= winterStartDate
     const summerStarted = date >= summerStartDate

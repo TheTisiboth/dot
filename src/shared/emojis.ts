@@ -1,7 +1,6 @@
 export const EMOJIS = {
   FRISBEE: '🥏',
   ROCKET: '🚀',
-  BULB: '💡',
   CALENDAR: '📅',
   LOCATION: '📍',
   CLOCK: '⏰',

@@ -8,11 +8,6 @@ export interface DateConfig {
   day: number;
 }
 
-export function createDateFromMonthDay(month: number, day: number, year?: number): Date {
-  const currentYear = year || new Date().getFullYear()
-  return new Date(currentYear, month - 1, day)
-}
-
 export function atTime(date: Date, { hour, minute }: TimeOfDay): Date {
   const result = new Date(date)
   result.setHours(hour, minute, 0, 0)
