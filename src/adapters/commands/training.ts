@@ -94,7 +94,8 @@ export const trainingCommands = ({ config, calendar, messages, announcer, rulesQ
       adminOnly: true,
       run: async ({ reply }) => {
         await reply.plain(`${EMOJIS.ROBOT} Posting the announcement to the team chat...`)
-        await announcer.postAnnouncement(calendar.nextTraining(new Date()))
+        const now = new Date()
+        await announcer.postAnnouncement(calendar.nextTraining(now), now)
         await reply.plain(`${EMOJIS.CHECK_MARK} Announcement posted.`)
       }
     },

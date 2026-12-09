@@ -25,9 +25,12 @@ npx prisma studio --url "file://$PWD/dot-copy.db"   # or sqlite3 dot-copy.db
 
 ## Storage comparison
 
-While MTProto and the database both hold the quiz history (epic #177), each read of it goes to the store
-`DATABASE_PRIMARY` names and is checked against the other: at each pick (the asked ids, counted per
-question) and at the startup re-arm (the latest poll, its question, answered or not). Every comparison is
+While MTProto and the database both hold the history (epic #177), each read of it goes to the store
+`DATABASE_PRIMARY` names and is checked against the other: the quiz at each pick (the asked ids, counted
+per question) and at the startup re-arm (the latest poll, its question, answered or not); the training
+posts at each attendance check and re-arm (the announcement of the training, whether the reminder or the
+cancellation notice went out). Right after the first deploy, a training announced by the previous version
+shows one mismatch: its posts are not in the database. Every comparison is
 logged (`Shadow check, …: … matches …`); a mismatch is also sent to the admin chat. A failed or slow
 (over 60s) check is logged and never affects the quiz. `/status` shows which store is read.
 

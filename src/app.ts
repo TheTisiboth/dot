@@ -24,12 +24,14 @@ import { publishCommandMenus, routeCommands } from './adapters/commands/registry
 import { allCommands } from './adapters/commands'
 import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
-import { type ShadowCheck, shadowed } from './shared/shadow'
+import { type ShadowCheck, differentValue, shadowed } from './shared/shadow'
 import { log } from './shared/logger'
 import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
 import { type Database, pingDatabase } from './adapters/db/database'
 import { quizBank } from './adapters/db/quizBank'
 import { quizPosts } from './adapters/db/quizPosts'
+import { sentPosts } from './adapters/db/sentPosts'
+import { type TrainingHistory } from './training/ports'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
 export const SHUTDOWN_DEADLINE_MS = 5_000
@@ -76,9 +78,11 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const bank = quizBank(database)
   const chatQuizzes = quizHistory(history)
   const storedQuizzes = quizPosts(database)
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, messenger), timer, bank, storedQuizzes)
-  const attendance = new AttendanceMonitor(config, calendar, messages, trainingHistory(history), messenger, timer)
-  const trainingAnnouncer = announcer({ config, messages, attendance, messenger })
+  const storedPosts = sentPosts(database)
+  const check = shadowCheck(config, messenger)
+  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, storedQuizzes)
+  const attendance = new AttendanceMonitor(config, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
+  const trainingAnnouncer = announcer({ config, messages, attendance, messenger, store: storedPosts })
   const dependencies = { api: bot.api, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
     config, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining, bank,
@@ -156,16 +160,31 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   return { start, stop }
 }
 
-/** The quiz history read from the primary store, each read checked against the other one (epic #177). */
-const comparedQuizHistory = (config: BotConfig, chat: QuizHistory, stored: QuizHistory, messenger: Messenger): QuizHistory => {
+/** While MTProto and the database both hold the history (epic #177): DATABASE_PRIMARY picks who answers, the other is checked. */
+const shadowCheck = (config: BotConfig, messenger: Messenger): ShadowCheck => ({
+  names: config.database.primary ? ['the database', 'MTProto'] : ['MTProto', 'the database'],
+  timeoutMs: SHADOW_TIMEOUT_MS,
+  report: text => messenger({ chatId: config.telegram.adminChatId }).plain(text)
+})
+
+const comparedQuizHistory = (config: BotConfig, chat: QuizHistory, stored: QuizHistory, check: ShadowCheck): QuizHistory => {
   const [primary, shadow] = config.database.primary ? [stored, chat] : [chat, stored]
-  const check: ShadowCheck = {
-    names: config.database.primary ? ['the database', 'MTProto'] : ['MTProto', 'the database'],
-    timeoutMs: SHADOW_TIMEOUT_MS,
-    report: text => messenger({ chatId: config.telegram.adminChatId }).plain(text)
-  }
   return {
     getAskedQuizIds: target => shadowed('asked quiz ids', () => primary.getAskedQuizIds(target), () => shadow.getAskedQuizIds(target), askedIdsDifference, check),
     getLatestQuiz: target => shadowed('latest quiz', () => primary.getLatestQuiz(target), () => shadow.getLatestQuiz(target), latestQuizDifference, check)
+  }
+}
+
+/** The 👍 count stays on MTProto: the database holds no reactions (#174). */
+const comparedTrainingHistory = (config: BotConfig, chat: TrainingHistory, stored: Omit<TrainingHistory, 'getThumbsUpCount'>, check: ShadowCheck): TrainingHistory => {
+  const [primary, shadow] = config.database.primary ? [stored, chat] : [chat, stored]
+  return {
+    getThumbsUpCount: (target, messageId) => chat.getThumbsUpCount(target, messageId),
+    findAnnouncement: (target, trainingAt) =>
+      shadowed('announcement', () => primary.findAnnouncement(target, trainingAt), () => shadow.findAnnouncement(target, trainingAt), differentValue, check),
+    hasAttendanceReminder: (target, announcementId) =>
+      shadowed('attendance reminder sent', () => primary.hasAttendanceReminder(target, announcementId), () => shadow.hasAttendanceReminder(target, announcementId), differentValue, check),
+    hasCancellationNotice: (target, since) =>
+      shadowed('cancellation notice sent', () => primary.hasCancellationNotice(target, since), () => shadow.hasCancellationNotice(target, since), differentValue, check)
   }
 }

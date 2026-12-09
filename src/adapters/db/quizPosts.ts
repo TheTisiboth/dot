@@ -1,8 +1,6 @@
-import { type Database } from './database'
+import { type Database, inChat } from './database'
 import { type QuizHistory, type QuizStore } from '#quiz/ports'
-import { type ChatTarget } from '#shared/chat'
 
-const inChat = ({ chatId, threadId }: ChatTarget) => ({ chatId, threadId: threadId ?? null })
 const NEWEST_FIRST = [{ postedAt: 'desc' as const }, { messageId: 'desc' as const }]
 
 /** The quiz history and its writes, kept in the QuizPost table. */

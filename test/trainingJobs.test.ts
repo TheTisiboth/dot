@@ -5,7 +5,9 @@ import type { Api } from 'grammy'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import * as templates from '#training/domain/templates'
-import { type TrainingHistory } from '#training/ports'
+import { type TrainingHistory, type TrainingStore } from '#training/ports'
+import { sentPosts } from '#adapters/db/sentPosts'
+import { migratedDatabase } from './helpers/database'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
@@ -15,7 +17,7 @@ import { checkSkipReason } from '#training/domain/attendance'
 import { CANCELLATION_SIGNATURE, isKeyRequest } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory } from './fakes/trainingHistory'
+import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
@@ -33,17 +35,17 @@ const RETRY_DELAY_MS = 10 * MINUTE_MS
 const THRESHOLD = config.seasons.summer.minAttendance
 
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
-  new AttendanceMonitor(config, trainingCalendar(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot), timer)
+  new AttendanceMonitor(config, trainingCalendar(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot), timer, makeFakeTrainingStore())
 
-const build = ({ failingChat, history, env }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string> } = {}) => {
+const build = ({ failingChat, history, env, store = makeFakeTrainingStore() }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: TrainingStore } = {}) => {
   const botConfig = testConfig(env)
   const bot = makeFakeBot({ failingChat })
   const reader = makeFakeTrainingHistory(history)
   const quiz = makeFakeRulesQuiz()
   const calendar = trainingCalendar(botConfig)
   const messages = trainingMessages(llmWriter(botConfig.ollama, null))
-  const attendance = new AttendanceMonitor(botConfig, calendar, messages, reader, senderFor(bot.api), timer)
-  const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api) })
+  const attendance = new AttendanceMonitor(botConfig, calendar, messages, reader, senderFor(bot.api), timer, store)
+  const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api), store })
   const announceNext = () => { const now = new Date(); return trainingAnnouncer.announce(calendar.nextTraining(now), now) }
   const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api) }) }
   return { start, announceNext, attendance, bot, reader, quiz }
@@ -474,4 +476,60 @@ test('below the threshold both checks send, but trainer requests off keep the ca
   assert.equal(checkSkipReason('cancellationNotice', training, below, true), undefined)
   assert.equal(checkSkipReason('attendanceReminder', training, below, false), undefined)
   assert.ok(checkSkipReason('cancellationNotice', training, below, false))
+})
+
+test('each check writes the row of the post it sends, in its chat, for its training', async () => {
+  startAt(beforeTraining(4 * HOUR_MS))
+  const store = makeFakeTrainingStore()
+  const { attendance } = build({ store })
+  attendance.armNextChecks(new Date())
+  const trainingAt = trainingCalendar(config).nextTraining(new Date()).startsAt
+
+  await advance(4 * HOUR_MS)
+
+  assert.deepEqual(store.rows.map(({ chatId, post, trainingAt: at }) => ({ chatId, post, at: at.getTime() })).sort((a, b) => a.post.localeCompare(b.post)), [
+    { chatId: TEAM_CHAT, post: 'attendanceReminder', at: trainingAt.getTime() },
+    { chatId: TRAINER_CHAT, post: 'cancellationNotice', at: trainingAt.getTime() }
+  ])
+})
+
+test('a failed database write neither fails a post nor sends it again', async t => {
+  startAt(beforeTraining(24 * HOUR_MS))
+  t.mock.method(console, 'error', () => undefined)
+  const { announceNext, bot } = build({ store: { recordSent: async () => { throw new Error('database locked') } } })
+
+  const report = await announceNext()
+  await advance(RETRY_DELAY_MS)
+
+  assert.deepEqual(Object.values(report).map(part => part.status), ['sent', 'sent', 'sent'])
+  assert.equal(bot.sentTo(TEAM_CHAT).length, 2)
+  assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
+})
+
+test('with the database as history, a restart after each check sends nothing twice', async () => {
+  startAt(beforeTraining(2 * HOUR_MS))
+  const bot = makeFakeBot()
+  const stored = sentPosts(await migratedDatabase())
+  const history: TrainingHistory = { ...stored, getThumbsUpCount: async () => 0 }
+  let running: AttendanceMonitor | undefined
+  // The old process is gone: its timers with it
+  const restart = async () => {
+    running?.stop()
+    running = new AttendanceMonitor(config, trainingCalendar(config), trainingMessages(llmWriter(config.ollama, null)), history, senderFor(bot.api), timer, stored)
+    running.armNextChecks(new Date())
+    for (let i = 0; i < 5; i++) await advance(0)
+  }
+  const trainingAt = trainingCalendar(config).nextTraining(new Date()).startsAt
+  await stored.recordSent(config.telegram.teamChat, { trainingAt, post: 'announcement', messageId: TRAINING_POST_ID, sentAt: beforeTraining(24 * HOUR_MS) })
+
+  await restart()
+  await restart()
+  await advance(HOUR_MS)
+  for (let i = 0; i < 5; i++) await advance(0)
+  await restart()
+  running?.stop()
+
+  assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
+  assert.equal(bot.sentTo(TEAM_CHAT)[0].options.reply_to_message_id, TRAINING_POST_ID)
+  assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
 })

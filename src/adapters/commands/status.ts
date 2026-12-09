@@ -100,7 +100,7 @@ ${quizSection(config.rulesQuiz, snapshot.quizMode, snapshot.answerDue)}
 
 <b>Dependencies</b>
 ${dependencyLines(snapshot.dependencies)}
-Quiz history read from: ${config.database.primary ? 'the database, MTProto in shadow' : 'MTProto, the database in shadow'}
+History read from: ${config.database.primary ? 'the database, MTProto in shadow' : 'MTProto, the database in shadow'}
 
 ${EMOJIS.CLOCK} dot ${version}, up ${uptime(startedAt, now)}`
 
