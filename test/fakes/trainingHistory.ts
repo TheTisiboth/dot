@@ -5,22 +5,22 @@ export interface ChatHistory {
   /** The training post, or undefined when it cannot be found */
   postId?: number;
   thumbsUp: number;
-  reminder: boolean;
-  cancellation: boolean;
+  attendanceReminder: boolean;
+  cancellationNotice: boolean;
 }
 
 export const TRAINING_POST_ID = 42
 
 /** Reads a scripted chat history instead of MTProto. */
 export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}) => {
-  const chat: ChatHistory = { postId: TRAINING_POST_ID, thumbsUp: 0, reminder: false, cancellation: false, ...history }
+  const chat: ChatHistory = { postId: TRAINING_POST_ID, thumbsUp: 0, attendanceReminder: false, cancellationNotice: false, ...history }
 
   return {
     chat,
     findAnnouncement: async () => chat.postId,
     getThumbsUpCount: async () => chat.thumbsUp,
-    hasBotReplyTo: async () => chat.reminder,
+    hasBotReplyTo: async () => chat.attendanceReminder,
     hasBotMessageContaining: async (_chat: unknown, text: string) =>
-      text === CANCELLATION_SIGNATURE && chat.cancellation
+      text === CANCELLATION_SIGNATURE && chat.cancellationNotice
   }
 }

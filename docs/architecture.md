@@ -12,7 +12,7 @@ src/
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv
 ├── training/            # Training hexagon
-│   ├── domain/          # Seasons, attendance check times, skip rules, markers, templates, LLM prompts
+│   ├── domain/          # Seasons, posts and skip rules, attendance checks, markers, templates, LLM prompts
 │   ├── application/     # Announcer, attendance checks, LLM messages, previews
 │   └── ports.ts         # Messenger, TrainingHistory, TextWriter, Timer
 ├── quiz/                # Rules quiz hexagon

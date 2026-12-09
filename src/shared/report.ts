@@ -16,9 +16,9 @@ const describePart = (result: PartResult): string => {
   }
 }
 
-/** One line per part, in the order of `names`, plain text: error messages may hold HTML characters. */
-export const describeReport = <Part extends string>(report: Record<Part, PartResult>, names: Record<Part, string>, onlyFailed = false): string =>
-  (Object.keys(names) as Part[])
+/** One line per part, in the order of `report`, plain text: error messages may hold HTML characters. */
+export const describeReport = <Part extends string>(report: Record<Part, PartResult>, names: Record<NoInfer<Part>, string>, onlyFailed = false): string =>
+  (Object.keys(report) as Part[])
     .filter(part => !onlyFailed || report[part].status === 'failed')
     .map(part => `${names[part]}: ${describePart(report[part])}`)
     .join('\n')

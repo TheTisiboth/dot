@@ -1,8 +1,9 @@
 import type { InlineKeyboardMarkup } from 'grammy/types'
 import { type SeasonManager, type Training } from '#training/domain/season'
-import { type TrainingMessages } from '#training/application/messages'
-import { type PreviewPart as Part, type Writer as Mode, draft, notSentReason, sampleAttendance } from '#training/application/preview'
-import { type Announcer, PART_NAMES } from '#training/application/announcer'
+import { POST_NAMES, type TrainingMessages } from '#training/application/messages'
+import { LLM_WRITTEN, type Writer, draft, notSentReason } from '#training/application/preview'
+import { type Announcer } from '#training/application/announcer'
+import { type TrainingPost } from '#training/domain/posts'
 import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
 import { describeReport, hasFailure } from '#shared/report'
 import { type AttendanceMonitor } from '#training/application/attendance'
@@ -24,35 +25,25 @@ interface TrainingCommandsDeps {
   llmEnabled: boolean;
 }
 
-const PART_LABELS: Record<Part, string> = {
-  announcement: 'Announcement',
-  keyRequest: 'Key request',
-  trainerRequest: 'Trainer request',
-  attendanceReminder: 'Attendance reminder',
-  cancellationNotice: 'Cancellation notice'
-}
-
-const BUTTON_LABELS = { all: 'Everything', ...PART_LABELS }
-const PREVIEWS = Object.keys(PART_LABELS) as Part[]
+const BUTTON_LABELS = { all: 'Everything', ...POST_NAMES }
+const PREVIEWS = Object.keys(POST_NAMES) as TrainingPost[]
 /** What the day-before run posts, in its order. */
-const SCHEDULED_RUN: Part[] = ['announcement', 'keyRequest', 'trainerRequest']
-const LLM_WRITTEN: Part[] = ['announcement', 'trainerRequest', 'attendanceReminder']
-const SAMPLED: Part[] = ['attendanceReminder', 'cancellationNotice']
+const SCHEDULED_RUN: TrainingPost[] = ['announcement', 'keyRequest', 'trainerRequest']
 
 const MENU_TEXT = `${EMOJIS.MEMO} <b>Preview</b>
 
 Tap a message to see it as the next training would get it. Previews stay in this chat.`
 
-/** Callback data `preview:<part|all|mode>:<mode>`: the mode lives in the buttons, so a restart loses nothing. */
-const menuFor = (llmEnabled: boolean) => (mode: Mode): InlineKeyboardMarkup => {
-  const button = (target: keyof typeof BUTTON_LABELS) => ({ text: BUTTON_LABELS[target], callback_data: `preview:${target}:${mode}` })
-  const other: Mode = mode === 'llm' ? 'template' : 'llm'
+/** Callback data `preview:<post|all|mode>:<writer>`: the writer lives in the buttons, so a restart loses nothing. */
+const menuFor = (llmEnabled: boolean) => (writer: Writer): InlineKeyboardMarkup => {
+  const button = (target: keyof typeof BUTTON_LABELS) => ({ text: BUTTON_LABELS[target], callback_data: `preview:${target}:${writer}` })
+  const other: Writer = writer === 'llm' ? 'template' : 'llm'
   return {
     inline_keyboard: [
       [button('all')],
       [button('announcement'), button('keyRequest'), button('trainerRequest')],
       [button('attendanceReminder'), button('cancellationNotice')],
-      ...(llmEnabled ? [[{ text: mode === 'llm' ? `${EMOJIS.ROBOT} LLM · tap for template` : `${EMOJIS.MEMO} Template · tap for LLM`, callback_data: `preview:mode:${other}` }]] : [])
+      ...(llmEnabled ? [[{ text: writer === 'llm' ? `${EMOJIS.ROBOT} LLM · tap for template` : `${EMOJIS.MEMO} Template · tap for LLM`, callback_data: `preview:mode:${other}` }]] : [])
     ]
   }
 }
@@ -61,10 +52,11 @@ const menuFor = (llmEnabled: boolean) => (mode: Mode): InlineKeyboardMarkup => {
 export const trainingCommands = ({ config, seasonManager, messages, announcer, rulesQuiz, attendance, llmEnabled }: TrainingCommandsDeps): Command[] => {
   const menu = menuFor(llmEnabled)
 
-  const preview = async (part: Part, training: Training, mode: Mode, notSentReason: string | undefined): Promise<string> => {
-    const sample = SAMPLED.includes(part) ? ` (sample: ${sampleAttendance(training).count} of ${training.minAttendance} in)` : ''
-    const status = notSentReason ? `\n\n⏭️ Not sent: ${notSentReason}.` : ''
-    return `<b>${PART_LABELS[part]} preview</b>${sample}\n\n${await draft(part, training, mode, messages, config)}${status}`
+  const preview = async (post: TrainingPost, training: Training, writer: Writer, reason: string | undefined): Promise<string> => {
+    const { text, sample } = await draft(post, training, writer, messages, config)
+    const sampleNote = sample ? ` (sample: ${sample.count} of ${sample.threshold} in)` : ''
+    const status = reason ? `\n\n⏭️ Not sent: ${reason}.` : ''
+    return `<b>${POST_NAMES[post]} preview</b>${sampleNote}\n\n${text}${status}`
   }
 
   return [
@@ -76,22 +68,22 @@ export const trainingCommands = ({ config, seasonManager, messages, announcer, r
         await reply.text(MENU_TEXT, { buttons: menu(llmEnabled ? 'llm' : 'template') })
       },
       onButton: async ({ data, reply, setButtons }) => {
-        const [target = '', mode] = data.split(':')
-        if (mode !== 'llm' && mode !== 'template') throw new Error(`Unknown preview button: ${data}`)
+        const [target = '', writer] = data.split(':')
+        if (writer !== 'llm' && writer !== 'template') throw new Error(`Unknown preview button: ${data}`)
         if (target === 'mode') {
-          await setButtons(menu(mode))
+          await setButtons(menu(writer))
           return
         }
 
-        const parts = target === 'all' ? SCHEDULED_RUN : PREVIEWS.filter(part => part === target)
-        if (parts.length === 0) throw new Error(`Unknown preview button: ${data}`)
+        const posts = target === 'all' ? SCHEDULED_RUN : PREVIEWS.filter(post => post === target)
+        if (posts.length === 0) throw new Error(`Unknown preview button: ${data}`)
 
         const training = seasonManager.nextTraining(new Date())
-        if (mode === 'llm' && parts.some(part => LLM_WRITTEN.includes(part))) await reply.plain(WRITING)
-        for (const part of parts) {
-          const reason = notSentReason(part, training, config)
-          if (target === 'all' && reason) await reply.plain(`⏭️ ${PART_LABELS[part]}: ${reason}`)
-          else await reply.text(await preview(part, training, mode, reason))
+        if (writer === 'llm' && posts.some(post => LLM_WRITTEN.includes(post))) await reply.plain(WRITING)
+        for (const post of posts) {
+          const reason = notSentReason(post, training, config)
+          if (target === 'all' && reason) await reply.plain(`⏭️ ${POST_NAMES[post]}: ${reason}`)
+          else await reply.text(await preview(post, training, writer, reason))
         }
         if (target === 'all') await reply.plain(`${EMOJIS.CHECK_MARK} That's everything for the team and trainers. /quiz_preview shows the quiz question.`)
       }
@@ -116,7 +108,7 @@ export const trainingCommands = ({ config, seasonManager, messages, announcer, r
         // A failed announcement must not skip the quiz, which goes out even if training is cancelled
         const report = { ...await announcer.announce(seasonManager.nextTraining(now), now), quiz: await rulesQuiz.sendScheduled(new Date()) }
         const header = hasFailure(report) ? `${EMOJIS.WARNING} Some posts failed:` : `${EMOJIS.CHECK_MARK} Done:`
-        await reply.plain(`${header}\n\n${describeReport(report, { ...PART_NAMES, ...QUIZ_PART_NAMES })}`)
+        await reply.plain(`${header}\n\n${describeReport(report, { ...POST_NAMES, ...QUIZ_PART_NAMES })}`)
       }
     },
     {
