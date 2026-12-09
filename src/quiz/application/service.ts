@@ -103,7 +103,7 @@ export class RulesQuizService {
     if (!this.config.enabled) return
 
     try {
-      const latest = await this.findLatestQuiz(this.rulesChat())
+      const latest = await this.history.getLatestQuiz(this.rulesChat())
       if (latest && !latest.answered) this.armAnswerFor(latest.messageId, latest.questionId, latest.postedAt, now)
     } catch (error) {
       log.error('Arming rules quiz answer', error)
@@ -165,7 +165,7 @@ export class RulesQuizService {
 
   private async answerLatestQuiz(onlyQuizMessageId?: number): Promise<QuizQuestion | undefined> {
     const chat = this.rulesChat()
-    const latest = this.unansweredPost(onlyQuizMessageId) ?? await this.findLatestQuiz(chat)
+    const latest = this.unansweredPost(onlyQuizMessageId) ?? await this.history.getLatestQuiz(chat)
     const reason = this.answerSkipReason(latest, onlyQuizMessageId)
 
     if (!latest || reason) {
@@ -203,10 +203,6 @@ export class RulesQuizService {
     return post
   }
 
-  private async findLatestQuiz(chat: ChatTarget): Promise<LatestQuiz | undefined> {
-    return await this.history.getLatestQuiz(chat.chatId, chat.threadId)
-  }
-
   /** The question with `id`, if the bank still has it. */
   find(id: string): QuizQuestion | undefined {
     return findQuizQuestion(id)
@@ -214,9 +210,8 @@ export class RulesQuizService {
 
   /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
   async pickNext(): Promise<QuizQuestion> {
-    const chat = this.rulesChat()
     const mode = this.nextTraining.mode()
-    const askedIds = await this.history.getAskedQuizIds(chat.chatId, chat.threadId)
+    const askedIds = await this.history.getAskedQuizIds(this.rulesChat())
     const isFocus = this.config.signalsEveryOther ? isSignalQuestion : undefined
     return pickQuestion(QUIZ_QUESTIONS, mode, askedIds, Math.random, isFocus)
   }

@@ -45,7 +45,7 @@ afterEach(() => { mock.timers.reset() })
 test('a request on a dead connection times out, reconnects and retries once', async () => {
   const { reader, client } = await readerWith(async attempt => attempt === 1 ? await never() : [])
 
-  const count = reader.getThumbsUpCount('-100', 5)
+  const count = reader.getThumbsUpCount({ chatId: '-100' }, 5)
   await flush()
   mock.timers.tick(30_000)
 
@@ -58,7 +58,7 @@ test('a request on a dead connection times out, reconnects and retries once', as
 test('a request that hangs again after reconnecting is rejected, never left pending', async () => {
   const { reader, client } = await readerWith(never)
 
-  const count = assert.rejects(reader.getThumbsUpCount('-100', 5), /timed out/)
+  const count = assert.rejects(reader.getThumbsUpCount({ chatId: '-100' }, 5), /timed out/)
   await flush()
   mock.timers.tick(30_000)
   await flush()
@@ -72,7 +72,7 @@ test('a request that hangs again after reconnecting is rejected, never left pend
 test('a Telegram error is not retried: a new connection would fail the same way', async () => {
   const { reader, client } = await readerWith(async () => { throw new Error('CHANNEL_PRIVATE') })
 
-  await assert.rejects(reader.getThumbsUpCount('-100', 5), /CHANNEL_PRIVATE/)
+  await assert.rejects(reader.getThumbsUpCount({ chatId: '-100' }, 5), /CHANNEL_PRIVATE/)
   assert.equal(client.reads, 1)
   assert.equal(client.connects, 0)
 })
@@ -80,7 +80,7 @@ test('a Telegram error is not retried: a new connection would fail the same way'
 test('a client GramJS gave up reconnecting is reopened before the request', async () => {
   const { reader, client } = await readerWith(async () => [], { connected: false })
 
-  assert.equal(await reader.getThumbsUpCount('-100', 5), 0)
+  assert.equal(await reader.getThumbsUpCount({ chatId: '-100' }, 5), 0)
   assert.equal(client.connects, 1)
   assert.equal(client.reads, 1)
 })

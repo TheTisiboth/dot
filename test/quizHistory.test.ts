@@ -43,7 +43,7 @@ test('history: ids of the quiz polls among the bot messages, newest first', asyn
     message(1, { media: poll(`🟡 Medium${quizTag('sig_01')}\n\nQ?`) })
   ])
 
-  assert.deepEqual(await reader.getAskedQuizIds('-400', 7), ['r1_01', 'sig_01'])
+  assert.deepEqual(await reader.getAskedQuizIds({ chatId: '-400', threadId: 7 }), ['r1_01', 'sig_01'])
   assert.deepEqual(searches[0], { peer: -400, topMsgId: 7 })
 })
 
@@ -58,7 +58,7 @@ const quizPoll = (id: number, questionId: string, fields: { replyToMsgId?: numbe
     ...(fields.replyToMsgId && { replyTo: new Api.MessageReplyHeader({ replyToMsgId: fields.replyToMsgId }) })
   })
 
-const latestOf = async (messages: Api.Message[]) => await readerReturning(messages).reader.getLatestQuiz('-400', 7)
+const latestOf = async (messages: Api.Message[]) => await readerReturning(messages).reader.getLatestQuiz({ chatId: '-400', threadId: 7 })
 
 test('latest quiz: the newest poll, not answered yet', async () => {
   const latest = await latestOf([

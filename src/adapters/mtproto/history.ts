@@ -1,5 +1,6 @@
 import { Api, helpers } from 'telegram'
 import type { Api as BotApi } from 'grammy'
+import { type ChatTarget } from '#shared/chat'
 import { type MtprotoConnection } from './client'
 
 export const SEARCH_PAGE_SIZE = 100
@@ -28,8 +29,7 @@ export class History {
    * getMessages ignores the sender filter inside a forum topic.
    */
   async searchBotMessages(
-    chatId: string,
-    threadId: number | undefined,
+    { chatId, threadId }: ChatTarget,
     { maxMessages = Infinity, isRecent = () => true }: { maxMessages?: number; isRecent?: (message: Api.Message) => boolean } = {}
   ): Promise<Api.Message[]> {
     const peer = await this.lookUpChat(chatId)
@@ -64,7 +64,7 @@ export class History {
     return await this.connection.request('chat lookup', client => client.getInputEntity(Number(chatId)))
   }
 
-  async messagesByIds(chatId: string, ids: number[]): Promise<Api.Message[]> {
+  async messagesByIds({ chatId }: ChatTarget, ids: number[]): Promise<Api.Message[]> {
     return await this.connection.request('history read', async client => {
       const entity = await client.getInputEntity(Number(chatId))
       return await client.getMessages(entity, { ids })

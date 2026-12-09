@@ -20,7 +20,7 @@ export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}) => {
     findAnnouncement: async () => chat.postId,
     getThumbsUpCount: async () => chat.thumbsUp,
     hasBotReplyTo: async () => chat.reminder,
-    hasBotMessageContaining: async (_chatId: string, _threadId: number | undefined, text: string) =>
+    hasBotMessageContaining: async (_chat: unknown, text: string) =>
       text === CANCELLATION_SIGNATURE && chat.cancellation
   }
 }

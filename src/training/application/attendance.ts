@@ -150,14 +150,14 @@ export class AttendanceMonitor {
     const trainingAt = training.startsAt
     const { teamChat } = this.config.telegram
 
-    const announcementId = this.posts.get(trainingAt.getTime()) ?? await this.history.findAnnouncement(teamChat.chatId, teamChat.threadId, trainingAt)
+    const announcementId = this.posts.get(trainingAt.getTime()) ?? await this.history.findAnnouncement(teamChat, trainingAt)
     if (announcementId === undefined) {
       log.warn('Attendance', 'Training post not found - skipping check')
       return null
     }
     this.posts.set(trainingAt.getTime(), announcementId)
 
-    const count = await this.history.getThumbsUpCount(teamChat.chatId, announcementId)
+    const count = await this.history.getThumbsUpCount(teamChat, announcementId)
     const threshold = training.minAttendance
 
     log.scheduler(`👍 Attendance: ${count}/${threshold} for training at ${formatDateTimeLocale(trainingAt)}`)
@@ -178,7 +178,7 @@ export class AttendanceMonitor {
         return
       }
 
-      if (await this.history.hasBotReplyTo(teamChat.chatId, teamChat.threadId, announcementId)) {
+      if (await this.history.hasBotReplyTo(teamChat, announcementId)) {
         log.scheduler('⏭️  Attendance reminder already sent - skipping')
         return
       }
@@ -215,7 +215,7 @@ export class AttendanceMonitor {
 
       const { trainerChat } = this.config.telegram
       const since = hoursBefore(training.startsAt, this.config.attendance.cancelHoursBefore + 1)
-      if (await this.history.hasBotMessageContaining(trainerChat.chatId, trainerChat.threadId, CANCELLATION_SIGNATURE, since)) {
+      if (await this.history.hasBotMessageContaining(trainerChat, CANCELLATION_SIGNATURE, since)) {
         log.scheduler('⏭️  Cancellation notice already sent - skipping')
         return
       }

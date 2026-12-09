@@ -34,8 +34,8 @@ const callbackData = (markup: unknown) => (markup as Keyboard).inline_keyboard.f
 const recordingHistory = () => {
   const reads: string[] = []
   const history: QuizHistory = {
-    getAskedQuizIds: async (chatId) => { reads.push(chatId); return [] },
-    getLatestQuiz: async (chatId) => { reads.push(chatId); return undefined }
+    getAskedQuizIds: async ({ chatId }) => { reads.push(chatId); return [] },
+    getLatestQuiz: async ({ chatId }) => { reads.push(chatId); return undefined }
   }
   return { reads, history }
 }
