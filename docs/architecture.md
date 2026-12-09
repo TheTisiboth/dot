@@ -21,13 +21,13 @@ src/
 │   ├── ports.ts         # Messenger, QuizHistory, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank
 ├── adapters/
-│   ├── telegram/        # Outbound: sender, Bot API helpers
+│   ├── telegram/        # Outbound: sender, polling outage logger
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups
 │   ├── ollama/          # Outbound: LLM writer
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, quiz, status
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   └── http/            # Inbound: health server
-└── shared/              # Domain-free helpers: chat target, time, formatting, logger, async, emojis, reports
+└── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports
 scripts/                 # mtproto:login, smoke
 assets/signals/          # Hand-signal images
 ```

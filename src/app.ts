@@ -23,7 +23,7 @@ import { allCommands } from './adapters/commands'
 import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
 import { log } from './shared/logger'
-import { pollingOutageLogger } from './adapters/telegram/botApi'
+import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
 export const SHUTDOWN_DEADLINE_MS = 5_000

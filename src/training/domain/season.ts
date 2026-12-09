@@ -1,7 +1,8 @@
 import { type BotConfig, type TrainingLocation } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { type DateConfig, type TimeOfDay, atTime, getDateBefore, minutesBefore } from '#shared/time'
-import { capitalize, formatClock, formatDateShort, formatTime, getDayName, locationLink } from '#shared/formatters'
+import { capitalize, formatClock, formatDateShort, formatTime, getDayName } from '#shared/formatters'
+import { locationLink } from '#shared/html'
 
 export type SeasonType = 'winter' | 'summer'
 

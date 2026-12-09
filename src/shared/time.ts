@@ -21,8 +21,11 @@ export function minutesBefore(date: Date, minutes: number): Date {
   return result
 }
 
+const HOUR_MS = 60 * 60_000
+export const DAY_MS = 24 * HOUR_MS
+
 export function hoursBefore(date: Date, hours: number): Date {
-  return new Date(date.getTime() - hours * 60 * 60 * 1000)
+  return new Date(date.getTime() - hours * HOUR_MS)
 }
 
 /** The day before the next occurrence of `dateConfig` after `now`. */
@@ -32,6 +35,3 @@ export function getDateBefore({ month, day }: DateConfig, now: Date): DateConfig
   const before = new Date(next.getFullYear(), next.getMonth(), next.getDate() - 1)
   return { month: before.getMonth() + 1, day: before.getDate() }
 }
-
-/** Runs `fn` at `at`, or at once when `at` already passed (catch-up after a restart). */
-export const armAt = (at: Date, fn: () => void): NodeJS.Timeout => setTimeout(fn, Math.max(0, at.getTime() - Date.now()))
