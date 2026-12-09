@@ -33,6 +33,10 @@ export interface SentPost {
 /** The training posts kept in the database, written right after each send. */
 export interface TrainingStore {
   recordSent: (chat: ChatTarget, sent: SentPost) => Promise<void>;
+  /** Deletes the rows of trainings that started before `cutoff`; resolves to how many. */
+  deleteTrainingsBefore: (cutoff: Date) => Promise<number>;
+  /** How many rows `deleteTrainingsBefore` would delete. */
+  countTrainingsBefore: (cutoff: Date) => Promise<number>;
 }
 
 /** Writes a message from a prompt. */

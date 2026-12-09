@@ -4,7 +4,7 @@ import { type ChatTarget } from '#shared/chat'
 import { log } from '#shared/logger'
 
 /** Writes the row of a post just sent. Never throws: the post is out, and a failed part would be sent again. */
-export const recordSent = async (store: TrainingStore, chat: ChatTarget, sent: SentPost): Promise<void> => {
+export const recordSent = async (store: Pick<TrainingStore, 'recordSent'>, chat: ChatTarget, sent: SentPost): Promise<void> => {
   try {
     await store.recordSent(chat, sent)
   } catch (error) {

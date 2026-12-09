@@ -37,7 +37,7 @@ export class AttendanceMonitor {
   private readonly toTeam: ChatPoster
   private readonly toTrainers: ChatPoster
   private readonly timer: Timer
-  private readonly store: TrainingStore
+  private readonly store: Pick<TrainingStore, 'recordSent'>
 
   // Keyed by training start: consecutive days can have two trainings announced at once
   private readonly posts = new Map<number, number>()
@@ -65,7 +65,7 @@ export class AttendanceMonitor {
     }
   }
 
-  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer, store: TrainingStore) {
+  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer, store: Pick<TrainingStore, 'recordSent'>) {
     this.config = config
     this.calendar = calendar
     this.messages = messages

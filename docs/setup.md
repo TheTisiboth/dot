@@ -48,6 +48,9 @@ then the seed, then runs the bot; any failure stops the start.
   can send it once more. No import: posts sent before the database are only looked up in the chat.
 - `DATABASE_PRIMARY` picks which store the bot reads the history from, the other is checked against it
   ([operations](operations.md#storage-comparison)). The 👍 count is always read through MTProto.
+- **Retention:** training rows are deleted 14 days after their training, by a job at startup and each
+  Monday 04:30; quiz rows are kept ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)).
+  While `TRAINING_PURGE_ENABLED` is off, the job only logs how many rows it would delete.
 - **Schema change:** edit `prisma/schema.prisma`, then `npx prisma migrate dev --name <change>`, and commit
   the migration it writes.
 

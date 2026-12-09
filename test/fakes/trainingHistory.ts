@@ -27,6 +27,15 @@ export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}) => {
 /** Records the rows the training posts write, in order. */
 export const makeFakeTrainingStore = () => {
   const rows: Array<SentPost & { chatId: string }> = []
-  const store: TrainingStore = { recordSent: async ({ chatId }, sent) => { rows.push({ chatId, ...sent }) } }
+  const before = (cutoff: Date) => rows.filter(row => row.trainingAt < cutoff)
+  const store: TrainingStore = {
+    recordSent: async ({ chatId }, sent) => { rows.push({ chatId, ...sent }) },
+    countTrainingsBefore: async cutoff => before(cutoff).length,
+    deleteTrainingsBefore: async cutoff => {
+      const expired = before(cutoff)
+      rows.splice(0, rows.length, ...rows.filter(row => !expired.includes(row)))
+      return expired.length
+    }
+  }
   return { ...store, rows }
 }

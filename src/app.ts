@@ -18,6 +18,7 @@ import { RulesQuizService } from './quiz/application/service'
 import { quizPublisher } from './quiz/application/publisher'
 import { type Messenger, type NextTraining, type QuizHistory } from './quiz/ports'
 import { importQuizHistory } from './quiz/application/importHistory'
+import { purgeExpiredTrainings } from './training/application/purge'
 import { askedIdsDifference, latestQuizDifference } from './quiz/application/historyDifference'
 import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './adapters/http/server'
 import { publishCommandMenus, routeCommands } from './adapters/commands/registry'
@@ -124,7 +125,10 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
       })
     }
 
-    stopSchedule = startSchedule({ config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger })
+    stopSchedule = startSchedule({
+      config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
+      purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purgeTrainings)
+    })
 
     await new Promise<void>(resolve => {
       bot.start({ onStart: () => { resolve() } }).catch((error: unknown) => {

@@ -37,7 +37,7 @@ const THRESHOLD = config.seasons.summer.minAttendance
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
   new AttendanceMonitor(config, trainingCalendar(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot), timer, makeFakeTrainingStore())
 
-const build = ({ failingChat, history, env, store = makeFakeTrainingStore() }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: TrainingStore } = {}) => {
+const build = ({ failingChat, history, env, store = makeFakeTrainingStore() }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'> } = {}) => {
   const botConfig = testConfig(env)
   const bot = makeFakeBot({ failingChat })
   const reader = makeFakeTrainingHistory(history)
@@ -47,8 +47,10 @@ const build = ({ failingChat, history, env, store = makeFakeTrainingStore() }: {
   const attendance = new AttendanceMonitor(botConfig, calendar, messages, reader, senderFor(bot.api), timer, store)
   const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api), store })
   const announceNext = () => { const now = new Date(); return trainingAnnouncer.announce(calendar.nextTraining(now), now) }
-  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api) }) }
-  return { start, announceNext, attendance, bot, reader, quiz }
+  const purges: Date[] = []
+  const purgeTrainings = async (now: Date) => { purges.push(now) }
+  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api), purgeTrainings }) }
+  return { start, announceNext, attendance, bot, reader, quiz, purges }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -532,4 +534,19 @@ test('with the database as history, a restart after each check sends nothing twi
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
   assert.equal(bot.sentTo(TEAM_CHAT)[0].options.reply_to_message_id, TRAINING_POST_ID)
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
+})
+
+test('the training purge runs at startup, then each Monday at 04:30', async () => {
+  // A Sunday, 04:30 in TZ
+  startAt(at(2026, 12, 13, 4, 30))
+  const { start, purges } = build()
+  start()
+  await advance(0)
+  assert.equal(purges.length, 1)
+
+  await advance(24 * HOUR_MS - 1)
+  assert.equal(purges.length, 1)
+  await advance(1)
+  assert.equal(purges.length, 2)
+  assert.equal(purges[1].getDay(), 1)
 })

@@ -24,5 +24,14 @@ export const sentPosts = (database: Database): Omit<TrainingHistory, 'getThumbsU
 
   async recordSent(chat, sent) {
     await database.trainingMessage.create({ data: { ...inChat(chat), ...sent } })
+  },
+
+  async deleteTrainingsBefore(cutoff) {
+    const { count } = await database.trainingMessage.deleteMany({ where: { trainingAt: { lt: cutoff } } })
+    return count
+  },
+
+  async countTrainingsBefore(cutoff) {
+    return await database.trainingMessage.count({ where: { trainingAt: { lt: cutoff } } })
   }
 })
