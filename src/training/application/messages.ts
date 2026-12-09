@@ -22,26 +22,31 @@ export const POST_NAMES: Record<TrainingPost, string> = {
 const toHtml = (message: string, training: Training): string =>
   escapeHtml(message).replaceAll(escapeHtml(training.location.name), locationLink(training.location))
 
-/** The messages the LLM may write: its text when it answers, the template otherwise. */
+/** A message the LLM may write: its text, or the template when it is off or fails, and the template to send instead when Telegram cannot parse the text. */
+export interface Written {
+  html: string;
+  template: string;
+}
+
+/** The messages the LLM may write, each with its template. */
 export const trainingMessages = (writer: TextWriter) => {
-  const write = async (label: string, prompt: string, training: Training): Promise<string | null> => {
+  const write = async (label: string, prompt: string, training: Training, template: string): Promise<Written> => {
     const text = await writer.write(label, prompt)
-    return text === null ? null : toHtml(text, training)
+    return { html: text === null ? template : toHtml(text, training), template }
   }
 
   return {
-    announcement: async (training: Training): Promise<string> =>
-      await write('Announcement', prompts.announcement(training), training) ?? templates.announcement(training),
+    announcement: (training: Training): Promise<Written> =>
+      write('Announcement', prompts.announcement(training), training, templates.announcement(training)),
 
-    trainerRequest: async (training: Training): Promise<string> =>
-      await write('Trainer request', prompts.trainerRequest(training), training) ?? templates.trainerRequest(training),
+    trainerRequest: (training: Training): Promise<Written> =>
+      write('Trainer request', prompts.trainerRequest(training), training, templates.trainerRequest(training)),
 
-    async attendanceReminder(training: Training, attendance: Attendance): Promise<string> {
-      const message = await write('Attendance reminder', prompts.attendanceReminder(training, attendance), training)
-      if (message === null) return templates.attendanceReminder(training, attendance)
+    async attendanceReminder(training: Training, attendance: Attendance): Promise<Written> {
+      const message = await write('Attendance reminder', prompts.attendanceReminder(training, attendance), training, templates.attendanceReminder(training, attendance))
 
       // The marker must never depend on the LLM: it is how we recognise our own attendance reminder in chat history
-      return message.startsWith(MARKERS.ATTENDANCE_REMINDER) ? message : `${MARKERS.ATTENDANCE_REMINDER} ${message}`
+      return message.html.startsWith(MARKERS.ATTENDANCE_REMINDER) ? message : { ...message, html: `${MARKERS.ATTENDANCE_REMINDER} ${message.html}` }
     }
   }
 }

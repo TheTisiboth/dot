@@ -46,10 +46,8 @@ export class AttendanceMonitor {
     attendanceReminder: {
       sentAlready: ({ announcementId }) => this.history.hasAttendanceReminder(this.config.telegram.teamChat, announcementId),
       send: async ({ training, announcementId, count, threshold }) => {
-        await this.toTeam.text(await this.messages.attendanceReminder(training, { count, threshold }), {
-          replyTo: announcementId,
-          fallback: () => templates.attendanceReminder(training, { count, threshold })
-        })
+        const { html, template } = await this.messages.attendanceReminder(training, { count, threshold })
+        await this.toTeam.text(html, { replyTo: announcementId, fallback: template })
         log.scheduler(`📣 Attendance reminder sent to team (${count}/${threshold})`)
       }
     },
