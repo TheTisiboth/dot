@@ -12,9 +12,8 @@ import { LLM_TIMEOUT_MS, llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import * as prompts from '#training/domain/prompts'
 import * as templates from '#training/domain/templates'
-import { trainingCalendar } from '#training/domain/calendar'
 import { at } from './fixtures/dates'
-import { testConfig } from './fixtures/config'
+import { calendarOf, testConfig } from './fixtures/config'
 
 // Fake Ollama over HTTP, the real client's boundary
 let reply: { status: number; content: string }
@@ -26,9 +25,9 @@ await new Promise<void>(resolve => ollama.listen(0, '127.0.0.1', resolve))
 after(() => { ollama.close() })
 
 const config = testConfig()
-const generator = trainingMessages(llmWriter(config.ollama, new Ollama({ host: `http://127.0.0.1:${(ollama.address() as AddressInfo).port}` })))
+const generator = trainingMessages(llmWriter(config.ollama, new Ollama({ host: `http://127.0.0.1:${(ollama.address() as AddressInfo).port}` }), () => true))
 // Tue 2027-01-05 20:30, a winter practice
-const training = trainingCalendar(config).nextTraining(at(2027, 1, 4))
+const training = calendarOf(config).nextTraining(at(2027, 1, 4))
 const attendance = { count: 3, threshold: 8 }
 
 beforeEach(() => { reply = { status: 200, content: 'Come play!\n\nSo far 3 of 8, react 👍.' } })
@@ -82,7 +81,7 @@ test('the announcement is never mistaken for the key message', () => {
 })
 
 test('the cancellation carries the signature, count and threshold', () => {
-  const message = templates.cancellationNotice(training, attendance, config.attendance.cancelHoursBefore)
+  const message = templates.cancellationNotice(training, attendance, config.team.attendance.cancelHoursBefore)
 
   assert.ok(message.includes(CANCELLATION_SIGNATURE))
   assert.ok(message.includes(`<b>${attendance.count}</b>`))
@@ -151,7 +150,7 @@ test('the prompts carry the facts the LLM must state', () => {
 })
 
 test('an LLM-less writer always falls back to the template', async () => {
-  const templateOnly = trainingMessages(llmWriter(config.ollama, null))
+  const templateOnly = trainingMessages(llmWriter(config.ollama, null, () => true))
 
   assert.equal((await templateOnly.announcement(training)).html, templates.announcement(training))
   assert.equal((await templateOnly.trainerRequest(training)).html, templates.trainerRequest(training))
@@ -168,7 +167,7 @@ test('a hanging LLM falls back to the template once the timeout passes', async (
   mock.timers.enable({ apis: ['setTimeout'] })
   try {
     const never = () => new Promise<never>(() => {})
-    const hanging = trainingMessages(llmWriter(config.ollama, { chat: never, list: never }))
+    const hanging = trainingMessages(llmWriter(config.ollama, { chat: never, list: never }, () => true))
 
     const message = hanging.announcement(training)
     mock.timers.tick(LLM_TIMEOUT_MS)

@@ -69,10 +69,12 @@ const publisher = quizPublisher(senderFor(bot))
 const bank = makeFakeQuizBank()
 let store = makeFakeQuizStore()
 
-const RULES_QUIZ = testConfig().rulesQuiz
+const CONFIG = testConfig()
+const RULES_QUIZ = CONFIG.team.rulesQuiz
+const quizSettings = (rulesQuiz: typeof RULES_QUIZ) => () => ({ ...CONFIG.team, rulesQuiz })
 const DISABLED = { ...RULES_QUIZ, enabled: false }
 
-const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => new RulesQuizService(rulesQuiz, publisher, seasonOf(season), reader, timer, bank, store)
+const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => new RulesQuizService(CONFIG.rulesChat, quizSettings(rulesQuiz), publisher, seasonOf(season), reader, timer, bank, store)
 
 const question = (id: string): BankQuestion => {
   const q = findQuizQuestion(id)
@@ -154,7 +156,7 @@ test('summer picks outdoor questions', async () => {
 })
 
 test('postNext fails without RULES_CHAT_ID', async () => {
-  await assert.rejects(service('winter', { ...RULES_QUIZ, chat: undefined }).postNext(new Date()), /RULES_CHAT_ID/)
+  await assert.rejects(new RulesQuizService(undefined, quizSettings(RULES_QUIZ), publisher, seasonOf('winter'), reader, timer, bank, store).postNext(new Date()), /RULES_CHAT_ID/)
 })
 
 test('sendScheduled does nothing when disabled', async () => {
@@ -171,7 +173,7 @@ test('sendScheduled never throws, so the training post is never affected', async
 
 test('a hung history read ends in an error, then one retry later posts the quiz', async () => {
   let hang = true
-  const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
+  const quiz = new RulesQuizService(CONFIG.rulesChat, quizSettings(RULES_QUIZ), publisher, seasonOf('winter'), {
     // Like a request on a dead MTProto connection: never settles
     getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
   } as unknown as QuizHistory, timer, bank, makeFakeQuizStore())
@@ -191,7 +193,7 @@ test('a hung history read ends in an error, then one retry later posts the quiz'
 
 test('a hung post does not block the next one', async () => {
   let hang = true
-  const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
+  const quiz = new RulesQuizService(CONFIG.rulesChat, quizSettings(RULES_QUIZ), publisher, seasonOf('winter'), {
     getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
   } as unknown as QuizHistory, timer, bank, makeFakeQuizStore())
 
@@ -220,7 +222,7 @@ test('overlapping posts run one after another, so they never read the same histo
   // One indoor question left: without the queue both posts would read this history and pick it
   const indoor = QUIZ_QUESTIONS.filter(q => q.modes.includes('indoor')).map(q => q.id)
   const before = indoor.slice(1)
-  const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
+  const quiz = new RulesQuizService(CONFIG.rulesChat, quizSettings(RULES_QUIZ), publisher, seasonOf('winter'), {
     getAskedQuizIds: async () => [
       ...calls.filter(c => c.method === 'sendPoll').map(c => parseQuizTag(c.content as string) as string).reverse(),
       ...before
@@ -289,7 +291,7 @@ test('the database gets the poll as it is posted, then its answer, at the time i
 })
 
 test('a failed database write neither fails the post nor sends it again', async () => {
-  const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), reader, timer, bank, {
+  const quiz = new RulesQuizService(CONFIG.rulesChat, quizSettings(RULES_QUIZ), publisher, seasonOf('winter'), reader, timer, bank, {
     recordPost: async () => { throw new Error('database locked') },
     recordAnswer: async () => { throw new Error('database locked') }
   })
@@ -444,7 +446,7 @@ test('the answer is no longer due once its timer fired', async () => {
 
 test('with the database as history, a restart before the answer still answers once', async () => {
   const stored = quizPosts(await migratedDatabase())
-  const start = () => new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), stored, timer, bank, stored)
+  const start = () => new RulesQuizService(CONFIG.rulesChat, quizSettings(RULES_QUIZ), publisher, seasonOf('winter'), stored, timer, bank, stored)
   const answers = () => calls.filter(c => c.method !== 'sendPoll' && c.options.reply_to_message_id !== undefined).length
 
   const beforeRestart = start()

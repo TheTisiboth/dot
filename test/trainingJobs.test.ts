@@ -12,7 +12,6 @@ import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
 import { startSchedule } from '#adapters/scheduler/schedule'
-import { trainingCalendar } from '#training/domain/calendar'
 import { checkSkipReason } from '#training/domain/attendance'
 import { CANCELLATION_SIGNATURE, isKeyRequest } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
@@ -21,7 +20,7 @@ import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory, makeFakeTr
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
-import { testConfig } from './fixtures/config'
+import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 import { QUIZ_PART_NAMES } from '#quiz/application/service'
@@ -32,20 +31,20 @@ const TEAM_CHAT = config.telegram.teamChat.chatId
 const TRAINER_CHAT = config.telegram.trainerChat.chatId
 const ADMIN_CHAT = config.telegram.adminChatId
 const RETRY_DELAY_MS = 10 * MINUTE_MS
-const THRESHOLD = config.seasons.summer.minAttendance
+const THRESHOLD = config.team.seasons.summer.minAttendance
 
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
-  new AttendanceMonitor(config, trainingCalendar(config), trainingMessages(llmWriter(config.ollama, null)), reader, senderFor(bot), timer, makeFakeTrainingStore())
+  new AttendanceMonitor(config, () => config.team, calendarOf(config), trainingMessages(llmWriter(config.ollama, null, () => true)), reader, senderFor(bot), timer, makeFakeTrainingStore())
 
 const build = ({ failingChat, history, env, store = makeFakeTrainingStore() }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'> } = {}) => {
   const botConfig = testConfig(env)
   const bot = makeFakeBot({ failingChat })
   const reader = makeFakeTrainingHistory(history)
   const quiz = makeFakeRulesQuiz()
-  const calendar = trainingCalendar(botConfig)
-  const messages = trainingMessages(llmWriter(botConfig.ollama, null))
-  const attendance = new AttendanceMonitor(botConfig, calendar, messages, reader, senderFor(bot.api), timer, store)
-  const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api), store })
+  const calendar = calendarOf(botConfig)
+  const messages = trainingMessages(llmWriter(botConfig.ollama, null, () => true))
+  const attendance = new AttendanceMonitor(botConfig, () => botConfig.team, calendar, messages, reader, senderFor(bot.api), timer, store)
+  const trainingAnnouncer = announcer({ config: botConfig, settings: () => botConfig.team, messages, attendance, messenger: senderFor(bot.api), store })
   const announceNext = () => { const now = new Date(); return trainingAnnouncer.announce(calendar.nextTraining(now), now) }
   const purges: Date[] = []
   const purgeTrainings = async (now: Date) => { purges.push(now) }
@@ -171,7 +170,7 @@ test('an announcement Telegram cannot parse is sent again as the template', asyn
 
   const [announcement] = bot.sentTo(TEAM_CHAT)
   assert.equal(report.announcement.status, 'sent')
-  assert.equal(announcement.text, templates.announcement(trainingCalendar(config).nextTraining(new Date())))
+  assert.equal(announcement.text, templates.announcement(calendarOf(config).nextTraining(new Date())))
   assert.equal(announcement.options.parse_mode, 'HTML')
 })
 
@@ -438,7 +437,7 @@ test('the check states follow the timers: armed for their time, then fired', asy
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance } = build({ history: { thumbsUp: THRESHOLD } })
   attendance.armNextChecks(new Date())
-  const training = trainingCalendar(config).nextTraining(new Date())
+  const training = calendarOf(config).nextTraining(new Date())
 
   assert.deepEqual(attendance.checksOf(training), {
     attendanceReminder: { state: 'armed', at: beforeTraining(3 * HOUR_MS) },
@@ -454,7 +453,7 @@ test('the checks of a cancelled training are skipped, and a training not announc
   startAt(beforeTraining(4 * HOUR_MS))
   const { attendance } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
   attendance.armNextChecks(new Date())
-  const calendar = trainingCalendar(config)
+  const calendar = calendarOf(config)
   const training = calendar.nextTraining(new Date())
 
   assert.equal(attendance.checksOf(training).attendanceReminder?.state, 'skipped')
@@ -463,7 +462,7 @@ test('the checks of a cancelled training are skipped, and a training not announc
 })
 
 test('a due check sends nothing once attendance reaches the threshold', () => {
-  const training = trainingCalendar(config).nextTraining(at(2027, 6, 1))
+  const training = calendarOf(config).nextTraining(at(2027, 6, 1))
   const reached = { count: training.minAttendance, threshold: training.minAttendance }
 
   assert.ok(checkSkipReason('attendanceReminder', training, reached, true))
@@ -471,7 +470,7 @@ test('a due check sends nothing once attendance reaches the threshold', () => {
 })
 
 test('below the threshold both checks send, but trainer requests off keep the cancellation notice back', () => {
-  const training = trainingCalendar(config).nextTraining(at(2027, 6, 1))
+  const training = calendarOf(config).nextTraining(at(2027, 6, 1))
   const below = { count: training.minAttendance - 1, threshold: training.minAttendance }
 
   assert.equal(checkSkipReason('attendanceReminder', training, below, true), undefined)
@@ -485,7 +484,7 @@ test('each check writes the row of the post it sends, in its chat, for its train
   const store = makeFakeTrainingStore()
   const { attendance } = build({ store })
   attendance.armNextChecks(new Date())
-  const trainingAt = trainingCalendar(config).nextTraining(new Date()).startsAt
+  const trainingAt = calendarOf(config).nextTraining(new Date()).startsAt
 
   await advance(4 * HOUR_MS)
 
@@ -517,11 +516,11 @@ test('with the database as history, a restart after each check sends nothing twi
   // The old process is gone: its timers with it
   const restart = async () => {
     running?.stop()
-    running = new AttendanceMonitor(config, trainingCalendar(config), trainingMessages(llmWriter(config.ollama, null)), history, senderFor(bot.api), timer, stored)
+    running = new AttendanceMonitor(config, () => config.team, calendarOf(config), trainingMessages(llmWriter(config.ollama, null, () => true)), history, senderFor(bot.api), timer, stored)
     running.armNextChecks(new Date())
     for (let i = 0; i < 5; i++) await advance(0)
   }
-  const trainingAt = trainingCalendar(config).nextTraining(new Date()).startsAt
+  const trainingAt = calendarOf(config).nextTraining(new Date()).startsAt
   await stored.recordSent(config.telegram.teamChat, { trainingAt, post: 'announcement', messageId: TRAINING_POST_ID, sentAt: beforeTraining(24 * HOUR_MS) })
 
   await restart()

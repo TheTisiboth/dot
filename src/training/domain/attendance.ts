@@ -1,4 +1,4 @@
-import type { BotConfig } from '#config/env'
+import type { TeamSettings } from '#config/env'
 import { hoursBefore } from '#shared/time'
 import { type Training } from './calendar'
 import { type TrainingPost, skipReason } from './posts'
@@ -21,7 +21,7 @@ export type CheckStatuses = Partial<Record<CheckName, CheckStatus>>
 /** When each attendance check of `training` runs, or why it does not. A time already passed means at once (catch-up). */
 export const planChecks = (
   training: Training,
-  { reminderHoursBefore, cancelHoursBefore }: BotConfig['attendance'],
+  { reminderHoursBefore, cancelHoursBefore }: TeamSettings['attendance'],
   now: Date
 ): Record<CheckName, Exclude<CheckStatus, { state: 'fired' }>> => {
   if (training.cancelled) {

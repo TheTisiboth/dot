@@ -5,7 +5,7 @@ import { type CheckStatus, type CheckStatuses } from '#training/domain/attendanc
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizMode } from '#quiz/domain/question'
 import { type NextTraining } from '#quiz/ports'
-import type { BotConfig } from '#config/env'
+import type { BotConfig, Settings, TeamSettings } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { capitalize, formatClock, formatDay } from '#shared/formatters'
 import { locationLink } from '#shared/html'
@@ -17,7 +17,8 @@ interface Check { status: 'ok' | 'disabled' | 'down' }
 export type Dependencies = () => Promise<Record<string, Check>>
 
 interface StatusDeps {
-  config: Pick<BotConfig, 'telegram' | 'rulesQuiz' | 'database'>;
+  config: Pick<BotConfig, 'telegram' | 'database'>;
+  settings: Settings;
   calendar: TrainingCalendar;
   attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
@@ -76,7 +77,7 @@ const countLine = (count: LiveCount): string => {
   return `Players in: <b>${count.count}</b> / ${count.threshold}`
 }
 
-const quizSection = (config: BotConfig['rulesQuiz'], mode: QuizMode, answerDue: Snapshot['answerDue']): string => {
+const quizSection = (config: TeamSettings['rulesQuiz'], mode: QuizMode, answerDue: Snapshot['answerDue']): string => {
   if (!config.enabled) return '<b>Rules quiz</b>: off'
   const answer = answerDue ? `Answer to <code>${answerDue.questionId}</code> due ${when(answerDue.at)}` : 'No answer pending'
   return `<b>Rules quiz</b>: on, ${mode} questions\n${answer}`
@@ -86,7 +87,7 @@ const dependencyLines = (dependencies: Record<string, Check>): string =>
   Object.entries(dependencies).map(([name, { status }]) => `${DEPENDENCY_NAMES[name] ?? name}: ${DEPENDENCY_STATES[status]}`).join('\n')
 
 /** The /status reply: a pure rendering of what the services hold at `now`. */
-const statusText = (snapshot: Snapshot, { config, startedAt, version }: Pick<StatusDeps, 'config' | 'startedAt' | 'version'>, now: Date): string => `${EMOJIS.ROBOT} <b>Status</b>
+const statusText = (snapshot: Snapshot, { config, settings, startedAt, version }: Pick<StatusDeps, 'config' | 'settings' | 'startedAt' | 'version'>, now: Date): string => `${EMOJIS.ROBOT} <b>Status</b>
 
 ${trainingSection(snapshot.training)}
 
@@ -96,7 +97,7 @@ ${countLine(snapshot.count)}
 ${POST_NAMES.attendanceReminder}: ${checkLine(snapshot.checks.attendanceReminder)}
 ${POST_NAMES.cancellationNotice}: ${checkLine(snapshot.checks.cancellationNotice)}
 
-${quizSection(config.rulesQuiz, snapshot.quizMode, snapshot.answerDue)}
+${quizSection(settings().rulesQuiz, snapshot.quizMode, snapshot.answerDue)}
 
 <b>Dependencies</b>
 ${dependencyLines(snapshot.dependencies)}
@@ -105,7 +106,7 @@ History read from: ${config.database.primary ? 'the database, MTProto in shadow'
 ${EMOJIS.CLOCK} dot ${version}, up ${uptime(startedAt, now)}`
 
 /** Admin command: what the bot will do next, read from the services; it changes nothing. */
-export const statusCommand = ({ config, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version }: StatusDeps): Command => ({
+export const statusCommand = ({ config, settings, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version }: StatusDeps): Command => ({
   name: 'status',
   description: 'Show what the bot will do next',
   adminOnly: true,
@@ -125,6 +126,6 @@ export const statusCommand = ({ config, calendar, attendance, rulesQuiz, nextTra
       answerDue: rulesQuiz.answerDue(),
       dependencies: checks
     }
-    await reply.text(statusText(snapshot, { config, startedAt, version }, now))
+    await reply.text(statusText(snapshot, { config, settings, startedAt, version }, now))
   }
 })

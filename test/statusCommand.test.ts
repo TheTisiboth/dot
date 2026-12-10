@@ -7,7 +7,6 @@ import { type Check } from '#adapters/http/server'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
-import { trainingCalendar } from '#training/domain/calendar'
 import { RulesQuizService } from '#quiz/application/service'
 import { answerTimeFor } from '#quiz/domain/answer'
 import { EMOJIS } from '#shared/emojis'
@@ -17,7 +16,7 @@ import { type ChatHistory, makeFakeTrainingHistory, makeFakeTrainingStore } from
 import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
-import { testConfig } from './fixtures/config'
+import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 import { type NextTraining } from '#quiz/ports'
@@ -34,15 +33,15 @@ const CANCELLATION_AT = formatClock(beforeTraining(HOUR_MS))
 const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>; history?: Partial<ChatHistory> } = {}) => {
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
-  const calendar = trainingCalendar(config)
+  const calendar = calendarOf(config)
   const nextTraining: NextTraining = { mode: () => 'outdoor' }
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
-  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer, makeFakeTrainingStore())
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, makeFakeQuizBank(), makeFakeQuizStore())
+  const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), countedHistory, senderFor(bot.api), timer, makeFakeTrainingStore())
+  const rulesQuiz = new RulesQuizService(config.rulesChat, () => config.team, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, makeFakeQuizBank(), makeFakeQuizStore())
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
-  routeCommands(bot, [statusCommand({ config, calendar, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
+  routeCommands(bot, [statusCommand({ config, settings: () => config.team, calendar, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 
   const admin = { chatId: Number(config.telegram.adminChatId) }
   const status = async (): Promise<string> => {
@@ -63,7 +62,7 @@ test('before the announcement is due, /status shows the next training and when t
   const reply = await status()
 
   assert.ok(reply.includes(formatDate(SUMMER_TRAINING.at)))
-  assert.ok(reply.includes(testConfig().seasons.summer.location.name))
+  assert.ok(reply.includes(testConfig().team.seasons.summer.location.name))
   assert.ok(reply.includes(formatDate(at(2027, 6, 8))), 'the day before the training')
   assert.equal(reply.includes('t.me'), false)
 })
@@ -101,7 +100,7 @@ test('with a quiz answer pending, /status names the question and when its answer
   const reply = await status()
 
   assert.ok(reply.includes(question.id))
-  assert.ok(reply.includes(formatClock(answerTimeFor(new Date(), testConfig().rulesQuiz.answerDelayMinutes))))
+  assert.ok(reply.includes(formatClock(answerTimeFor(new Date(), testConfig().team.rulesQuiz.answerDelayMinutes))))
 })
 
 test('with MTProto down, /status says so without reading the history, and still shows the rest', async () => {

@@ -1,7 +1,7 @@
 import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
-import type { BotConfig } from '#config/env'
+import type { BotConfig, Settings } from '#config/env'
 import { withTimeout } from '#shared/async'
 import { log } from '#shared/logger'
 import { hoursBefore } from '#shared/time'
@@ -30,7 +30,8 @@ interface CheckSteps {
 
 /** The attendance reminder and the cancellation notice, read off the announcement's 👍 count. */
 export class AttendanceMonitor {
-  private readonly config: Pick<BotConfig, 'telegram' | 'attendance'>
+  private readonly config: Pick<BotConfig, 'telegram'>
+  private readonly settings: Settings
   private readonly calendar: TrainingCalendar
   private readonly messages: TrainingMessages
   private readonly history: TrainingHistory
@@ -56,17 +57,18 @@ export class AttendanceMonitor {
     },
     cancellationNotice: {
       sentAlready: ({ training }) =>
-        this.history.hasCancellationNotice(this.config.telegram.trainerChat, hoursBefore(training.startsAt, this.config.attendance.cancelHoursBefore + 1)),
+        this.history.hasCancellationNotice(this.config.telegram.trainerChat, hoursBefore(training.startsAt, this.settings().attendance.cancelHoursBefore + 1)),
       send: async ({ training, count, threshold }, now) => {
-        const messageId = await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.config.attendance.cancelHoursBefore))
+        const messageId = await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.settings().attendance.cancelHoursBefore))
         log.scheduler(`❌ Cancellation notice sent to trainers (${count}/${threshold})`)
         await recordSent(this.store, this.config.telegram.trainerChat, { trainingAt: training.startsAt, post: 'cancellationNotice', messageId, sentAt: now })
       }
     }
   }
 
-  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer, store: Pick<TrainingStore, 'recordSent'>) {
+  constructor(config: Pick<BotConfig, 'telegram'>, settings: Settings, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer, store: Pick<TrainingStore, 'recordSent'>) {
     this.config = config
+    this.settings = settings
     this.calendar = calendar
     this.messages = messages
     this.history = history
@@ -103,7 +105,7 @@ export class AttendanceMonitor {
     this.timers.get(key)?.forEach(cancel => { cancel() })
     this.timers.delete(key)
 
-    const plan = planChecks(training, this.config.attendance, now)
+    const plan = planChecks(training, this.settings().attendance, now)
     if (training.cancelled) {
       log.scheduler('⏭️  Attendance checks skipped - training cancelled')
       this.statuses.set(key, plan)
@@ -199,7 +201,7 @@ export class AttendanceMonitor {
       const count = await this.readAttendance(training)
       if (!count) return
 
-      const reason = checkSkipReason(name, training, count, this.config.telegram.enableTrainerMessages)
+      const reason = checkSkipReason(name, training, count, this.settings().enableTrainerMessages)
       if (reason) {
         log.scheduler(`⏭️  ${label} skipped - ${reason}`)
         return

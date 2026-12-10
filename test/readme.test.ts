@@ -9,11 +9,10 @@ import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
-import { trainingCalendar } from '#training/domain/calendar'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
-import { testConfig } from './fixtures/config'
+import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 
@@ -24,16 +23,16 @@ const configuration = readFileSync('docs/configuration.md', 'utf8')
 const adminHelp = (): string => {
   const config = testConfig()
   const bot = makeFakeBot()
-  const calendar = trainingCalendar(config)
-  const writer = llmWriter(config.ollama, null)
+  const calendar = calendarOf(config)
+  const writer = llmWriter(config.ollama, null, () => true)
   const messages = trainingMessages(writer)
-  const attendance = new AttendanceMonitor(config, calendar, messages, makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
+  const attendance = new AttendanceMonitor(config, () => config.team, calendar, messages, makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
   const rulesQuiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({
-    config, calendar, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api), store: makeFakeTrainingStore() }), attendance, rulesQuiz, publisher,
+    config, settings: () => config.team, calendar, messages, announcer: announcer({ config, settings: () => config.team, messages, attendance, messenger: senderFor(bot.api), store: makeFakeTrainingStore() }), attendance, rulesQuiz, publisher,
     nextTraining: { mode: () => 'indoor' }, bank: makeFakeQuizBank(),
-    llmEnabled: false, mtprotoUp: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
+    llmEnabled: () => false, mtprotoUp: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
   }))
 }
 

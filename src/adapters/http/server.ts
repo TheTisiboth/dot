@@ -22,7 +22,7 @@ export interface HealthDependencies {
   /** Reactions reach the bot only while it is an admin there. */
   teamChatId: string;
   reader: { isConnected: () => boolean };
-  llm: { enabled: boolean; ping: () => Promise<void> };
+  llm: { enabled: () => boolean; ping: () => Promise<void> };
   database: { ping: () => Promise<void> };
 }
 
@@ -46,7 +46,7 @@ const dependencyChecks = ({ api, teamChatId, reader, llm, database }: HealthDepe
   database: () => probe('Database', () => database.ping(), timeoutMs),
   reactions: () => probe('Reactions', () => isTeamChatAdmin(api, teamChatId), timeoutMs),
   mtproto: async () => ({ status: reader.isConnected() ? 'ok' : 'down' }),
-  ollama: async () => llm.enabled
+  ollama: async () => llm.enabled()
     ? probe('Ollama', () => llm.ping(), timeoutMs)
     : { status: 'disabled' }
 })

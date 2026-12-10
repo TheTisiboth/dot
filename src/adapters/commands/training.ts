@@ -7,7 +7,7 @@ import { type TrainingPost } from '#training/domain/posts'
 import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
 import { describeReport, hasFailure } from '#shared/report'
 import { type AttendanceMonitor } from '#training/application/attendance'
-import type { BotConfig } from '#config/env'
+import type { Settings } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDate } from '#shared/formatters'
 import { type Command } from './registry'
@@ -15,14 +15,14 @@ import { type Command } from './registry'
 const WRITING = `${EMOJIS.ROBOT} Writing it with the LLM...`
 
 interface TrainingCommandsDeps {
-  config: Pick<BotConfig, 'telegram' | 'attendance'>;
+  settings: Settings;
   calendar: TrainingCalendar;
   messages: TrainingMessages;
   announcer: Announcer;
   rulesQuiz: Pick<RulesQuizService, 'sendScheduled'>;
   attendance: AttendanceMonitor;
   /** Offers the LLM / template toggle. */
-  llmEnabled: boolean;
+  llmEnabled: () => boolean;
 }
 
 const BUTTON_LABELS = { all: 'Everything', ...POST_NAMES }
@@ -49,11 +49,11 @@ const menuFor = (llmEnabled: boolean) => (writer: Writer): InlineKeyboardMarkup 
 }
 
 /** Admin commands to preview and send the training messages before the scheduler does. */
-export const trainingCommands = ({ config, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }: TrainingCommandsDeps): Command[] => {
-  const menu = menuFor(llmEnabled)
+export const trainingCommands = ({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }: TrainingCommandsDeps): Command[] => {
+  const menu = (writer: Writer) => menuFor(llmEnabled())(writer)
 
   const preview = async (post: TrainingPost, training: Training, writer: Writer, reason: string | undefined): Promise<string> => {
-    const { text, sample } = await draft(post, training, writer, messages, config)
+    const { text, sample } = await draft(post, training, writer, messages, settings())
     const sampleNote = sample ? ` (sample: ${sample.count} of ${sample.threshold} in)` : ''
     const status = reason ? `\n\n⏭️ Not sent: ${reason}.` : ''
     return `<b>${POST_NAMES[post]} preview</b>${sampleNote}\n\n${text}${status}`
@@ -65,7 +65,7 @@ export const trainingCommands = ({ config, calendar, messages, announcer, rulesQ
       description: 'Preview what the next training gets',
       adminOnly: true,
       run: async ({ reply }) => {
-        await reply.text(MENU_TEXT, { buttons: menu(llmEnabled ? 'llm' : 'template') })
+        await reply.text(MENU_TEXT, { buttons: menu(llmEnabled() ? 'llm' : 'template') })
       },
       onButton: async ({ data, reply, setButtons }) => {
         const [target = '', writer] = data.split(':')
@@ -81,7 +81,7 @@ export const trainingCommands = ({ config, calendar, messages, announcer, rulesQ
         const training = calendar.nextTraining(new Date())
         if (writer === 'llm' && posts.some(post => LLM_WRITTEN.includes(post))) await reply.plain(WRITING)
         for (const post of posts) {
-          const reason = notSentReason(post, training, config)
+          const reason = notSentReason(post, training, settings())
           if (target === 'all' && reason) await reply.plain(`⏭️ ${POST_NAMES[post]}: ${reason}`)
           else await reply.text(await preview(post, training, writer, reason))
         }
@@ -125,7 +125,7 @@ export const trainingCommands = ({ config, calendar, messages, announcer, rulesQ
 
         const { count, threshold, announcementId, training } = check
         const status = count >= threshold ? `${EMOJIS.CHECK_MARK} Enough players` : `${EMOJIS.WARNING} Not enough yet`
-        const { reminderHoursBefore, cancelHoursBefore } = config.attendance
+        const { reminderHoursBefore, cancelHoursBefore } = settings().attendance
 
         await reply.text(`${EMOJIS.THUMBS_UP} <b>Attendance</b>
 

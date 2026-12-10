@@ -25,7 +25,8 @@ const { version } = z.object({ version: z.string() }).parse(JSON.parse(readFileS
 const app = buildApp(config, {
   bot: new Bot(config.telegram.token),
   mtproto: createMtprotoClient(config.mtproto),
-  ollama: config.ollama.enabled ? new Ollama({ host: config.ollama.host }) : null,
+  // Built either way: no I/O until the first call, and the LLM toggle is a team setting
+  ollama: new Ollama({ host: config.ollama.host }),
   database: openDatabase(config.database.url)
 }, HEALTH_PORT, version)
 
