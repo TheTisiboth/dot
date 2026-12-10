@@ -12,7 +12,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["vite/client", "node"],
-    "paths": { "#contract": ["../src/adapters/api/contract.ts"], "@/*": ["./src/*"] }
+    "paths": { "#contract": ["../src/adapters/api/contract.ts"], "#config/teamSettings": ["../src/config/teamSettings.ts"], "@/*": ["./src/*"] }
   },
   "include": ["src", "vite.config.ts"]
 }

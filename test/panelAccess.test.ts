@@ -33,7 +33,7 @@ const unused = async () => { throw new Error('not probed here') }
 // me needs none of them
 const apiDeps = {
   config: testConfig(), settings: () => testConfig().team, status: unused, stateOf: () => 'regular' as const, trainingsAhead: () => [],
-  overrides: { cancel: unused, move: unused, undo: unused }, audit: unused, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' as const },
+  overrides: { cancel: unused, move: unused, undo: unused }, audit: unused, settingsStore: { current: () => testConfig().team }, updateSettings: unused, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' as const },
   historyReadable: () => true, dependencies: unused, startedAt: new Date(), version: '0.0.0'
 }
 
