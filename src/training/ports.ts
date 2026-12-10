@@ -1,6 +1,7 @@
 import { type ChatTarget } from '#shared/chat'
 import { type TrainingPost } from '#training/domain/posts'
 import { type TrainingOverride } from '#training/domain/overrides'
+import { type ArchivedAnnouncement, type AttendanceFacts, type AttendanceRecord } from '#training/domain/attendanceHistory'
 
 /** Posts to one chat; each method resolves to the sent message's id. */
 export interface ChatPoster {
@@ -55,6 +56,23 @@ export interface OverrideStore {
   /** Replaces any override of the same training. */
   save: (override: TrainingOverride) => Promise<void>;
   remove: (trainingAt: Date) => Promise<void>;
+}
+
+/** Past trainings' attendance, kept without expiry for the charts. */
+export interface AttendanceStore {
+  isEmpty: () => Promise<boolean>;
+  /** Writes the records of trainings that have none yet; resolves to how many it wrote. */
+  record: (records: AttendanceRecord[]) => Promise<number>;
+  /** The trainings announced in `teamChat`, scheduled up to `before`, with no record yet: their 👍, and whether `trainerChat` got a cancellation notice. */
+  unrecorded: (teamChat: ChatTarget, trainerChat: ChatTarget, before: Date) => Promise<Array<AttendanceFacts & { trainingAt: Date }>>;
+}
+
+/** The chats read back once, to fill an empty attendance history. */
+export interface AttendanceArchive {
+  /** Every training announcement in the chat, newest first. */
+  getAnnouncements: (chat: ChatTarget) => Promise<ArchivedAnnouncement[]>;
+  /** When each cancellation notice went out in the chat. */
+  getCancellationNotices: (chat: ChatTarget) => Promise<Date[]>;
 }
 
 /** Writes a message from a prompt. */

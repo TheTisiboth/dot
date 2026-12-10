@@ -316,6 +316,8 @@ and the retention. A longer retention (a year to look back on attendance) is a s
 code change; it also keeps the Telegram user ids of the reactions that long. Rows tied to a row being
 deleted go with it through a foreign key with `onDelete: Cascade`. Everything about the rules
 quiz is kept without expiry: it is tied to no training, and the rotation needs its full history.
+So is the attendance history (one row per training: 👍 count, players needed, outcome), which holds
+counts only, no Telegram user id: a chart across seasons needs it, and it protects no one's data.
 `TRAINING_PURGE_ENABLED` off makes the job a dry run that only counts.
 
 **Why:** less data is less to protect, and a rule in one place with time as an input is

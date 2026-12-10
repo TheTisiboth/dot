@@ -27,13 +27,15 @@ interface ScheduleDeps {
   messenger: Messenger;
   /** The training rows' purge; never throws. */
   purgeTrainings: (now: Date) => Promise<void>;
+  /** Records the attendance of the trainings that started; never throws. */
+  recordAttendance: (now: Date) => Promise<void>;
 }
 
 // Monday 04:30 in TZ: nothing else runs then
 const PURGE_CRON = '30 4 * * 1'
 
 /** Registers a daily cron per practice time, and re-arms on startup what a restart would drop. Returns its stop. */
-export const startSchedule = ({ config, calendar, announcer, attendance, rulesQuiz, messenger, purgeTrainings }: ScheduleDeps): () => Promise<void> => {
+export const startSchedule = ({ config, calendar, announcer, attendance, rulesQuiz, messenger, purgeTrainings, recordAttendance }: ScheduleDeps): () => Promise<void> => {
   const toAdmin = messenger({ chatId: config.telegram.adminChatId })
   let retryTimer: NodeJS.Timeout | undefined
 
@@ -92,6 +94,8 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
         log.scheduler(`⏭️  No training tomorrow (${formatDateLocale(tomorrow)}) at ${time} - skipping`)
       }
       logNextAnnouncement()
+      // A practice time is also when today's training at that time starts
+      await recordAttendance(new Date())
     })
   })
 
@@ -100,8 +104,8 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
   // Re-arm on startup: a restart must not silently drop an attendance check or a quiz answer
   attendance.armNextChecks(new Date())
   void rulesQuiz.armAnswer(new Date())
-  // Also at startup: a weekly run missed while the bot was down
-  void purgeTrainings(new Date())
+  // Also at startup: a weekly run missed while the bot was down, a training start missed
+  void recordAttendance(new Date()).then(() => purgeTrainings(new Date()))
   logNextAnnouncement()
 
   return async () => {
