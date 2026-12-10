@@ -11,13 +11,24 @@ const check = z.discriminatedUnion('state', [
   z.object({ state: z.literal('skipped'), reason: z.string() })
 ])
 
+const training = z.object({
+  /** The regular start: what names the training in the calls that change it. */
+  scheduledAt: z.date(),
+  startsAt: z.date(),
+  location,
+  season: z.enum(['winter', 'summer']),
+  state: z.enum(['regular', 'moved', 'cancelled'])
+})
+
+/** The announcement's link and 👍 so far, once it is posted and the bot knows of it. */
+const announced = z.object({ link: z.string().optional(), count: z.number().optional(), threshold: z.number() }).nullable()
+
+const changed = z.object({ training, teamTold: z.boolean() })
+
+const trainingAt = z.object({ scheduledAt: z.date() })
+
 const overview = z.object({
-  training: z.object({
-    startsAt: z.date(),
-    location,
-    season: z.enum(['winter', 'summer']),
-    state: z.enum(['regular', 'moved', 'cancelled'])
-  }),
+  training,
   announcement: z.discriminatedUnion('state', [
     /** The link opens it in Telegram, when the team chat is a supergroup. */
     z.object({ state: z.literal('posted'), link: z.string().optional() }),
@@ -38,5 +49,17 @@ export const contract = {
   /** Who is signed in. */
   me: oc.output(z.object({ telegramId: z.string(), name: z.string(), role: z.enum(['admin', 'owner']) })),
   /** What `/status` and `/health` say, now. */
-  overview: oc.output(overview)
+  overview: oc.output(overview),
+  /** The trainings of the next 8 weeks. */
+  trainings: oc.output(z.array(training.extend({ announced }))),
+  cancelTraining: oc.input(trainingAt).output(changed),
+  /** A new start the same day and/or a new place; what is left out stays as scheduled. */
+  moveTraining: oc.input(trainingAt.extend({
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM').optional(),
+    location: z.object({
+      name: z.string().trim().min(1, 'Place needs a name'),
+      url: z.string().trim().refine(url => URL.canParse(url), 'Link must be a URL').optional()
+    }).optional()
+  }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
+  undoOverride: oc.input(trainingAt).output(changed)
 }
