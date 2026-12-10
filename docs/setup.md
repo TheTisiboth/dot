@@ -44,9 +44,9 @@ then the seed, then runs the bot; any failure stops the start.
 
 - **Seed:** fills an empty quiz bank from the files of `src/quiz/data/`, its fixture; does nothing once
   the bank holds questions. The database is then the bank's source of truth: questions are edited there.
-- **Sync, by hand only:** writes every fixture question over its row and inserts the new ones, overwriting
-  edits made in the database to those questions; deletes nothing. `npm run db:sync` locally,
-  `docker exec frisbee-bot node dist/seed.js --sync` in production.
+- **Edits:** from the admin panel's quiz pages: the owner's apply at once, an admin's wait for the owner's
+  approval (on the panel's Requests page, or the buttons of the bot's DM). Questions are archived, never
+  deleted: their ids are in the quiz history. The fixture is only the seed of an empty bank.
 - **Quiz history:** each post and answer is written to the database. On the first start with a rules chat,
   its past quiz posts are imported from the chat history (MTProto), so the rotation carries on; while the
   import has not succeeded, it is tried again at each start.

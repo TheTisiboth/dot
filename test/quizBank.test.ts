@@ -1,7 +1,7 @@
 import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { quizBank, seedQuizQuestions, syncQuizQuestions } from '#adapters/db/quizBank'
+import { quizBank, seedQuizQuestions } from '#adapters/db/quizBank'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 import { migratedDatabase } from './helpers/database'
 
@@ -25,21 +25,6 @@ test('a second seed inserts nothing and keeps what was edited in the database', 
   assert.equal(await seedQuizQuestions(database, QUIZ_QUESTIONS), 0)
 
   assert.equal((await quizBank(database).find(first.id))?.answer, 'Edited')
-})
-
-test('the sync writes the fixture over its rows, inserts new questions and keeps the others', async () => {
-  const database = await migratedDatabase()
-  await seedQuizQuestions(database, QUIZ_QUESTIONS)
-  const [first, second] = QUIZ_QUESTIONS
-  await database.quizQuestion.update({ where: { id: first.id }, data: { answer: 'Edited' } })
-  const added = { ...second, id: 'new_01' }
-
-  assert.equal(await syncQuizQuestions(database, [first, added]), 2)
-
-  const bank = quizBank(database)
-  assert.deepEqual(await bank.find(first.id), first)
-  assert.deepEqual(await bank.find(added.id), added)
-  assert.equal((await bank.all()).length, QUIZ_QUESTIONS.length + 1)
 })
 
 test('an unknown id finds no question', async () => {

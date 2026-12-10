@@ -7,6 +7,8 @@ import { type TrainingStatus, type TrainingStatusReader, type trainingState, typ
 import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
 import { type attendanceYear } from '#training/application/attendanceHistory'
 import { type QuizCatalog } from '#quiz/application/catalog'
+import { type QuizEdits } from '#quiz/application/edits'
+import { type Editor } from '#quiz/domain/edits'
 import { type Training } from '#training/domain/calendar'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type NextTraining } from '#quiz/ports'
@@ -36,6 +38,7 @@ export interface ApiDeps {
   updateSettings: ReturnType<typeof updateSettings>;
   attendanceYear: ReturnType<typeof attendanceYear>;
   quizCatalog: QuizCatalog;
+  quizEdits: QuizEdits;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
   /** Whether the team chat's history can be read: the live count needs it. */
@@ -62,6 +65,9 @@ const api = implement(contract)
 /** The procedures: each calls use cases, nothing else (DOT-014). */
 export const apiRouter = (deps: ApiDeps) => {
   const { config, settings, status, stateOf, overrides, audit, settingsStore, rulesQuiz, nextTraining, historyReadable, dependencies, startedAt, version } = deps
+
+  const editor = ({ telegramId, name, role }: PanelUser): Editor => ({ telegramId, name, owner: role === 'owner' })
+  const refuse = (why: string) => new ORPCError('BAD_REQUEST', { message: `Nothing changed: ${why}` })
 
   const shown = (training: Training) => ({
     scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
@@ -132,6 +138,31 @@ export const apiRouter = (deps: ApiDeps) => {
       const question = await deps.quizCatalog.question(id)
       if (!question) throw new ORPCError('NOT_FOUND', { message: `No question ${id}` })
       return { ...question, image: assetUrl(question.image), answerImage: assetUrl(question.answerImage) }
+    }),
+
+    quizDraft: api.quizDraft.handler(async ({ input: { id } }) => {
+      const stored = await deps.quizEdits.stored(id)
+      if (!stored) throw new ORPCError('NOT_FOUND', { message: `No question ${id}` })
+      return stored
+    }),
+
+    submitQuizChange: api.submitQuizChange.handler(async ({ input, context: { user } }) => {
+      const result = await deps.quizEdits.submit(input, editor(user), new Date())
+      if ('refused' in result) throw refuse(result.refused)
+      return result
+    }),
+
+    quizRequests: api.quizRequests.handler(async () => (await deps.quizEdits.requests()).map(({ id, change, requester, status, reason, createdAt, reviewedAt }) => ({
+      id, kind: change.kind, questionId: change.kind === 'archive' ? change.id : change.question.id, question: change.kind === 'archive' ? null : change.question,
+      requester: requester.name, status, reason: reason ?? null, createdAt, reviewedAt: reviewedAt ?? null
+    }))),
+
+    reviewQuizRequest: api.reviewQuizRequest.handler(async ({ input, context: { user } }) => {
+      if (user.role !== 'owner') throw new ORPCError('FORBIDDEN', { message: 'Only the owner reviews quiz changes' })
+      const now = new Date()
+      const result = input.decision === 'approve' ? await deps.quizEdits.approve(input.id, editor(user), now) : await deps.quizEdits.reject(input.id, editor(user), input.reason, now)
+      if ('refused' in result) throw refuse(result.refused)
+      return { status: 'approved' in result ? 'approved' as const : 'rejected' as const }
     }),
 
     updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => await deps.updateSettings(input, user, new Date()))
