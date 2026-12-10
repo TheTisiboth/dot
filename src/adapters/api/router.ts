@@ -5,6 +5,7 @@ import { type AuditLog, type SettingsStore } from '#panel/ports'
 import { type updateSettings } from '#panel/application/settings'
 import { type TrainingStatus, type TrainingStatusReader, type trainingState, type trainingsAhead } from '#training/application/status'
 import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
+import { type attendanceYear } from '#training/application/attendanceHistory'
 import { type Training } from '#training/domain/calendar'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type NextTraining } from '#quiz/ports'
@@ -29,6 +30,7 @@ export interface ApiDeps {
   audit: AuditLog;
   settingsStore: Pick<SettingsStore, 'current'>;
   updateSettings: ReturnType<typeof updateSettings>;
+  attendanceYear: ReturnType<typeof attendanceYear>;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
   /** Whether the team chat's history can be read: the live count needs it. */
@@ -116,6 +118,8 @@ export const apiRouter = (deps: ApiDeps) => {
     }),
 
     settings: api.settings.handler(() => settingsStore.current()),
+
+    attendance: api.attendance.handler(async ({ input: { year } }) => await deps.attendanceYear(year)),
 
     updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => await deps.updateSettings(input, user, new Date()))
   })

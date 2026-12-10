@@ -1,5 +1,5 @@
 import { type TrainingCalendar } from '#training/domain/calendar'
-import { archivedAttendance, attendanceRecord } from '#training/domain/attendanceHistory'
+import { archivedAttendance, attendanceRecord, attendanceSummary } from '#training/domain/attendanceHistory'
 import type { BotConfig } from '#config/env'
 import { log } from '#shared/logger'
 import { type AttendanceArchive, type AttendanceStore, type OverrideStore } from '#training/ports'
@@ -41,4 +41,11 @@ export const recordAttendance = ({ config, calendar, overrides, store, archive }
   } catch (error) {
     log.error('Recording attendance - the next run catches up', error)
   }
+}
+
+/** The attendance of `year` for the panel's chart: its records, its summary, and which years have any. */
+export const attendanceYear = (store: Pick<AttendanceStore, 'all'>) => async (year: number) => {
+  const all = await store.all()
+  const records = all.filter(({ trainingAt }) => trainingAt.getFullYear() === year)
+  return { years: [...new Set(all.map(({ trainingAt }) => trainingAt.getFullYear()))], records, summary: attendanceSummary(records) }
 }

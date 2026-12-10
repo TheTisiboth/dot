@@ -26,6 +26,32 @@ export const attendanceRecord = (training: Training, { thumbsUp, cancellationSen
   outcome: training.cancelled ? 'cancelled' : cancellationSent ? 'lowAttendance' : 'held'
 })
 
+/** A year of attendance at a glance: how the trainings went, the average 👍 of those not cancelled, per weekday too. */
+export interface AttendanceSummary {
+  held: number;
+  lowAttendance: number;
+  cancelled: number;
+  average: number | null;
+  byWeekday: Array<{ weekday: number; trainings: number; average: number }>;
+}
+
+const averageOf = (records: readonly AttendanceRecord[]) => records.reduce((sum, { thumbsUp }) => sum + thumbsUp, 0) / records.length
+
+export const attendanceSummary = (records: readonly AttendanceRecord[]): AttendanceSummary => {
+  const happened = records.filter(({ outcome }) => outcome !== 'cancelled')
+  const weekdays = [...new Set(happened.map(({ trainingAt }) => trainingAt.getDay()))].sort((a, b) => a - b)
+  return {
+    held: records.filter(({ outcome }) => outcome === 'held').length,
+    lowAttendance: records.filter(({ outcome }) => outcome === 'lowAttendance').length,
+    cancelled: records.length - happened.length,
+    average: happened.length > 0 ? averageOf(happened) : null,
+    byWeekday: weekdays.map(weekday => {
+      const onDay = happened.filter(({ trainingAt }) => trainingAt.getDay() === weekday)
+      return { weekday, trainings: onDay.length, average: averageOf(onDay) }
+    })
+  }
+}
+
 /** An announcement read back from the team chat: when it went out, and its 👍. */
 export interface ArchivedAnnouncement { sentAt: Date; thumbsUp: number }
 

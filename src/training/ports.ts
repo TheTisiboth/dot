@@ -65,6 +65,8 @@ export interface AttendanceStore {
   record: (records: AttendanceRecord[]) => Promise<number>;
   /** The trainings announced in `teamChat`, scheduled up to `before`, with no record yet: their 👍, and whether `trainerChat` got a cancellation notice. */
   unrecorded: (teamChat: ChatTarget, trainerChat: ChatTarget, before: Date) => Promise<Array<AttendanceFacts & { trainingAt: Date }>>;
+  /** Every record, oldest first. */
+  all: () => Promise<AttendanceRecord[]>;
 }
 
 /** The chats read back once, to fill an empty attendance history. */

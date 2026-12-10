@@ -28,6 +28,7 @@ function Layout() {
         <nav className="flex gap-4 text-sm">
           <Link to="/" activeProps={ACTIVE} activeOptions={{ exact: true }}>Overview</Link>
           <Link to="/trainings" activeProps={ACTIVE}>Trainings</Link>
+          <Link to="/attendance" activeProps={ACTIVE}>Attendance</Link>
           <Link to="/settings" activeProps={ACTIVE}>Settings</Link>
         </nav>
         <span className="ml-auto text-sm text-muted-foreground">{`${me.name} · ${me.role}`}</span>

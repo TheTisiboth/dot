@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { type ORPCError, call } from '@orpc/server'
 import { apiRouter } from '#adapters/api/router'
 import { auditLog } from '#adapters/db/auditLog'
+import { attendanceHistory } from '#adapters/db/attendanceHistory'
+import { attendanceYear } from '#training/application/attendanceHistory'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
@@ -36,14 +38,14 @@ const build = async ({ health = HEALTHY, announced = true }: { health?: Health; 
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
-    settingsStore: { current: () => config.team }, updateSettings: async () => config.team,
+    settingsStore: { current: () => config.team }, updateSettings: async () => config.team, attendanceYear: attendanceYear(attendanceHistory(database)),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9'
   })
   const context = { context: { authentication: { user: USER } } }
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => text.includes(CHANGE_NOTICE_SIGNATURE))
   const audited = async () => await database.auditEntry.findMany({ orderBy: { id: 'asc' } })
-  return { router, context, teamNotices, audited }
+  return { router, context, teamNotices, audited, attendance: attendanceHistory(database) }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -135,4 +137,21 @@ test('invalid input is refused with what is wrong, nothing stored nor audited', 
 
   assert.equal(trainings[0]?.state, 'regular')
   assert.equal((await audited()).length, 0)
+})
+
+test('a year of attendance has one point per record, its summary, and the years with any; an empty year has none', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, context, attendance } = await build()
+  const record = (trainingAt: Date, thumbsUp: number, outcome: 'held' | 'lowAttendance' | 'cancelled') => ({ trainingAt, season: 'summer' as const, location: 'Park', thumbsUp, needed: 8, outcome })
+  // Wednesdays 9 and 16 June 2027, Sunday 13 June 2027
+  await attendance.record([record(at(2026, 6, 3, 19, 30), 10, 'held'), record(at(2027, 6, 9, 19, 30), 6, 'held'), record(at(2027, 6, 13, 19, 0), 0, 'cancelled'), record(at(2027, 6, 16, 19, 30), 4, 'lowAttendance')])
+
+  const year = await call(router.attendance, { year: 2027 }, context)
+  const empty = await call(router.attendance, { year: 2025 }, context)
+
+  assert.deepEqual(year.years, [2026, 2027])
+  assert.equal(year.records.length, 3)
+  assert.deepEqual(year.summary, { held: 1, lowAttendance: 1, cancelled: 1, average: 5, byWeekday: [{ weekday: 3, trainings: 2, average: 5 }] })
+  assert.equal(empty.records.length, 0)
+  assert.equal(empty.summary.average, null)
 })
