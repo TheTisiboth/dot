@@ -32,13 +32,12 @@ const failureOf = (overrides: Record<string, string | undefined>): string => {
 }
 
 test('a valid environment loads into typed values', () => {
-  const config = load({ TEAM_CHAT_THREAD_ID: '5', EXCEPTIONAL_TIME: '18:05', WINTER_LOCATION: '[Hall](https://maps.example/hall)' })
+  const config = load({ TEAM_CHAT_THREAD_ID: '5', WINTER_LOCATION: '[Hall](https://maps.example/hall)' })
 
   assert.deepEqual(config.telegram.teamChat, { chatId: '-100', threadId: 5 })
   assert.deepEqual(config.team.seasons.winter.practices[0], { day: 2, time: { hour: 20, minute: 30 } })
   assert.deepEqual(config.team.seasons.winter.startDate, { month: 9, day: 15 })
   assert.deepEqual(config.team.seasons.winter.location, { name: 'Hall', url: 'https://maps.example/hall' })
-  assert.deepEqual(config.exceptionalTraining.time, { hour: 18, minute: 5 })
   assert.equal(config.rulesChat, undefined)
 })
 
@@ -70,7 +69,6 @@ test('each invalid value is reported with its exact variable name', () => {
     ['SUMMER_PRACTICE_DAYS', { SUMMER_PRACTICE_DAYS: '0:18:00,0:19:00' }],
     ['WINTER_MIN_ATTENDANCE', { WINTER_MIN_ATTENDANCE: '0' }],
     ['SUMMER_THROWING_MINUTES_BEFORE', { SUMMER_THROWING_MINUTES_BEFORE: '-5' }],
-    ['EXCEPTIONAL_TIME', { EXCEPTIONAL_TIME: '99:99' }],
     ['RULES_CHAT_ID', { RULES_QUIZ_ENABLED: 'true' }],
     ['RULES_CHAT_ID', { RULES_CHAT_ID: '12345' }],
     ['RULES_ANSWER_DELAY_MINUTES', { RULES_ANSWER_DELAY_MINUTES: '1.5' }]
@@ -81,7 +79,7 @@ test('each invalid value is reported with its exact variable name', () => {
 })
 
 test('a time off the clock and a date that does not exist every year are rejected', () => {
-  for (const time of ['99:99', '24:00', '12:60']) failureOf({ EXCEPTIONAL_TIME: time })
+  for (const time of ['99:99', '24:00', '12:60']) failureOf({ WINTER_PRACTICE_DAYS: `2:${time}` })
   for (const date of ['2:31', '2:29', '13:1', '4:31']) failureOf({ WINTER_START_DATE: date })
 })
 
@@ -108,7 +106,7 @@ test('a season can have a single practice', () => {
 })
 
 test('every invalid variable is reported at once', () => {
-  const message = failureOf({ TEAM_CHAT_ID: undefined, EXCEPTIONAL_TIME: '99:99' })
+  const message = failureOf({ TEAM_CHAT_ID: undefined, WINTER_PRACTICE_DAYS: '2:99:99' })
   assert.match(message, /TEAM_CHAT_ID:/)
-  assert.match(message, /EXCEPTIONAL_TIME:/)
+  assert.match(message, /WINTER_PRACTICE_DAYS:/)
 })

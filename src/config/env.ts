@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type DateConfig, type TimeOfDay } from '#shared/time'
+import { type DateConfig } from '#shared/time'
 import { CANCEL_AFTER_REMINDER, DISTINCT_SEASON_STARTS, type TeamSettings, locationSchema, monthDaySchema, practicesSchema } from './teamSettings'
 
 const flag = z.string().transform(value => value === 'true')
@@ -7,9 +7,6 @@ const number = z.coerce.number({ error: 'must be a number' })
 const required = z.string({ error: 'is required' })
 
 const TIME = '([01]?\\d|2[0-3]):[0-5]\\d'
-
-const timeOfDay = z.string().regex(new RegExp(`^${TIME}$`), 'must be HH:MM (00:00 to 23:59)')
-  .transform((raw): TimeOfDay => { const [hour, minute] = raw.split(':').map(Number); return { hour, minute } })
 
 const PRACTICE = new RegExp(`^[0-6]:${TIME}$`)
 
@@ -89,10 +86,6 @@ export const envVars = z.object({
   SUMMER_KEY_MESSAGE_ENABLED: flag.default(true),
   SUMMER_THROWING_MINUTES_BEFORE: number.int().min(0).default(0),
 
-  EXCEPTIONAL_LOCATION: location.optional(),
-  EXCEPTIONAL_TIME: timeOfDay.optional(),
-  EXCEPTIONAL_CANCELLED: flag.optional(),
-
   RULES_QUIZ_ENABLED: flag.default(false),
   // The history is read through the MTProto user account, for which a private chat id with the
   // bot is a different chat (its own Saved Messages): quizzes would never be found
@@ -123,7 +116,6 @@ const configSchema = envVars
     database: { url: env.DATABASE_URL, primary: env.DATABASE_PRIMARY, purge: { enabled: env.TRAINING_PURGE_ENABLED, retentionDays: env.TRAINING_RETENTION_DAYS } },
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
-    exceptionalTraining: { location: env.EXCEPTIONAL_LOCATION, time: env.EXCEPTIONAL_TIME, cancelled: env.EXCEPTIONAL_CANCELLED },
     team: {
       attendance: { reminderHoursBefore: env.REMINDER_HOURS_BEFORE, cancelHoursBefore: env.CANCEL_HOURS_BEFORE },
       seasons: {

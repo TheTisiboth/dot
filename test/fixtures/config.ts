@@ -1,5 +1,7 @@
 import { type BotConfig, loadConfig } from '#config/env'
-import { trainingCalendar } from '#training/domain/calendar'
+import { type Training, trainingCalendar } from '#training/domain/calendar'
+import { type TimeOfDay, atTime } from '#shared/time'
+import { type TrainingOverride } from '#training/domain/overrides'
 
 // The whole environment of a test: neither .env nor the shell reach it
 const TEST_ENV = {
@@ -17,7 +19,6 @@ const TEST_ENV = {
   SUMMER_START_DATE: '5:20',
   SUMMER_LOCATION: 'Park',
   SUMMER_PRACTICE_DAYS: '0:19:00,3:19:30',
-  EXCEPTIONAL_CANCELLED: 'false',
   RULES_QUIZ_ENABLED: 'true',
   RULES_CHAT_ID: '-400',
   RULES_CHAT_THREAD_ID: '7'
@@ -26,5 +27,16 @@ const TEST_ENV = {
 /** A fresh config from the test environment, `env` overriding some of its variables. */
 export const testConfig = (env: Record<string, string> = {}) => loadConfig({ ...TEST_ENV, ...env })
 
-/** The calendar over `config`'s seasons, as app.ts builds it. */
-export const calendarOf = (config: BotConfig) => trainingCalendar(() => config.team, config)
+/** The calendar over `config`'s seasons and these overrides, as app.ts builds it. */
+export const calendarOf = (config: BotConfig, overrides: readonly TrainingOverride[] = []) => trainingCalendar(() => config.team, () => overrides)
+
+/** An override of `training` as /cancel sets it. */
+export const cancelled = ({ scheduledAt }: Pick<Training, 'scheduledAt'>): TrainingOverride => ({ trainingAt: scheduledAt, cancelled: true })
+
+/** An override of `training` as /move sets it: a new start that day, and a place if given. */
+export const movedTo = (time: TimeOfDay, place?: string) => ({ scheduledAt }: Pick<Training, 'scheduledAt'>): TrainingOverride =>
+  ({ trainingAt: scheduledAt, cancelled: false, startsAt: atTime(scheduledAt, time), ...(place && { location: { name: place } }) })
+
+/** The calendar with `override` set on the training next after now, the clock being mocked already. */
+export const calendarWith = (config: BotConfig, override?: (training: Training) => TrainingOverride) =>
+  calendarOf(config, override ? [override(calendarOf(config).nextTraining(new Date()))] : [])

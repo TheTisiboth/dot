@@ -1,4 +1,6 @@
 import './helpers/testEnv'
+import { type Training } from '#training/domain/calendar'
+import { type TrainingOverride } from '#training/domain/overrides'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { routeCommands } from '#adapters/commands/registry'
@@ -16,7 +18,7 @@ import { type ChatHistory, makeFakeTrainingHistory, makeFakeTrainingStore } from
 import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
-import { calendarOf, testConfig } from './fixtures/config'
+import { calendarWith, cancelled, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 import { type NextTraining } from '#quiz/ports'
@@ -30,10 +32,10 @@ const ATTENDING = 55
 const REMINDER_AT = formatClock(beforeTraining(3 * HOUR_MS))
 const CANCELLATION_AT = formatClock(beforeTraining(HOUR_MS))
 
-const build = ({ env = {}, history: chat = {} }: { env?: Record<string, string>; history?: Partial<ChatHistory> } = {}) => {
+const build = ({ env = {}, history: chat = {}, override }: { env?: Record<string, string>; history?: Partial<ChatHistory>; override?: (training: Training) => TrainingOverride } = {}) => {
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
-  const calendar = calendarOf(config)
+  const calendar = calendarWith(config, override)
   const nextTraining: NextTraining = { mode: () => 'outdoor' }
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   let historyReads = 0
@@ -82,7 +84,7 @@ test('after the announcement, /status links it, counts the players and shows bot
 
 test('for a cancelled training, /status flags it and arms no check', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
-  const { status, attendance } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
+  const { status, attendance } = build({ override: cancelled })
   attendance.armNextChecks(new Date())
 
   const reply = await status()

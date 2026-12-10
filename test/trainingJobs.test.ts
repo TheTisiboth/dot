@@ -1,4 +1,6 @@
 import './helpers/testEnv'
+import { type Training } from '#training/domain/calendar'
+import { type TrainingOverride } from '#training/domain/overrides'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Api } from 'grammy'
@@ -20,7 +22,7 @@ import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory, makeFakeTr
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
-import { calendarOf, testConfig } from './fixtures/config'
+import { calendarOf, calendarWith, cancelled, movedTo, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 import { QUIZ_PART_NAMES } from '#quiz/application/service'
@@ -36,12 +38,12 @@ const THRESHOLD = config.team.seasons.summer.minAttendance
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
   new AttendanceMonitor(config, () => config.team, calendarOf(config), trainingMessages(llmWriter(config.ollama, null, () => true)), reader, senderFor(bot), timer, makeFakeTrainingStore())
 
-const build = ({ failingChat, history, env, store = makeFakeTrainingStore() }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'> } = {}) => {
+const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), override }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'>; override?: (training: Training) => TrainingOverride } = {}) => {
   const botConfig = testConfig(env)
   const bot = makeFakeBot({ failingChat })
   const reader = makeFakeTrainingHistory(history)
   const quiz = makeFakeRulesQuiz()
-  const calendar = calendarOf(botConfig)
+  const calendar = calendarWith(botConfig, override)
   const messages = trainingMessages(llmWriter(botConfig.ollama, null, () => true))
   const attendance = new AttendanceMonitor(botConfig, () => botConfig.team, calendar, messages, reader, senderFor(bot.api), timer, store)
   const trainingAnnouncer = announcer({ config: botConfig, settings: () => botConfig.team, messages, attendance, messenger: senderFor(bot.api), store })
@@ -315,9 +317,9 @@ test('re-arming replaces the pending checks instead of adding to them', async ()
 })
 
 test('a training moved earlier that already started arms no check', async () => {
-  // The next practice is still today's 19:30 one, but EXCEPTIONAL_TIME moved it to 18:00
+  // The next practice is still today's 19:30 one, but an override moved it to 18:00
   startAt(beforeTraining(HOUR_MS))
-  const { attendance, bot } = build({ env: { EXCEPTIONAL_TIME: '18:00' } })
+  const { attendance, bot } = build({ override: movedTo({ hour: 18, minute: 0 }) })
   attendance.armNextChecks(new Date())
 
   await advance(HOUR_MS)
@@ -325,11 +327,11 @@ test('a training moved earlier that already started arms no check', async () => 
   assert.equal(bot.sent.length, 0)
 })
 
-const MOVED = { EXCEPTIONAL_LOCATION: 'Beach', EXCEPTIONAL_TIME: '20:15' }
+const MOVED = movedTo({ hour: 20, minute: 15 }, 'Beach')
 
 test('a moved training is announced to team and trainers with its new place and time', async () => {
   startAt(beforeTraining(24 * HOUR_MS + 30_000))
-  const { start, bot } = build({ env: MOVED })
+  const { start, bot } = build({ override: MOVED })
   start()
 
   await advance(30_000)
@@ -342,7 +344,7 @@ test('a moved training is announced to team and trainers with its new place and 
 
 test('the checks of a moved training fire relative to its new start and quote it', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
-  const { attendance, bot } = build({ env: MOVED })
+  const { attendance, bot } = build({ override: MOVED })
   attendance.armNextChecks(new Date())
 
   // Regular 19:30 start: reminder due in 1h; moved to 20:15: in 1h45
@@ -361,7 +363,7 @@ test('the checks of a moved training fire relative to its new start and quote it
 
 test('a cancelled training sends nothing to team or trainers, but the quiz still goes out', async () => {
   startAt(beforeTraining(24 * HOUR_MS + 30_000))
-  const { start, bot, quiz } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
+  const { start, bot, quiz } = build({ override: cancelled })
   start()
 
   await advance(30_000)
@@ -451,7 +453,7 @@ test('the check states follow the timers: armed for their time, then fired', asy
 
 test('the checks of a cancelled training are skipped, and a training not announced yet has none armed', () => {
   startAt(beforeTraining(4 * HOUR_MS))
-  const { attendance } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
+  const { attendance } = build({ override: cancelled })
   attendance.armNextChecks(new Date())
   const calendar = calendarOf(config)
   const training = calendar.nextTraining(new Date())

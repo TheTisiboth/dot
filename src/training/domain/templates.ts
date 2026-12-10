@@ -1,6 +1,6 @@
 import { type Training } from './calendar'
 import { EMOJIS } from '#shared/emojis'
-import { MARKERS, CANCELLATION_SIGNATURE } from './markers'
+import { CHANGE_NOTICE_SIGNATURE, MARKERS, CANCELLATION_SIGNATURE } from './markers'
 import { formatClock } from '#shared/formatters'
 import { escapeHtml, locationLink } from '#shared/html'
 import { type Attendance } from './attendance'
@@ -32,6 +32,11 @@ export const attendanceReminder = (training: Training, { count, threshold }: Att
 Coming? React ${EMOJIS.THUMBS_UP} on the announcement above.
 
 ${EMOJIS.WARNING} Below ${threshold}, we may have to cancel.`
+
+/** Template-only, a reply on the announcement: the training as an admin changed it after it went out. */
+export const changeNotice = (training: Training): string => training.cancelled
+  ? `${MARKERS.CANCELLATION} <b>${CHANGE_NOTICE_SIGNATURE} cancelled.</b> Sorry, no training this time.`
+  : `${EMOJIS.LOCATION} <b>${CHANGE_NOTICE_SIGNATURE}</b> at ${locationLink(training.location)}, ${startTimeText(training)}.`
 
 /** Deliberately template-only: a cancellation must never be garbled by the LLM. */
 export const cancellationNotice = (training: Training, { count, threshold }: Attendance, cancelHoursBefore: number): string =>

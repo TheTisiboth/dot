@@ -42,21 +42,21 @@ export const announcer = ({ config, settings, messages, attendance, messenger, s
   const sendKeyRequest = (training: Training, now: Date): Promise<PartResult> => sendUnlessSkipped('keyRequest', training, async () => {
     const messageId = await toTeam.text(templates.keyRequest())
     log.scheduler('Key request sent to team')
-    await recordSent(store, teamChat, { trainingAt: training.startsAt, post: 'keyRequest', messageId, sentAt: now })
+    await recordSent(store, teamChat, { trainingAt: training.scheduledAt, post: 'keyRequest', messageId, sentAt: now })
   })
 
   const sendTrainerRequest = (training: Training, now: Date): Promise<PartResult> => sendUnlessSkipped('trainerRequest', training, async () => {
     const { html, template } = await messages.trainerRequest(training)
     const messageId = await toTrainers.text(html, { fallback: template })
     log.scheduler(`Trainer request sent - ${training.season} at ${training.location.name} (${formatClock(training.startsAt)})`)
-    await recordSent(store, trainerChat, { trainingAt: training.startsAt, post: 'trainerRequest', messageId, sentAt: now })
+    await recordSent(store, trainerChat, { trainingAt: training.scheduledAt, post: 'trainerRequest', messageId, sentAt: now })
   })
 
   /** The announcement alone, untracked: /send_to_team. Resolves to its message id. */
   const postAnnouncement = async (training: Training, now: Date): Promise<number> => {
     const { html, template } = await messages.announcement(training)
     const messageId = await toTeam.text(html, { fallback: template })
-    await recordSent(store, teamChat, { trainingAt: training.startsAt, post: 'announcement', messageId, sentAt: now })
+    await recordSent(store, teamChat, { trainingAt: training.scheduledAt, post: 'announcement', messageId, sentAt: now })
     return messageId
   }
 
