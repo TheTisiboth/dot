@@ -84,6 +84,14 @@ host.
 Ollama), `ollama` (port 11434 on `127.0.0.1` only) and `ollama-setup` (pulls `OLLAMA_MODEL`
 once). On SIGTERM the bot stops everything within 5 s.
 
+## Admin panel
+
+Optional. In @BotFather: the bot, **Login Widget**: copy the Client ID and Client Secret into
+`PANEL_OIDC_CLIENT_ID` and `PANEL_OIDC_CLIENT_SECRET`, and add `<PANEL_URL>/auth/callback` to the
+Allowed URLs. In Dokploy, route the panel's domain (https) to the bot container's port 3004 and set
+`PANEL_URL` to it. Set `OWNER_TELEGRAM_ID` to your Telegram user id. Admins are the admin chat's
+members: leaving it ends their access within 5 minutes.
+
 ## Release
 
 On `main`, after a user-visible change ships: `npm run release -- patch|minor|major` (bumps,

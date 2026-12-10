@@ -110,3 +110,12 @@ test('every invalid variable is reported at once', () => {
   assert.match(message, /TEAM_CHAT_ID:/)
   assert.match(message, /WINTER_PRACTICE_DAYS:/)
 })
+
+test('the admin panel is off until its URL and both OIDC credentials are set, and half of them is an error', () => {
+  assert.equal(load({}).panel, undefined)
+  const panel = load({ PANEL_URL: 'https://dot.example', PANEL_OIDC_CLIENT_ID: '42', PANEL_OIDC_CLIENT_SECRET: 's', OWNER_TELEGRAM_ID: '7' }).panel
+  assert.equal(panel?.url.origin, 'https://dot.example')
+  assert.equal(panel?.ownerTelegramId, '7')
+  assert.match(failureOf({ PANEL_URL: 'https://dot.example' }), /PANEL_URL:/)
+  assert.match(failureOf({ OWNER_TELEGRAM_ID: '@leo' }), /OWNER_TELEGRAM_ID:/)
+})

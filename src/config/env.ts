@@ -92,7 +92,13 @@ export const envVars = z.object({
   RULES_CHAT_ID: z.string().startsWith('-', 'must be a group or channel (its id starts with "-"), not a private chat with the bot').optional(),
   RULES_CHAT_THREAD_ID: threadId,
   RULES_ANSWER_DELAY_MINUTES: number.int().nonnegative().default(60),
-  RULES_SIGNALS_EVERY_OTHER: flag.default(false)
+  RULES_SIGNALS_EVERY_OTHER: flag.default(false),
+
+  // The admin panel: off until its URL and the bot's Log in with Telegram credentials (BotFather) are all set
+  PANEL_URL: z.url({ protocol: /^https?$/, error: 'must be the panel\'s https URL' }).optional(),
+  PANEL_OIDC_CLIENT_ID: z.string().optional(),
+  PANEL_OIDC_CLIENT_SECRET: z.string().optional(),
+  OWNER_TELEGRAM_ID: z.string().regex(/^\d+$/, 'must be a Telegram user id (digits)').optional()
 })
 
 const configSchema = envVars
@@ -105,6 +111,10 @@ const configSchema = envVars
     message: DISTINCT_SEASON_STARTS.message
   })
   .refine(env => !env.RULES_QUIZ_ENABLED || env.RULES_CHAT_ID, { path: ['RULES_CHAT_ID'], message: 'is required when RULES_QUIZ_ENABLED=true' })
+  .refine(env => [env.PANEL_OIDC_CLIENT_ID, env.PANEL_OIDC_CLIENT_SECRET].every(value => (value === undefined) === (env.PANEL_URL === undefined)), {
+    path: ['PANEL_URL'],
+    message: 'PANEL_URL, PANEL_OIDC_CLIENT_ID and PANEL_OIDC_CLIENT_SECRET go together: set all three for the admin panel, or none'
+  })
   .transform(env => ({
     telegram: {
       token: env.TELEGRAM_BOT_TOKEN,
@@ -116,6 +126,9 @@ const configSchema = envVars
     database: { url: env.DATABASE_URL, primary: env.DATABASE_PRIMARY, purge: { enabled: env.TRAINING_PURGE_ENABLED, retentionDays: env.TRAINING_RETENTION_DAYS } },
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
+    panel: env.PANEL_URL === undefined || env.PANEL_OIDC_CLIENT_ID === undefined || env.PANEL_OIDC_CLIENT_SECRET === undefined
+      ? undefined
+      : { url: new URL(env.PANEL_URL), clientId: env.PANEL_OIDC_CLIENT_ID, clientSecret: env.PANEL_OIDC_CLIENT_SECRET, ownerTelegramId: env.OWNER_TELEGRAM_ID },
     team: {
       attendance: { reminderHoursBefore: env.REMINDER_HOURS_BEFORE, cancelHoursBefore: env.CANCEL_HOURS_BEFORE },
       seasons: {

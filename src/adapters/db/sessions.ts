@@ -1,0 +1,25 @@
+import { randomBytes } from 'node:crypto'
+import { type Database } from './database'
+import { type SessionStore } from '#panel/ports'
+
+// 256 bits: a session id cannot be guessed
+const SESSION_ID_BYTES = 32
+
+export const sessions = (database: Database): SessionStore => ({
+  async create(session, now) {
+    const id = randomBytes(SESSION_ID_BYTES).toString('base64url')
+    await database.$transaction([
+      database.session.deleteMany({ where: { expiresAt: { lte: now } } }),
+      database.session.create({ data: { id, ...session } })
+    ])
+    return id
+  },
+
+  async find(id) {
+    return await database.session.findUnique({ where: { id }, select: { telegramId: true, name: true, expiresAt: true } }) ?? undefined
+  },
+
+  async delete(id) {
+    await database.session.deleteMany({ where: { id } })
+  }
+})
