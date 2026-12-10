@@ -52,8 +52,10 @@ test('an unknown id finds no question', async () => {
 test('a question edited by hand into a malformed shape is refused rather than posted', async () => {
   const database = await migratedDatabase()
   await seedQuizQuestions(database, QUIZ_QUESTIONS)
-  const [first] = QUIZ_QUESTIONS
+  const [first, second] = QUIZ_QUESTIONS
   await database.quizQuestion.update({ where: { id: first.id }, data: { modes: [] } })
+  await database.$executeRaw`UPDATE QuizQuestion SET difficulty = 'extreme' WHERE id = ${second.id}`
 
   await assert.rejects(quizBank(database).find(first.id))
+  await assert.rejects(quizBank(database).find(second.id))
 })

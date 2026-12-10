@@ -9,12 +9,17 @@ datasource db {
   provider = "sqlite"
 }
 
+enum QuizDifficulty {
+  easy
+  medium
+  hard
+}
+
 /// The rules quiz bank: the database is its source of truth, seeded once from src/quiz/data/
 model QuizQuestion {
   /// Hashtag-safe and never renamed once posted: the bot finds asked questions by it
   id          String  @id
-  /// easy | medium | hard
-  difficulty  String
+  difficulty  QuizDifficulty
   /// JSON array of outdoor | indoor
   modes       Json
   /// WFDF rule number, linked on urules.org
@@ -51,6 +56,15 @@ model QuizPost {
   @@index([chatId, postedAt])
 }
 
+/// The messages a training gets, as in src/training/domain/posts.ts
+enum TrainingPost {
+  announcement
+  keyRequest
+  trainerRequest
+  attendanceReminder
+  cancellationNotice
+}
+
 /// A training post the bot sent: how a restart finds the announcement and knows what was already sent
 model TrainingMessage {
   chatId     String
@@ -60,8 +74,7 @@ model TrainingMessage {
   messageId  Int
   /// The start of the training the post is about
   trainingAt DateTime
-  /// announcement, keyRequest, trainerRequest, attendanceReminder or cancellationNotice
-  post       String
+  post       TrainingPost
   sentAt     DateTime
   reactions  MessageReaction[]
 

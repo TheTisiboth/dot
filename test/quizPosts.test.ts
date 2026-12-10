@@ -16,14 +16,16 @@ test('recorded posts are the asked ids, newest first, and the newest one is the 
   assert.deepEqual(await store.getLatestQuiz(RULES), { messageId: 20, questionId: 'r1_02', postedAt: day(8), answered: false })
 })
 
-test('a recorded answer marks its poll answered, and only that one', async () => {
-  const store = quizPosts(await migratedDatabase())
+test('a recorded answer marks its poll answered at the given time, and only that one', async () => {
+  const database = await migratedDatabase()
+  const store = quizPosts(database)
   await store.recordPost(RULES, { messageId: 10, questionId: 'r1_01', postedAt: day(1) })
   await store.recordPost(RULES, { messageId: 20, questionId: 'r1_02', postedAt: day(8) })
 
-  await store.recordAnswer(RULES, 20)
+  await store.recordAnswer(RULES, 20, day(9))
 
   assert.equal((await store.getLatestQuiz(RULES))?.answered, true)
+  assert.deepEqual((await database.quizPost.findMany({ orderBy: { messageId: 'asc' } })).map(post => post.answeredAt), [null, day(9)])
   await store.recordPost(RULES, { messageId: 30, questionId: 'r1_03', postedAt: day(15) })
   assert.equal((await store.getLatestQuiz(RULES))?.answered, false)
 })

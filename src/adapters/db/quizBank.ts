@@ -5,13 +5,12 @@ import { type Database } from './database'
 import { type Prisma, type QuizQuestion as Row } from './generated/client'
 
 // Checked on the way out: a question edited by hand in the database must not reach the quiz malformed
-const difficulty = z.enum(['easy', 'medium', 'hard'])
 const modes = z.array(z.enum(['outdoor', 'indoor'])).min(1)
 const wrong = z.array(z.string()).min(1)
 
 const toQuestion = (row: Row): BankQuestion => ({
   id: row.id,
-  difficulty: difficulty.parse(row.difficulty),
+  difficulty: row.difficulty,
   modes: modes.parse(row.modes),
   ...(row.ref !== null && { ref: row.ref }),
   question: row.question,
