@@ -34,8 +34,14 @@ interface ScheduleDeps {
 // Monday 04:30 in TZ: nothing else runs then
 const PURGE_CRON = '30 4 * * 1'
 
-/** Registers a daily cron per practice time, and re-arms on startup what a restart would drop. Returns its stop. */
-export const startSchedule = ({ config, calendar, announcer, attendance, rulesQuiz, messenger, purgeTrainings, recordAttendance }: ScheduleDeps): () => Promise<void> => {
+/** The running schedule: `practiceTimesChanged` registers the crons anew after a settings save. */
+export interface Schedule {
+  practiceTimesChanged: () => Promise<void>;
+  stop: () => Promise<void>;
+}
+
+/** Registers a daily cron per practice time, and re-arms on startup what a restart would drop. */
+export const startSchedule = ({ config, calendar, announcer, attendance, rulesQuiz, messenger, purgeTrainings, recordAttendance }: ScheduleDeps): Schedule => {
   const toAdmin = messenger({ chatId: config.telegram.adminChatId })
   let retryTimer: NodeJS.Timeout | undefined
 
@@ -77,7 +83,7 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
     log.scheduler(`📅 For training: ${dayAt(training.startsAt)}`)
   }
 
-  const tasks = calendar.practiceTimes().map(practiceTime => {
+  const practiceTasks = () => calendar.practiceTimes().map(practiceTime => {
     const time = formatTime(practiceTime)
     log.scheduler(`⏰ Registered daily announcement check at ${time}`)
 
@@ -99,7 +105,8 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
     })
   })
 
-  tasks.push(cron.schedule(PURGE_CRON, async () => { await purgeTrainings(new Date()) }))
+  let tasks = practiceTasks()
+  const purge = cron.schedule(PURGE_CRON, async () => { await purgeTrainings(new Date()) })
 
   // Re-arm on startup: a restart must not silently drop an attendance check or a quiz answer
   attendance.armNextChecks(new Date())
@@ -108,8 +115,15 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
   void recordAttendance(new Date()).then(() => purgeTrainings(new Date()))
   logNextAnnouncement()
 
-  return async () => {
-    clearTimeout(retryTimer)
-    await Promise.all(tasks.map(task => task.destroy()))
+  return {
+    practiceTimesChanged: async () => {
+      await Promise.all(tasks.map(task => task.destroy()))
+      tasks = practiceTasks()
+      logNextAnnouncement()
+    },
+    stop: async () => {
+      clearTimeout(retryTimer)
+      await Promise.all([...tasks, purge].map(task => task.destroy()))
+    }
   }
 }

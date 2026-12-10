@@ -1,0 +1,116 @@
+import './helpers/testEnv'
+import { test, afterEach, mock } from 'node:test'
+import assert from 'node:assert/strict'
+import { type ORPCError, call } from '@orpc/server'
+import { apiRouter } from '#adapters/api/router'
+import { auditLog } from '#adapters/db/auditLog'
+import { teamSettings } from '#adapters/db/teamSettings'
+import { llmWriter } from '#adapters/ollama/llmWriter'
+import { startSchedule } from '#adapters/scheduler/schedule'
+import { timer } from '#adapters/scheduler/timer'
+import { senderFor } from '#adapters/telegram/sender'
+import { CANCEL_AFTER_REMINDER, type TeamSettings } from '#config/teamSettings'
+import { updateSettings } from '#panel/application/settings'
+import { AttendanceMonitor } from '#training/application/attendance'
+import { announcer } from '#training/application/announcer'
+import { trainingMessages } from '#training/application/messages'
+import { trainingOverrides } from '#training/application/overrides'
+import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
+import { trainingCalendar } from '#training/domain/calendar'
+import { isKeyRequest } from '#training/domain/markers'
+import { EMOJIS } from '#shared/emojis'
+import { makeFakeBot } from './fakes/bot'
+import { makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
+import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
+import { migratedDatabase } from './helpers/database'
+import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
+import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
+import { testConfig } from './fixtures/config'
+
+const config = testConfig()
+const TEAM_CHAT = config.telegram.teamChat.chatId
+const USER = { telegramId: '2', name: 'Alex', role: 'admin' as const }
+const WEDNESDAY = 3
+const LATER_MINUTES = 15
+
+/** The team settings with the Wednesday practice `LATER_MINUTES` later, and the reminder an hour earlier. */
+const later = (settings: TeamSettings): TeamSettings => {
+  const { summer } = settings.seasons
+  const practices = summer.practices.map(practice => practice.day === WEDNESDAY ? { ...practice, time: { hour: practice.time.hour, minute: practice.time.minute + LATER_MINUTES } } : practice)
+  return { ...settings, attendance: { ...settings.attendance, reminderHoursBefore: settings.attendance.reminderHoursBefore + 1 }, seasons: { ...settings.seasons, summer: { ...summer, practices } } }
+}
+
+const build = async () => {
+  const bot = makeFakeBot()
+  const database = await migratedDatabase()
+  const store = teamSettings(database)
+  await store.load(config.team)
+  const overrideStore = makeFakeOverrideStore()
+  const calendar = trainingCalendar(store.current, overrideStore.all)
+  const messages = trainingMessages(llmWriter(config.ollama, null, () => true))
+  const posts = makeFakeTrainingStore()
+  const attendance = new AttendanceMonitor(config, store.current, calendar, messages, makeFakeTrainingHistory({ postId: undefined }), senderFor(bot.api), timer, posts)
+  const schedule = startSchedule({
+    config, calendar, announcer: announcer({ config, settings: store.current, messages, attendance, messenger: senderFor(bot.api), store: posts }), attendance,
+    rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}
+  })
+  const save = updateSettings({ store, audit: auditLog(database), rearm: async now => { await schedule.practiceTimesChanged(); attendance.armNextChecks(now) } })
+  const router = apiRouter({
+    config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
+    overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
+    settingsStore: store, updateSettings: save, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
+    historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9'
+  })
+  const context = { context: { authentication: { user: USER } } }
+  const announcements = () => bot.sentTo(TEAM_CHAT).filter(({ text }) => text.includes(EMOJIS.THUMBS_UP) && !isKeyRequest(text))
+  return { router, context, store, calendar, attendance, schedule, announcements, audited: async () => await database.auditEntry.findMany() }
+}
+
+afterEach(() => { mock.timers.reset() })
+
+test('a save applies at the next decision: the cron moves to the new practice time and the checks follow, without a restart', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, context, store, calendar, attendance, schedule, announcements } = await build()
+
+  await call(router.updateSettings, later(store.current()), context)
+  const training = calendar.nextTraining(new Date())
+  await advance(6 * HOUR_MS)
+
+  assert.equal(announcements().length, 0)
+  await advance(LATER_MINUTES * MINUTE_MS)
+  assert.equal(announcements().length, 1)
+  assert.equal(training.startsAt.getTime(), SUMMER_TRAINING.at.getTime() + LATER_MINUTES * MINUTE_MS)
+  const reminder = attendance.checksOf(training).attendanceReminder
+  assert.ok(reminder?.state === 'armed' && reminder.at.getTime() === training.startsAt.getTime() - (config.team.attendance.reminderHoursBefore + 1) * HOUR_MS)
+  await schedule.stop()
+})
+
+test('a save stores the settings and records one audit entry with before and after', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, context, store, schedule, audited } = await build()
+  const next = later(store.current())
+
+  const saved = await call(router.updateSettings, next, context)
+
+  assert.deepEqual(saved, next)
+  assert.deepEqual(await call(router.settings, undefined, context), next)
+  const entries = await audited()
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0]?.action, 'updateSettings')
+  assert.notDeepEqual(entries[0]?.before, entries[0]?.after)
+  await schedule.stop()
+})
+
+test('an invalid value is refused with the message the bot gives, nothing stored nor audited', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, context, store, schedule, audited } = await build()
+  const before = store.current()
+  const invalid = { ...before, attendance: { reminderHoursBefore: 1, cancelHoursBefore: 2 } }
+
+  await assert.rejects(call(router.updateSettings, invalid, context), (error: ORPCError<string, { issues: { message: string }[] }>) =>
+    error.code === 'BAD_REQUEST' && error.data.issues.some(({ message }) => message === CANCEL_AFTER_REMINDER.message))
+
+  assert.deepEqual(store.current(), before)
+  assert.equal((await audited()).length, 0)
+  await schedule.stop()
+})

@@ -1,7 +1,8 @@
 import { ORPCError, implement } from '@orpc/server'
 import { type Authentication } from '#panel/application/access'
 import { type PanelUser } from '#panel/domain/access'
-import { type AuditLog } from '#panel/ports'
+import { type AuditLog, type SettingsStore } from '#panel/ports'
+import { type updateSettings } from '#panel/application/settings'
 import { type TrainingStatus, type TrainingStatusReader, type trainingState, type trainingsAhead } from '#training/application/status'
 import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
 import { type Training } from '#training/domain/calendar'
@@ -26,6 +27,8 @@ export interface ApiDeps {
   trainingsAhead: ReturnType<typeof trainingsAhead>;
   overrides: Pick<TrainingOverrides, 'cancel' | 'move' | 'undo'>;
   audit: AuditLog;
+  settingsStore: Pick<SettingsStore, 'current'>;
+  updateSettings: ReturnType<typeof updateSettings>;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
   /** Whether the team chat's history can be read: the live count needs it. */
@@ -51,7 +54,7 @@ const api = implement(contract)
 
 /** The procedures: each calls use cases, nothing else (DOT-014). */
 export const apiRouter = (deps: ApiDeps) => {
-  const { config, settings, status, stateOf, overrides, audit, rulesQuiz, nextTraining, historyReadable, dependencies, startedAt, version } = deps
+  const { config, settings, status, stateOf, overrides, audit, settingsStore, rulesQuiz, nextTraining, historyReadable, dependencies, startedAt, version } = deps
 
   const shown = (training: Training) => ({
     scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
@@ -110,6 +113,10 @@ export const apiRouter = (deps: ApiDeps) => {
     undoOverride: api.undoOverride.handler(async ({ input: { scheduledAt }, context: { user } }) => {
       const now = new Date()
       return await changed('undoOverride', user, await overrides.undo(scheduledAt, now), now)
-    })
+    }),
+
+    settings: api.settings.handler(() => settingsStore.current()),
+
+    updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => await deps.updateSettings(input, user, new Date()))
   })
 }

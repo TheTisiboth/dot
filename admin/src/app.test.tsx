@@ -8,10 +8,11 @@ import { createAppRouter } from './router'
 type Me = Awaited<ReturnType<ApiClient['me']>>
 type Overview = Awaited<ReturnType<ApiClient['overview']>>
 type Trainings = Awaited<ReturnType<ApiClient['trainings']>>
+type TeamSettings = Awaited<ReturnType<ApiClient['settings']>>
 
 // The library boundary: the stand-in implements only the procedures the pages call
 const clientWith = (me: () => Promise<Me>, procedures: Partial<Record<keyof ApiClient, unknown>> = {}) =>
-  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, ...procedures }) as unknown as ApiClient
+  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, settings: async () => SETTINGS, ...procedures }) as unknown as ApiClient
 
 const renderAt = (client: ApiClient, path = '/') =>
   render(<RouterProvider router={createAppRouter(orpcFor(client), createMemoryHistory({ initialEntries: [path] }))} />)
@@ -31,6 +32,12 @@ const OVERVIEW: Overview = {
   startedAt: new Date(2027, 5, 1)
 }
 const NEXT = new Date(2027, 5, 9, 19, 0)
+const SEASON = { startDate: { month: 4, day: 1 }, location: PLACE, practices: [{ day: 3, time: { hour: 19, minute: 30 } }], minAttendance: 8, keyRequestEnabled: false, throwingMinutesBefore: 15 }
+const SETTINGS: TeamSettings = {
+  attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
+  seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON },
+  enableTrainerMessages: true, llmEnabled: false, rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false }
+}
 const TRAININGS: Trainings = [
   { scheduledAt: NEXT, startsAt: NEXT, location: PLACE, season: 'summer', state: 'regular', announced: { link: POST_LINK, count: 5, threshold: 8 } },
   { scheduledAt: new Date(2027, 5, 13, 19, 0), startsAt: new Date(2027, 5, 13, 19, 0), location: PLACE, season: 'summer', state: 'cancelled', announced: null }
@@ -102,4 +109,26 @@ test('a refused move shows what is wrong and keeps the form open', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/new time, a new place/)
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
+})
+
+test('an invalid setting is refused in the form, with the schema message, before any call', async () => {
+  const calls: unknown[] = []
+  renderAt(clientWith(async () => ADMIN, { updateSettings: async (input: unknown) => { calls.push(input); return input } }), '/settings')
+
+  fireEvent.change(await screen.findByLabelText(/cancellation, hours before/i), { target: { value: '5' } })
+
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect(calls).toHaveLength(0)
+})
+
+test('a valid save sends the whole settings with the change', async () => {
+  const calls: unknown[] = []
+  renderAt(clientWith(async () => ADMIN, { updateSettings: async (input: unknown) => { calls.push(input); return input } }), '/settings')
+
+  fireEvent.change(await screen.findByLabelText(/reminder, hours before/i), { target: { value: '4' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('status')).toBeInTheDocument()
+  expect(calls).toEqual([{ ...SETTINGS, attendance: { ...SETTINGS.attendance, reminderHoursBefore: 4 } }])
 })
