@@ -29,7 +29,7 @@ src/
 │   ├── telegram/        # Outbound: sender, polling outage logger, admin chat membership; inbound: reactions
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups, attendance archive
 │   ├── ollama/          # Outbound: LLM writer
-│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts, training posts sent, team settings, training overrides, attendance history, panel sessions; client generated in generated/
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts, training posts sent, team settings, training overrides, attendance history, panel sessions, audit log; client generated in generated/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
@@ -121,6 +121,7 @@ subgraph group_panel["Admin panel"]
   node_panel_routes["Panel routes and API<br/>[api/http.ts]"]
   node_telegram_login["Telegram login<br/>[oidc/telegramLogin.ts]"]
   node_panel_sessions["Sessions<br/>[db/sessions.ts]"]
+  node_audit_log["Audit log<br/>[db/auditLog.ts]"]
   node_membership["Admin chat membership<br/>[telegram/membership.ts]"]
   node_panel_files["Panel files<br/>[http/staticFiles.ts]"]
   node_panel_spa["Panel SPA<br/>[admin/]"]
@@ -249,6 +250,9 @@ node_panel_access -->|"code flow with PKCE"| node_telegram_login
 node_telegram_login -.->|"discovery, token"| node_telegram_oidc
 node_panel_access -->|"stores sessions"| node_panel_sessions
 node_panel_sessions -->|"queries"| node_database
+node_panel_routes -->|"cancel, move, undo"| node_training_overrides
+node_panel_routes -->|"records each write"| node_audit_log
+node_audit_log -->|"queries"| node_database
 node_panel_access -->|"asks who is in the admin chat (cached 5 min)"| node_membership
 node_membership -.->|"getChatMember"| node_telegram_service
 node_app_composition -->|"wires panel when PANEL_URL is set"| node_panel_routes
@@ -301,7 +305,7 @@ class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_attendance_history,node_training_status toneAmber
 class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
 class node_panel_access toneTeal
-class node_panel_routes,node_telegram_login,node_panel_sessions,node_membership,node_panel_files toneRose
+class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
 class node_panel_spa toneTeal
 class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_sent_posts,node_team_settings,node_override_rows,node_attendance_rows,node_override_commands,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_database toneIndigo
