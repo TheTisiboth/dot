@@ -1,3 +1,5 @@
+import { type TeamSettings } from '#config/teamSettings'
+
 /** What the login callback must bring back: checked against the provider's answer. */
 export interface LoginCheck {
   state: string;
@@ -44,3 +46,9 @@ interface AuditEntry {
 
 /** What admins changed from the panel, kept in the database. */
 export type AuditLog = (entry: AuditEntry) => Promise<void>
+
+/** The team settings the bot runs with: `save` validates, stores, then serves them. */
+export interface SettingsStore {
+  current: () => TeamSettings;
+  save: (next: TeamSettings) => Promise<void>;
+}
