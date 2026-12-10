@@ -45,6 +45,11 @@ and changing the variable changes nothing.
 | `RULES_CHAT_THREAD_ID` | | Rules chat topic |
 | `RULES_ANSWER_DELAY_MINUTES` | `60` | Between the question and its answer |
 | `RULES_SIGNALS_EVERY_OTHER` | `false` | Every other question is a hand signal |
+| **Admin panel** | | Off unless the first three are set together |
+| `PANEL_URL` | | The panel's https origin, routed to the bot's port 3004 |
+| `PANEL_OIDC_CLIENT_ID` | | BotFather, the bot, Login Widget: Client ID. Allowed URLs there: `<PANEL_URL>/auth/callback` |
+| `PANEL_OIDC_CLIENT_SECRET` | | BotFather, Login Widget: Client Secret |
+| `OWNER_TELEGRAM_ID` | | The owner's Telegram user id: approves quiz edits, signs in even outside the admin chat |
 | **LLM** | | |
 | `OLLAMA_ENABLED` | `false` (Docker: `true`) | LLM-written posts |
 | `OLLAMA_HOST` | `http://localhost:11434` | Local runs only; Docker uses the `ollama` service |

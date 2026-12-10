@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { Api } from 'grammy'
 import { withTimeout } from '#shared/async'
 import { EMOJIS } from '#shared/emojis'
@@ -72,20 +72,31 @@ const respond = async (path: string, checks: Record<string, () => Promise<Check>
   return { code: result.status === 'ok' ? 200 : 503, body: { name, ...result, timestamp } }
 }
 
-/** `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|reactions|mtproto|ollama>`: 503 when that one is not ok. */
-export const startHealthServer = (dependencies: HealthDependencies, port: number, timeoutMs: number): Server => {
+/** Other routes on this server: resolves to whether it answered `path`. */
+export type Routes = (req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>
+
+/**
+ * `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|reactions|mtproto|ollama>`:
+ * 503 when that one is not ok. Any other path goes to `routes` first.
+ */
+export const startHealthServer = (dependencies: HealthDependencies, port: number, timeoutMs: number, routes?: Routes): Server => {
   const checks = dependencyChecks(dependencies, timeoutMs)
+
+  const answer = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<void> => {
+    if (!path.startsWith('/health') && await routes?.(req, res, path)) return
+    const { code, body } = await respond(path, checks)
+    res.writeHead(code, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify(body))
+  }
+
   const server = createServer((req, res) => {
     // Not `new URL`: it throws on a malformed path, outside the catch below, and would crash the bot
-    respond((req.url ?? '').split('?')[0], checks)
-      .then(({ code, body }) => {
-        res.writeHead(code, { 'Content-Type': 'application/json' })
-        res.end(JSON.stringify(body))
-      })
-      .catch((error: unknown) => {
-        log.error('Health check', error)
-        res.writeHead(500).end()
-      })
+    const path = (req.url ?? '').split('?')[0]
+    answer(req, res, path).catch((error: unknown) => {
+      log.error(`HTTP ${path}`, error)
+      if (!res.headersSent) res.writeHead(500)
+      res.end()
+    })
   })
   server.listen(port, () => { log.bot(`${EMOJIS.ROBOT} Health server listening on port ${port}`) })
   return server

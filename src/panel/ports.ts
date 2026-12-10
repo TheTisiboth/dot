@@ -1,0 +1,34 @@
+/** What the login callback must bring back: checked against the provider's answer. */
+export interface LoginCheck {
+  state: string;
+  codeVerifier: string;
+}
+
+/** The Telegram user a login names. */
+interface TelegramIdentity {
+  telegramId: string;
+  name: string;
+}
+
+/** Log in with Telegram (OpenID Connect, code flow with PKCE). */
+export interface IdentityProvider {
+  /** Where to send the browser, and what its callback must match. */
+  start: () => Promise<{ url: URL; check: LoginCheck }>;
+  /** The user the callback names, once its state and PKCE check out; throws otherwise. */
+  finish: (callbackUrl: URL, check: LoginCheck) => Promise<TelegramIdentity>;
+}
+
+interface Session extends TelegramIdentity {
+  expiresAt: Date;
+}
+
+/** Panel sessions, kept in the database so a restart signs no one out (DOT-006). */
+export interface SessionStore {
+  /** Resolves to the new session's id, random and unguessable. Expired sessions are deleted on the way. */
+  create: (session: Session, now: Date) => Promise<string>;
+  find: (id: string) => Promise<Session | undefined>;
+  delete: (id: string) => Promise<void>;
+}
+
+/** Whether a Telegram user is a member of the admin chat, from the Bot API. */
+export type AdminChatMembership = (telegramId: string) => Promise<boolean>
