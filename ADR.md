@@ -46,6 +46,8 @@ Import rules:
 - Adapters never import each other.
 - `domain/` and `application/` never read the clock: no `Date.now()`, no `new Date()` without
   arguments.
+- The admin panel (`admin/`, DOT-014) imports from `src/` only the API contract module (zod only,
+  no I/O), so its bundle pulls no bot code; nothing in `src/` imports `admin/`.
 
 Recorded choices:
 - Settings reach the core as the config module's types: validated once there (DOT-004), never
@@ -194,7 +196,8 @@ changes.
 **Context:** tests coupled to wording or internals break on every harmless change and stop
 being trusted.
 
-**Decision:** the runtime's built-in test runner, no mocking library. Test names are
+**Decision:** the runtime's built-in test runner, no mocking library; the admin panel (`admin/`)
+runs Vitest with Testing Library, which render React components the built-in runner cannot. Test names are
 sentences about behavior. Pure functions are tested directly; I/O through small hand-written
 fakes passed as dependencies, except the database: its adapter is tested against a real
 in-memory SQLite with the migrations applied, since a fake would check none of the queries. Tests
@@ -317,3 +320,70 @@ deleting old rows inside each write (the rule ends up in every store).
 
 **Enforced by:** test (cutoff, purge on and off, adapter), review.
 
+---
+
+## DOT-014: Admin panel architecture
+
+**Status:** Accepted (epic #217)
+
+**Context:** every change to a training or a season is a `.env` edit and a redeploy, and the
+quiz bank is only edited by re-syncing its fixture. Admins need a web page for it. The bot owns
+the timers and the Telegram sends: a cancelled training disarms its checks and posts a reply,
+which nothing outside the bot process can do. SQLite takes one writer.
+
+**Decision:**
+- The API is an inbound adapter of the bot (`src/adapters/api/`), on its HTTP server: its
+  procedures call the use cases the Telegram commands call. The contract is written once in zod
+  with oRPC; the panel calls it through `@orpc/tanstack-query`, typed, with no generated code.
+- The panel is a React single-page app in the `admin/` npm workspace (Vite, TanStack Router,
+  Query, Table, Form, Tailwind, shadcn/ui), built to static files the bot serves on the same
+  origin as the API: one container, one domain, no CORS.
+- Sign-in is Log in with Telegram (OpenID Connect). An admin is a member of the admin chat,
+  checked with the Bot API; the owner, who approves quiz edits, is `OWNER_TELEGRAM_ID`. Leaving
+  the admin chat revokes access. Sessions live in the database (DOT-006).
+
+**Why:** a change made in the panel takes effect in the process that acts on it, through the
+same use cases as the commands. One language and one repo: the contract types the panel at
+compile time, and one PR changes both sides. The admin list is the admin chat the team already
+keeps.
+
+Rejected: TanStack Start next to the bot (its server functions would only forward calls to the
+bot); the bot moved into a Start server (dev reloads restart polling and crons, Vite bundles
+Prisma and `better-sqlite3`, a panel deploy or crash restarts the bot, server rendering is
+useless behind a login); OpenAPI with Orval (a spec and generated code between two TypeScript
+apps of one repo); Kinde or Clerk (a vendor, and a second user list next to the admin chat).
+Start reuses Router's route files, so a move later stays open.
+
+**Consequence:** the bot's HTTP server is reachable from the internet through the panel's
+domain; every route but `/health` and the panel's static files requires a session.
+
+**Enforced by:** lint (`admin/` imports only the contract from `src/`), review.
+
+---
+
+## DOT-015: Panel code
+
+**Status:** Accepted (epic #217)
+
+**Context:** effects that copy props into state, fetch on mount or chain state updates are the
+first source of React bugs, and hand-rolled caches, fetch hooks and form state duplicate what
+the TanStack libraries and React 19 already do, as debt.
+
+**Decision:**
+- No `useEffect` unless it syncs with something outside React. Data comes through Router loaders
+  and Query, server writes through mutations, derived values are computed in render, events are
+  handled in their handlers.
+- The TanStack libraries and React 19 (Compiler, Actions, `useOptimistic`, `use`) come before any
+  hand-rolled cache, fetch hook, form state, table logic or memo: no `useMemo`, `useCallback` or
+  `memo` while the Compiler handles them.
+- Search params hold page state worth a link (filters, tabs, pages), typed by the route.
+
+**Why:** fewer moving parts and fewer lines, behavior that libraries already test, and code a
+newcomer recognises from the libraries' docs.
+
+**Consequence:** a case these rules do not fit is discussed in its PR and recorded here, never
+silenced with `eslint-disable` (DOT-009).
+
+**Enforced by:** lint (`eslint-plugin-react-you-might-not-need-an-effect`,
+`eslint-plugin-react-hooks` with the Compiler rules, `@tanstack/eslint-plugin-query`,
+`@tanstack/eslint-plugin-router`), review.
