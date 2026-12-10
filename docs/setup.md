@@ -58,7 +58,7 @@ then the seed, then runs the bot; any failure stops the start.
 - **Reactions:** each reaction to a training post in the team chat is kept as its member's latest one
   (whether it holds 👍), from the Bot API's updates ([team chat admin](#team-chat-admin)); the 👍 count is
   the rows that do. They go with their post when it is purged.
-- **Retention:** training rows are deleted 14 days after their training, by a job at startup and each
+- **Retention:** training rows are deleted `TRAINING_RETENTION_DAYS` (14) after their training, by a job at startup and each
   Monday 04:30; quiz rows are kept ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)).
   While `TRAINING_PURGE_ENABLED` is off, the job only logs how many rows it would delete.
 - **Schema change:** edit `prisma/schema.prisma`, then `npx prisma migrate dev --name <change>`, and commit

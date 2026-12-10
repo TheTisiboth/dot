@@ -132,7 +132,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
 
     stopSchedule = startSchedule({
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
-      purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purgeTrainings)
+      purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purge)
     })
 
     await new Promise<void>(resolve => {

@@ -300,9 +300,11 @@ Telegram user ids) only matter around their training. Neither SQLite nor Postgre
 expires rows by itself.
 
 **Decision:** training rows are deleted once their training started more than
-`RETENTION_DAYS` (14) days ago, by the training's start, not by when the row was written. A
-weekly job deletes them (Monday 04:30, and once at startup for a run missed while down), so a
-row lives 14 to 21 days; the cutoff is a pure function of `now`. Rows tied to a row being
+`TRAINING_RETENTION_DAYS` (default 14) days ago, by the training's start, not by when the row
+was written. A weekly job deletes them (Monday 04:30, and once at startup for a run missed while
+down), so a row lives up to a week past its retention; the cutoff is a pure function of `now`
+and the retention. A longer retention (a year to look back on attendance) is a setting, not a
+code change; it also keeps the Telegram user ids of the reactions that long. Rows tied to a row being
 deleted go with it through a foreign key with `onDelete: Cascade`. Everything about the rules
 quiz is kept without expiry: it is tied to no training, and the rotation needs its full history.
 `TRAINING_PURGE_ENABLED` off makes the job a dry run that only counts.

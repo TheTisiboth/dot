@@ -38,7 +38,7 @@ logged (`Shadow check, …: … matches …`); a mismatch is also sent to the ad
 
 ## Training purge
 
-At startup and each Monday 04:30, the log says how many training rows went past their 14 days: `🧹 Training
+At startup and each Monday 04:30, the log says how many training rows went past their `TRAINING_RETENTION_DAYS`: `🧹 Training
 rows purged: N`, or `🧹 Training purge off, dry run: N rows would be deleted` while `TRAINING_PURGE_ENABLED`
 is off. A failed run is logged; the next one deletes what it left.
 
