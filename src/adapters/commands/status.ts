@@ -1,7 +1,8 @@
-import { type TrainingCalendar, type Training } from '#training/domain/calendar'
-import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
+import { type Training } from '#training/domain/calendar'
+import { type LiveCount } from '#training/application/attendance'
+import { type TrainingStatus, type TrainingStatusReader } from '#training/application/status'
 import { POST_NAMES } from '#training/application/messages'
-import { type CheckStatus, type CheckStatuses } from '#training/domain/attendance'
+import { type CheckStatus } from '#training/domain/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizMode } from '#quiz/domain/question'
 import { type NextTraining } from '#quiz/ports'
@@ -19,8 +20,7 @@ export type Dependencies = () => Promise<Record<string, Check>>
 interface StatusDeps {
   config: Pick<BotConfig, 'telegram' | 'database'>;
   settings: Settings;
-  calendar: TrainingCalendar;
-  attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>;
+  status: TrainingStatusReader;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
   /** The `/health` probes. */
@@ -29,12 +29,7 @@ interface StatusDeps {
   version: string;
 }
 
-interface Snapshot {
-  training: Training;
-  nextAnnouncement: ReturnType<TrainingCalendar['nextAnnouncement']>;
-  announcementId?: number;
-  count: LiveCount;
-  checks: CheckStatuses;
+interface Snapshot extends TrainingStatus {
   quizMode: QuizMode;
   answerDue: ReturnType<RulesQuizService['answerDue']>;
   dependencies: Record<string, Check>;
@@ -60,10 +55,10 @@ const checkLine = (status: CheckStatus | undefined): string => {
   }
 }
 
-const trainingSection = ({ startsAt, location, season, cancelled }: Training): string =>
+const trainingSection = ({ startsAt, location, season }: Training, state: TrainingStatus['state']): string =>
   `${EMOJIS.RUNNER} <b>Next training</b>
 ${when(startsAt)}, ${locationLink(location)}
-${capitalize(season)} season${cancelled ? ` · ${EMOJIS.CROSS_MARK} <b>Cancelled</b>` : ''}`
+${capitalize(season)} season${state === 'cancelled' ? ` · ${EMOJIS.CROSS_MARK} <b>Cancelled</b>` : ''}${state === 'moved' ? ' · moved' : ''}`
 
 const announcementLine = ({ training, nextAnnouncement, announcementId, count }: Snapshot, chat: ChatTarget): string => {
   if (announcementId !== undefined) return `Posted: ${messageLink(chat, announcementId)}`
@@ -89,7 +84,7 @@ const dependencyLines = (dependencies: Record<string, Check>): string =>
 /** The /status reply: a pure rendering of what the services hold at `now`. */
 const statusText = (snapshot: Snapshot, { config, settings, startedAt, version }: Pick<StatusDeps, 'config' | 'settings' | 'startedAt' | 'version'>, now: Date): string => `${EMOJIS.ROBOT} <b>Status</b>
 
-${trainingSection(snapshot.training)}
+${trainingSection(snapshot.training, snapshot.state)}
 
 ${EMOJIS.MEGAPHONE} <b>Announcement</b>
 ${announcementLine(snapshot, config.telegram.teamChat)}
@@ -106,22 +101,15 @@ History read from: ${config.database.primary ? 'the database, MTProto in shadow'
 ${EMOJIS.CLOCK} dot ${version}, up ${uptime(startedAt, now)}`
 
 /** Admin command: what the bot will do next, read from the services; it changes nothing. */
-export const statusCommand = ({ config, settings, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version }: StatusDeps): Command => ({
+export const statusCommand = ({ config, settings, status, rulesQuiz, nextTraining, dependencies, startedAt, version }: StatusDeps): Command => ({
   name: 'status',
   description: 'Show what the bot will do next',
   adminOnly: true,
   run: async ({ reply }) => {
     const now = new Date()
-    const training = calendar.nextTraining(now)
     const checks = await dependencies()
-    const count = await attendance.liveCount(checks.mtproto?.status === 'ok', now)
-
     const snapshot: Snapshot = {
-      training,
-      nextAnnouncement: calendar.nextAnnouncement(now),
-      announcementId: typeof count === 'object' ? count.announcementId : attendance.announcementOf(training),
-      count,
-      checks: attendance.checksOf(training),
+      ...await status(checks.mtproto?.status === 'ok', now),
       quizMode: nextTraining.mode(),
       answerDue: rulesQuiz.answerDue(),
       dependencies: checks

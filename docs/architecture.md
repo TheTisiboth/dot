@@ -14,7 +14,7 @@ src/
 ├── config/              # One zod schema over env, readEnv; the team settings schema (zod only), read through `Settings` at each decision
 ├── training/            # Training hexagon
 │   ├── domain/          # Training calendar, overrides, attendance records, posts and skip rules, attendance checks, markers, templates, LLM prompts, retention
-│   ├── application/     # Announcer, attendance checks, overrides (cancel, move, undo), attendance history, LLM messages, previews, purge
+│   ├── application/     # Announcer, attendance checks, overrides (cancel, move, undo), attendance history, next training status, LLM messages, previews, purge
 │   └── ports.ts         # Messenger, TrainingHistory, OverrideStore, AttendanceStore, AttendanceArchive, TextWriter, Timer
 ├── panel/               # Admin panel hexagon
 │   ├── domain/          # Roles (admin, owner), session lifetime
@@ -113,6 +113,7 @@ subgraph group_training_workflow["Training workflow"]
   node_attendance_checks["Attendance checks<br/>[attendance.ts]"]
   node_training_overrides["Training overrides<br/>[overrides.ts]"]
   node_attendance_history["Attendance history<br/>[attendanceHistory.ts]"]
+  node_training_status["Next training status<br/>[status.ts]"]
 end
 
 subgraph group_panel["Admin panel"]
@@ -240,6 +241,9 @@ node_health_server -->|"serves /auth and /rpc"| node_panel_routes
 node_health_server -->|"serves any other path"| node_panel_files
 node_panel_files -->|"admin/dist, index.html for deep links"| node_panel_spa
 node_panel_spa -.->|"calls through the contract"| node_panel_routes
+node_panel_routes -->|"overview"| node_training_status
+node_status_commands -->|"/status"| node_training_status
+node_training_status -->|"reads count and checks"| node_attendance_checks
 node_panel_routes -->|"logs in, checks each call"| node_panel_access
 node_panel_access -->|"code flow with PKCE"| node_telegram_login
 node_telegram_login -.->|"discovery, token"| node_telegram_oidc
@@ -294,7 +298,7 @@ classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
-class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_attendance_history toneAmber
+class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_attendance_history,node_training_status toneAmber
 class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
 class node_panel_access toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_membership,node_panel_files toneRose

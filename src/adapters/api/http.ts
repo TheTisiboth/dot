@@ -3,7 +3,7 @@ import { RPCHandler } from '@orpc/server/node'
 import { type PanelAccess } from '#panel/application/access'
 import { type LoginCheck } from '#panel/ports'
 import { log } from '#shared/logger'
-import { router } from './router'
+import { type ApiDeps, apiRouter } from './router'
 
 const SESSION_COOKIE = 'dot_session'
 const LOGIN_COOKIE = 'dot_login'
@@ -39,8 +39,8 @@ const page = (res: ServerResponse, code: number, text: string) => {
  * the API under `/rpc` (401 without a live session, 403 for a user no longer in the admin chat).
  * Resolves to false for any other path.
  */
-export const panelRoutes = (access: PanelAccess, panelUrl: URL) => {
-  const rpc = new RPCHandler(router)
+export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) => {
+  const rpc = new RPCHandler(apiRouter(deps))
   const sessionCookie = (req: IncomingMessage) => cookiesOf(req).get(SESSION_COOKIE)
 
   return async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
