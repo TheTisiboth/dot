@@ -52,7 +52,7 @@ export interface QuizArchive {
 export interface QuizStore {
   recordPost: (chat: ChatTarget, post: Omit<PostedQuiz, 'answeredAt'>) => Promise<void>;
   /** Stamps the answer's time on the poll's row. */
-  recordAnswer: (chat: ChatTarget, quizMessageId: number) => Promise<void>;
+  recordAnswer: (chat: ChatTarget, quizMessageId: number, answeredAt: Date) => Promise<void>;
   /** Whether the chat has no post yet: its past posts are still to import. */
   isEmpty: (chat: ChatTarget) => Promise<boolean>;
   /** Writes posts from before the database; nothing once the chat has posts. Resolves to how many it wrote. */

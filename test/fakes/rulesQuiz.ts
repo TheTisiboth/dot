@@ -46,7 +46,7 @@ export const makeFakeQuizStore = () => {
   const writes: string[] = []
   const store: Pick<QuizStore, 'recordPost' | 'recordAnswer'> = {
     recordPost: async (_chat, { messageId, questionId }) => { writes.push(`post ${messageId} ${questionId}`) },
-    recordAnswer: async (_chat, quizMessageId) => { writes.push(`answer ${quizMessageId}`) }
+    recordAnswer: async (_chat, quizMessageId, answeredAt) => { writes.push(`answer ${quizMessageId} ${answeredAt.toISOString()}`) }
   }
   return { ...store, writes }
 }

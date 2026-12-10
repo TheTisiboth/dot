@@ -94,8 +94,8 @@ export class RulesQuizService {
   }
 
   /** Answers the newest poll now, unless it already was (used by /quiz_answer and the answer timer). */
-  async answerLatest(): Promise<BankQuestion | undefined> {
-    return await this.enqueue(() => this.answerLatestQuiz())
+  async answerLatest(now: Date): Promise<BankQuestion | undefined> {
+    return await this.enqueue(() => this.answerLatestQuiz(now))
   }
 
   /**
@@ -120,9 +120,9 @@ export class RulesQuizService {
     log.scheduler(`⏰ Rules quiz answer armed for ${answerAt <= now ? 'now (catch-up)' : formatDateTimeLocale(answerAt)}`)
 
     this.pendingAnswer = { quizMessageId, questionId, at: answerAt }
-    this.cancelAnswer = this.timer(answerAt, () => {
+    this.cancelAnswer = this.timer(answerAt, firedAt => {
       this.pendingAnswer = undefined
-      void this.answerOnTimer(quizMessageId)
+      void this.answerOnTimer(quizMessageId, firedAt)
     })
   }
 
@@ -143,9 +143,9 @@ export class RulesQuizService {
    * Answers only the poll the timer was armed for: a post queued just before it fires makes a
    * newer poll the latest, and that one's answer is not due yet.
    */
-  private async answerOnTimer(quizMessageId: number): Promise<void> {
+  private async answerOnTimer(quizMessageId: number, now: Date): Promise<void> {
     try {
-      await this.enqueue(() => this.answerLatestQuiz(quizMessageId))
+      await this.enqueue(() => this.answerLatestQuiz(now, quizMessageId))
     } catch (error) {
       log.error('Answering rules quiz', error)
     }
@@ -176,7 +176,7 @@ export class RulesQuizService {
     }
   }
 
-  private async answerLatestQuiz(onlyQuizMessageId?: number): Promise<BankQuestion | undefined> {
+  private async answerLatestQuiz(now: Date, onlyQuizMessageId?: number): Promise<BankQuestion | undefined> {
     const chat = this.rulesChat()
     const latest = this.unansweredPost(onlyQuizMessageId) ?? await this.history.getLatestQuiz(chat)
     const reason = this.answerSkipReason(latest, onlyQuizMessageId)
@@ -194,7 +194,7 @@ export class RulesQuizService {
 
     await this.publisher.answer(chat, question, latest.messageId)
     this.answeredIds.add(latest.messageId)
-    await this.record('answer', () => this.store.recordAnswer(chat, latest.messageId))
+    await this.record('answer', () => this.store.recordAnswer(chat, latest.messageId, now))
     log.scheduler(`✅ Rules quiz answered: ${question.id}`)
     return question
   }
