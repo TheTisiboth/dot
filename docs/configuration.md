@@ -39,10 +39,6 @@ and changing the variable changes nothing.
 | `WINTER_MIN_ATTENDANCE`, `SUMMER_MIN_ATTENDANCE` | `8` | 👍 needed, else reminder then cancellation notice |
 | `REMINDER_HOURS_BEFORE` | `3` | Attendance reminder, hours before the start |
 | `CANCEL_HOURS_BEFORE` | `1` | Cancellation notice, hours before the start; must be below `REMINDER_HOURS_BEFORE` |
-| **Exceptional training** | | Applies to **every** training until removed and redeployed |
-| `EXCEPTIONAL_LOCATION` | | Replaces the season location |
-| `EXCEPTIONAL_TIME` | | `HH:MM`, replaces the start time |
-| `EXCEPTIONAL_CANCELLED` | `false` | Nothing sent to team or trainers; `/training` says cancelled |
 | **Rules quiz** ([details](quiz.md)) | | |
 | `RULES_QUIZ_ENABLED` | `false` | Quiz question with each announcement |
 | `RULES_CHAT_ID` | required if enabled | Group or channel (starts with `-`), not a private chat |
@@ -61,9 +57,10 @@ and changing the variable changes nothing.
 | `OLLAMA_MEMORY_RESERVATION` | `4G` | Ollama container memory reservation |
 
 
-The announcement goes out 24h before the **regular** time even when `EXCEPTIONAL_TIME` moves the
-training; the attendance checks count from the new start. A cancelled training still gets its
-quiz question.
+One training is cancelled or moved from the admin chat (`/cancel`, `/move`, undone with
+`/overrides`), not with a variable. The announcement goes out 24h before the **regular** time even
+when the training is moved; the attendance checks count from the new start. A cancelled training
+still gets its quiz question.
 
 A new variable goes in `src/config/env.ts`, the `environment:` list of `docker-compose.yml`,
 `.env.example` and this table (tests check all four).

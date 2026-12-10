@@ -16,3 +16,6 @@ export const isKeyRequest = (text: string): boolean =>
 // The cancellation is template-only, so this sentence is deterministic and safe to match on.
 // Attendance reminders are found structurally instead (they are the only bot reply to the training post).
 export const CANCELLATION_SIGNATURE = 'Training should be cancelled'
+
+// The change notice is template-only too: a reply to the announcement that is not the attendance reminder
+export const CHANGE_NOTICE_SIGNATURE = 'Update: training'

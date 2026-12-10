@@ -35,6 +35,8 @@ import { quizBank } from './adapters/db/quizBank'
 import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
 import { teamSettings } from './adapters/db/teamSettings'
+import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrides'
+import { trainingOverrides } from './training/application/overrides'
 import { type TrainingHistory } from './training/ports'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
@@ -67,7 +69,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   })
   const settingsStore = teamSettings(database)
   const settings: Settings = settingsStore.current
-  const calendar = trainingCalendar(settings, config)
+  const overrideStore = overrideRows(database)
+  const calendar = trainingCalendar(settings, overrideStore.all)
   const llm = llmWriter(config.ollama, ollama, () => settings().llmEnabled)
   const messages = trainingMessages(llm)
   const mtproto = new MtprotoConnection(mtprotoClient)
@@ -84,9 +87,10 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const rulesQuiz = new RulesQuizService(config.rulesChat, settings, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, storedQuizzes)
   const attendance = new AttendanceMonitor(config, settings, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
+  const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
   const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
-    config, settings, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining, bank,
+    config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
   })
@@ -107,6 +111,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     // Before anything runs: the quiz, the history and the team settings live there
     await pingDatabase(database)
     await settingsStore.load(config.team)
+    await overrideStore.load()
     const rulesChat = settings().rulesQuiz.enabled ? config.rulesChat : undefined
     health = startHealthServer(dependencies, healthPort, PROBE_TIMEOUT_MS)
     publishCommandMenus(bot.api, commands, adminChatId).catch((error: unknown) => {

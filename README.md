@@ -56,6 +56,9 @@ Admin only:
 /send_to_team - Post the announcement to the team chat
 /send_to_all - Post the announcement, requests and quiz question now
 /attendance - Show how many players are in so far
+/cancel - Cancel one of the next trainings
+/move <YYYY-MM-DD> <HH:MM|-> [location] - Move one training to a new time or place, the same day
+/overrides - List the changed trainings, with Undo
 /quiz_preview [id] - Preview a quiz question and its answer here
 /quiz_post - Post the next quiz question to the rules chat
 /quiz_answer - Post the answer to the latest quiz question now

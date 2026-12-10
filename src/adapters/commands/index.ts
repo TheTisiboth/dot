@@ -2,6 +2,7 @@ import type { BotConfig, Settings } from '#config/env'
 import { type TrainingCalendar } from '#training/domain/calendar'
 import { type TrainingMessages } from '#training/application/messages'
 import { type Announcer } from '#training/application/announcer'
+import { type TrainingOverrides } from '#training/application/overrides'
 import { type AttendanceMonitor } from '#training/application/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
@@ -10,6 +11,7 @@ import { publicCommands } from './public'
 import { practiceCommand, quizCommands } from './quiz'
 import { type Dependencies, statusCommand } from './status'
 import { trainingCommands } from './training'
+import { overrideCommands } from './overrides'
 import { type Command } from './registry'
 
 interface CommandDeps {
@@ -18,6 +20,7 @@ interface CommandDeps {
   calendar: TrainingCalendar;
   messages: TrainingMessages;
   announcer: Announcer;
+  overrides: TrainingOverrides;
   attendance: AttendanceMonitor;
   rulesQuiz: RulesQuizService;
   publisher: QuizPublisher;
@@ -31,10 +34,11 @@ interface CommandDeps {
 }
 
 /** Every command the bot has, in the order /help lists them: the one place that says which exist. */
-export const allCommands = ({ config, settings, calendar, messages, announcer, attendance, rulesQuiz, publisher, nextTraining, bank, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
+export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
   ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp }),
   practiceCommand({ publisher, nextTraining, bank }),
   ...trainingCommands({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
+  ...overrideCommands({ calendar, overrides }),
   ...quizCommands(rulesQuiz, publisher),
   statusCommand({ config, settings, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version })
 ]

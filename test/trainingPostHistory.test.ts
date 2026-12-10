@@ -6,7 +6,7 @@ import type { Api as BotApi } from 'grammy'
 import { type MtprotoClient, MtprotoConnection } from '#adapters/mtproto/client'
 import { History } from '#adapters/mtproto/history'
 import { trainingHistory } from '#adapters/mtproto/trainingHistory'
-import { CANCELLATION_SIGNATURE, MARKERS } from '#training/domain/markers'
+import { CANCELLATION_SIGNATURE, CHANGE_NOTICE_SIGNATURE, MARKERS } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { HOUR_MS } from './helpers/clock'
 import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
@@ -92,6 +92,13 @@ test('the reminder reply is found behind 150 messages from other people, so it i
 
   lines.push({ id: 200, at: beforeTraining(3 * HOUR_MS), text: 'reminder', fromBot: true, replyTo: POST_ID }, ...chatter(201, beforeTraining(2 * HOUR_MS)))
   assert.equal(await reader.hasAttendanceReminder(TEAM, POST_ID), true)
+})
+
+test('a change notice replying to the announcement is not taken for the reminder', async () => {
+  const notice = { id: 200, at: beforeTraining(5 * HOUR_MS), text: `${MARKERS.CANCELLATION} ${CHANGE_NOTICE_SIGNATURE} cancelled.`, fromBot: true, replyTo: POST_ID }
+  const { reader } = readerOver([trainingPost, notice])
+
+  assert.equal(await reader.hasAttendanceReminder(TEAM, POST_ID), false)
 })
 
 test('the cancellation is found behind 150 messages, only when sent after `since`', async () => {

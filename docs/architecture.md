@@ -13,9 +13,9 @@ src/
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv; the team settings schema (zod only), read through `Settings` at each decision
 ├── training/            # Training hexagon
-│   ├── domain/          # Training calendar, posts and skip rules, attendance checks, markers, templates, LLM prompts, retention
-│   ├── application/     # Announcer, attendance checks, LLM messages, previews, purge
-│   └── ports.ts         # Messenger, TrainingHistory, TextWriter, Timer
+│   ├── domain/          # Training calendar, overrides, posts and skip rules, attendance checks, markers, templates, LLM prompts, retention
+│   ├── application/     # Announcer, attendance checks, overrides (cancel, move, undo), LLM messages, previews, purge
+│   └── ports.ts         # Messenger, TrainingHistory, OverrideStore, TextWriter, Timer
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
 │   ├── application/     # Quiz service (post question, post answer), publisher, practice, history import and comparison
@@ -25,8 +25,8 @@ src/
 │   ├── telegram/        # Outbound: sender, polling outage logger; inbound: reactions
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups
 │   ├── ollama/          # Outbound: LLM writer
-│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts, training posts sent, team settings; client generated in generated/
-│   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, quiz, status
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts, training posts sent, team settings, training overrides; client generated in generated/
+│   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   └── http/            # Inbound: health server
 └── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports, shadow check
@@ -104,6 +104,7 @@ subgraph group_training_workflow["Training workflow"]
   node_training_templates["Templates and prompts<br/>[templates.ts]"]
   node_training_announcer["Training announcer<br/>[announcer.ts]"]
   node_attendance_checks["Attendance checks<br/>[attendance.ts]"]
+  node_training_overrides["Training overrides<br/>[overrides.ts]"]
 end
 
 subgraph group_quiz_workflow["Rules quiz"]
@@ -125,11 +126,13 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_quiz_posts["Quiz posts<br/>[quizPosts.ts]"]
   node_sent_posts["Training posts sent<br/>[sentPosts.ts]"]
   node_team_settings["Team settings<br/>[teamSettings.ts]"]
+  node_override_rows["Override rows<br/>[trainingOverrides.ts]"]
   node_command_registry["Command registry<br/>[registry.ts]"]
   node_command_bundle["Command bundle<br/>[index.ts]"]
   node_training_commands["Training commands<br/>[training.ts]"]
   node_status_commands["Status commands<br/>[status.ts]"]
   node_quiz_commands["Quiz commands<br/>[quiz.ts]"]
+  node_override_commands["Override commands<br/>[commands/overrides.ts]"]
   node_health_server["Health server<br/>[server.ts]"]
 end
 
@@ -187,6 +190,14 @@ node_quiz_posts -->|"queries"| node_database
 node_sent_posts -->|"queries"| node_database
 node_app_composition -->|"loads settings at start (env seeds an empty database), serves them from memory"| node_team_settings
 node_team_settings -->|"queries"| node_database
+node_app_composition -->|"loads overrides at start, serves them from memory"| node_override_rows
+node_override_rows -->|"queries"| node_database
+node_training_calendar -.->|"reads overrides through a getter"| node_override_rows
+node_training_overrides -->|"stores change"| node_override_rows
+node_training_overrides -->|"re-arms checks"| node_attendance_checks
+node_training_overrides -.->|"replies on announcement"| node_telegram_sender
+node_command_bundle -->|"includes overrides"| node_override_commands
+node_override_commands -->|"cancels, moves, undoes"| node_training_overrides
 node_quiz_publisher -.->|"sends quiz"| node_telegram_sender
 node_telegram_sender -.->|"writes via API"| node_telegram_service
 node_mtproto_client -->|"connects via"| node_telegram_service
@@ -230,6 +241,9 @@ click node_quiz_bank "https://github.com/thetisiboth/dot/blob/main/src/adapters/
 click node_quiz_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizPosts.ts"
 click node_sent_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/sentPosts.ts"
 click node_team_settings "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/teamSettings.ts"
+click node_override_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/trainingOverrides.ts"
+click node_override_commands "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/overrides.ts"
+click node_training_overrides "https://github.com/thetisiboth/dot/blob/main/src/training/application/overrides.ts"
 click node_reactions "https://github.com/thetisiboth/dot/blob/main/src/adapters/telegram/reactions.ts"
 
 classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
@@ -240,8 +254,8 @@ classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
-class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks toneAmber
+class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides toneAmber
 class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_sent_posts,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_sent_posts,node_team_settings,node_override_rows,node_override_commands,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

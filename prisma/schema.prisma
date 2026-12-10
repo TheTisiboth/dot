@@ -128,3 +128,15 @@ model TeamSetting {
   rulesAnswerDelayMinutes Int
   rulesSignalsEveryOther  Boolean
 }
+
+/// An admin's change to one training: cancelled, or a new start and/or place. A training row, purged with the others (ADR DOT-012)
+model TrainingOverride {
+  /// The training's regular start: an override names one training
+  trainingAt   DateTime  @id
+  cancelled    Boolean
+  /// The new start, the same day
+  startsAt     DateTime?
+  locationName String?
+  /// Links the location name, when set
+  locationUrl  String?
+}

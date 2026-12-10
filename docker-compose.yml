@@ -103,11 +103,6 @@ services:
       - RULES_ANSWER_DELAY_MINUTES=${RULES_ANSWER_DELAY_MINUTES:-60}
       - RULES_SIGNALS_EVERY_OTHER=${RULES_SIGNALS_EVERY_OTHER:-false}
 
-      # Exceptional training overrides
-      - EXCEPTIONAL_LOCATION=${EXCEPTIONAL_LOCATION:-}
-      - EXCEPTIONAL_TIME=${EXCEPTIONAL_TIME:-}
-      - EXCEPTIONAL_CANCELLED=${EXCEPTIONAL_CANCELLED:-false}
-
     # Health check for the bot
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3004/health"]

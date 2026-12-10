@@ -1,7 +1,7 @@
 import { type History, isRealReply, reactionCount, repliesTo, sentAt } from './history'
 import { EMOJIS } from '#shared/emojis'
 import { hoursBefore } from '#shared/time'
-import { CANCELLATION_SIGNATURE, isKeyRequest } from '#training/domain/markers'
+import { CANCELLATION_SIGNATURE, CHANGE_NOTICE_SIGNATURE, isKeyRequest } from '#training/domain/markers'
 import { type TrainingHistory } from '#training/ports'
 
 // How far back to look for the training post. The cron posts it ~24h before training, but a
@@ -47,7 +47,7 @@ export const trainingHistory = (history: History): TrainingHistory => ({
     // A reply is newer than the message it replies to, and message ids grow with time
     const messages = await history.searchBotMessages(chat, { isRecent: message => message.id > announcementId })
 
-    return messages.some(message => repliesTo(message, announcementId))
+    return messages.some(message => repliesTo(message, announcementId) && !message.message?.includes(CHANGE_NOTICE_SIGNATURE))
   },
 
   /** Found by its signature: the cancellation notice is template-only. */

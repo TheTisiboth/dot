@@ -1,5 +1,6 @@
 import { type ChatTarget } from '#shared/chat'
 import { type TrainingPost } from '#training/domain/posts'
+import { type TrainingOverride } from '#training/domain/overrides'
 
 /** Posts to one chat; each method resolves to the sent message's id. */
 export interface ChatPoster {
@@ -42,10 +43,18 @@ export interface TrainingStore {
   recordSent: (chat: ChatTarget, sent: SentPost) => Promise<void>;
   /** Keeps the actor's latest reaction when the message is a training post; others are ignored. */
   recordReaction: (chat: ChatTarget, reaction: Reaction) => Promise<void>;
-  /** Deletes the rows of trainings that started before `cutoff`; resolves to how many. */
+  /** Deletes the rows of trainings (posts, reactions, overrides) scheduled before `cutoff`; resolves to how many posts. */
   deleteTrainingsBefore: (cutoff: Date) => Promise<number>;
   /** How many rows `deleteTrainingsBefore` would delete. */
   countTrainingsBefore: (cutoff: Date) => Promise<number>;
+}
+
+/** Admins' changes to single trainings: loaded at start, served from memory, written through. */
+export interface OverrideStore {
+  all: () => readonly TrainingOverride[];
+  /** Replaces any override of the same training. */
+  save: (override: TrainingOverride) => Promise<void>;
+  remove: (trainingAt: Date) => Promise<void>;
 }
 
 /** Writes a message from a prompt. */
