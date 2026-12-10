@@ -3,6 +3,7 @@ import { type TrainingCalendar } from '#training/domain/calendar'
 import { type TrainingMessages } from '#training/application/messages'
 import { type Announcer } from '#training/application/announcer'
 import { type TrainingOverrides } from '#training/application/overrides'
+import { trainingStatus } from '#training/application/status'
 import { type AttendanceMonitor } from '#training/application/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
@@ -40,5 +41,5 @@ export const allCommands = ({ config, settings, calendar, messages, announcer, o
   ...trainingCommands({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
   ...overrideCommands({ calendar, overrides }),
   ...quizCommands(rulesQuiz, publisher),
-  statusCommand({ config, settings, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version })
+  statusCommand({ config, settings, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies, startedAt, version })
 ]
