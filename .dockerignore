@@ -16,6 +16,8 @@ test
 
 # Rebuilt inside the image
 node_modules
+admin/node_modules
+admin/dist
 src/adapters/db/generated
 data
 dist

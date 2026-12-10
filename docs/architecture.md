@@ -36,6 +36,7 @@ src/
 │   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc), the contract `admin/` imports
 │   └── http/            # Inbound: health server, which also serves the panel routes
 └── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports, shadow check
+admin/                   # Admin panel workspace: React SPA, built to admin/dist, served by the bot; imports only the API contract from src/
 prisma/                  # Schema and migrations
 scripts/                 # mtproto:login, smoke
 assets/signals/          # Hand-signal images
@@ -120,6 +121,8 @@ subgraph group_panel["Admin panel"]
   node_telegram_login["Telegram login<br/>[oidc/telegramLogin.ts]"]
   node_panel_sessions["Sessions<br/>[db/sessions.ts]"]
   node_membership["Admin chat membership<br/>[telegram/membership.ts]"]
+  node_panel_files["Panel files<br/>[http/staticFiles.ts]"]
+  node_panel_spa["Panel SPA<br/>[admin/]"]
 end
 
 subgraph group_quiz_workflow["Rules quiz"]
@@ -234,6 +237,9 @@ node_health_server -.->|"probes Ollama"| node_ollama_service
 node_monitor_actor -.->|"probes health"| node_health_server
 node_admin_actor -.->|"signs in, calls the API"| node_health_server
 node_health_server -->|"serves /auth and /rpc"| node_panel_routes
+node_health_server -->|"serves any other path"| node_panel_files
+node_panel_files -->|"admin/dist, index.html for deep links"| node_panel_spa
+node_panel_spa -.->|"calls through the contract"| node_panel_routes
 node_panel_routes -->|"logs in, checks each call"| node_panel_access
 node_panel_access -->|"code flow with PKCE"| node_telegram_login
 node_telegram_login -.->|"discovery, token"| node_telegram_oidc
@@ -291,7 +297,8 @@ class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_attendance_history toneAmber
 class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
 class node_panel_access toneTeal
-class node_panel_routes,node_telegram_login,node_panel_sessions,node_membership toneRose
+class node_panel_routes,node_telegram_login,node_panel_sessions,node_membership,node_panel_files toneRose
+class node_panel_spa toneTeal
 class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_sent_posts,node_team_settings,node_override_rows,node_attendance_rows,node_override_commands,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

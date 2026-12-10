@@ -19,6 +19,21 @@ The other scripts are in `package.json`. CI runs `verify`, `test:coverage`, `bui
 `docker build`. Engineering rules: [`ADR.md`](../ADR.md), summed up in [`CLAUDE.md`](../CLAUDE.md).
 Layout: [Architecture](architecture.md).
 
+## Admin panel
+
+The panel lives in the `admin/` workspace (Vite, React, TanStack Router and Query, Tailwind, shadcn/ui). It imports
+nothing from `src/` but the API contract, as `#contract`. `npm run verify` and `npm run build` cover it too.
+
+```bash
+npm run dev                  # the bot, on port 3004: the panel's API and login
+npm run dev -w admin         # the panel on Vite's port, /rpc and /auth proxied to the bot
+npm test -w admin            # its Vitest tests
+```
+
+The login needs the panel variables in `.env` (see [configuration](configuration.md)), with the Vite address
+in `PANEL_URL` and `<PANEL_URL>/auth/callback` in the bot's Allowed URLs at BotFather. A production build
+(`npm run build`) is served by the bot itself from `admin/dist`.
+
 ## Glossary
 
 One word per concept, one concept per word, in code, logs and docs.

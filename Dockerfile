@@ -8,6 +8,8 @@ FROM base AS deps
 # gramjs's bufferutil/utf-8-validate have glibc-only prebuilds, compiled from source on musl, and so is better-sqlite3 when no prebuild fits
 RUN apk add --no-cache python3 make g++
 COPY package.json package-lock.json ./
+# The panel workspace: npm ci installs its build tools too
+COPY admin/package.json ./admin/
 # The postinstall generates the Prisma client from them
 COPY prisma ./prisma
 COPY prisma.config.ts ./
@@ -27,6 +29,8 @@ ENV NODE_ENV=production
 COPY --chown=node:node package.json ./
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
+# The panel, served by the bot
+COPY --from=build --chown=node:node /app/admin/dist ./admin/dist
 # Read by `prisma migrate deploy` at start
 COPY --chown=node:node prisma ./prisma
 COPY --chown=node:node prisma.config.ts ./
