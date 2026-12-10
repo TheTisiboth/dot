@@ -17,7 +17,8 @@ the default.
 | **Database** ([setup](setup.md#database)) | | |
 | `DATABASE_URL` | required | SQLite file, `file:<path>`, e.g. `file:./data/dot.db`; Docker sets `file:/data/dot.db`, on the `dot_data` volume |
 | `DATABASE_PRIMARY` | `false` | `true`: the history (quiz posts, training posts sent) is read from the database, MTProto checked against it; `false`: the reverse. Each read compares both, logs the result and reports a mismatch to the admin chat ([epic #177](https://github.com/TheTisiboth/dot/issues/177)) |
-| `TRAINING_PURGE_ENABLED` | `false` | `true`: the weekly purge (at startup, then Monday 04:30) deletes training rows 14 days after their training ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)); `false`: a dry run that logs how many it would delete |
+| `TRAINING_PURGE_ENABLED` | `false` | `true`: the weekly purge (at startup, then Monday 04:30) deletes training rows `TRAINING_RETENTION_DAYS` after their training ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)); `false`: a dry run that logs how many it would delete |
+| `TRAINING_RETENTION_DAYS` | `14` | Days a training's rows (posts sent, reactions with Telegram user ids) are kept after it started, a whole number from 1; `365` keeps a year |
 | **MTProto** ([setup](setup.md#mtproto)) | | |
 | `TELEGRAM_API_ID` | required | From my.telegram.org |
 | `TELEGRAM_API_HASH` | required | From my.telegram.org |

@@ -97,6 +97,12 @@ test('the quiz history is read from MTProto until DATABASE_PRIMARY is true', () 
   assert.equal(load({ DATABASE_PRIMARY: 'true' }).database.primary, true)
 })
 
+test('training rows are kept 14 days unless TRAINING_RETENTION_DAYS says otherwise, a whole number of days from 1', () => {
+  assert.equal(load({}).database.purge.retentionDays, 14)
+  assert.equal(load({ TRAINING_RETENTION_DAYS: '365' }).database.purge.retentionDays, 365)
+  for (const days of ['0', '-1', '1.5', 'a year']) assert.throws(() => load({ TRAINING_RETENTION_DAYS: days }), /TRAINING_RETENTION_DAYS/, days)
+})
+
 test('a season can have a single practice', () => {
   assert.equal(load({ WINTER_PRACTICE_DAYS: '2:20:30' }).seasons.winter.practices.length, 1)
 })

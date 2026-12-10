@@ -21,7 +21,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 - DOT-009 Glossary names; constants carry units; why-comments only; never `eslint-disable`; casts only at library boundaries
 - DOT-010 Behavior change or restructure, never both; small changes, merged when checks pass
 - DOT-011 Structure change (module added, removed, renamed, dependency changed) updates the diagrams in `docs/architecture.md` in the same PR
-- DOT-012 Training rows deleted 14 days after their training, by a weekly job (dry run while `TRAINING_PURGE_ENABLED` is off); quiz rows kept; tied rows cascade
+- DOT-012 Training rows deleted `TRAINING_RETENTION_DAYS` (default 14) after their training, by a weekly job (dry run while `TRAINING_PURGE_ENABLED` is off); quiz rows kept; tied rows cascade
 
 Breaking a guideline means changing `ADR.md` in the same PR, with the reason.
 
