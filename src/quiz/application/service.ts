@@ -1,7 +1,7 @@
 import { pickQuestion } from '#quiz/domain/picker'
 import { answerTimeFor } from '#quiz/domain/answer'
 import { type QuizPublisher } from './publisher'
-import type { BotConfig } from '#config/env'
+import type { Settings } from '#config/env'
 import { type BankQuestion } from '#quiz/domain/question'
 import { type PartResult } from '#shared/report'
 import { withTimeout } from '#shared/async'
@@ -22,7 +22,8 @@ export const QUIZ_PART_NAMES = { quiz: 'Quiz question' } as const
  * then its answer behind a spoiler, RULES_ANSWER_DELAY_MINUTES later.
  */
 export class RulesQuizService {
-  private readonly config: BotConfig['rulesQuiz']
+  private readonly chat: ChatTarget | undefined
+  private readonly settings: Settings
   private readonly publisher: QuizPublisher
   private readonly nextTraining: NextTraining
   private readonly history: QuizHistory
@@ -40,8 +41,9 @@ export class RulesQuizService {
   private lastPosted?: LatestQuiz
   private readonly answeredIds = new Set<number>()
 
-  constructor(config: BotConfig['rulesQuiz'], publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory, timer: Timer, bank: QuizBank, store: Pick<QuizStore, 'recordPost' | 'recordAnswer'>) {
-    this.config = config
+  constructor(chat: ChatTarget | undefined, settings: Settings, publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory, timer: Timer, bank: QuizBank, store: Pick<QuizStore, 'recordPost' | 'recordAnswer'>) {
+    this.chat = chat
+    this.settings = settings
     this.publisher = publisher
     this.nextTraining = nextTraining
     this.history = history
@@ -55,7 +57,7 @@ export class RulesQuizService {
    * A failed post is retried once, later: a network blip at send time must not cost the quiz.
    */
   async sendScheduled(now: Date): Promise<PartResult> {
-    if (!this.config.enabled) {
+    if (!this.settings().rulesQuiz.enabled) {
       log.scheduler('Rules quiz disabled, skipping')
       return { status: 'skipped', reason: 'off' }
     }
@@ -89,7 +91,7 @@ export class RulesQuizService {
     )
     this.lastPosted = { messageId: quizMessageId, questionId: question.id, postedAt: now, answered: false }
     // Armed from the post itself, not a history lookup that would not see this poll yet
-    if (this.config.enabled) this.armAnswerFor(quizMessageId, question.id, now, now)
+    if (this.settings().rulesQuiz.enabled) this.armAnswerFor(quizMessageId, question.id, now, now)
     return question
   }
 
@@ -103,7 +105,7 @@ export class RulesQuizService {
    * fires at once (catch-up); the history check keeps it from answering twice. Never throws.
    */
   async armAnswer(now: Date): Promise<void> {
-    if (!this.config.enabled) return
+    if (!this.settings().rulesQuiz.enabled) return
 
     try {
       const latest = await this.history.getLatestQuiz(this.rulesChat())
@@ -116,7 +118,7 @@ export class RulesQuizService {
   private armAnswerFor(quizMessageId: number, questionId: string, postedAt: Date, now: Date): void {
     this.cancelAnswer?.()
 
-    const answerAt = answerTimeFor(postedAt, this.config.answerDelayMinutes)
+    const answerAt = answerTimeFor(postedAt, this.settings().rulesQuiz.answerDelayMinutes)
     log.scheduler(`⏰ Rules quiz answer armed for ${answerAt <= now ? 'now (catch-up)' : formatDateTimeLocale(answerAt)}`)
 
     this.pendingAnswer = { quizMessageId, questionId, at: answerAt }
@@ -227,12 +229,12 @@ export class RulesQuizService {
     const mode = this.nextTraining.mode()
     const [questions, askedIds] = await Promise.all([this.bank.all(), this.history.getAskedQuizIds(this.rulesChat())])
     const signalIds = new Set(questions.filter(q => q.signal).map(q => q.id))
-    const isFocus = this.config.signalsEveryOther ? (id: string) => signalIds.has(id) : undefined
+    const isFocus = this.settings().rulesQuiz.signalsEveryOther ? (id: string) => signalIds.has(id) : undefined
     return pickQuestion(questions, mode, askedIds, Math.random, isFocus)
   }
 
   private rulesChat(): ChatTarget {
-    const { chat } = this.config
+    const { chat } = this
     if (!chat) throw new Error('RULES_CHAT_ID is not set')
     return chat
   }

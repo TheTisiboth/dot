@@ -6,14 +6,13 @@ import { publicCommands } from '#adapters/commands/public'
 import { AttendanceMonitor, LIVE_COUNT_TIMEOUT_MS } from '#training/application/attendance'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
-import { trainingCalendar } from '#training/domain/calendar'
 import { EMOJIS } from '#shared/emojis'
 import { countdown, getDayName } from '#shared/formatters'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, TRAINING_POST_ID, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
-import { testConfig } from './fixtures/config'
+import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 
@@ -30,18 +29,18 @@ const WEEKDAY = getDayName(SUMMER_TRAINING.at.getDay())
 const build = ({ env = {}, mtprotoUp = true, read }: { env?: Record<string, string>; mtprotoUp?: boolean; read?: () => Promise<number> } = {}) => {
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
-  const calendar = trainingCalendar(config)
+  const calendar = calendarOf(config)
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
-  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer, makeFakeTrainingStore())
+  const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), countedHistory, senderFor(bot.api), timer, makeFakeTrainingStore())
   routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId, senderFor(bot.api))
 
   const training = async (): Promise<string> => {
     await bot.command('/training', PLAYER)
     return bot.sentTo(PLAYER.chatId).at(-1)?.text ?? ''
   }
-  return { training, attendance, calendar, threshold: config.seasons.summer.minAttendance, historyReads: () => historyReads }
+  return { training, attendance, calendar, threshold: config.team.seasons.summer.minAttendance, historyReads: () => historyReads }
 }
 
 const minutesBeforeTraining = (minutes: number) => beforeTraining(minutes * MINUTE_MS)

@@ -11,7 +11,6 @@ import { POST_NAMES, trainingMessages } from '#training/application/messages'
 import { QUIZ_PART_NAMES } from '#quiz/application/service'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
-import { trainingCalendar } from '#training/domain/calendar'
 import { EMOJIS } from '#shared/emojis'
 import { MARKERS } from '#training/domain/markers'
 import { formatDate } from '#shared/formatters'
@@ -20,7 +19,7 @@ import { makeFakeTrainingHistory, TRAINING_POST_ID, makeFakeTrainingStore } from
 import { makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
-import { testConfig } from './fixtures/config'
+import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 
@@ -43,14 +42,14 @@ const build = ({ failingChat, env, llm = null }: { failingChat?: string; env?: R
   const quiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   const store = makeFakeTrainingStore()
-  const calendar = trainingCalendar(botConfig)
-  const writer = llmWriter(botConfig.ollama, llm)
+  const calendar = calendarOf(botConfig)
+  const writer = llmWriter(botConfig.ollama, llm, () => true)
   const messages = trainingMessages(writer)
-  const attendance = new AttendanceMonitor(botConfig, calendar, messages, makeFakeTrainingHistory({ thumbsUp: ATTENDING }), senderFor(bot.api), timer, store)
-  const trainingAnnouncer = announcer({ config: botConfig, messages, attendance, messenger: senderFor(bot.api), store })
+  const attendance = new AttendanceMonitor(botConfig, () => botConfig.team, calendar, messages, makeFakeTrainingHistory({ thumbsUp: ATTENDING }), senderFor(bot.api), timer, store)
+  const trainingAnnouncer = announcer({ config: botConfig, settings: () => botConfig.team, messages, attendance, messenger: senderFor(bot.api), store })
   const commands: Command[] = [
     ...publicCommands({ teamChat: botConfig.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
-    ...trainingCommands({ config: botConfig, calendar, messages, announcer: trainingAnnouncer, rulesQuiz: quiz, attendance, llmEnabled: writer.enabled }),
+    ...trainingCommands({ settings: () => botConfig.team, calendar, messages, announcer: trainingAnnouncer, rulesQuiz: quiz, attendance, llmEnabled: writer.enabled }),
     ...quizCommands(quiz, publisher)
   ]
   routeCommands(bot, commands, botConfig.telegram.adminChatId, senderFor(bot.api))
@@ -107,7 +106,7 @@ test('/training shows the next training from the season config', async () => {
   await bot.command('/training', PLAYER)
 
   const [reply] = bot.sentTo(PLAYER.chatId)
-  assert.ok(reply.text.includes(config.seasons.summer.location.name))
+  assert.ok(reply.text.includes(config.team.seasons.summer.location.name))
   assert.ok(reply.text.includes(formatTime(SUMMER_TRAINING.time)))
   assert.ok(reply.text.includes(formatDate(SUMMER_TRAINING.at)))
 })
@@ -151,7 +150,7 @@ test('/info lists both seasons with their locations and practice times', async (
   await bot.command('/info', PLAYER)
 
   const [reply] = bot.sentTo(PLAYER.chatId)
-  for (const season of [config.seasons.winter, config.seasons.summer]) {
+  for (const season of [config.team.seasons.winter, config.team.seasons.summer]) {
     assert.ok(reply.text.includes(season.location.name))
     for (const { time } of season.practices) assert.ok(reply.text.includes(formatTime(time)))
   }
@@ -173,7 +172,7 @@ test('/attendance reports the live count against the threshold', async () => {
 
   const [reply] = bot.sentTo(ADMIN.chatId)
   assert.ok(reply.text.includes(String(ATTENDING)))
-  assert.ok(reply.text.includes(String(config.seasons.summer.minAttendance)))
+  assert.ok(reply.text.includes(String(config.team.seasons.summer.minAttendance)))
   assert.ok(reply.text.includes(String(TRAINING_POST_ID)))
 })
 
@@ -320,8 +319,8 @@ test('/help outside the admin chat lists the public commands only', async () => 
 test('a command added to the list appears in /help', async () => {
   const bot = makeFakeBot()
   const toy: Command = { name: 'toy', description: 'Play', usage: '<n>', run: async () => {} }
-  const calendar = trainingCalendar(config)
-  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
+  const calendar = calendarOf(config)
+  const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
   routeCommands(bot, [...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }), toy], config.telegram.adminChatId, senderFor(bot.api))
 
   await bot.command('/help', PLAYER)
@@ -403,7 +402,7 @@ test('the attendance reminder and cancellation notice previews render with sampl
   startAt(beforeTraining(24 * HOUR_MS))
   const { bot } = build()
   const { menu, rows } = await openPreview(bot)
-  const threshold = String(config.seasons.summer.minAttendance)
+  const threshold = String(config.team.seasons.summer.minAttendance)
 
   const [reminder] = await tap(bot, menu.messageId, rows[2][0])
   const [cancellation] = await tap(bot, menu.messageId, rows[2][1])

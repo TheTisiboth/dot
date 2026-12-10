@@ -2,7 +2,7 @@ import { type Training } from '#training/domain/calendar'
 import * as templates from '#training/domain/templates'
 import { type Attendance } from '#training/domain/attendance'
 import { type TrainingPost, skipReason } from '#training/domain/posts'
-import type { BotConfig } from '#config/env'
+import type { TeamSettings } from '#config/env'
 import { type TrainingMessages } from './messages'
 
 /** Who writes a preview: the LLM, or the template the bot falls back to. */
@@ -15,8 +15,8 @@ export const LLM_WRITTEN: readonly TrainingPost[] = ['announcement', 'trainerReq
 const sampleAttendance = ({ minAttendance }: Training): Attendance => ({ count: Math.floor(minAttendance / 2), threshold: minAttendance })
 
 /** Why the scheduler would not send `post` for `training`: the rule the announcer and attendance checks follow. */
-export const notSentReason = (post: TrainingPost, training: Training, config: Pick<BotConfig, 'telegram'>): string | undefined =>
-  skipReason(post, training, config.telegram.enableTrainerMessages)
+export const notSentReason = (post: TrainingPost, training: Training, settings: Pick<TeamSettings, 'enableTrainerMessages'>): string | undefined =>
+  skipReason(post, training, settings.enableTrainerMessages)
 
 /** A post as a training would get it; `sample` is the made-up attendance it shows, if it shows one. */
 export interface Draft {
@@ -25,7 +25,7 @@ export interface Draft {
 }
 
 /** `post` as `training` would get it, from the LLM or the template; nothing is sent. */
-export const draft = async (post: TrainingPost, training: Training, writer: Writer, messages: TrainingMessages, config: Pick<BotConfig, 'attendance'>): Promise<Draft> => {
+export const draft = async (post: TrainingPost, training: Training, writer: Writer, messages: TrainingMessages, settings: Pick<TeamSettings, 'attendance'>): Promise<Draft> => {
   const llm = writer === 'llm'
   switch (post) {
     case 'announcement': return { text: llm ? (await messages.announcement(training)).html : templates.announcement(training) }
@@ -37,7 +37,7 @@ export const draft = async (post: TrainingPost, training: Training, writer: Writ
     }
     case 'cancellationNotice': {
       const sample = sampleAttendance(training)
-      return { text: templates.cancellationNotice(training, sample, config.attendance.cancelHoursBefore), sample }
+      return { text: templates.cancellationNotice(training, sample, settings.attendance.cancelHoursBefore), sample }
     }
   }
 }

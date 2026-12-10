@@ -1,7 +1,7 @@
 import type { Server } from 'node:http'
 import type { Bot } from 'grammy'
 import type { Ollama } from 'ollama'
-import type { BotConfig } from './config/env'
+import type { BotConfig, Settings } from './config/env'
 import { trainingCalendar } from './training/domain/calendar'
 import { llmWriter } from './adapters/ollama/llmWriter'
 import { trainingMessages } from './training/application/messages'
@@ -64,17 +64,19 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   bot.use((_ctx, next) => {
     next().catch((error: unknown) => { log.error('Bot error', error) })
   })
-  const calendar = trainingCalendar(config)
-  const llm = llmWriter(config.ollama, ollama)
+  // Read from the environment for now: the database takes over in #220
+  const settings: Settings = () => config.team
+  const calendar = trainingCalendar(settings, config)
+  const llm = llmWriter(config.ollama, ollama, () => settings().llmEnabled)
   const messages = trainingMessages(llm)
   const mtproto = new MtprotoConnection(mtprotoClient)
   const history = new History(bot.api, mtproto)
-  const { teamChat, trainerChat, enableTrainerMessages, adminChatId } = config.telegram
-  const rulesChat = config.rulesQuiz.enabled ? config.rulesQuiz.chat : undefined
+  const { teamChat, trainerChat, adminChatId } = config.telegram
+  const rulesChat = settings().rulesQuiz.enabled ? config.rulesChat : undefined
   // The chats the history is read in, so a startup check can flag one the account cannot see
   const readChats: Record<string, string> = {
     team: teamChat.chatId,
-    ...(enableTrainerMessages && { trainer: trainerChat.chatId }),
+    ...(settings().enableTrainerMessages && { trainer: trainerChat.chatId }),
     ...(rulesChat && { rules: rulesChat.chatId })
   }
   const messenger = senderFor(bot.api)
@@ -85,12 +87,12 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const storedQuizzes = quizPosts(database)
   const storedPosts = sentPosts(database)
   const check = shadowCheck(config, messenger)
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, storedQuizzes)
-  const attendance = new AttendanceMonitor(config, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
-  const trainingAnnouncer = announcer({ config, messages, attendance, messenger, store: storedPosts })
+  const rulesQuiz = new RulesQuizService(config.rulesChat, settings, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, storedQuizzes)
+  const attendance = new AttendanceMonitor(config, settings, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
+  const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
-    config, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining, bank,
+    config, settings, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining, bank,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
   })
@@ -144,7 +146,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
 
     const now = new Date()
     const seasonConfig = calendar.seasonConfigOn(now)
-    const llmName = config.ollama.enabled ? `Ollama (${config.ollama.model})` : 'Template-only'
+    const llmName = llm.enabled() ? `Ollama (${config.ollama.model})` : 'Template-only'
     log.bot(`${EMOJIS.FRISBEE} Dot started | ${EMOJIS.CALENDAR} ${seasonConfig.season} at ${seasonConfig.location.name} | ${EMOJIS.RUNNER} ${calendar.trainingDaysText(seasonConfig.season)} | ${EMOJIS.ROBOT} LLM: ${llmName} | ${EMOJIS.THUMBS_UP} min ${seasonConfig.minAttendance}`)
   }
 

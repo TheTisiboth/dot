@@ -11,7 +11,7 @@ src/
 ├── main.ts              # Entry point: config, real clients, process signals
 ├── seed.ts              # Entry point: the quiz bank's fixture into an empty database, or `--sync` over it; `--dev` adds sample rows
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
-├── config/              # One zod schema over env, readEnv
+├── config/              # One zod schema over env, readEnv: infrastructure, and the team settings read through `Settings` at each decision
 ├── training/            # Training hexagon
 │   ├── domain/          # Training calendar, posts and skip rules, attendance checks, markers, templates, LLM prompts, retention
 │   ├── application/     # Announcer, attendance checks, LLM messages, previews, purge

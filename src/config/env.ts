@@ -118,41 +118,50 @@ const configSchema = envVars
       token: env.TELEGRAM_BOT_TOKEN,
       teamChat: { chatId: env.TEAM_CHAT_ID, threadId: env.TEAM_CHAT_THREAD_ID },
       trainerChat: { chatId: env.TRAINER_CHAT_ID, threadId: env.TRAINER_CHAT_THREAD_ID },
-      adminChatId: env.ADMIN_CHAT_ID,
-      enableTrainerMessages: env.ENABLE_TRAINER_MESSAGES
+      adminChatId: env.ADMIN_CHAT_ID
     },
     mtproto: { apiId: env.TELEGRAM_API_ID, apiHash: env.TELEGRAM_API_HASH, session: env.TELEGRAM_SESSION },
     database: { url: env.DATABASE_URL, primary: env.DATABASE_PRIMARY, purge: { enabled: env.TRAINING_PURGE_ENABLED, retentionDays: env.TRAINING_RETENTION_DAYS } },
-    ollama: { enabled: env.OLLAMA_ENABLED, host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
-    attendance: { reminderHoursBefore: env.REMINDER_HOURS_BEFORE, cancelHoursBefore: env.CANCEL_HOURS_BEFORE },
-    seasons: {
-      winter: {
-        startDate: env.WINTER_START_DATE,
-        location: env.WINTER_LOCATION,
-        practices: env.WINTER_PRACTICE_DAYS,
-        minAttendance: env.WINTER_MIN_ATTENDANCE,
-        keyRequestEnabled: env.WINTER_KEY_MESSAGE_ENABLED,
-        throwingMinutesBefore: env.WINTER_THROWING_MINUTES_BEFORE
-      },
-      summer: {
-        startDate: env.SUMMER_START_DATE,
-        location: env.SUMMER_LOCATION,
-        practices: env.SUMMER_PRACTICE_DAYS,
-        minAttendance: env.SUMMER_MIN_ATTENDANCE,
-        keyRequestEnabled: env.SUMMER_KEY_MESSAGE_ENABLED,
-        throwingMinutesBefore: env.SUMMER_THROWING_MINUTES_BEFORE
-      }
-    },
+    ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
+    rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
     exceptionalTraining: { location: env.EXCEPTIONAL_LOCATION, time: env.EXCEPTIONAL_TIME, cancelled: env.EXCEPTIONAL_CANCELLED },
-    rulesQuiz: {
-      enabled: env.RULES_QUIZ_ENABLED,
-      chat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
-      answerDelayMinutes: env.RULES_ANSWER_DELAY_MINUTES,
-      signalsEveryOther: env.RULES_SIGNALS_EVERY_OTHER
+    team: {
+      attendance: { reminderHoursBefore: env.REMINDER_HOURS_BEFORE, cancelHoursBefore: env.CANCEL_HOURS_BEFORE },
+      seasons: {
+        winter: {
+          startDate: env.WINTER_START_DATE,
+          location: env.WINTER_LOCATION,
+          practices: env.WINTER_PRACTICE_DAYS,
+          minAttendance: env.WINTER_MIN_ATTENDANCE,
+          keyRequestEnabled: env.WINTER_KEY_MESSAGE_ENABLED,
+          throwingMinutesBefore: env.WINTER_THROWING_MINUTES_BEFORE
+        },
+        summer: {
+          startDate: env.SUMMER_START_DATE,
+          location: env.SUMMER_LOCATION,
+          practices: env.SUMMER_PRACTICE_DAYS,
+          minAttendance: env.SUMMER_MIN_ATTENDANCE,
+          keyRequestEnabled: env.SUMMER_KEY_MESSAGE_ENABLED,
+          throwingMinutesBefore: env.SUMMER_THROWING_MINUTES_BEFORE
+        }
+      },
+      enableTrainerMessages: env.ENABLE_TRAINER_MESSAGES,
+      llmEnabled: env.OLLAMA_ENABLED,
+      rulesQuiz: {
+        enabled: env.RULES_QUIZ_ENABLED,
+        answerDelayMinutes: env.RULES_ANSWER_DELAY_MINUTES,
+        signalsEveryOther: env.RULES_SIGNALS_EVERY_OTHER
+      }
     }
   }))
 
 export type BotConfig = z.output<typeof configSchema>
+
+/** What admins tune: seasons, attendance timings, feature toggles, quiz timing. Everything else in `BotConfig` is infrastructure. */
+export type TeamSettings = BotConfig['team']
+
+/** The team settings as they stand now: read before each decision, never kept, so a change applies at the next one. */
+export type Settings = () => TeamSettings
 
 /** The config, or an error naming every invalid variable. Pure: the caller passes the environment. */
 export function loadConfig(env: Record<string, string | undefined>): BotConfig {

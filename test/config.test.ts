@@ -35,19 +35,19 @@ test('a valid environment loads into typed values', () => {
   const config = load({ TEAM_CHAT_THREAD_ID: '5', EXCEPTIONAL_TIME: '18:05', WINTER_LOCATION: '[Hall](https://maps.example/hall)' })
 
   assert.deepEqual(config.telegram.teamChat, { chatId: '-100', threadId: 5 })
-  assert.deepEqual(config.seasons.winter.practices[0], { day: 2, time: { hour: 20, minute: 30 } })
-  assert.deepEqual(config.seasons.winter.startDate, { month: 9, day: 15 })
-  assert.deepEqual(config.seasons.winter.location, { name: 'Hall', url: 'https://maps.example/hall' })
+  assert.deepEqual(config.team.seasons.winter.practices[0], { day: 2, time: { hour: 20, minute: 30 } })
+  assert.deepEqual(config.team.seasons.winter.startDate, { month: 9, day: 15 })
+  assert.deepEqual(config.team.seasons.winter.location, { name: 'Hall', url: 'https://maps.example/hall' })
   assert.deepEqual(config.exceptionalTraining.time, { hour: 18, minute: 5 })
-  assert.equal(config.rulesQuiz.chat, undefined)
+  assert.equal(config.rulesChat, undefined)
 })
 
 test('unset or empty variables take their defaults', () => {
   for (const value of [undefined, '']) {
     const config = load({ REMINDER_HOURS_BEFORE: value, ENABLE_TRAINER_MESSAGES: value, OLLAMA_MODEL: value })
-    assert.equal(config.attendance.reminderHoursBefore, 3)
-    assert.equal(config.telegram.enableTrainerMessages, true)
-    assert.equal(config.ollama.enabled, false)
+    assert.equal(config.team.attendance.reminderHoursBefore, 3)
+    assert.equal(config.team.enableTrainerMessages, true)
+    assert.equal(config.team.llmEnabled, false)
     assert.ok(config.ollama.model.length > 0)
   }
 })
@@ -87,9 +87,9 @@ test('a time off the clock and a date that does not exist every year are rejecte
 
 test('a boolean set to anything but true is false', () => {
   for (const value of ['false', 'False', '0', 'yes', 'TRUE']) {
-    assert.equal(load({ ENABLE_TRAINER_MESSAGES: value }).telegram.enableTrainerMessages, false, value)
+    assert.equal(load({ ENABLE_TRAINER_MESSAGES: value }).team.enableTrainerMessages, false, value)
   }
-  assert.equal(load({ OLLAMA_ENABLED: 'true' }).ollama.enabled, true)
+  assert.equal(load({ OLLAMA_ENABLED: 'true' }).team.llmEnabled, true)
 })
 
 test('the quiz history is read from MTProto until DATABASE_PRIMARY is true', () => {
@@ -104,7 +104,7 @@ test('training rows are kept 14 days unless TRAINING_RETENTION_DAYS says otherwi
 })
 
 test('a season can have a single practice', () => {
-  assert.equal(load({ WINTER_PRACTICE_DAYS: '2:20:30' }).seasons.winter.practices.length, 1)
+  assert.equal(load({ WINTER_PRACTICE_DAYS: '2:20:30' }).team.seasons.winter.practices.length, 1)
 })
 
 test('every invalid variable is reported at once', () => {

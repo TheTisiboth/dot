@@ -21,7 +21,7 @@ const dependencies = ({ telegram = async () => ({ id: 7 }), database = async () 
   teamChatId: '-100',
   reader: { isConnected: () => mtproto },
   llm: {
-    enabled: ollama !== 'disabled',
+    enabled: () => ollama !== 'disabled',
     ping: ollama === 'disabled' ? down : ollama
   },
   database: { ping: database }

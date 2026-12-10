@@ -20,7 +20,7 @@ const database = openDatabase(config.database.url)
 
 /** Answered quiz posts, a week apart, in the rules chat: message ids that chat does not have, so nothing replies to them. */
 const seedDevQuizPosts = async (): Promise<void> => {
-  const chat = config.rulesQuiz.chat
+  const chat = config.rulesChat
   if (!chat) {
     log.bot('RULES_CHAT_ID unset, no sample quiz posts')
     return
