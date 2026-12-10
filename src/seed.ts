@@ -6,9 +6,8 @@ import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
 import { QUIZ_QUESTIONS } from './quiz/data'
 import { log } from './shared/logger'
+import { DAY_MS, HOUR_MS } from './shared/time'
 
-const HOUR_MS = 60 * 60 * 1000
-const DAY_MS = 24 * HOUR_MS
 const WEEK_MS = 7 * DAY_MS
 const DEV_POSTS = 5
 

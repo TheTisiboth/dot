@@ -21,7 +21,7 @@ export function minutesBefore(date: Date, minutes: number): Date {
   return result
 }
 
-const HOUR_MS = 60 * 60_000
+export const HOUR_MS = 60 * 60_000
 export const DAY_MS = 24 * HOUR_MS
 
 export function hoursBefore(date: Date, hours: number): Date {
