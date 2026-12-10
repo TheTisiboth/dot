@@ -38,7 +38,7 @@ const build = async ({ health = HEALTHY, announced = true }: { health?: Health; 
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
-    settingsStore: { current: () => config.team }, updateSettings: async () => config.team, attendanceYear: attendanceYear(attendanceHistory(database)),
+    settingsStore: { current: () => config.team }, updateSettings: async () => config.team, attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined },
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9'
   })
@@ -154,4 +154,11 @@ test('a year of attendance has one point per record, its summary, and the years 
   assert.deepEqual(year.summary, { held: 1, lowAttendance: 1, cancelled: 1, average: 5, byWeekday: [{ weekday: 3, trainings: 2, average: 5 }] })
   assert.equal(empty.records.length, 0)
   assert.equal(empty.summary.average, null)
+})
+
+test('an id the bank lacks is NOT_FOUND', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, context } = await build()
+
+  await assert.rejects(call(router.quizQuestion, { id: 'nope' }, context), (error: ORPCError<string, unknown>) => error.code === 'NOT_FOUND')
 })

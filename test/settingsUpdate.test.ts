@@ -58,7 +58,7 @@ const build = async () => {
   const router = apiRouter({
     config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
-    settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
+    settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined }, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9'
   })
   const context = { context: { authentication: { user: USER } } }
