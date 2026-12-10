@@ -39,7 +39,7 @@ interface Snapshot {
   dependencies: Record<string, Check>;
 }
 
-const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', mtproto: 'MTProto', ollama: 'LLM' }
+const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', reactions: 'Reactions (bot admin of the team chat)', mtproto: 'MTProto', ollama: 'LLM' }
 const DEPENDENCY_STATES: Record<Check['status'], string> = { ok: `${EMOJIS.CHECK_MARK} ok`, down: `${EMOJIS.CROSS_MARK} down`, disabled: 'off' }
 const MINUTES_PER_DAY = 24 * 60
 

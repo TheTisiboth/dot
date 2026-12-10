@@ -16,10 +16,11 @@ const RESULTS: Record<string, unknown> = {
   getUpdates: []
 }
 
-/** A grammY bot whose every Bot API call is answered offline; a long poll waits until polling stops. */
-const offlineBot = () => {
+/** A grammY bot whose every Bot API call is answered offline; a long poll waits until polling stops. `polls` gets each getUpdates payload. */
+const offlineBot = (polls: Array<Record<string, unknown>> = []) => {
   const bot = new Bot('1000:test-token')
   const offline: Transformer = async (_prev, method, payload, signal) => {
+    if (method === 'getUpdates') polls.push(payload)
     if (method === 'getUpdates' && 'timeout' in payload) await new Promise(resolve => { signal?.addEventListener('abort', resolve) })
     // The library boundary: each method's result type is generic over the method name
     return { ok: true, result: RESULTS[method] ?? true } as Awaited<ReturnType<Transformer>>
@@ -72,6 +73,17 @@ test('a started app, once stopped, leaves no open handle: polling, cron, timers,
   assert.equal(bot.isRunning(), false)
   assert.ok(disconnected)
   assert.deepEqual(openedSince(before), [])
+})
+
+test('polling asks Telegram for commands, button taps and reactions: a type left out never reaches the bot', async () => {
+  const polls: Array<Record<string, unknown>> = []
+  const app = buildApp(testConfig(), { bot: offlineBot(polls), mtproto: fakeMtproto(), ollama: null, database: await migratedDatabase() }, 0, '0.0.0')
+
+  await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
+  await app.stop()
+
+  const allowed = polls.map(payload => payload.allowed_updates).find(Array.isArray) as string[] | undefined
+  for (const type of ['message', 'callback_query', 'message_reaction']) assert.ok(allowed?.includes(type), type)
 })
 
 test('stop resolves within the deadline when the MTProto disconnect hangs', async () => {

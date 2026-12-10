@@ -30,6 +30,7 @@ export const makeFakeTrainingStore = () => {
   const before = (cutoff: Date) => rows.filter(row => row.trainingAt < cutoff)
   const store: TrainingStore = {
     recordSent: async ({ chatId }, sent) => { rows.push({ chatId, ...sent }) },
+    recordReaction: async () => undefined,
     countTrainingsBefore: async cutoff => before(cutoff).length,
     deleteTrainingsBefore: async cutoff => {
       const expired = before(cutoff)
