@@ -16,6 +16,7 @@ the default.
 | `ENABLE_TRAINER_MESSAGES` | `true` | Trainer request and cancellation notice |
 | **Database** ([setup](setup.md#database)) | | |
 | `DATABASE_URL` | required | SQLite file, `file:<path>`, e.g. `file:./data/dot.db`; Docker sets `file:/data/dot.db`, on the `dot_data` volume |
+| `DATABASE_PRIMARY` | `false` | `true`: the quiz history is read from the database, MTProto checked against it; `false`: the reverse. Each read compares both, logs the result and reports a mismatch to the admin chat ([epic #177](https://github.com/TheTisiboth/dot/issues/177)) |
 | **MTProto** ([setup](setup.md#mtproto)) | | |
 | `TELEGRAM_API_ID` | required | From my.telegram.org |
 | `TELEGRAM_API_HASH` | required | From my.telegram.org |

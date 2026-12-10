@@ -40,6 +40,10 @@ then the seed, then runs the bot; any failure stops the start.
 - **Sync, by hand only:** writes every fixture question over its row and inserts the new ones, overwriting
   edits made in the database to those questions; deletes nothing. `npm run db:sync` locally,
   `docker exec frisbee-bot node dist/seed.js --sync` in production.
+- **Quiz history:** each post and answer is written to the database. On the first start with a rules chat,
+  its past quiz posts are imported from the chat history (MTProto), so the rotation carries on; while the
+  import has not succeeded, it is tried again at each start. `DATABASE_PRIMARY` picks which store the bot
+  reads, the other is checked against it ([operations](operations.md#storage-comparison)).
 - **Schema change:** edit `prisma/schema.prisma`, then `npx prisma migrate dev --name <change>`, and commit
   the migration it writes.
 

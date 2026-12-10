@@ -1,0 +1,40 @@
+import { type Database } from './database'
+import { type QuizHistory, type QuizStore } from '#quiz/ports'
+import { type ChatTarget } from '#shared/chat'
+
+const inChat = ({ chatId, threadId }: ChatTarget) => ({ chatId, threadId: threadId ?? null })
+const NEWEST_FIRST = [{ postedAt: 'desc' as const }, { messageId: 'desc' as const }]
+
+/** The quiz history and its writes, kept in the QuizPost table. */
+export const quizPosts = (database: Database): QuizHistory & QuizStore => ({
+  async getAskedQuizIds(chat) {
+    const posts = await database.quizPost.findMany({ where: inChat(chat), orderBy: NEWEST_FIRST, select: { questionId: true } })
+    return posts.map(post => post.questionId)
+  },
+
+  async getLatestQuiz(chat) {
+    const post = await database.quizPost.findFirst({ where: inChat(chat), orderBy: NEWEST_FIRST })
+    return post ? { messageId: post.messageId, questionId: post.questionId, postedAt: post.postedAt, answered: post.answeredAt !== null } : undefined
+  },
+
+  async recordPost(chat, post) {
+    await database.quizPost.create({ data: { ...inChat(chat), ...post } })
+  },
+
+  async recordAnswer(chat, quizMessageId) {
+    await database.quizPost.updateMany({ where: { ...inChat(chat), messageId: quizMessageId }, data: { answeredAt: new Date() } })
+  },
+
+  async isEmpty(chat) {
+    return await database.quizPost.count({ where: inChat(chat) }) === 0
+  },
+
+  async importPosts(chat, posts) {
+    // Checked again here: the bot may have posted since isEmpty
+    return await database.$transaction(async tx => {
+      if (await tx.quizPost.count({ where: inChat(chat) }) > 0) return 0
+      const { count } = await tx.quizPost.createMany({ data: posts.map(post => ({ ...inChat(chat), ...post })) })
+      return count
+    })
+  }
+})

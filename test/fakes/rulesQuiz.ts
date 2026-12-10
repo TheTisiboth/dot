@@ -2,7 +2,7 @@ import { QUIZ_QUESTIONS, findQuizQuestion } from '#quiz/data'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
 import { type BankQuestion } from '#quiz/domain/question'
-import { type QuizBank } from '#quiz/ports'
+import { type QuizBank, type QuizStore } from '#quiz/ports'
 
 interface QuizTarget { chatId: string; threadId?: number }
 
@@ -40,3 +40,13 @@ export const makeFakeQuizBank = (questions: BankQuestion[] = QUIZ_QUESTIONS): Qu
   all: async () => questions,
   find: async id => questions.find(question => question.id === id)
 })
+
+/** Records what the quiz writes to the database, in order. */
+export const makeFakeQuizStore = () => {
+  const writes: string[] = []
+  const store: Pick<QuizStore, 'recordPost' | 'recordAnswer'> = {
+    recordPost: async (_chat, { messageId, questionId }) => { writes.push(`post ${messageId} ${questionId}`) },
+    recordAnswer: async (_chat, quizMessageId) => { writes.push(`answer ${quizMessageId}`) }
+  }
+  return { ...store, writes }
+}

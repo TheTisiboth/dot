@@ -6,6 +6,10 @@ import { type MtprotoClient, MtprotoConnection } from '#adapters/mtproto/client'
 import { History } from '#adapters/mtproto/history'
 import { quizHistory } from '#adapters/mtproto/quizHistory'
 import { quizTag } from '#quiz/domain/tag'
+import { quizPosts } from '#adapters/db/quizPosts'
+import { importQuizHistory } from '#quiz/application/importHistory'
+import { askedIdsDifference, latestQuizDifference } from '#quiz/application/historyDifference'
+import { migratedDatabase } from './helpers/database'
 
 const poll = (text: string): Api.MessageMediaPoll =>
   new Api.MessageMediaPoll({
@@ -78,4 +82,30 @@ test('latest quiz: answered once the bot replied to it', async () => {
 
 test('latest quiz: none posted', async () => {
   assert.equal(await latestOf([message(1, { message: 'hello' })]), undefined)
+})
+
+test('posted quizzes: every quiz poll of the chat, each with its answer\'s time once the bot replied', async () => {
+  const answer = new Api.Message({ id: 4, date: 1_800_000_600, replyTo: new Api.MessageReplyHeader({ replyToMsgId: 3 }) })
+  const { reader } = readerReturning([quizPoll(5, 'r1_02'), answer, quizPoll(3, 'r1_01'), message(2, { message: 'A training post' })])
+
+  const posted = await reader.getPostedQuizzes({ chatId: '-400' })
+
+  assert.deepEqual(posted.map(({ messageId, questionId, answeredAt }) => ({ messageId, questionId, answered: answeredAt !== undefined })), [
+    { messageId: 5, questionId: 'r1_02', answered: false },
+    { messageId: 3, questionId: 'r1_01', answered: true }
+  ])
+  assert.ok(posted[1].answeredAt! > posted[1].postedAt)
+})
+
+test('after the import, the database reads the same history as MTProto: no mismatch on the first pick', async t => {
+  t.mock.method(console, 'log', () => undefined)
+  const answer = new Api.Message({ id: 4, date: 1_800_000_600, replyTo: new Api.MessageReplyHeader({ replyToMsgId: 3 }) })
+  const chatMessages = [quizPoll(7, 'r1_01'), quizPoll(5, 'r1_02'), answer, quizPoll(3, 'r1_01'), message(2, { message: 'A training post' })]
+  const chat = { chatId: '-400', threadId: 7 }
+  const stored = quizPosts(await migratedDatabase())
+
+  await importQuizHistory(chat, readerReturning(chatMessages).reader, stored)
+
+  assert.equal(askedIdsDifference(await readerReturning(chatMessages).reader.getAskedQuizIds(chat), await stored.getAskedQuizIds(chat)), undefined)
+  assert.equal(latestQuizDifference(await readerReturning(chatMessages).reader.getLatestQuiz(chat), await stored.getLatestQuiz(chat)), undefined)
 })

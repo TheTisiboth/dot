@@ -17,7 +17,7 @@ interface Check { status: 'ok' | 'disabled' | 'down' }
 export type Dependencies = () => Promise<Record<string, Check>>
 
 interface StatusDeps {
-  config: Pick<BotConfig, 'telegram' | 'rulesQuiz'>;
+  config: Pick<BotConfig, 'telegram' | 'rulesQuiz' | 'database'>;
   calendar: TrainingCalendar;
   attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
@@ -100,6 +100,7 @@ ${quizSection(config.rulesQuiz, snapshot.quizMode, snapshot.answerDue)}
 
 <b>Dependencies</b>
 ${dependencyLines(snapshot.dependencies)}
+Quiz history read from: ${config.database.primary ? 'the database, MTProto in shadow' : 'MTProto, the database in shadow'}
 
 ${EMOJIS.CLOCK} dot ${version}, up ${uptime(startedAt, now)}`
 

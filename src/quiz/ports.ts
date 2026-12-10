@@ -34,6 +34,31 @@ export interface QuizHistory {
   getLatestQuiz: (chat: ChatTarget) => Promise<LatestQuiz | undefined>;
 }
 
+/** A quiz poll posted to a rules chat, and when the answer followed it. */
+export interface PostedQuiz {
+  messageId: number;
+  questionId: string;
+  postedAt: Date;
+  answeredAt?: Date;
+}
+
+/** The rules chat's own record of its quiz polls (MTProto): read once, to fill the database. */
+export interface QuizArchive {
+  /** Every quiz poll of the chat, newest first. */
+  getPostedQuizzes: (chat: ChatTarget) => Promise<PostedQuiz[]>;
+}
+
+/** The quiz posts kept in the database, written as the bot posts and answers. */
+export interface QuizStore {
+  recordPost: (chat: ChatTarget, post: Omit<PostedQuiz, 'answeredAt'>) => Promise<void>;
+  /** Stamps the answer's time on the poll's row. */
+  recordAnswer: (chat: ChatTarget, quizMessageId: number) => Promise<void>;
+  /** Whether the chat has no post yet: its past posts are still to import. */
+  isEmpty: (chat: ChatTarget) => Promise<boolean>;
+  /** Writes posts from before the database; nothing once the chat has posts. Resolves to how many it wrote. */
+  importPosts: (chat: ChatTarget, posts: PostedQuiz[]) => Promise<number>;
+}
+
 /** The question bank, kept in the database. */
 export interface QuizBank {
   all: () => Promise<BankQuestion[]>;

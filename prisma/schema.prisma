@@ -33,3 +33,20 @@ model QuizQuestion {
   /// A hand signal question: RULES_SIGNALS_EVERY_OTHER alternates them with the others
   signal      Boolean
 }
+
+/// A quiz question posted to a rules chat: the quiz history. No personal data, so kept without expiry
+model QuizPost {
+  chatId     String
+  /// The forum topic, when the rules chat has one
+  threadId   Int?
+  /// The poll's Telegram message id, unique within its chat
+  messageId  Int
+  /// No relation to QuizQuestion: the chat history imported on the first start may hold ids the bank no longer has
+  questionId String
+  postedAt   DateTime
+  /// When the answer was posted, behind a spoiler
+  answeredAt DateTime?
+
+  @@id([chatId, messageId])
+  @@index([chatId, postedAt])
+}

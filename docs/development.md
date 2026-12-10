@@ -11,6 +11,7 @@ npm run test:coverage   # tests with coverage thresholds
 npm run format          # fix lint and formatting
 npm run db:seed         # fill an empty quiz bank from its fixture (npm run dev does it too)
 npm run db:sync         # write the fixture over the bank's questions, by hand only
+npm run db:seed:dev     # the seed, plus sample rows: answered quiz posts in RULES_CHAT_ID (they stand in for the import)
 npx prisma studio --url "file://$PWD/data/dot.db"   # browse the local database (Studio needs file:// and an absolute path)
 ```
 

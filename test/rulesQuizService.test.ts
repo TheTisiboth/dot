@@ -9,13 +9,15 @@ import { answerTimeFor } from '#quiz/domain/answer'
 import { type LatestQuiz, type QuizHistory } from '#quiz/ports'
 import { type SeasonType } from '#training/domain/calendar'
 import { type BankQuestion } from '#quiz/domain/question'
-import { makeFakeQuizBank } from './fakes/rulesQuiz'
+import { makeFakeQuizBank, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { parseQuizTag } from '#quiz/domain/tag'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { type NextTraining } from '#quiz/ports'
 import { type ChatTarget } from '#shared/chat'
 import { timer } from '#adapters/scheduler/timer'
+import { quizPosts } from '#adapters/db/quizPosts'
+import { migratedDatabase } from './helpers/database'
 
 interface Call {
   method: 'sendPhoto' | 'sendMessage' | 'sendPoll';
@@ -65,11 +67,12 @@ const reader = {
 
 const publisher = quizPublisher(senderFor(bot))
 const bank = makeFakeQuizBank()
+let store = makeFakeQuizStore()
 
 const RULES_QUIZ = testConfig().rulesQuiz
 const DISABLED = { ...RULES_QUIZ, enabled: false }
 
-const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => new RulesQuizService(rulesQuiz, publisher, seasonOf(season), reader, timer, bank)
+const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => new RulesQuizService(rulesQuiz, publisher, seasonOf(season), reader, timer, bank, store)
 
 const question = (id: string): BankQuestion => {
   const q = findQuizQuestion(id)
@@ -87,6 +90,7 @@ beforeEach(() => {
   historyError = undefined
   historyReads = []
   latestQuiz = undefined
+  store = makeFakeQuizStore()
 })
 
 test('signal question: photo, then the poll replying to it, in the topic', async () => {
@@ -170,7 +174,7 @@ test('a hung history read ends in an error, then one retry later posts the quiz'
   const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
     // Like a request on a dead MTProto connection: never settles
     getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
-  } as unknown as QuizHistory, timer, bank)
+  } as unknown as QuizHistory, timer, bank, makeFakeQuizStore())
 
   const sent = quiz.sendScheduled(new Date())
   await flush()
@@ -189,7 +193,7 @@ test('a hung post does not block the next one', async () => {
   let hang = true
   const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), {
     getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
-  } as unknown as QuizHistory, timer, bank)
+  } as unknown as QuizHistory, timer, bank, makeFakeQuizStore())
 
   const stuck = assert.rejects(quiz.postNext(new Date()), /timed out/)
   await flush()
@@ -221,7 +225,7 @@ test('overlapping posts run one after another, so they never read the same histo
       ...calls.filter(c => c.method === 'sendPoll').map(c => parseQuizTag(c.content as string) as string).reverse(),
       ...before
     ]
-  } as unknown as QuizHistory, timer, bank)
+  } as unknown as QuizHistory, timer, bank, makeFakeQuizStore())
 
   const [first, second] = await Promise.all([quiz.postNext(new Date()), quiz.postNext(new Date())])
   assert.equal(first.id, indoor[0])
@@ -272,6 +276,32 @@ test('answer: skipped when already answered, none posted, or the question left t
     assert.equal(await service().answerLatest(), undefined)
   }
   assert.equal(calls.length, 0)
+})
+
+test('the database gets the poll as it is posted, then its answer', async () => {
+  const quiz = service()
+  const posted = await quiz.postNext(new Date())
+  const pollId = calls.find(c => c.method === 'sendPoll')?.messageId
+  await quiz.answerLatest()
+
+  assert.deepEqual(store.writes, [`post ${pollId} ${posted.id}`, `answer ${pollId}`])
+})
+
+test('a failed database write neither fails the post nor sends it again', async () => {
+  const quiz = new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), reader, timer, bank, {
+    recordPost: async () => { throw new Error('database locked') },
+    recordAnswer: async () => { throw new Error('database locked') }
+  })
+  const error = mock.method(console, 'error', () => undefined)
+  try {
+    assert.equal((await quiz.sendScheduled(new Date())).status, 'sent')
+    assert.ok(await quiz.answerLatest())
+  } finally {
+    error.mock.restore()
+  }
+  mock.timers.tick(10 * 60_000)
+  await flush()
+  assert.deepEqual(calls.map(c => c.method).filter(method => method === 'sendPoll').length, 1)
 })
 
 const DAY = 24 * 60 * 60 * 1000
@@ -409,4 +439,22 @@ test('the answer is no longer due once its timer fired', async () => {
   mock.timers.tick(RULES_QUIZ.answerDelayMinutes * 60_000)
   await flush()
   assert.equal(quiz.answerDue(), undefined)
+})
+
+test('with the database as history, a restart before the answer still answers once', async () => {
+  const stored = quizPosts(await migratedDatabase())
+  const start = () => new RulesQuizService(RULES_QUIZ, publisher, seasonOf('winter'), stored, timer, bank, stored)
+  const answers = () => calls.filter(c => c.method !== 'sendPoll' && c.options.reply_to_message_id !== undefined).length
+
+  const beforeRestart = start()
+  await beforeRestart.postNext(new Date(Date.now() - 3 * DAY))
+  beforeRestart.stop()
+
+  for (const restarted of [start(), start()]) {
+    await restarted.armAnswer(new Date())
+    mock.timers.tick(0)
+    for (let i = 0; i < 5; i++) await flush()
+    restarted.stop()
+  }
+  assert.equal(answers(), 1)
 })
