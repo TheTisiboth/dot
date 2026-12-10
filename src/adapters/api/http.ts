@@ -36,8 +36,8 @@ const page = (res: ServerResponse, code: number, text: string) => {
 
 /**
  * The panel's routes on the bot's HTTP server: `/auth/login`, `/auth/callback`, `/auth/logout`, and
- * the API under `/rpc`, which answers 401 without a live session and 403 to a user no longer in the
- * admin chat. Resolves to false for any other path.
+ * the API under `/rpc` (401 without a live session, 403 for a user no longer in the admin chat).
+ * Resolves to false for any other path.
  */
 export const panelRoutes = (access: PanelAccess, panelUrl: URL) => {
   const rpc = new RPCHandler(router)
@@ -79,11 +79,7 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL) => {
     if (path !== '/rpc' && !path.startsWith('/rpc/')) return false
 
     const authentication = await access.authenticate(sessionCookie(req), new Date())
-    if ('refused' in authentication) {
-      page(res, authentication.refused === 'unauthenticated' ? 401 : 403, authentication.refused)
-      return true
-    }
-    const { matched } = await rpc.handle(req, res, { prefix: '/rpc', context: { user: authentication.user } })
+    const { matched } = await rpc.handle(req, res, { prefix: '/rpc', context: { authentication } })
     if (!matched) page(res, 404, 'Not found')
     return true
   }

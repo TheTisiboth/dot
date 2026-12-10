@@ -1,0 +1,21 @@
+import { fileURLToPath } from 'node:url'
+import babel from '@rolldown/plugin-babel'
+import tailwindcss from '@tailwindcss/vite'
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+// The bot, run with `npm run dev` at the repo root
+const BOT = 'http://localhost:3004'
+
+export default defineConfig({
+  plugins: [tanstackRouter({ target: 'react', autoCodeSplitting: true }), react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss()],
+  resolve: {
+    alias: {
+      '#contract': fileURLToPath(new URL('../src/adapters/api/contract.ts', import.meta.url)),
+      '@': fileURLToPath(new URL('src', import.meta.url))
+    }
+  },
+  server: { proxy: { '/rpc': BOT, '/auth': BOT } },
+  test: { environment: 'jsdom', setupFiles: ['./src/testSetup.ts'] }
+})

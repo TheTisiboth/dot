@@ -4,6 +4,10 @@ import importX, { createNodeResolver } from 'eslint-plugin-import-x'
 import sonarjs from 'eslint-plugin-sonarjs'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import reactHooks from 'eslint-plugin-react-hooks'
+import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need-an-effect'
+import pluginQuery from '@tanstack/eslint-plugin-query'
+import pluginRouter from '@tanstack/eslint-plugin-router'
 
 const parentImports = { regex: '^\\.\\./', message: "imports across folders use the alias: '#shared/time', not '../shared/time'" }
 
@@ -11,7 +15,7 @@ const parentImports = { regex: '^\\.\\./', message: "imports across folders use 
 const FEATURES = ['training', 'quiz', 'panel']
 
 export default tseslint.config(
-  { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/'] },
+  { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/src/routeTree.gen.ts'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   stylistic.configs.customize({ indent: 2, quotes: 'single', semi: false, braceStyle: '1tbs' }),
@@ -104,5 +108,25 @@ export default tseslint.config(
   {
     files: ['test/**/*.ts'],
     rules: { 'sonarjs/no-duplicate-string': 'off' },
+  },
+  // The panel (DOT-015): the Compiler's rules, no needless effect, TanStack's rules
+  {
+    files: ['admin/**/*.{ts,tsx}'],
+    extends: [
+      reactHooks.configs.flat.recommended,
+      reactYouMightNotNeedAnEffect.configs.strict,
+      ...pluginQuery.configs['flat/recommended'],
+      ...pluginRouter.configs['flat/recommended'],
+    ],
+    languageOptions: { globals: globals.browser, parserOptions: { project: ['./admin/tsconfig.json'] } },
+    settings: { 'import-x/resolver-next': [createNodeResolver({ extensions: ['.ts', '.tsx'], tsconfig: { configFile: `${import.meta.dirname}/admin/tsconfig.json` } })] },
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [
+          { regex: '^(\\.\\./)+src/', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },
+          { regex: '^#(?!contract$)', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },
+        ],
+      }],
+    },
   },
 )
