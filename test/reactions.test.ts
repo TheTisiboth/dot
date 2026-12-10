@@ -1,5 +1,5 @@
 import './helpers/testEnv'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { MessageReactionUpdated } from 'grammy/types'
 import { reactionUpdateOf } from '#adapters/telegram/reactions'
@@ -69,4 +69,15 @@ test('deleting a training post deletes its reactions', async () => {
   await store.deleteTrainingsBefore(new Date(TRAINING.getTime() + 1))
 
   assert.equal(await database.messageReaction.count(), 0)
+})
+
+test('a failed reaction write is logged, not thrown', async () => {
+  const errors = mock.method(console, 'error', () => {})
+  try {
+    const failing = { recordReaction: async () => { throw new Error('database locked') } }
+    await recordReaction(failing, TEAM, { messageId: POST_ID, actor: 'user:1', emojis: [EMOJIS.THUMBS_UP] })
+    assert.ok(errors.mock.calls.some(call => String(call.arguments[0]).includes('database locked')))
+  } finally {
+    errors.mock.restore()
+  }
 })
