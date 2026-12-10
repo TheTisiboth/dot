@@ -11,7 +11,7 @@ import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { trainingCalendar } from '#training/domain/calendar'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeTrainingHistory } from './fakes/trainingHistory'
+import { makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
@@ -27,11 +27,11 @@ const adminHelp = (): string => {
   const calendar = trainingCalendar(config)
   const writer = llmWriter(config.ollama, null)
   const messages = trainingMessages(writer)
-  const attendance = new AttendanceMonitor(config, calendar, messages, makeFakeTrainingHistory(), senderFor(bot.api), timer)
+  const attendance = new AttendanceMonitor(config, calendar, messages, makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
   const rulesQuiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({
-    config, calendar, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api) }), attendance, rulesQuiz, publisher,
+    config, calendar, messages, announcer: announcer({ config, messages, attendance, messenger: senderFor(bot.api), store: makeFakeTrainingStore() }), attendance, rulesQuiz, publisher,
     nextTraining: { mode: () => 'indoor' }, bank: makeFakeQuizBank(),
     llmEnabled: false, mtprotoUp: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
   }))

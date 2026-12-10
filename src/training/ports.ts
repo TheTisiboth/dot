@@ -1,4 +1,5 @@
 import { type ChatTarget } from '#shared/chat'
+import { type TrainingPost } from '#training/domain/posts'
 
 /** Posts to one chat; each method resolves to the sent message's id. */
 export interface ChatPoster {
@@ -19,6 +20,19 @@ export interface TrainingHistory {
   hasAttendanceReminder: (chat: ChatTarget, announcementId: number) => Promise<boolean>;
   /** Whether a cancellation notice was sent since `since`, so a restart cannot send a second one. */
   hasCancellationNotice: (chat: ChatTarget, since: Date) => Promise<boolean>;
+}
+
+/** A training post the bot sent. */
+export interface SentPost {
+  trainingAt: Date;
+  post: TrainingPost;
+  messageId: number;
+  sentAt: Date;
+}
+
+/** The training posts kept in the database, written right after each send. */
+export interface TrainingStore {
+  recordSent: (chat: ChatTarget, sent: SentPost) => Promise<void>;
 }
 
 /** Writes a message from a prompt. */

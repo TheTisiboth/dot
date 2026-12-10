@@ -50,3 +50,20 @@ model QuizPost {
   @@id([chatId, messageId])
   @@index([chatId, postedAt])
 }
+
+/// A training post the bot sent: how a restart finds the announcement and knows what was already sent
+model TrainingMessage {
+  chatId     String
+  /// The forum topic, when the chat has one
+  threadId   Int?
+  /// The Telegram message id, unique within its chat
+  messageId  Int
+  /// The start of the training the post is about
+  trainingAt DateTime
+  /// announcement, keyRequest, trainerRequest, attendanceReminder or cancellationNotice
+  post       String
+  sentAt     DateTime
+
+  @@id([chatId, messageId])
+  @@index([chatId, trainingAt])
+}

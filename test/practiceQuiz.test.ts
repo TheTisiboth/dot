@@ -14,7 +14,7 @@ import { trainingCalendar } from '#training/domain/calendar'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeTrainingHistory } from './fakes/trainingHistory'
+import { makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeQuizBank, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { beforeTraining } from './fixtures/dates'
 import { HOUR_MS, advance, startAt } from './helpers/clock'
@@ -51,7 +51,7 @@ const build = ({ random }: { random?: () => number } = {}) => {
   const { reads, history } = recordingHistory()
   const bank = makeFakeQuizBank()
   const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, history, timer, bank, makeFakeQuizStore())
-  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer)
+  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
     practiceCommand({ publisher, nextTraining, bank, random }),

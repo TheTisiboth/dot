@@ -25,7 +25,7 @@ src/
 │   ├── telegram/        # Outbound: sender, polling outage logger
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups
 │   ├── ollama/          # Outbound: LLM writer
-│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts; client generated in generated/
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts, training posts sent; client generated in generated/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, quiz, status
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   └── http/            # Inbound: health server
@@ -122,6 +122,7 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_llm_writer["Ollama writer<br/>[llmWriter.ts]"]
   node_quiz_bank["Quiz bank<br/>[quizBank.ts]"]
   node_quiz_posts["Quiz posts<br/>[quizPosts.ts]"]
+  node_sent_posts["Training posts sent<br/>[sentPosts.ts]"]
   node_command_registry["Command registry<br/>[registry.ts]"]
   node_command_bundle["Command bundle<br/>[index.ts]"]
   node_training_commands["Training commands<br/>[training.ts]"]
@@ -156,7 +157,9 @@ node_training_announcer -->|"uses messages"| node_training_messages
 node_training_announcer -->|"tracks attendance"| node_attendance_checks
 node_attendance_checks -->|"uses messages"| node_training_messages
 node_attendance_checks -->|"uses calendar"| node_training_calendar
-node_attendance_checks -->|"reads history"| node_training_history
+node_attendance_checks -->|"reads history (DATABASE_PRIMARY picks which, the other checked)"| node_training_history
+node_attendance_checks -->|"reads history, records posts"| node_sent_posts
+node_training_announcer -->|"records posts"| node_sent_posts
 node_attendance_checks -.->|"reads reactions"| node_mtproto_client
 node_attendance_checks -.->|"sends messages"| node_telegram_sender
 node_training_announcer -.->|"sends announcement"| node_telegram_sender
@@ -176,6 +179,7 @@ node_quiz_service -->|"reads history (DATABASE_PRIMARY picks which, the other ch
 node_quiz_service -->|"reads history, records posts"| node_quiz_posts
 node_app_composition -->|"imports chat history once"| node_quiz_posts
 node_quiz_posts -->|"queries"| node_database
+node_sent_posts -->|"queries"| node_database
 node_quiz_publisher -.->|"sends quiz"| node_telegram_sender
 node_telegram_sender -.->|"writes via API"| node_telegram_service
 node_mtproto_client -->|"connects via"| node_telegram_service
@@ -217,6 +221,7 @@ click node_health_server "https://github.com/thetisiboth/dot/blob/main/src/adapt
 click node_seed "https://github.com/thetisiboth/dot/blob/main/src/seed.ts"
 click node_quiz_bank "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizBank.ts"
 click node_quiz_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizPosts.ts"
+click node_sent_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/sentPosts.ts"
 
 classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
 classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
@@ -228,6 +233,6 @@ classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks toneAmber
 class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_sent_posts,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

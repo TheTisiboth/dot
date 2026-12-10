@@ -42,8 +42,12 @@ then the seed, then runs the bot; any failure stops the start.
   `docker exec frisbee-bot node dist/seed.js --sync` in production.
 - **Quiz history:** each post and answer is written to the database. On the first start with a rules chat,
   its past quiz posts are imported from the chat history (MTProto), so the rotation carries on; while the
-  import has not succeeded, it is tried again at each start. `DATABASE_PRIMARY` picks which store the bot
-  reads, the other is checked against it ([operations](operations.md#storage-comparison)).
+  import has not succeeded, it is tried again at each start.
+- **Training posts:** each one sent (announcement, key and trainer requests, attendance reminder,
+  cancellation notice) is written right after it goes out, however it was triggered; a crash in between
+  can send it once more. No import: posts sent before the database are only looked up in the chat.
+- `DATABASE_PRIMARY` picks which store the bot reads the history from, the other is checked against it
+  ([operations](operations.md#storage-comparison)). The 👍 count is always read through MTProto.
 - **Schema change:** edit `prisma/schema.prisma`, then `npx prisma migrate dev --name <change>`, and commit
   the migration it writes.
 

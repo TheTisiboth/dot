@@ -5,6 +5,10 @@ import { errorMessage, log } from './logger'
 /** Undefined when both answers agree, else what differs. */
 export type Difference<T> = (primary: T, shadow: T) => string | undefined
 
+/** For answers compared as they are: a number, a boolean, undefined. */
+export const differentValue = <T>(primary: T, shadow: T): string | undefined =>
+  primary === shadow ? undefined : `${String(primary)} vs ${String(shadow)}`
+
 export interface ShadowCheck {
   /** Who answers, then who is checked against it. */
   names: readonly [primary: string, shadow: string];

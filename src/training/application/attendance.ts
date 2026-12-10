@@ -7,7 +7,8 @@ import { log } from '#shared/logger'
 import { hoursBefore } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { type Attendance, type CheckName, type CheckStatuses, checkSkipReason, planChecks } from '#training/domain/attendance'
-import { type ChatPoster, type Messenger, type Timer, type TrainingHistory } from '#training/ports'
+import { type ChatPoster, type Messenger, type Timer, type TrainingHistory, type TrainingStore } from '#training/ports'
+import { recordSent } from './record'
 
 // A command reply waits for it: past this, the reply goes out without the count
 export const LIVE_COUNT_TIMEOUT_MS = 5_000
@@ -24,7 +25,7 @@ export type LiveCount = AttendanceCount | 'no announcement' | 'unreadable'
 /** What a due check does past its skip rules: look for the post a restart may already have sent, else send its own. */
 interface CheckSteps {
   sentAlready: (count: AttendanceCount) => Promise<boolean>;
-  send: (count: AttendanceCount) => Promise<void>;
+  send: (count: AttendanceCount, now: Date) => Promise<void>;
 }
 
 /** The attendance reminder and the cancellation notice, read off the announcement's 👍 count. */
@@ -36,6 +37,7 @@ export class AttendanceMonitor {
   private readonly toTeam: ChatPoster
   private readonly toTrainers: ChatPoster
   private readonly timer: Timer
+  private readonly store: TrainingStore
 
   // Keyed by training start: consecutive days can have two trainings announced at once
   private readonly posts = new Map<number, number>()
@@ -45,23 +47,25 @@ export class AttendanceMonitor {
   private readonly steps: Record<CheckName, CheckSteps> = {
     attendanceReminder: {
       sentAlready: ({ announcementId }) => this.history.hasAttendanceReminder(this.config.telegram.teamChat, announcementId),
-      send: async ({ training, announcementId, count, threshold }) => {
+      send: async ({ training, announcementId, count, threshold }, now) => {
         const { html, template } = await this.messages.attendanceReminder(training, { count, threshold })
-        await this.toTeam.text(html, { replyTo: announcementId, fallback: template })
+        const messageId = await this.toTeam.text(html, { replyTo: announcementId, fallback: template })
         log.scheduler(`📣 Attendance reminder sent to team (${count}/${threshold})`)
+        await recordSent(this.store, this.config.telegram.teamChat, { trainingAt: training.startsAt, post: 'attendanceReminder', messageId, sentAt: now })
       }
     },
     cancellationNotice: {
       sentAlready: ({ training }) =>
         this.history.hasCancellationNotice(this.config.telegram.trainerChat, hoursBefore(training.startsAt, this.config.attendance.cancelHoursBefore + 1)),
-      send: async ({ training, count, threshold }) => {
-        await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.config.attendance.cancelHoursBefore))
+      send: async ({ training, count, threshold }, now) => {
+        const messageId = await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.config.attendance.cancelHoursBefore))
         log.scheduler(`❌ Cancellation notice sent to trainers (${count}/${threshold})`)
+        await recordSent(this.store, this.config.telegram.trainerChat, { trainingAt: training.startsAt, post: 'cancellationNotice', messageId, sentAt: now })
       }
     }
   }
 
-  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer) {
+  constructor(config: Pick<BotConfig, 'telegram' | 'attendance'>, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer, store: TrainingStore) {
     this.config = config
     this.calendar = calendar
     this.messages = messages
@@ -69,6 +73,7 @@ export class AttendanceMonitor {
     this.toTeam = messenger(config.telegram.teamChat)
     this.toTrainers = messenger(config.telegram.trainerChat)
     this.timer = timer
+    this.store = store
   }
 
   /** The announcement just posted: its 👍 reactions are the attendance count. */
@@ -119,7 +124,7 @@ export class AttendanceMonitor {
       log.scheduler(`⏰ ${label} armed for ${status.at <= now ? 'now (catch-up)' : formatDateTimeLocale(status.at)}`)
       return [this.timer(status.at, firedAt => {
         statuses[name] = { state: 'fired', at: firedAt }
-        void this.runCheck(name, training)
+        void this.runCheck(name, training, firedAt)
       })]
     }))
   }
@@ -188,7 +193,7 @@ export class AttendanceMonitor {
   }
 
   /** A due check: reads the count, then sends its post unless the count, the training or the history says not to. */
-  private async runCheck(name: CheckName, training: Training): Promise<void> {
+  private async runCheck(name: CheckName, training: Training, now: Date): Promise<void> {
     const label = POST_NAMES[name]
     try {
       const count = await this.readAttendance(training)
@@ -205,7 +210,7 @@ export class AttendanceMonitor {
         return
       }
 
-      await this.steps[name].send(count)
+      await this.steps[name].send(count, now)
     } catch (error) {
       log.error(`Sending ${label.toLowerCase()}`, error)
     }

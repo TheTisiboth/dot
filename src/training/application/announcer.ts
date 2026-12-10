@@ -7,7 +7,8 @@ import type { BotConfig } from '#config/env'
 import { errorMessage, log } from '#shared/logger'
 import { formatClock } from '#shared/formatters'
 import { type PartResult } from '#shared/report'
-import { type Messenger } from '#training/ports'
+import { type Messenger, type TrainingStore } from '#training/ports'
+import { recordSent } from './record'
 
 export type AnnounceReport = Record<Extract<TrainingPost, 'announcement' | 'keyRequest' | 'trainerRequest'>, PartResult>
 
@@ -16,15 +17,16 @@ interface AnnouncerDeps {
   messages: TrainingMessages;
   attendance: AttendanceMonitor;
   messenger: Messenger;
+  store: TrainingStore;
 }
 
 export type Announcer = ReturnType<typeof announcer>
 
 /** The day-before posts: announcement, key and trainer requests. */
-export const announcer = ({ config, messages, attendance, messenger }: AnnouncerDeps) => {
-  const toTeam = messenger(config.telegram.teamChat)
-  const toTrainers = messenger(config.telegram.trainerChat)
-  const { enableTrainerMessages } = config.telegram
+export const announcer = ({ config, messages, attendance, messenger, store }: AnnouncerDeps) => {
+  const { teamChat, trainerChat, enableTrainerMessages } = config.telegram
+  const toTeam = messenger(teamChat)
+  const toTrainers = messenger(trainerChat)
 
   /** Sends `post` unless `training` skips it. */
   const sendUnlessSkipped = async (post: TrainingPost, training: Training, send: () => Promise<void>): Promise<PartResult> => {
@@ -36,21 +38,25 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
     return await attempt(`Sending ${POST_NAMES[post].toLowerCase()}`, send)
   }
 
-  const sendKeyRequest = (training: Training): Promise<PartResult> => sendUnlessSkipped('keyRequest', training, async () => {
-    await toTeam.text(templates.keyRequest())
+  const sendKeyRequest = (training: Training, now: Date): Promise<PartResult> => sendUnlessSkipped('keyRequest', training, async () => {
+    const messageId = await toTeam.text(templates.keyRequest())
     log.scheduler('Key request sent to team')
+    await recordSent(store, teamChat, { trainingAt: training.startsAt, post: 'keyRequest', messageId, sentAt: now })
   })
 
-  const sendTrainerRequest = (training: Training): Promise<PartResult> => sendUnlessSkipped('trainerRequest', training, async () => {
+  const sendTrainerRequest = (training: Training, now: Date): Promise<PartResult> => sendUnlessSkipped('trainerRequest', training, async () => {
     const { html, template } = await messages.trainerRequest(training)
-    await toTrainers.text(html, { fallback: template })
+    const messageId = await toTrainers.text(html, { fallback: template })
     log.scheduler(`Trainer request sent - ${training.season} at ${training.location.name} (${formatClock(training.startsAt)})`)
+    await recordSent(store, trainerChat, { trainingAt: training.startsAt, post: 'trainerRequest', messageId, sentAt: now })
   })
 
   /** The announcement alone, untracked: /send_to_team. Resolves to its message id. */
-  const postAnnouncement = async (training: Training): Promise<number> => {
+  const postAnnouncement = async (training: Training, now: Date): Promise<number> => {
     const { html, template } = await messages.announcement(training)
-    return await toTeam.text(html, { fallback: template })
+    const messageId = await toTeam.text(html, { fallback: template })
+    await recordSent(store, teamChat, { trainingAt: training.startsAt, post: 'announcement', messageId, sentAt: now })
+    return messageId
   }
 
   /** Key and trainer requests wait for the announcement, so a retry never posts them twice. */
@@ -63,7 +69,7 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
     }
 
     const announcement = await attempt('Sending announcement', async () => {
-      attendance.track(training, await postAnnouncement(training), now)
+      attendance.track(training, await postAnnouncement(training, now), now)
 
       log.scheduler(`Announcement sent to team - ${training.season} at ${training.location.name} (${formatClock(training.startsAt)})`)
     })
@@ -75,8 +81,8 @@ export const announcer = ({ config, messages, attendance, messenger }: Announcer
 
     return {
       announcement,
-      keyRequest: await sendKeyRequest(training),
-      trainerRequest: await sendTrainerRequest(training)
+      keyRequest: await sendKeyRequest(training, now),
+      trainerRequest: await sendTrainerRequest(training, now)
     }
   }
 

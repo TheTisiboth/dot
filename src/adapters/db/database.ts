@@ -1,5 +1,6 @@
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3'
 import { PrismaClient } from './generated/client'
+import { type ChatTarget } from '#shared/chat'
 
 export type Database = PrismaClient
 
@@ -10,3 +11,6 @@ export const openDatabase = (url: string): Database => new PrismaClient({ adapte
 export const pingDatabase = async (database: Database): Promise<void> => {
   await database.$queryRaw`SELECT 1`
 }
+
+/** The rows of one chat, or of one of its forum topics. */
+export const inChat = ({ chatId, threadId }: ChatTarget) => ({ chatId, threadId: threadId ?? null })

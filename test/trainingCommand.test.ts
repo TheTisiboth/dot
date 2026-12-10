@@ -10,7 +10,7 @@ import { trainingCalendar } from '#training/domain/calendar'
 import { EMOJIS } from '#shared/emojis'
 import { countdown, getDayName } from '#shared/formatters'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeTrainingHistory, TRAINING_POST_ID } from './fakes/trainingHistory'
+import { makeFakeTrainingHistory, TRAINING_POST_ID, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { testConfig } from './fixtures/config'
@@ -34,7 +34,7 @@ const build = ({ env = {}, mtprotoUp = true, read }: { env?: Record<string, stri
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
-  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer)
+  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), countedHistory, senderFor(bot.api), timer, makeFakeTrainingStore())
   routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId, senderFor(bot.api))
 
   const training = async (): Promise<string> => {

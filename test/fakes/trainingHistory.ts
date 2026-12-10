@@ -1,3 +1,5 @@
+import { type SentPost, type TrainingStore } from '#training/ports'
+
 /** What the chat history holds; tests change it between runs to play a restart. */
 export interface ChatHistory {
   /** The training post, or undefined when it cannot be found */
@@ -20,4 +22,11 @@ export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}) => {
     hasAttendanceReminder: async () => chat.attendanceReminder,
     hasCancellationNotice: async () => chat.cancellationNotice
   }
+}
+
+/** Records the rows the training posts write, in order. */
+export const makeFakeTrainingStore = () => {
+  const rows: Array<SentPost & { chatId: string }> = []
+  const store: TrainingStore = { recordSent: async ({ chatId }, sent) => { rows.push({ chatId, ...sent }) } }
+  return { ...store, rows }
 }
