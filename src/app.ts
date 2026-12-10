@@ -34,6 +34,7 @@ import { type Database, pingDatabase } from './adapters/db/database'
 import { quizBank } from './adapters/db/quizBank'
 import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
+import { teamSettings } from './adapters/db/teamSettings'
 import { type TrainingHistory } from './training/ports'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
@@ -64,21 +65,14 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   bot.use((_ctx, next) => {
     next().catch((error: unknown) => { log.error('Bot error', error) })
   })
-  // Read from the environment for now: the database takes over in #220
-  const settings: Settings = () => config.team
+  const settingsStore = teamSettings(database)
+  const settings: Settings = settingsStore.current
   const calendar = trainingCalendar(settings, config)
   const llm = llmWriter(config.ollama, ollama, () => settings().llmEnabled)
   const messages = trainingMessages(llm)
   const mtproto = new MtprotoConnection(mtprotoClient)
   const history = new History(bot.api, mtproto)
   const { teamChat, trainerChat, adminChatId } = config.telegram
-  const rulesChat = settings().rulesQuiz.enabled ? config.rulesChat : undefined
-  // The chats the history is read in, so a startup check can flag one the account cannot see
-  const readChats: Record<string, string> = {
-    team: teamChat.chatId,
-    ...(settings().enableTrainerMessages && { trainer: trainerChat.chatId }),
-    ...(rulesChat && { rules: rulesChat.chatId })
-  }
   const messenger = senderFor(bot.api)
   const publisher = quizPublisher(messenger)
   const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
@@ -99,7 +93,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   routeCommands(bot, commands, adminChatId, messenger)
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
 
-  const reportUnresolvedChats = async (): Promise<void> => {
+  /** Flags a chat the history is read in that the account cannot see. */
+  const reportUnresolvedChats = async (readChats: Record<string, string>): Promise<void> => {
     for (const { name, error } of await history.unresolvedChats(readChats)) {
       log.error(`MTProto account cannot resolve the ${name} chat ${readChats[name]} - history reads there will fail (is the account a member, the chat among its 100 latest dialogs?)`, error)
     }
@@ -109,8 +104,10 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   let stopSchedule: (() => Promise<void>) | undefined
 
   const start = async (onPollingStopped: (error: unknown) => void): Promise<void> => {
-    // Before anything runs: the quiz and, later, the history live there
+    // Before anything runs: the quiz, the history and the team settings live there
     await pingDatabase(database)
+    await settingsStore.load(config.team)
+    const rulesChat = settings().rulesQuiz.enabled ? config.rulesChat : undefined
     health = startHealthServer(dependencies, healthPort, PROBE_TIMEOUT_MS)
     publishCommandMenus(bot.api, commands, adminChatId).catch((error: unknown) => {
       log.error('Registering bot commands', error)
@@ -121,7 +118,11 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     // and the attendance checks retry the connection on their next run.
     try {
       await mtproto.connect()
-      void reportUnresolvedChats()
+      void reportUnresolvedChats({
+        team: teamChat.chatId,
+        ...(settings().enableTrainerMessages && { trainer: trainerChat.chatId }),
+        ...(rulesChat && { rules: rulesChat.chatId })
+      })
     } catch (error) {
       log.error('Connecting MTProto reader - attendance checks will not run until it recovers', error)
     }

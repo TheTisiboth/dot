@@ -11,7 +11,7 @@ src/
 ├── main.ts              # Entry point: config, real clients, process signals
 ├── seed.ts              # Entry point: the quiz bank's fixture into an empty database, or `--sync` over it; `--dev` adds sample rows
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
-├── config/              # One zod schema over env, readEnv: infrastructure, and the team settings read through `Settings` at each decision
+├── config/              # One zod schema over env, readEnv; the team settings schema (zod only), read through `Settings` at each decision
 ├── training/            # Training hexagon
 │   ├── domain/          # Training calendar, posts and skip rules, attendance checks, markers, templates, LLM prompts, retention
 │   ├── application/     # Announcer, attendance checks, LLM messages, previews, purge
@@ -25,7 +25,7 @@ src/
 │   ├── telegram/        # Outbound: sender, polling outage logger; inbound: reactions
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups
 │   ├── ollama/          # Outbound: LLM writer
-│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts, training posts sent; client generated in generated/
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, seed and sync, quiz posts, training posts sent, team settings; client generated in generated/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, quiz, status
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   └── http/            # Inbound: health server
@@ -124,6 +124,7 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_quiz_bank["Quiz bank<br/>[quizBank.ts]"]
   node_quiz_posts["Quiz posts<br/>[quizPosts.ts]"]
   node_sent_posts["Training posts sent<br/>[sentPosts.ts]"]
+  node_team_settings["Team settings<br/>[teamSettings.ts]"]
   node_command_registry["Command registry<br/>[registry.ts]"]
   node_command_bundle["Command bundle<br/>[index.ts]"]
   node_training_commands["Training commands<br/>[training.ts]"]
@@ -184,6 +185,8 @@ node_quiz_service -->|"reads history, records posts"| node_quiz_posts
 node_app_composition -->|"imports chat history once"| node_quiz_posts
 node_quiz_posts -->|"queries"| node_database
 node_sent_posts -->|"queries"| node_database
+node_app_composition -->|"loads settings at start (env seeds an empty database), serves them from memory"| node_team_settings
+node_team_settings -->|"queries"| node_database
 node_quiz_publisher -.->|"sends quiz"| node_telegram_sender
 node_telegram_sender -.->|"writes via API"| node_telegram_service
 node_mtproto_client -->|"connects via"| node_telegram_service
@@ -226,6 +229,7 @@ click node_seed "https://github.com/thetisiboth/dot/blob/main/src/seed.ts"
 click node_quiz_bank "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizBank.ts"
 click node_quiz_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizPosts.ts"
 click node_sent_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/sentPosts.ts"
+click node_team_settings "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/teamSettings.ts"
 click node_reactions "https://github.com/thetisiboth/dot/blob/main/src/adapters/telegram/reactions.ts"
 
 classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a

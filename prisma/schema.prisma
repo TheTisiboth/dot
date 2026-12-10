@@ -96,3 +96,35 @@ model MessageReaction {
 
   @@id([chatId, messageId, actor])
 }
+
+enum Season {
+  winter
+  summer
+}
+
+/// A season's settings, edited from the admin panel; seeded once from the env on an empty database (#220)
+model SeasonSetting {
+  season                Season  @id
+  startMonth            Int
+  startDay              Int
+  locationName          String
+  /// Links the location name, when set
+  locationUrl           String?
+  /// JSON array of { day, time: { hour, minute } }, day 0 = Sunday; parsed at the boundary
+  practices             Json
+  minAttendance         Int
+  keyRequestEnabled     Boolean
+  throwingMinutesBefore Int
+}
+
+/// The team settings that are not per season: one row, id 1
+model TeamSetting {
+  id                      Int     @id @default(1)
+  reminderHoursBefore     Float
+  cancelHoursBefore       Float
+  enableTrainerMessages   Boolean
+  llmEnabled              Boolean
+  rulesQuizEnabled        Boolean
+  rulesAnswerDelayMinutes Int
+  rulesSignalsEveryOther  Boolean
+}

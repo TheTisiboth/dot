@@ -118,6 +118,12 @@ is.
 
 **Consequence:** the environment is read once, by the config module the entry point loads.
 
+Team settings (seasons, attendance timings, feature toggles, quiz timing) are edited at runtime
+(#220): they reach the code as `Settings`, a getter read before each decision and never kept.
+The database holds them; the bot loads them at start, storing the env values on an empty
+database, and serves them from memory: it is their only writer (DOT-014), and each write goes
+through the store. Secrets, chat ids and infrastructure stay environment variables.
+
 **Enforced by:** test (environment access restricted to the config module), review.
 
 ---

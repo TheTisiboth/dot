@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { type DateConfig, type TimeOfDay } from '#shared/time'
+import { CANCEL_AFTER_REMINDER, DISTINCT_SEASON_STARTS, type TeamSettings, locationSchema, monthDaySchema, practicesSchema } from './teamSettings'
 
 const flag = z.string().transform(value => value === 'true')
 const number = z.coerce.number({ error: 'must be a number' })
@@ -19,12 +20,11 @@ const practiceDays = required
     const [day, hour, minute] = entry.split(':').map(Number)
     return { day, time: { hour, minute } }
   }))
-  .refine(practices => new Set(practices.map(({ day }) => day)).size === practices.length, 'allows one practice per weekday')
+  .pipe(practicesSchema)
 
-// Checked against a non-leap year: a season start has to exist every year
 const monthDay = required.regex(/^\d{1,2}:\d{1,2}$/, 'must be month:day')
   .transform((raw): DateConfig => { const [month, day] = raw.split(':').map(Number); return { month, day } })
-  .refine(({ month, day }) => month >= 1 && month <= 12 && new Date(2025, month - 1, day).getMonth() === month - 1, 'must be a date that exists every year (month:day)')
+  .pipe(monthDaySchema)
 
 export interface TrainingLocation {
   name: string;
@@ -39,8 +39,7 @@ export function parseLocation(raw: string): TrainingLocation {
   return name ? { name, url } : { name: raw }
 }
 
-const location = required.trim().min(1, 'must not be blank').transform(parseLocation)
-  .refine(({ url }) => url === undefined || URL.canParse(url), 'a location link [Name](url) needs a valid URL')
+const location = required.trim().min(1, 'must not be blank').transform(parseLocation).pipe(locationSchema)
 
 const threadId = z.coerce.number({ error: 'must be a topic id' }).int().positive().optional()
 
@@ -104,13 +103,13 @@ export const envVars = z.object({
 })
 
 const configSchema = envVars
-  .refine(env => env.CANCEL_HOURS_BEFORE < env.REMINDER_HOURS_BEFORE, {
+  .refine(env => CANCEL_AFTER_REMINDER.holds({ reminderHoursBefore: env.REMINDER_HOURS_BEFORE, cancelHoursBefore: env.CANCEL_HOURS_BEFORE }), {
     path: ['CANCEL_HOURS_BEFORE'],
-    message: 'must be smaller than REMINDER_HOURS_BEFORE (the cancellation comes after the reminder)'
+    message: CANCEL_AFTER_REMINDER.message
   })
-  .refine(({ WINTER_START_DATE: winter, SUMMER_START_DATE: summer }) => winter.month !== summer.month || winter.day !== summer.day, {
+  .refine(env => DISTINCT_SEASON_STARTS.holds(env.WINTER_START_DATE, env.SUMMER_START_DATE), {
     path: ['SUMMER_START_DATE'],
-    message: 'must differ from WINTER_START_DATE'
+    message: DISTINCT_SEASON_STARTS.message
   })
   .refine(env => !env.RULES_QUIZ_ENABLED || env.RULES_CHAT_ID, { path: ['RULES_CHAT_ID'], message: 'is required when RULES_QUIZ_ENABLED=true' })
   .transform(env => ({
@@ -152,13 +151,12 @@ const configSchema = envVars
         answerDelayMinutes: env.RULES_ANSWER_DELAY_MINUTES,
         signalsEveryOther: env.RULES_SIGNALS_EVERY_OTHER
       }
-    }
+    } satisfies TeamSettings
   }))
 
 export type BotConfig = z.output<typeof configSchema>
 
-/** What admins tune: seasons, attendance timings, feature toggles, quiz timing. Everything else in `BotConfig` is infrastructure. */
-export type TeamSettings = BotConfig['team']
+export type { TeamSettings }
 
 /** The team settings as they stand now: read before each decision, never kept, so a change applies at the next one. */
 export type Settings = () => TeamSettings
