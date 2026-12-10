@@ -66,4 +66,6 @@ model TrainingMessage {
 
   @@id([chatId, messageId])
   @@index([chatId, trainingAt])
+  /// The weekly purge deletes by training start, across chats (ADR DOT-012)
+  @@index([trainingAt])
 }

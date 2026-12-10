@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { migratedDatabase } from './helpers/database'
+import { quizPosts } from '#adapters/db/quizPosts'
 
 const TEAM = { chatId: '-100', threadId: 3 }
 const TRAINERS = { chatId: '-300' }
@@ -43,4 +44,21 @@ test('a cancellation notice counts as sent when it went out since the given time
 
   assert.equal(await store.hasCancellationNotice(TRAINERS, at(10, 17)), true)
   assert.equal(await store.hasCancellationNotice(TEAM, at(10, 17)), false)
+})
+
+test('the purge deletes the rows of trainings before the cutoff, keeps the later ones and every quiz row', async () => {
+  const database = await migratedDatabase()
+  const store = sentPosts(database)
+  const quiz = quizPosts(database)
+  await store.recordSent(TEAM, { trainingAt: at(3, 19), post: 'announcement', messageId: 5, sentAt: at(2, 19) })
+  await store.recordSent(TRAINERS, { trainingAt: at(3, 19), post: 'cancellationNotice', messageId: 6, sentAt: at(3, 18) })
+  await store.recordSent(TEAM, { trainingAt: TRAINING, post: 'announcement', messageId: 10, sentAt: at(9, 19) })
+  await quiz.recordPost({ chatId: '-400' }, { messageId: 1, questionId: 'r1_01', postedAt: at(1, 18) })
+
+  assert.equal(await store.countTrainingsBefore(TRAINING), 2)
+  assert.equal(await store.deleteTrainingsBefore(TRAINING), 2)
+
+  assert.equal(await store.countTrainingsBefore(TRAINING), 0)
+  assert.equal(await store.findAnnouncement(TEAM, TRAINING), 10)
+  assert.deepEqual(await quiz.getAskedQuizIds({ chatId: '-400' }), ['r1_01'])
 })

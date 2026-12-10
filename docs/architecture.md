@@ -13,8 +13,8 @@ src/
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv
 ├── training/            # Training hexagon
-│   ├── domain/          # Training calendar, posts and skip rules, attendance checks, markers, templates, LLM prompts
-│   ├── application/     # Announcer, attendance checks, LLM messages, previews
+│   ├── domain/          # Training calendar, posts and skip rules, attendance checks, markers, templates, LLM prompts, retention
+│   ├── application/     # Announcer, attendance checks, LLM messages, previews, purge
 │   └── ports.ts         # Messenger, TrainingHistory, TextWriter, Timer
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
@@ -153,6 +153,7 @@ node_app_composition -->|"wires quiz"| node_quiz_service
 node_scheduler -->|"triggers announcer"| node_training_announcer
 node_scheduler -->|"triggers attendance"| node_attendance_checks
 node_scheduler -->|"triggers quiz"| node_quiz_service
+node_scheduler -->|"triggers weekly purge"| node_sent_posts
 node_training_announcer -->|"uses messages"| node_training_messages
 node_training_announcer -->|"tracks attendance"| node_attendance_checks
 node_attendance_checks -->|"uses messages"| node_training_messages

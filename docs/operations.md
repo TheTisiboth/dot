@@ -34,6 +34,12 @@ shows one mismatch: its posts are not in the database. Every comparison is
 logged (`Shadow check, …: … matches …`); a mismatch is also sent to the admin chat. A failed or slow
 (over 60s) check is logged and never affects the quiz. `/status` shows which store is read.
 
+## Training purge
+
+At startup and each Monday 04:30, the log says how many training rows went past their `TRAINING_RETENTION_DAYS`: `🧹 Training
+rows purged: N`, or `🧹 Training purge off, dry run: N rows would be deleted` while `TRAINING_PURGE_ENABLED`
+is off. A failed run is logged; the next one deletes what it left.
+
 ## Troubleshooting
 
 **Bot exits right after starting:** the log names every invalid variable; "Telegram polling

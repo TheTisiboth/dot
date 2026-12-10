@@ -289,3 +289,31 @@ that breaks it fixes it.
 
 **Enforced by:** review.
 
+---
+
+## DOT-012: Retention of training rows
+
+**Status:** Accepted
+
+**Context:** the training rows of the database (sent posts, and their reactions with Telegram
+user ids once #174 lands) only matter around their training. Neither SQLite nor PostgreSQL
+expires rows by itself.
+
+**Decision:** training rows are deleted once their training started more than
+`TRAINING_RETENTION_DAYS` (default 14) days ago, by the training's start, not by when the row
+was written. A weekly job deletes them (Monday 04:30, and once at startup for a run missed while
+down), so a row lives up to a week past its retention; the cutoff is a pure function of `now`
+and the retention. A longer retention (a year to look back on attendance) is a setting, not a
+code change; it also keeps the Telegram user ids of the reactions that long. Rows tied to a row being
+deleted go with it through a foreign key with `onDelete: Cascade`. Everything about the rules
+quiz is kept without expiry: it is tied to no training, and the rotation needs its full history.
+`TRAINING_PURGE_ENABLED` off makes the job a dry run that only counts.
+
+**Why:** less data is less to protect, and a rule in one place with time as an input is
+testable. Rejected: SQLite triggers (the rule hides in SQL and uses the database clock),
+deleting old rows inside each write (the rule ends up in every store).
+
+**Consequence:** backups keep the rows the purge deleted, so they keep a short retention.
+
+**Enforced by:** test (cutoff, purge on and off, adapter), review.
+

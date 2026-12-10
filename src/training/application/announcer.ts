@@ -17,7 +17,7 @@ interface AnnouncerDeps {
   messages: TrainingMessages;
   attendance: AttendanceMonitor;
   messenger: Messenger;
-  store: TrainingStore;
+  store: Pick<TrainingStore, 'recordSent'>;
 }
 
 export type Announcer = ReturnType<typeof announcer>
