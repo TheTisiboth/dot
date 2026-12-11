@@ -22,6 +22,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 - DOT-010 Behavior change or restructure, never both; small changes, merged when checks pass
 - DOT-011 Structure change (module added, removed, renamed, dependency changed) updates the diagrams in `docs/architecture.md` in the same PR
 - DOT-012 Training rows deleted `TRAINING_RETENTION_DAYS` (default 14) after their training, by a weekly job (dry run while `TRAINING_PURGE_ENABLED` is off); quiz and attendance rows (counts only) kept; tied rows cascade
+- DOT-013 PR description starts with `Close #<issue>`, so merging into `main` closes it (`.github/PULL_REQUEST_TEMPLATE.md`)
 - DOT-014 Admin panel: API is an inbound adapter of the bot (oRPC, contract in zod); panel is a TanStack Router SPA in `admin/`, served by the bot on the same origin; Log in with Telegram, admin = admin chat member, owner = `OWNER_TELEGRAM_ID`; `admin/` imports only the contract from `src/`
 - DOT-015 Panel code: no `useEffect` unless syncing with outside React; Router loaders, Query, mutations, Form, Table, React 19 and the Compiler before any hand-rolled cache, fetch hook, form state or memo; page state worth a link in search params; panel tests on Vitest
 
