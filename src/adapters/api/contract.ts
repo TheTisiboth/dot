@@ -8,6 +8,7 @@ export { teamSettingsSchema }
 // The panel's only import from src/ (DOT-014): zod schemas and oRPC, nothing else
 
 const location = z.object({ name: z.string(), url: z.string().optional() })
+const season = z.enum(['winter', 'summer'])
 
 const check = z.discriminatedUnion('state', [
   z.object({ state: z.literal('armed'), at: z.date() }),
@@ -20,7 +21,7 @@ const training = z.object({
   scheduledAt: z.date(),
   startsAt: z.date(),
   location,
-  season: z.enum(['winter', 'summer']),
+  season,
   state: z.enum(['regular', 'moved', 'cancelled'])
 })
 
@@ -30,6 +31,19 @@ const announced = z.object({ link: z.string().optional(), count: z.number().opti
 const changed = z.object({ training, teamTold: z.boolean() })
 
 const trainingAt = z.object({ scheduledAt: z.date() })
+
+const attendanceYear = z.object({
+  /** The years with at least one record, oldest first. */
+  years: z.array(z.number()),
+  records: z.array(z.object({ trainingAt: z.date(), season, location: z.string(), thumbsUp: z.number(), needed: z.number(), outcome: z.enum(['held', 'lowAttendance', 'cancelled']) })),
+  summary: z.object({
+    held: z.number(),
+    lowAttendance: z.number(),
+    cancelled: z.number(),
+    average: z.number().nullable(),
+    byWeekday: z.array(z.object({ weekday: z.number(), trainings: z.number(), average: z.number() }))
+  })
+})
 
 const overview = z.object({
   training,
@@ -67,6 +81,8 @@ export const contract = {
   }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
   undoOverride: oc.input(trainingAt).output(changed),
   settings: oc.output(teamSettingsSchema),
+  /** One year of the attendance history, for the chart. */
+  attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
   /** Validated with the bot's own schema, so a refusal reads as the bot's. */
   updateSettings: oc.input(teamSettingsSchema).output(teamSettingsSchema)
 }

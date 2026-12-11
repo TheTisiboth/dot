@@ -251,6 +251,7 @@ node_telegram_login -.->|"discovery, token"| node_telegram_oidc
 node_panel_access -->|"stores sessions"| node_panel_sessions
 node_panel_sessions -->|"queries"| node_database
 node_panel_routes -->|"cancel, move, undo"| node_training_overrides
+node_panel_routes -->|"attendance per year"| node_attendance_history
 node_panel_routes -->|"records each write"| node_audit_log
 node_audit_log -->|"queries"| node_database
 node_panel_access -->|"asks who is in the admin chat (cached 5 min)"| node_membership

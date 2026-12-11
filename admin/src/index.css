@@ -11,6 +11,9 @@
   --border: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --radius: 0.625rem;
+  /* The attendance chart's bars, by outcome: shadcn's chart-2 and chart-4 */
+  --chart-held: oklch(0.6 0.118 184.704);
+  --chart-low: oklch(0.828 0.189 84.429);
 }
 
 @theme inline {
