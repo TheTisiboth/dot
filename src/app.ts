@@ -21,6 +21,7 @@ import { importQuizHistory } from './quiz/application/importHistory'
 import { purgeExpiredTrainings } from './training/application/purge'
 import { askedIdsDifference, latestQuizDifference } from './quiz/application/historyDifference'
 import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './adapters/http/server'
+import { staticFiles } from './adapters/http/staticFiles'
 import { publishCommandMenus, routeCommands } from './adapters/commands/registry'
 import { allCommands } from './adapters/commands'
 import { EMOJIS } from './shared/emojis'
@@ -68,6 +69,9 @@ export interface App {
 }
 
 /** Builds and wires every service; nothing talks to the outside until `start`. */
+// The panel's build (admin/), relative to the working directory: the repo locally, /app in the image
+const PANEL_DIST_DIR = 'admin/dist'
+
 export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollama, database }: Clients, healthPort: number, version: string): App => {
   bot.api.config.use(pollingOutageLogger())
   // grammY awaits each update before the next: not awaiting keeps a slow command (LLM) from holding up the others
@@ -95,12 +99,14 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const attendance = new AttendanceMonitor(config, settings, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
-  const panel = config.panel && panelRoutes(panelAccess({
+  const api = config.panel && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
     sessions: sessions(database),
     isAdminChatMember: adminChatMembership(bot.api, config.telegram.adminChatId),
     ownerTelegramId: config.panel.ownerTelegramId
   }), config.panel.url)
+  const files = staticFiles(PANEL_DIST_DIR)
+  const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await files(...route))
   const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceHistory(database), archive: attendanceArchive(history) })
   const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
