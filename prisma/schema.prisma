@@ -161,3 +161,12 @@ model TrainingAttendance {
   needed     Int
   outcome    AttendanceOutcome
 }
+
+/// A panel login: the cookie carries its id. Deleted at logout, expired ones at the next login
+model Session {
+  /// Random, unguessable
+  id         String   @id
+  telegramId String
+  name       String
+  expiresAt  DateTime
+}
