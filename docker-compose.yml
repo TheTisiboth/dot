@@ -103,6 +103,12 @@ services:
       - RULES_ANSWER_DELAY_MINUTES=${RULES_ANSWER_DELAY_MINUTES:-60}
       - RULES_SIGNALS_EVERY_OTHER=${RULES_SIGNALS_EVERY_OTHER:-false}
 
+      # Admin panel
+      - PANEL_URL=${PANEL_URL:-}
+      - PANEL_OIDC_CLIENT_ID=${PANEL_OIDC_CLIENT_ID:-}
+      - PANEL_OIDC_CLIENT_SECRET=${PANEL_OIDC_CLIENT_SECRET:-}
+      - OWNER_TELEGRAM_ID=${OWNER_TELEGRAM_ID:-}
+
     # Health check for the bot
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3004/health"]

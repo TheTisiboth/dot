@@ -39,6 +39,11 @@ import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrid
 import { trainingOverrides } from './training/application/overrides'
 import { recordAttendance } from './training/application/attendanceHistory'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
+import { panelAccess } from './panel/application/access'
+import { sessions } from './adapters/db/sessions'
+import { adminChatMembership } from './adapters/telegram/membership'
+import { telegramLogin } from './adapters/oidc/telegramLogin'
+import { panelRoutes } from './adapters/api/http'
 import { type TrainingHistory } from './training/ports'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
@@ -90,6 +95,12 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const attendance = new AttendanceMonitor(config, settings, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
+  const panel = config.panel && panelRoutes(panelAccess({
+    provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
+    sessions: sessions(database),
+    isAdminChatMember: adminChatMembership(bot.api, config.telegram.adminChatId),
+    ownerTelegramId: config.panel.ownerTelegramId
+  }), config.panel.url)
   const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceHistory(database), archive: attendanceArchive(history) })
   const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
@@ -116,7 +127,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     await settingsStore.load(config.team)
     await overrideStore.load()
     const rulesChat = settings().rulesQuiz.enabled ? config.rulesChat : undefined
-    health = startHealthServer(dependencies, healthPort, PROBE_TIMEOUT_MS)
+    health = startHealthServer(dependencies, healthPort, PROBE_TIMEOUT_MS, panel)
     publishCommandMenus(bot.api, commands, adminChatId).catch((error: unknown) => {
       log.error('Registering bot commands', error)
     })
