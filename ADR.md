@@ -322,6 +322,26 @@ deleting old rows inside each write (the rule ends up in every store).
 
 ---
 
+## DOT-013: A pull request closes its issue
+
+**Status:** Accepted
+
+**Context:** an issue left open once its work is merged has to be closed by hand, and stays open
+when nobody does; the board then shows done work as pending.
+
+**Decision:** one pull request per issue, and its description starts with `Close #<issue>`
+(`Close #1, close #2` for several). GitHub closes the issue when the pull request merges into
+`main`. A pull request with no issue (a dependency bump) leaves the line out.
+
+**Why:** the issue's state follows the merge, with nothing to remember.
+
+**Consequence:** GitHub acts only on a merge into the default branch: a stacked pull request
+closes its issue once it targets `main`, which it does when the one below it merges.
+
+**Enforced by:** the pull request template, review.
+
+---
+
 ## DOT-014: Admin panel architecture
 
 **Status:** Accepted (epic #217)
