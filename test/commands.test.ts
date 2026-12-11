@@ -1,4 +1,6 @@
 import './helpers/testEnv'
+import { type Training } from '#training/domain/calendar'
+import { type TrainingOverride } from '#training/domain/overrides'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatTime } from '#shared/formatters'
@@ -19,7 +21,7 @@ import { makeFakeTrainingHistory, TRAINING_POST_ID, makeFakeTrainingStore } from
 import { makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
-import { calendarOf, testConfig } from './fixtures/config'
+import { calendarOf, calendarWith, cancelled, movedTo, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 
@@ -36,13 +38,13 @@ const LLM_TEXT = 'Written by the LLM'
 // The library boundary: the fake implements only the Ollama method the writer calls
 const fakeLlm = { chat: async () => ({ message: { content: LLM_TEXT } }) } as unknown as LlmClient
 
-const build = ({ failingChat, env, llm = null }: { failingChat?: string; env?: Record<string, string>; llm?: LlmClient | null } = {}) => {
+const build = ({ failingChat, env, llm = null, override }: { failingChat?: string; env?: Record<string, string>; llm?: LlmClient | null; override?: (training: Training) => TrainingOverride } = {}) => {
   const botConfig = testConfig(env)
   const bot = makeFakeBot({ failingChat })
   const quiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   const store = makeFakeTrainingStore()
-  const calendar = calendarOf(botConfig)
+  const calendar = calendarWith(botConfig, override)
   const writer = llmWriter(botConfig.ollama, llm, () => true)
   const messages = trainingMessages(writer)
   const attendance = new AttendanceMonitor(botConfig, () => botConfig.team, calendar, messages, makeFakeTrainingHistory({ thumbsUp: ATTENDING }), senderFor(bot.api), timer, store)
@@ -120,9 +122,9 @@ test('/training shows the throwing time when the season has one', async () => {
   assert.ok(bot.sentTo(PLAYER.chatId)[0].text.includes('19:15'))
 })
 
-test('/training shows the moved place and time of an exceptional training', async () => {
+test('/training shows the moved place and time of a moved training', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { bot } = build({ env: { EXCEPTIONAL_LOCATION: 'Beach', EXCEPTIONAL_TIME: '20:15' } })
+  const { bot } = build({ override: movedTo({ hour: 20, minute: 15 }, 'Beach') })
 
   await bot.command('/training', PLAYER)
 
@@ -134,14 +136,14 @@ test('/training shows the moved place and time of an exceptional training', asyn
 test('/training says when the next training is cancelled', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
   const regularBot = build().bot
-  const cancelledBot = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } }).bot
+  const cancelledBot = build({ override: cancelled }).bot
   await regularBot.command('/training', PLAYER)
   await cancelledBot.command('/training', PLAYER)
 
   const [regular] = regularBot.sentTo(PLAYER.chatId)
-  const [cancelled] = cancelledBot.sentTo(PLAYER.chatId)
+  const [cancelledReply] = cancelledBot.sentTo(PLAYER.chatId)
   assert.equal(regular.text.includes(EMOJIS.CROSS_MARK), false)
-  assert.ok(cancelled.text.includes(EMOJIS.CROSS_MARK))
+  assert.ok(cancelledReply.text.includes(EMOJIS.CROSS_MARK))
 })
 
 test('/info lists both seasons with their locations and practice times', async () => {

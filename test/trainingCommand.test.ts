@@ -1,4 +1,6 @@
 import './helpers/testEnv'
+import { type Training } from '#training/domain/calendar'
+import { type TrainingOverride } from '#training/domain/overrides'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { routeCommands } from '#adapters/commands/registry'
@@ -12,7 +14,7 @@ import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, TRAINING_POST_ID, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
-import { calendarOf, testConfig } from './fixtures/config'
+import { calendarWith, cancelled, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 
@@ -26,10 +28,10 @@ const BEFORE_ANNOUNCEMENT = beforeTraining(30 * HOUR_MS)
 const AFTER_ANNOUNCEMENT = beforeTraining(20 * HOUR_MS)
 const WEEKDAY = getDayName(SUMMER_TRAINING.at.getDay())
 
-const build = ({ env = {}, mtprotoUp = true, read }: { env?: Record<string, string>; mtprotoUp?: boolean; read?: () => Promise<number> } = {}) => {
+const build = ({ env = {}, mtprotoUp = true, read, override }: { env?: Record<string, string>; mtprotoUp?: boolean; read?: () => Promise<number>; override?: (training: Training) => TrainingOverride } = {}) => {
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
-  const calendar = calendarOf(config)
+  const calendar = calendarWith(config, override)
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
@@ -169,7 +171,7 @@ test('two /training within a minute read the history once, a later one reads it 
 
 test('a cancelled training shows as cancelled in /training, without a count or a history read', async () => {
   startAt(AFTER_ANNOUNCEMENT)
-  const { training, historyReads } = build({ env: { EXCEPTIONAL_CANCELLED: 'true' } })
+  const { training, historyReads } = build({ override: cancelled })
 
   const reply = await training()
 

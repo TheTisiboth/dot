@@ -25,7 +25,7 @@ test('a saved change is served at once, and read back after a restart', async ()
   const database = await migratedDatabase()
   const store = teamSettings(database)
   await store.load(ENV)
-  const calendar = trainingCalendar(store.current, testConfig())
+  const calendar = trainingCalendar(store.current, () => [])
 
   await store.save(withSummerMinimum(3))
 

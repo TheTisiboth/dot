@@ -1,4 +1,5 @@
-import { type SentPost, type TrainingStore } from '#training/ports'
+import { type OverrideStore, type SentPost, type TrainingStore } from '#training/ports'
+import { type TrainingOverride } from '#training/domain/overrides'
 
 /** What the chat history holds; tests change it between runs to play a restart. */
 export interface ChatHistory {
@@ -39,4 +40,15 @@ export const makeFakeTrainingStore = () => {
     }
   }
   return { ...store, rows }
+}
+
+/** Keeps overrides in memory, as the database store serves them. */
+export const makeFakeOverrideStore = (initial: TrainingOverride[] = []): OverrideStore => {
+  let overrides = initial
+  const others = (trainingAt: Date) => overrides.filter(override => override.trainingAt.getTime() !== trainingAt.getTime())
+  return {
+    all: () => overrides,
+    save: async override => { overrides = [...others(override.trainingAt), override] },
+    remove: async trainingAt => { overrides = others(trainingAt) }
+  }
 }

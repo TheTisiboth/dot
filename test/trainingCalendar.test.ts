@@ -5,7 +5,7 @@ import { formatDateShort, formatTime } from '#shared/formatters'
 import { trainingCalendar } from '#training/domain/calendar'
 import { SEASON_DATES, SUMMER_TRAINING, at } from './fixtures/dates'
 import { HOUR_MS } from './helpers/clock'
-import { calendarOf, testConfig } from './fixtures/config'
+import { calendarOf, movedTo, testConfig } from './fixtures/config'
 
 const config = testConfig()
 const seasons = calendarOf(config)
@@ -73,13 +73,29 @@ test('every practice time of both seasons gets a check', () => {
   assert.deepEqual(new Set(seasons.practiceTimes().map(formatTime)), new Set(['20:30', '21:00', '19:00', '19:30']))
 })
 
-test('an exceptional training overrides location and time but keeps the date', () => {
-  const exceptional = calendarOf(testConfig({ EXCEPTIONAL_LOCATION: 'Beach', EXCEPTIONAL_TIME: '18:00', EXCEPTIONAL_CANCELLED: 'true' }))
-  const next = exceptional.nextTraining(at(2027, 6, 9, 10))
+test('an override changes its training only: start and place moved the same day, the next one regular', () => {
+  const wednesday = at(2027, 6, 9, 19, 30)
+  const calendar = calendarOf(config, [{ trainingAt: wednesday, cancelled: true, startsAt: at(2027, 6, 9, 18, 0), location: { name: 'Beach' } }])
 
+  const next = calendar.nextTraining(at(2027, 6, 9, 10))
+  assert.deepEqual(next.scheduledAt, wednesday)
   assert.deepEqual(next.startsAt, at(2027, 6, 9, 18, 0))
   assert.equal(next.location.name, 'Beach')
   assert.equal(next.cancelled, true)
+
+  const after = calendar.nextTraining(wednesday)
+  assert.deepEqual(after.startsAt, at(2027, 6, 13, 19, 0))
+  assert.equal(after.location.name, config.team.seasons.summer.location.name)
+  assert.equal(after.cancelled, false)
+})
+
+test('the training of a day is found by its date, none on a day without practice', () => {
+  assert.deepEqual(seasons.trainingOn(at(2027, 6, 9))?.scheduledAt, at(2027, 6, 9, 19, 30))
+  assert.equal(seasons.trainingOn(at(2027, 6, 10)), undefined)
+})
+
+test('the upcoming trainings follow each other by their regular start', () => {
+  assert.deepEqual(seasons.upcoming(at(2027, 6, 9, 10), 3).map(({ scheduledAt }) => scheduledAt), [at(2027, 6, 9, 19, 30), at(2027, 6, 13, 19, 0), at(2027, 6, 16, 19, 30)])
 })
 
 test('the training days of a season list each of its practice times', () => {
@@ -103,7 +119,7 @@ test('/info ends a season the day before the next season starts, in the year it 
 })
 
 test('the next announcement is the one still ahead, at the configured time even when the training is moved', () => {
-  const moved = calendarOf(testConfig({ EXCEPTIONAL_TIME: '18:00' }))
+  const moved = calendarOf(config, [at(2027, 6, 9, 19, 30), at(2027, 6, 13, 19, 0)].map(scheduledAt => movedTo({ hour: 18, minute: 0 })({ scheduledAt })))
 
   const ahead = moved.nextAnnouncement(at(2027, 6, 8, 10))
   assert.deepEqual(ahead.announcesAt, at(2027, 6, 8, 19, 30))
@@ -116,7 +132,7 @@ test('the next announcement is the one still ahead, at the configured time even 
 
 test('a settings change applies at the next call, with no new calendar', () => {
   let team = config.team
-  const calendar = trainingCalendar(() => team, config)
+  const calendar = trainingCalendar(() => team, () => [])
   assert.equal(calendar.nextTraining(SUMMER_TRAINING.at).location.name, config.team.seasons.summer.location.name)
 
   team = { ...team, seasons: { ...team.seasons, summer: { ...team.seasons.summer, location: { name: 'Moved park' } } } }
