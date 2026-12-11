@@ -5,13 +5,13 @@ import { Api } from 'telegram'
 import type { Api as BotApi } from 'grammy'
 import { type MtprotoClient, MtprotoConnection } from '#adapters/mtproto/client'
 import { History } from '#adapters/mtproto/history'
-import { trainingHistory } from '#adapters/mtproto/trainingHistory'
+import { attendanceArchive, trainingHistory } from '#adapters/mtproto/trainingHistory'
 import { CANCELLATION_SIGNATURE, CHANGE_NOTICE_SIGNATURE, MARKERS } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { HOUR_MS } from './helpers/clock'
 import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
 
-interface Line { id: number; at: Date; text: string; fromBot?: boolean; replyTo?: number }
+interface Line { id: number; at: Date; text: string; fromBot?: boolean; replyTo?: number; thumbsUp?: number }
 
 const BOT = 'bot-peer'
 const POST_ID = 1
@@ -19,12 +19,13 @@ const TEAM = { chatId: '-100' }
 const TRAINERS = { chatId: '-200' }
 const unixSeconds = (date: Date) => Math.floor(date.getTime() / 1000)
 
-const asMessage = ({ id, at, text, replyTo }: Line): Api.Message =>
+const asMessage = ({ id, at, text, replyTo, thumbsUp }: Line): Api.Message =>
   new Api.Message({
     id,
     date: unixSeconds(at),
     message: text,
-    ...(replyTo && { replyTo: new Api.MessageReplyHeader({ replyToMsgId: replyTo }) })
+    ...(replyTo && { replyTo: new Api.MessageReplyHeader({ replyToMsgId: replyTo }) }),
+    ...(thumbsUp && { reactions: new Api.MessageReactions({ results: [new Api.ReactionCount({ reaction: new Api.ReactionEmoji({ emoticon: EMOJIS.THUMBS_UP }), count: thumbsUp })] }) })
   })
 
 /** A chat history behind a stand-in of messages.search: sender filter, newest first, paged by offset id. */
@@ -47,8 +48,8 @@ const readerOver = (lines: Line[], getMe: BotApi['getMe'] = async () => ({ usern
     }
   }
   // The library boundary: the fake implements only the GramJS methods the reader calls
-  const reader = trainingHistory(new History({ getMe }, new MtprotoConnection(client as unknown as MtprotoClient)))
-  return { reader, searches }
+  const history = new History({ getMe }, new MtprotoConnection(client as unknown as MtprotoClient))
+  return { reader: trainingHistory(history), archive: attendanceArchive(history), searches }
 }
 
 const trainingPost: Line = { id: POST_ID, at: beforeTraining(24 * HOUR_MS), text: `Training tomorrow ${EMOJIS.THUMBS_UP}`, fromBot: true }
@@ -123,4 +124,18 @@ test('a failed bot username lookup is retried on the next search', async () => {
   await assert.rejects(reader.findAnnouncement(TEAM, SUMMER_TRAINING.at), /Bot API down/)
   assert.equal(await reader.findAnnouncement(TEAM, SUMMER_TRAINING.at), POST_ID)
   assert.equal(attempts, 2)
+})
+
+test('the archive reads every announcement with its 👍, and every cancellation notice, from the whole chat', async () => {
+  const older = { ...trainingPost, id: 2, at: beforeTraining(8 * 24 * HOUR_MS), thumbsUp: 7 }
+  const keyRequest = { id: 3, at: beforeTraining(24 * HOUR_MS), text: `${MARKERS.KEY} Who brings the key? ${EMOJIS.THUMBS_UP} ${EMOJIS.CRYING}`, fromBot: true }
+  const reply = { id: 4, at: beforeTraining(3 * HOUR_MS), text: `Reminder ${EMOJIS.THUMBS_UP}`, fromBot: true, replyTo: POST_ID }
+  const latest = { ...trainingPost, id: 300, thumbsUp: 9 }
+  const { archive } = readerOver([older, keyRequest, reply, ...chatter(5, beforeTraining(20 * HOUR_MS)), latest])
+
+  assert.deepEqual(await archive.getAnnouncements(TEAM), [{ sentAt: latest.at, thumbsUp: 9 }, { sentAt: older.at, thumbsUp: 7 }])
+
+  const cancellation = { id: 1, at: beforeTraining(HOUR_MS), text: `${CANCELLATION_SIGNATURE} …`, fromBot: true }
+  const { archive: trainers } = readerOver([cancellation, { id: 2, at: beforeTraining(2 * HOUR_MS), text: 'Who trains?', fromBot: true }])
+  assert.deepEqual(await trainers.getCancellationNotices(TRAINERS), [cancellation.at])
 })

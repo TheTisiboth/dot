@@ -1,13 +1,23 @@
+import type { Api } from 'telegram'
 import { type History, isRealReply, reactionCount, repliesTo, sentAt } from './history'
 import { EMOJIS } from '#shared/emojis'
 import { hoursBefore } from '#shared/time'
 import { CANCELLATION_SIGNATURE, CHANGE_NOTICE_SIGNATURE, isKeyRequest } from '#training/domain/markers'
-import { type TrainingHistory } from '#training/ports'
+import { type AttendanceArchive, type TrainingHistory } from '#training/ports'
+import { type ChatTarget } from '#shared/chat'
 
 // How far back to look for the training post. The cron posts it ~24h before training, but a
 // manually triggered one can land earlier, so leave room. Messages come back newest-first, so
 // an older training post caught by a wide window never wins over the current one.
 const ANNOUNCEMENT_LOOKBACK_HOURS = 48
+
+/**
+ * An announcement is the bot's standalone message carrying a 👍: command replies never contain one,
+ * so they cannot be mistaken for it. The key request, posted right after it, also carries a 👍 and is
+ * skipped explicitly.
+ */
+const isAnnouncement = (chat: ChatTarget) => (message: Api.Message): boolean =>
+  !isRealReply(message, chat.threadId) && !!message.message?.includes(EMOJIS.THUMBS_UP) && !isKeyRequest(message.message)
 
 /** The training history, read off the messages the bot sent. */
 export const trainingHistory = (history: History): TrainingHistory => ({
@@ -16,22 +26,12 @@ export const trainingHistory = (history: History): TrainingHistory => ({
     return message ? reactionCount(message, EMOJIS.THUMBS_UP) : 0
   },
 
-  /**
-   * Recovers the training post after a restart, when its id is no longer in memory.
-   * It is the bot's most recent standalone message carrying a 👍 in the run-up to the training -
-   * command replies never contain one, so they cannot be mistaken for it. The key request, posted
-   * right after it, also carries a 👍 and is skipped explicitly.
-   */
+  /** Recovers the training post after a restart, when its id is no longer in memory: the bot's most recent announcement in the run-up to the training. */
   async findAnnouncement(chat, trainingAt) {
     const windowStart = hoursBefore(trainingAt, ANNOUNCEMENT_LOOKBACK_HOURS)
     const messages = await history.searchBotMessages(chat, { isRecent: message => sentAt(message) >= windowStart })
 
-    const announcement = messages.find(message =>
-      !isRealReply(message, chat.threadId)
-      && message.message?.includes(EMOJIS.THUMBS_UP)
-      && !isKeyRequest(message.message)
-      && sentAt(message) <= trainingAt
-    )
+    const announcement = messages.find(message => isAnnouncement(chat)(message) && sentAt(message) <= trainingAt)
 
     return announcement?.id
   },
@@ -55,5 +55,18 @@ export const trainingHistory = (history: History): TrainingHistory => ({
     const messages = await history.searchBotMessages(chat, { isRecent: message => sentAt(message) >= since })
 
     return messages.some(message => message.message?.includes(CANCELLATION_SIGNATURE))
+  }
+})
+
+/** The whole chat read back, once, to fill an empty attendance history. */
+export const attendanceArchive = (history: History): AttendanceArchive => ({
+  async getAnnouncements(chat) {
+    const messages = await history.searchBotMessages(chat)
+    return messages.filter(isAnnouncement(chat)).map(message => ({ sentAt: sentAt(message), thumbsUp: reactionCount(message, EMOJIS.THUMBS_UP) }))
+  },
+
+  async getCancellationNotices(chat) {
+    const messages = await history.searchBotMessages(chat)
+    return messages.filter(message => message.message?.includes(CANCELLATION_SIGNATURE)).map(sentAt)
   }
 })

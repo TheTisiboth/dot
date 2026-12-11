@@ -140,3 +140,24 @@ model TrainingOverride {
   /// Links the location name, when set
   locationUrl  String?
 }
+
+enum AttendanceOutcome {
+  held
+  /// The trainers got the cancellation notice: too few players
+  lowAttendance
+  /// An admin cancelled it
+  cancelled
+}
+
+/// One past training's attendance, for the charts: counts only, no Telegram user id, so kept without expiry (ADR DOT-012)
+model TrainingAttendance {
+  /// The training's regular start
+  trainingAt DateTime          @id
+  season     Season
+  location   String
+  /// The 👍 on its announcement once it started
+  thumbsUp   Int
+  /// The players it needed
+  needed     Int
+  outcome    AttendanceOutcome
+}

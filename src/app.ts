@@ -7,7 +7,7 @@ import { llmWriter } from './adapters/ollama/llmWriter'
 import { trainingMessages } from './training/application/messages'
 import { type MtprotoClient, MtprotoConnection } from './adapters/mtproto/client'
 import { History } from './adapters/mtproto/history'
-import { trainingHistory } from './adapters/mtproto/trainingHistory'
+import { attendanceArchive, trainingHistory } from './adapters/mtproto/trainingHistory'
 import { quizHistory } from './adapters/mtproto/quizHistory'
 import { senderFor } from './adapters/telegram/sender'
 import { timer } from './adapters/scheduler/timer'
@@ -37,6 +37,8 @@ import { sentPosts } from './adapters/db/sentPosts'
 import { teamSettings } from './adapters/db/teamSettings'
 import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrides'
 import { trainingOverrides } from './training/application/overrides'
+import { recordAttendance } from './training/application/attendanceHistory'
+import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { type TrainingHistory } from './training/ports'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
@@ -88,6 +90,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const attendance = new AttendanceMonitor(config, settings, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
+  const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceHistory(database), archive: attendanceArchive(history) })
   const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
@@ -140,7 +143,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
 
     stopSchedule = startSchedule({
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
-      purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purge)
+      purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purge),
+      recordAttendance: recordStartedTrainings
     })
 
     await new Promise<void>(resolve => {

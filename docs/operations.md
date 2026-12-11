@@ -42,6 +42,16 @@ At startup and each Monday 04:30, the log says how many training rows went past 
 rows purged: N`, or `🧹 Training purge off, dry run: N rows would be deleted` while `TRAINING_PURGE_ENABLED`
 is off. A failed run is logged; the next one deletes what it left.
 
+## Attendance history
+
+Each training gets one `TrainingAttendance` row once it started (👍 count, players needed, held / low
+attendance / cancelled by an admin), at its practice time, or at the next start if the bot was down; the
+purge never deletes it. The startup run records before purging. While the table is empty (first deploy),
+the run first reads the whole team and trainer chats through MTProto, back to the bot's first
+announcement: `Attendance history imported from the chats: N trainings`. Old trainings are read with
+today's schedule and today's minimum players. A failed import is logged and records nothing; the next
+practice time or start retries it.
+
 ## Troubleshooting
 
 **Bot exits right after starting:** the log names every invalid variable; "Telegram polling
