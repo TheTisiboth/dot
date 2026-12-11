@@ -121,6 +121,10 @@ export const apiRouter = (deps: ApiDeps) => {
 
     attendance: api.attendance.handler(async ({ input: { year } }) => await deps.attendanceYear(year)),
 
-    updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => await deps.updateSettings(input, user, new Date()))
+    updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => {
+      const result = await deps.updateSettings(input, user, new Date())
+      if ('refused' in result) throw new ORPCError('BAD_REQUEST', { message: `Nothing changed: ${result.refused}` })
+      return result.settings
+    })
   })
 }

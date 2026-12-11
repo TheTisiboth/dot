@@ -113,7 +113,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     rearm: async now => {
       await schedule?.practiceTimesChanged()
       attendance.armNextChecks(now)
-    }
+    },
+    rulesChat: config.rulesChat
   })
   const api = config.panel && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
