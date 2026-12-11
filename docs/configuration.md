@@ -4,6 +4,12 @@ All from environment variables (`.env`, read by `docker-compose.yml`). The bot r
 with a message naming every invalid one. Booleans: `true`, anything else is false; empty means
 the default.
 
+**Team settings** (seasons, attendance, `ENABLE_TRAINER_MESSAGES`, `OLLAMA_ENABLED`,
+`RULES_QUIZ_ENABLED`, `RULES_ANSWER_DELAY_MINUTES`, `RULES_SIGNALS_EVERY_OTHER`) live in the
+database: their variables only seed an empty one, at the first start. From then on they are
+edited in the database ([ADR DOT-003](../ADR.md#dot-003-explicit-dependencies-one-composition-root)),
+and changing the variable changes nothing.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | **Telegram** | | |

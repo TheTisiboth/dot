@@ -1,0 +1,55 @@
+import { z } from 'zod'
+
+// zod only, no I/O: the admin panel validates its forms with these schemas too (DOT-014)
+
+const timeOfDay = z.object({ hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) })
+
+// Checked against a non-leap year: a season start has to exist every year
+export const monthDaySchema = z.object({ month: z.number().int(), day: z.number().int() })
+  .refine(({ month, day }) => month >= 1 && month <= 12 && new Date(2025, month - 1, day).getMonth() === month - 1, 'must be a date that exists every year (month:day)')
+
+export const practicesSchema = z.array(z.object({ day: z.number().int().min(0).max(6), time: timeOfDay }))
+  .min(1, 'needs at least one practice')
+  .refine(practices => new Set(practices.map(({ day }) => day)).size === practices.length, 'allows one practice per weekday')
+
+export const locationSchema = z.object({
+  name: z.string().trim().min(1, 'must not be blank'),
+  url: z.string().refine(url => URL.canParse(url), 'a location link [Name](url) needs a valid URL').optional()
+})
+
+const seasonSchema = z.object({
+  startDate: monthDaySchema,
+  location: locationSchema,
+  practices: practicesSchema,
+  minAttendance: z.number().int().min(1),
+  keyRequestEnabled: z.boolean(),
+  throwingMinutesBefore: z.number().int().min(0)
+})
+
+type Attendance = { reminderHoursBefore: number; cancelHoursBefore: number }
+type MonthDay = z.output<typeof monthDaySchema>
+
+/** The cancellation notice comes after the reminder. */
+export const CANCEL_AFTER_REMINDER = {
+  holds: ({ reminderHoursBefore, cancelHoursBefore }: Attendance) => cancelHoursBefore < reminderHoursBefore,
+  message: 'must be smaller than the reminder hours (the cancellation comes after the reminder)'
+}
+
+/** Two seasons starting the same day would leave one of them empty. */
+export const DISTINCT_SEASON_STARTS = {
+  holds: (winter: MonthDay, summer: MonthDay) => winter.month !== summer.month || winter.day !== summer.day,
+  message: 'must differ from the winter start date'
+}
+
+/** What admins tune: seasons, attendance timings, feature toggles, quiz timing. */
+export const teamSettingsSchema = z.object({
+  attendance: z.object({ reminderHoursBefore: z.number().positive(), cancelHoursBefore: z.number().positive() }),
+  seasons: z.object({ winter: seasonSchema, summer: seasonSchema }),
+  enableTrainerMessages: z.boolean(),
+  llmEnabled: z.boolean(),
+  rulesQuiz: z.object({ enabled: z.boolean(), answerDelayMinutes: z.number().int().nonnegative(), signalsEveryOther: z.boolean() })
+})
+  .refine(({ attendance }) => CANCEL_AFTER_REMINDER.holds(attendance), { path: ['attendance', 'cancelHoursBefore'], message: CANCEL_AFTER_REMINDER.message })
+  .refine(({ seasons }) => DISTINCT_SEASON_STARTS.holds(seasons.winter.startDate, seasons.summer.startDate), { path: ['seasons', 'summer', 'startDate'], message: DISTINCT_SEASON_STARTS.message })
+
+export type TeamSettings = z.output<typeof teamSettingsSchema>
