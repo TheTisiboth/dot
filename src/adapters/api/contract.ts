@@ -1,7 +1,11 @@
 import { oc } from '@orpc/contract'
 import { z } from 'zod'
+import { teamSettingsSchema } from '#config/teamSettings'
 
-// The panel's only import from src/ (DOT-014): zod and oRPC, nothing else
+// The panel validates its settings form with the schema the bot validates with
+export { teamSettingsSchema }
+
+// The panel's only import from src/ (DOT-014): zod schemas and oRPC, nothing else
 
 const location = z.object({ name: z.string(), url: z.string().optional() })
 
@@ -61,5 +65,8 @@ export const contract = {
       url: z.string().trim().refine(url => URL.canParse(url), 'Link must be a URL').optional()
     }).optional()
   }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
-  undoOverride: oc.input(trainingAt).output(changed)
+  undoOverride: oc.input(trainingAt).output(changed),
+  settings: oc.output(teamSettingsSchema),
+  /** Validated with the bot's own schema, so a refusal reads as the bot's. */
+  updateSettings: oc.input(teamSettingsSchema).output(teamSettingsSchema)
 }
