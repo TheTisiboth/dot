@@ -40,7 +40,7 @@ const build = async ({ health = HEALTHY, announced = true }: { health?: Health; 
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
-    settingsStore: { current: () => config.team }, updateSettings: async () => config.team, attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined },
+    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notifyOwner: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9'

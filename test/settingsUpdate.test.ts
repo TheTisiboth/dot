@@ -42,7 +42,7 @@ const later = (settings: TeamSettings): TeamSettings => {
   return { ...settings, attendance: { ...settings.attendance, reminderHoursBefore: settings.attendance.reminderHoursBefore + 1 }, seasons: { ...settings.seasons, summer: { ...summer, practices } } }
 }
 
-const build = async () => {
+const build = async ({ withRulesChat = true } = {}) => {
   const bot = makeFakeBot()
   const database = await migratedDatabase()
   const store = teamSettings(database)
@@ -56,7 +56,7 @@ const build = async () => {
     config, calendar, announcer: announcer({ config, settings: store.current, messages, attendance, messenger: senderFor(bot.api), store: posts }), attendance,
     rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}
   })
-  const save = updateSettings({ store, audit: auditLog(database), rearm: async now => { await schedule.practiceTimesChanged(); attendance.armNextChecks(now) } })
+  const save = updateSettings({ store, audit: auditLog(database), rearm: async now => { await schedule.practiceTimesChanged(); attendance.armNextChecks(now) }, rulesChat: withRulesChat ? config.rulesChat : undefined })
   const router = apiRouter({
     config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
@@ -115,5 +115,19 @@ test('an invalid value is refused with the message the bot gives, nothing stored
 
   assert.deepEqual(store.current(), before)
   assert.equal((await audited()).length, 0)
+  await schedule.stop()
+})
+
+test('without a rules chat, turning the quiz on is refused, nothing stored nor audited; off is still saved', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, context, store, schedule, audited } = await build({ withRulesChat: false })
+  const before = store.current()
+  const quiz = (enabled: boolean): TeamSettings => ({ ...before, rulesQuiz: { ...before.rulesQuiz, enabled } })
+
+  await assert.rejects(call(router.updateSettings, quiz(true), context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
+  assert.deepEqual(store.current(), before)
+  assert.equal((await audited()).length, 0)
+
+  assert.deepEqual(await call(router.updateSettings, quiz(false), context), quiz(false))
   await schedule.stop()
 })
