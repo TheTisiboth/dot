@@ -10,10 +10,12 @@ type Overview = Awaited<ReturnType<ApiClient['overview']>>
 type Trainings = Awaited<ReturnType<ApiClient['trainings']>>
 type TeamSettings = Awaited<ReturnType<ApiClient['settings']>>
 type AttendanceYear = Awaited<ReturnType<ApiClient['attendance']>>
+type Catalog = Awaited<ReturnType<ApiClient['quizQuestions']>>
+type Question = Awaited<ReturnType<ApiClient['quizQuestion']>>
 
 // The library boundary: the stand-in implements only the procedures the pages call
 const clientWith = (me: () => Promise<Me>, procedures: Partial<Record<keyof ApiClient, unknown>> = {}) =>
-  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, settings: async () => SETTINGS, attendance: async () => ATTENDANCE, ...procedures }) as unknown as ApiClient
+  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, settings: async () => SETTINGS, attendance: async () => ATTENDANCE, quizQuestions: async () => CATALOG, quizQuestion: async () => QUESTION, ...procedures }) as unknown as ApiClient
 
 const renderAt = (client: ApiClient, path = '/') =>
   render(<RouterProvider router={createAppRouter(orpcFor(client), createMemoryHistory({ initialEntries: [path] }))} />)
@@ -41,6 +43,19 @@ const ATTENDANCE: AttendanceYear = {
     { trainingAt: new Date(2026, 5, 7, 19, 0), season: 'summer', location: PLACE.name, thumbsUp: 0, needed: 8, outcome: 'cancelled' }
   ],
   summary: { held: 1, lowAttendance: 0, cancelled: 1, average: 9, byWeekday: [{ weekday: 3, trainings: 1, average: 9 }] }
+}
+const CATALOG: Catalog = {
+  questions: [
+    { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: 'Who picks up the disc?', asked: 3, lastAskedAt: new Date(2027, 4, 5) },
+    { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: 'How fast is a stall count?', asked: 0, lastAskedAt: null },
+    { id: 'foul_signal', difficulty: 'medium', modes: ['outdoor', 'indoor'], signal: true, ref: null, question: 'What does this signal mean?', asked: 1, lastAskedAt: new Date(2027, 4, 1) }
+  ],
+  rounds: [{ mode: 'outdoor', round: 2, asked: 1, total: 3 }, { mode: 'indoor', round: 1, asked: 2, total: 2 }]
+}
+const QUESTION: Question = {
+  id: 'pick_up', difficulty: 'easy', modes: ['outdoor'], signal: false, intro: null, poll: '🟢 Easy · 🌳 Outdoor\n\nWho picks up the disc?',
+  options: ['Any offensive player', 'The marker'], correctOptionId: 0, answerHtml: '<b>Answer</b>\n<tg-spoiler>✅ Any offensive player</tg-spoiler>',
+  image: null, answerImage: null, askedAt: [new Date(2027, 4, 5, 18, 0)]
 }
 const SETTINGS: TeamSettings = {
   attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
@@ -156,4 +171,34 @@ test('a year with no record shows an empty state', async () => {
   renderAt(clientWith(async () => ADMIN, { attendance: async () => ({ ...ATTENDANCE, records: [], summary: { held: 0, lowAttendance: 0, cancelled: 0, average: null, byWeekday: [] } }) }), '/attendance?year=2025')
 
   expect(await screen.findByText(/no training recorded in 2025/i)).toBeInTheDocument()
+})
+
+test('the quiz table applies the filters in the URL, and shows each mode\'s round', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz?difficulty=hard')
+
+  expect(await screen.findByRole('link', { name: 'stall_count' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'pick_up' })).not.toBeInTheDocument()
+  expect(screen.getByText(/Outdoor: round 2, 1 \/ 3 asked/)).toBeInTheDocument()
+})
+
+test('the quiz table sorts by the column in the URL', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz?sort=asked&desc=true')
+
+  const links = (await screen.findAllByRole('link')).map(link => link.textContent).filter(text => CATALOG.questions.some(({ id }) => id === text))
+  expect(links).toEqual(['pick_up', 'foul_signal', 'stall_count'])
+})
+
+test('a question shows its poll with the right option, the bot\'s answer and its history', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz/pick_up')
+
+  expect(await screen.findByText('✓ Any offensive player')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Answer' })).toHaveTextContent('Any offensive player')
+  expect(screen.getByText('Asked 1 times')).toBeInTheDocument()
+})
+
+test('an unknown question id says so inside the layout', async () => {
+  renderAt(clientWith(async () => ADMIN, { quizQuestion: async () => { throw new ORPCError('NOT_FOUND') } }), '/quiz/nope')
+
+  expect(await screen.findByText(/no question with this id/i)).toBeInTheDocument()
+  expect(screen.getByText(/Alex · admin/)).toBeInTheDocument()
 })

@@ -18,6 +18,15 @@ const leastAsked = <Q extends QuizQuestion>(questions: Q[], askedIds: string[]):
   return questions.filter(q => askCount(q) === fewestAsks)
 }
 
+/** Where the round of `mode` stands: its number, and how many of its questions it already asked. */
+export const roundProgress = (questions: QuizQuestion[], mode: QuizMode, askedIds: string[]) => {
+  const eligible = questions.filter(q => q.modes.includes(mode))
+  const counts = countAsks(askedIds)
+  const asks = eligible.map(q => counts.get(q.id) ?? 0)
+  const fewest = asks.length > 0 ? Math.min(...asks) : 0
+  return { mode, round: fewest + 1, asked: asks.filter(count => count > fewest).length, total: eligible.length }
+}
+
 /** A level other than the previous one when the pool still has one. */
 const nextLevel = (pool: QuizQuestion[], previous: QuizDifficulty | undefined, random: Random): QuizDifficulty => {
   const levels = [...new Set(pool.map(q => q.difficulty))]
