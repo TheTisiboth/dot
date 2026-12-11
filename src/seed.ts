@@ -1,7 +1,7 @@
 import { readEnv } from './config'
 import { loadConfig } from './config/env'
 import { openDatabase } from './adapters/db/database'
-import { seedQuizQuestions, syncQuizQuestions } from './adapters/db/quizBank'
+import { seedQuizQuestions } from './adapters/db/quizBank'
 import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
 import { QUIZ_QUESTIONS } from './quiz/data'
@@ -11,8 +11,6 @@ import { DAY_MS, HOUR_MS } from './shared/time'
 const WEEK_MS = 7 * DAY_MS
 const DEV_POSTS = 5
 
-// By hand only: the fixture then overwrites the database's copy of each of its questions
-const sync = process.argv.includes('--sync')
 // Local only: sample rows to look at, never passed by the production start
 const dev = process.argv.includes('--dev')
 const config = loadConfig(readEnv())
@@ -54,18 +52,14 @@ const seedDevTrainingPosts = async (): Promise<void> => {
 }
 
 try {
-  if (sync) {
-    log.bot(`Quiz questions synced from the fixture: ${await syncQuizQuestions(database, QUIZ_QUESTIONS)}`)
-  } else {
-    const inserted = await seedQuizQuestions(database, QUIZ_QUESTIONS)
-    log.bot(inserted > 0 ? `Quiz questions seeded: ${inserted}` : 'Quiz questions already in the database, seed skipped')
-  }
+  const inserted = await seedQuizQuestions(database, QUIZ_QUESTIONS)
+  log.bot(inserted > 0 ? `Quiz questions seeded: ${inserted}` : 'Quiz questions already in the database, seed skipped')
   if (dev) {
     await seedDevQuizPosts()
     await seedDevTrainingPosts()
   }
 } catch (error) {
-  log.error(sync ? 'Syncing quiz questions' : 'Seeding quiz questions', error)
+  log.error('Seeding quiz questions', error)
   process.exitCode = 1
 } finally {
   await database.$disconnect()

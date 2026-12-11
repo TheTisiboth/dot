@@ -12,10 +12,12 @@ type TeamSettings = Awaited<ReturnType<ApiClient['settings']>>
 type AttendanceYear = Awaited<ReturnType<ApiClient['attendance']>>
 type Catalog = Awaited<ReturnType<ApiClient['quizQuestions']>>
 type Question = Awaited<ReturnType<ApiClient['quizQuestion']>>
+type Draft = Awaited<ReturnType<ApiClient['quizDraft']>>
+type Requests = Awaited<ReturnType<ApiClient['quizRequests']>>
 
 // The library boundary: the stand-in implements only the procedures the pages call
 const clientWith = (me: () => Promise<Me>, procedures: Partial<Record<keyof ApiClient, unknown>> = {}) =>
-  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, settings: async () => SETTINGS, attendance: async () => ATTENDANCE, quizQuestions: async () => CATALOG, quizQuestion: async () => QUESTION, ...procedures }) as unknown as ApiClient
+  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, settings: async () => SETTINGS, attendance: async () => ATTENDANCE, quizQuestions: async () => CATALOG, quizQuestion: async () => QUESTION, quizDraft: async () => DRAFT, quizRequests: async () => REQUESTS, submitQuizChange: async () => ({ applied: true }), ...procedures }) as unknown as ApiClient
 
 const renderAt = (client: ApiClient, path = '/') =>
   render(<RouterProvider router={createAppRouter(orpcFor(client), createMemoryHistory({ initialEntries: [path] }))} />)
@@ -52,11 +54,22 @@ const CATALOG: Catalog = {
   ],
   rounds: [{ mode: 'outdoor', round: 2, asked: 1, total: 3 }, { mode: 'indoor', round: 1, asked: 2, total: 2 }]
 }
+const RIGHT_OPTION = 'Any offensive player'
 const QUESTION: Question = {
   id: 'pick_up', difficulty: 'easy', modes: ['outdoor'], signal: false, intro: null, poll: '🟢 Easy · 🌳 Outdoor\n\nWho picks up the disc?',
-  options: ['Any offensive player', 'The marker'], correctOptionId: 0, answerHtml: '<b>Answer</b>\n<tg-spoiler>✅ Any offensive player</tg-spoiler>',
+  options: [RIGHT_OPTION, 'The marker'], correctOptionId: 0, answerHtml: `<b>Answer</b>\n<tg-spoiler>✅ ${RIGHT_OPTION}</tg-spoiler>`,
   image: null, answerImage: null, askedAt: [new Date(2027, 4, 5, 18, 0)]
 }
+const DRAFT_QUESTION = {
+  id: 'pick_up', difficulty: 'easy' as const, modes: ['outdoor' as const], question: 'Who picks up the disc?', answer: RIGHT_OPTION, wrong: ['The marker'],
+  source: { title: 'WFDF Rules', url: 'https://rules.wfdf.org' }, signal: false
+}
+const DRAFT: Draft = { ...DRAFT_QUESTION, archived: false, version: 3 }
+const REQUESTS: Requests = [
+  { id: 7, kind: 'update', questionId: 'pick_up', question: DRAFT, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
+  { id: 6, kind: 'archive', questionId: 'stall_count', question: null, requester: 'Alex', status: 'rejected', reason: 'Still asked', createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
+]
+const OWNER: Me = { telegramId: '1', name: 'Léo', role: 'owner' }
 const SETTINGS: TeamSettings = {
   attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
   seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON },
@@ -102,6 +115,7 @@ test('the overview shows the next training, the count against the players needed
   expect(screen.getByText('Players in: 5 / 8')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Posted' })).toHaveAttribute('href', POST_LINK)
   expect(screen.getByText('MTProto: down')).toHaveAttribute('title', 'disconnected')
+  expect(screen.getByRole('link', { name: '1 waiting for the owner' })).toHaveAttribute('href', '/requests')
 })
 
 test('the trainings page lists each training with its status and count, and offers what applies to it', async () => {
@@ -192,7 +206,7 @@ test('a question shows its poll with the right option, the bot\'s answer and its
   renderAt(clientWith(async () => ADMIN), '/quiz/pick_up')
 
   expect(await screen.findByText('✓ Any offensive player')).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Answer' })).toHaveTextContent('Any offensive player')
+  expect(screen.getByRole('region', { name: 'Answer' })).toHaveTextContent(RIGHT_OPTION)
   expect(screen.getByText('Asked 1 times')).toBeInTheDocument()
 })
 
@@ -201,4 +215,44 @@ test('an unknown question id says so inside the layout', async () => {
 
   expect(await screen.findByText(/no question with this id/i)).toBeInTheDocument()
   expect(screen.getByText(/Alex · admin/)).toBeInTheDocument()
+})
+
+test('the owner approves a waiting request from the requests page', async () => {
+  const reviews: unknown[] = []
+  renderAt(clientWith(async () => OWNER, { reviewQuizRequest: async (input: unknown) => { reviews.push(input); return { status: 'approved' } } }), '/requests')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+
+  await screen.findByRole('button', { name: 'Approve' })
+  expect(reviews).toEqual([{ id: 7, decision: 'approve' }])
+  expect(screen.getByText('Rejected: Still asked')).toBeInTheDocument()
+})
+
+test('an admin sees the requests and their reasons, with nothing to review', async () => {
+  renderAt(clientWith(async () => ADMIN), '/requests')
+
+  expect(await screen.findByText('Rejected: Still asked')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+})
+
+test('an admin\'s edit is sent with the version it was made on, and goes to the owner', async () => {
+  const changes: unknown[] = []
+  renderAt(clientWith(async () => ADMIN, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), '/quiz/edit/pick_up')
+
+  fireEvent.change(await screen.findByLabelText('Right option'), { target: { value: 'Any player of the offence' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(/owner/)
+  expect(changes).toEqual([{ kind: 'update', question: { ...DRAFT_QUESTION, answer: 'Any player of the offence' }, baseVersion: 3 }])
+})
+
+test('an option past the poll limit is refused in the form, before any call', async () => {
+  const changes: unknown[] = []
+  renderAt(clientWith(async () => ADMIN, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), '/quiz/edit/pick_up')
+
+  fireEvent.change(await screen.findByLabelText('Right option'), { target: { value: 'x'.repeat(101) } })
+
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect(changes).toHaveLength(0)
 })

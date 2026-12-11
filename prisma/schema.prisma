@@ -37,6 +37,10 @@ model QuizQuestion {
   sourceUrl   String
   /// A hand signal question: RULES_SIGNALS_EVERY_OTHER alternates them with the others
   signal      Boolean
+  /// Archived questions are never picked again; their posts and id stay
+  archived    Boolean @default(false)
+  /// Bumped at each panel write: a change request based on an older one is stale
+  version     Int     @default(1)
 }
 
 /// A quiz question posted to a rules chat: the quiz history. No personal data, so kept without expiry
@@ -183,4 +187,37 @@ model AuditEntry {
   after      Json?
 
   @@index([at])
+}
+
+enum QuizChangeKind {
+  create
+  update
+  archive
+}
+
+enum QuizChangeStatus {
+  pending
+  approved
+  rejected
+}
+
+/// An admin's quiz edit, waiting for the owner's review
+model QuizChangeRequest {
+  id            Int              @id @default(autoincrement())
+  kind          QuizChangeKind
+  questionId    String
+  /// The question as it would be, for create and update
+  payload       Json?
+  /// The question's version the change was made on; null for create
+  baseVersion   Int?
+  requesterId   String
+  requesterName String
+  status        QuizChangeStatus @default(pending)
+  reviewerId    String?
+  /// Why the owner rejected it
+  reason        String?
+  createdAt     DateTime
+  reviewedAt    DateTime?
+
+  @@index([status])
 }

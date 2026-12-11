@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { type ORPCError, call } from '@orpc/server'
 import { apiRouter } from '#adapters/api/router'
 import { auditLog } from '#adapters/db/auditLog'
+import { quizChanges } from '#adapters/db/quizBank'
+import { quizEdits } from '#quiz/application/edits'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { attendanceYear } from '#training/application/attendanceHistory'
 import { llmWriter } from '#adapters/ollama/llmWriter'
@@ -39,6 +41,7 @@ const build = async ({ health = HEALTHY, announced = true }: { health?: Health; 
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
     settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined },
+    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notifyOwner: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9'
   })
@@ -161,4 +164,11 @@ test('an id the bank lacks is NOT_FOUND', async () => {
   const { router, context } = await build()
 
   await assert.rejects(call(router.quizQuestion, { id: 'nope' }, context), (error: ORPCError<string, unknown>) => error.code === 'NOT_FOUND')
+})
+
+test('only the owner reviews quiz requests', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, context } = await build()
+
+  await assert.rejects(call(router.reviewQuizRequest, { id: 1, decision: 'approve' }, context), (error: ORPCError<string, unknown>) => error.code === 'FORBIDDEN')
 })

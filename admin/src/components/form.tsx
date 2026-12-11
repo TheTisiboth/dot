@@ -31,14 +31,56 @@ function NumberField({ label }: { label: string }) {
 }
 
 /** Text; blank means none when `optional`. */
-function TextField({ label, optional = false }: { label: string; optional?: boolean }) {
+function TextField({ label, optional = false, disabled = false }: { label: string; optional?: boolean; disabled?: boolean }) {
   const field = useFieldContext<string | undefined>()
   return (
     <label className={LABEL}>
       {label}
-      <input name={field.name} value={field.state.value ?? ''} onChange={event => { field.handleChange(optional && event.target.value === '' ? undefined : event.target.value) }} onBlur={field.handleBlur} className={INPUT} />
+      <input name={field.name} disabled={disabled} value={field.state.value ?? ''} onChange={event => { field.handleChange(optional && event.target.value === '' ? undefined : event.target.value) }} onBlur={field.handleBlur} className={INPUT} />
       <Errors />
     </label>
+  )
+}
+
+/** Several lines of text; blank means none when `optional`. */
+function TextAreaField({ label, optional = false }: { label: string; optional?: boolean }) {
+  const field = useFieldContext<string | undefined>()
+  return (
+    <label className={LABEL}>
+      {label}
+      <textarea name={field.name} rows={3} value={field.state.value ?? ''} onChange={event => { field.handleChange(optional && event.target.value === '' ? undefined : event.target.value) }} onBlur={field.handleBlur} className="rounded-md border border-border p-2 text-sm" />
+      <Errors />
+    </label>
+  )
+}
+
+function SelectField({ label, options }: { label: string; options: readonly string[] }) {
+  const field = useFieldContext<string>()
+  return (
+    <label className={LABEL}>
+      {label}
+      <select name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} className={INPUT}>
+        {options.map(option => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  )
+}
+
+/** A checkbox per choice, the field holding the checked ones in `choices` order. */
+function ChoicesField({ label, choices }: { label: string; choices: readonly string[] }) {
+  const field = useFieldContext<string[]>()
+  const toggle = (choice: string, checked: boolean) => { field.handleChange(choices.filter(other => other === choice ? checked : field.state.value.includes(other))) }
+  return (
+    <fieldset className="flex flex-col gap-1 text-sm">
+      <legend>{label}</legend>
+      {choices.map(choice => (
+        <label key={choice} className="flex items-center gap-2">
+          <input type="checkbox" checked={field.state.value.includes(choice)} onChange={event => { toggle(choice, event.target.checked) }} />
+          {choice}
+        </label>
+      ))}
+      <Errors />
+    </fieldset>
   )
 }
 
@@ -85,6 +127,6 @@ function WeekdayField({ label }: { label: string }) {
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { Errors, NumberField, TextField, CheckboxField, TimeField, WeekdayField },
+  fieldComponents: { Errors, NumberField, TextField, TextAreaField, SelectField, ChoicesField, CheckboxField, TimeField, WeekdayField },
   formComponents: {}
 })

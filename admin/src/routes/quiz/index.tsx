@@ -115,6 +115,7 @@ function QuizTable() {
 
   return (
     <div className="flex flex-col gap-4">
+      <Link to="/quiz/new" className={`${buttonVariants({ size: 'sm' })} self-start`}>New question</Link>
       <ul className="flex gap-6 text-sm">
         {rounds.map(({ mode, round, asked, total }) => <li key={mode}>{`${mode === 'outdoor' ? 'Outdoor' : 'Indoor'}: round ${round}, ${asked} / ${total} asked`}</li>)}
       </ul>
