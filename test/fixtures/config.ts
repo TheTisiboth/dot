@@ -1,4 +1,5 @@
-import { loadConfig } from '#config/env'
+import { type BotConfig, loadConfig } from '#config/env'
+import { trainingCalendar } from '#training/domain/calendar'
 
 // The whole environment of a test: neither .env nor the shell reach it
 const TEST_ENV = {
@@ -24,3 +25,6 @@ const TEST_ENV = {
 
 /** A fresh config from the test environment, `env` overriding some of its variables. */
 export const testConfig = (env: Record<string, string> = {}) => loadConfig({ ...TEST_ENV, ...env })
+
+/** The calendar over `config`'s seasons, as app.ts builds it. */
+export const calendarOf = (config: BotConfig) => trainingCalendar(() => config.team, config)

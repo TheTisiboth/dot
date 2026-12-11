@@ -1,7 +1,7 @@
 import type { Server } from 'node:http'
 import type { Bot } from 'grammy'
 import type { Ollama } from 'ollama'
-import type { BotConfig } from './config/env'
+import type { BotConfig, Settings } from './config/env'
 import { trainingCalendar } from './training/domain/calendar'
 import { llmWriter } from './adapters/ollama/llmWriter'
 import { trainingMessages } from './training/application/messages'
@@ -28,6 +28,8 @@ import { withTimeout } from './shared/async'
 import { type ShadowCheck, differentValue, shadowed } from './shared/shadow'
 import { log } from './shared/logger'
 import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
+import { routeReactions } from './adapters/telegram/reactions'
+import { recordReaction } from './training/application/reactions'
 import { type Database, pingDatabase } from './adapters/db/database'
 import { quizBank } from './adapters/db/quizBank'
 import { quizPosts } from './adapters/db/quizPosts'
@@ -36,6 +38,8 @@ import { type TrainingHistory } from './training/ports'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
 export const SHUTDOWN_DEADLINE_MS = 5_000
+// Listing replaces Telegram's default, which leaves reactions out: every type handled must be here
+const ALLOWED_UPDATES = ['message', 'callback_query', 'message_reaction'] as const
 // The MTProto read of a whole rules chat takes seconds; past this, the comparison is dropped rather than holding the quiz
 const SHADOW_TIMEOUT_MS = 60_000
 
@@ -60,17 +64,19 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   bot.use((_ctx, next) => {
     next().catch((error: unknown) => { log.error('Bot error', error) })
   })
-  const calendar = trainingCalendar(config)
-  const llm = llmWriter(config.ollama, ollama)
+  // Read from the environment for now: the database takes over in #220
+  const settings: Settings = () => config.team
+  const calendar = trainingCalendar(settings, config)
+  const llm = llmWriter(config.ollama, ollama, () => settings().llmEnabled)
   const messages = trainingMessages(llm)
   const mtproto = new MtprotoConnection(mtprotoClient)
   const history = new History(bot.api, mtproto)
-  const { teamChat, trainerChat, enableTrainerMessages, adminChatId } = config.telegram
-  const rulesChat = config.rulesQuiz.enabled ? config.rulesQuiz.chat : undefined
+  const { teamChat, trainerChat, adminChatId } = config.telegram
+  const rulesChat = settings().rulesQuiz.enabled ? config.rulesChat : undefined
   // The chats the history is read in, so a startup check can flag one the account cannot see
   const readChats: Record<string, string> = {
     team: teamChat.chatId,
-    ...(enableTrainerMessages && { trainer: trainerChat.chatId }),
+    ...(settings().enableTrainerMessages && { trainer: trainerChat.chatId }),
     ...(rulesChat && { rules: rulesChat.chatId })
   }
   const messenger = senderFor(bot.api)
@@ -81,16 +87,17 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const storedQuizzes = quizPosts(database)
   const storedPosts = sentPosts(database)
   const check = shadowCheck(config, messenger)
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, storedQuizzes)
-  const attendance = new AttendanceMonitor(config, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
-  const trainingAnnouncer = announcer({ config, messages, attendance, messenger, store: storedPosts })
-  const dependencies = { api: bot.api, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
+  const rulesQuiz = new RulesQuizService(config.rulesChat, settings, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, storedQuizzes)
+  const attendance = new AttendanceMonitor(config, settings, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
+  const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
+  const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
-    config, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining, bank,
+    config, settings, calendar, messages, announcer: trainingAnnouncer, attendance, rulesQuiz, publisher, nextTraining, bank,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
   })
   routeCommands(bot, commands, adminChatId, messenger)
+  routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
 
   const reportUnresolvedChats = async (): Promise<void> => {
     for (const { name, error } of await history.unresolvedChats(readChats)) {
@@ -131,7 +138,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     })
 
     await new Promise<void>(resolve => {
-      bot.start({ onStart: () => { resolve() } }).catch((error: unknown) => {
+      bot.start({ allowed_updates: ALLOWED_UPDATES, onStart: () => { resolve() } }).catch((error: unknown) => {
         onPollingStopped(error)
         resolve()
       })
@@ -139,7 +146,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
 
     const now = new Date()
     const seasonConfig = calendar.seasonConfigOn(now)
-    const llmName = config.ollama.enabled ? `Ollama (${config.ollama.model})` : 'Template-only'
+    const llmName = llm.enabled() ? `Ollama (${config.ollama.model})` : 'Template-only'
     log.bot(`${EMOJIS.FRISBEE} Dot started | ${EMOJIS.CALENDAR} ${seasonConfig.season} at ${seasonConfig.location.name} | ${EMOJIS.RUNNER} ${calendar.trainingDaysText(seasonConfig.season)} | ${EMOJIS.ROBOT} LLM: ${llmName} | ${EMOJIS.THUMBS_UP} min ${seasonConfig.minAttendance}`)
   }
 
@@ -179,11 +186,11 @@ const comparedQuizHistory = (config: BotConfig, chat: QuizHistory, stored: QuizH
   }
 }
 
-/** The 👍 count stays on MTProto: the database holds no reactions (#174). */
-const comparedTrainingHistory = (config: BotConfig, chat: TrainingHistory, stored: Omit<TrainingHistory, 'getThumbsUpCount'>, check: ShadowCheck): TrainingHistory => {
+const comparedTrainingHistory = (config: BotConfig, chat: TrainingHistory, stored: TrainingHistory, check: ShadowCheck): TrainingHistory => {
   const [primary, shadow] = config.database.primary ? [stored, chat] : [chat, stored]
   return {
-    getThumbsUpCount: (target, messageId) => chat.getThumbsUpCount(target, messageId),
+    getThumbsUpCount: (target, messageId) =>
+      shadowed('👍 count', () => primary.getThumbsUpCount(target, messageId), () => shadow.getThumbsUpCount(target, messageId), differentValue, check),
     findAnnouncement: (target, trainingAt) =>
       shadowed('announcement', () => primary.findAnnouncement(target, trainingAt), () => shadow.findAnnouncement(target, trainingAt), differentValue, check),
     hasAttendanceReminder: (target, announcementId) =>

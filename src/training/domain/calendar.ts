@@ -1,4 +1,4 @@
-import { type BotConfig, type TrainingLocation } from '#config/env'
+import { type BotConfig, type Settings, type TeamSettings, type TrainingLocation } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { type DateConfig, type TimeOfDay, atTime, getDateBefore, minutesBefore } from '#shared/time'
 import { capitalize, formatClock, formatDateShort, formatTime, getDayName } from '#shared/formatters'
@@ -6,7 +6,7 @@ import { locationLink } from '#shared/html'
 
 export type SeasonType = 'winter' | 'summer'
 
-type SeasonSettings = BotConfig['seasons'][SeasonType]
+type SeasonSettings = TeamSettings['seasons'][SeasonType]
 type SeasonConfig = SeasonSettings & { season: SeasonType }
 type PracticeDay = SeasonSettings['practices'][number]
 
@@ -37,9 +37,10 @@ const addDays = (date: Date, days: number): Date => {
 
 export type TrainingCalendar = ReturnType<typeof trainingCalendar>
 
-/** The seasons and their practices: which training is next, when it is announced, the schedule. */
-export const trainingCalendar = ({ seasons, exceptionalTraining }: Pick<BotConfig, 'seasons' | 'exceptionalTraining'>) => {
+/** The seasons and their practices: which training is next, when it is announced, the schedule. Reads the seasons from `settings` at each call. */
+export const trainingCalendar = (settings: Settings, { exceptionalTraining }: Pick<BotConfig, 'exceptionalTraining'>) => {
   const seasonOn = (date: Date): SeasonType => {
+    const { seasons } = settings()
     const startThisYear = ({ month, day }: DateConfig): Date => new Date(date.getFullYear(), month - 1, day)
     const winterStartDate = startThisYear(seasons.winter.startDate)
     const summerStartDate = startThisYear(seasons.summer.startDate)
@@ -53,7 +54,7 @@ export const trainingCalendar = ({ seasons, exceptionalTraining }: Pick<BotConfi
 
   const seasonConfigOn = (date: Date): SeasonConfig => {
     const season = seasonOn(date)
-    return { season, ...seasons[season] }
+    return { season, ...settings().seasons[season] }
   }
 
   const toTraining = ({ at, seasonConfig }: Practice): Training => {
@@ -97,7 +98,8 @@ export const trainingCalendar = ({ seasons, exceptionalTraining }: Pick<BotConfi
 
     /** Practice times of every season, so a season switch never lands on a time with no check registered. */
     practiceTimes: (): TimeOfDay[] => {
-      const practices = [...seasons.winter.practices, ...seasons.summer.practices]
+      const { winter, summer } = settings().seasons
+      const practices = [...winter.practices, ...summer.practices]
       return [...new Map(practices.map(({ time }) => [formatTime(time), time])).values()]
     },
 
@@ -111,13 +113,13 @@ export const trainingCalendar = ({ seasons, exceptionalTraining }: Pick<BotConfi
       return { announcesAt: addDays(practice.at, -1), training: toTraining(practice) }
     },
 
-    trainingDaysText: (season: SeasonType): string => seasons[season].practices
+    trainingDaysText: (season: SeasonType): string => settings().seasons[season].practices
       .map(practice => `${getDayName(practice.day)} at ${formatTime(practice.time)}`)
       .join(', '),
 
     /** The /info schedule: every season with its dates, practices and location. */
     scheduleText: (now: Date): string => {
-      const { winter, summer } = seasons
+      const { winter, summer } = settings().seasons
       return `${EMOJIS.CALENDAR} Training schedule
 
 ${seasonText('winter', winter, summer.startDate, now)}

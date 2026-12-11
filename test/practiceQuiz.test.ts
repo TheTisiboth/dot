@@ -10,7 +10,6 @@ import { type QuizHistory } from '#quiz/ports'
 import { findQuizQuestion } from '#quiz/data'
 import { parseQuizTag } from '#quiz/domain/tag'
 import { AttendanceMonitor } from '#training/application/attendance'
-import { trainingCalendar } from '#training/domain/calendar'
 import { llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import { makeFakeBot } from './fakes/bot'
@@ -18,7 +17,7 @@ import { makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/training
 import { makeFakeQuizBank, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { beforeTraining } from './fixtures/dates'
 import { HOUR_MS, advance, startAt } from './helpers/clock'
-import { testConfig } from './fixtures/config'
+import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 import { type NextTraining } from '#quiz/ports'
@@ -26,7 +25,7 @@ import { type NextTraining } from '#quiz/ports'
 const config = testConfig()
 const DM = { chatId: 555, private: true }
 const GROUP = { chatId: -900 }
-const RULES_CHAT = config.rulesQuiz.chat?.chatId
+const RULES_CHAT = config.rulesChat?.chatId
 
 type Keyboard = { inline_keyboard: Array<Array<{ callback_data: string }>> }
 const callbackData = (markup: unknown) => (markup as Keyboard).inline_keyboard.flat().map(({ callback_data }) => callback_data)
@@ -46,12 +45,12 @@ const nextTraining: NextTraining = { mode: () => 'outdoor' }
 
 const build = ({ random }: { random?: () => number } = {}) => {
   const bot = makeFakeBot()
-  const calendar = trainingCalendar(config)
+  const calendar = calendarOf(config)
   const publisher = quizPublisher(senderFor(bot.api))
   const { reads, history } = recordingHistory()
   const bank = makeFakeQuizBank()
-  const rulesQuiz = new RulesQuizService(config.rulesQuiz, publisher, nextTraining, history, timer, bank, makeFakeQuizStore())
-  const attendance = new AttendanceMonitor(config, calendar, trainingMessages(llmWriter(config.ollama, null)), makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
+  const rulesQuiz = new RulesQuizService(config.rulesChat, () => config.team, publisher, nextTraining, history, timer, bank, makeFakeQuizStore())
+  const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
     practiceCommand({ publisher, nextTraining, bank, random }),

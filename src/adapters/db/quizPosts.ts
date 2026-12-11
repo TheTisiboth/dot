@@ -19,8 +19,8 @@ export const quizPosts = (database: Database): QuizHistory & QuizStore => ({
     await database.quizPost.create({ data: { ...inChat(chat), ...post } })
   },
 
-  async recordAnswer(chat, quizMessageId) {
-    await database.quizPost.updateMany({ where: { ...inChat(chat), messageId: quizMessageId }, data: { answeredAt: new Date() } })
+  async recordAnswer(chat, quizMessageId, answeredAt) {
+    await database.quizPost.updateMany({ where: { ...inChat(chat), messageId: quizMessageId }, data: { answeredAt } })
   },
 
   async isEmpty(chat) {

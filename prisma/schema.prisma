@@ -9,12 +9,17 @@ datasource db {
   provider = "sqlite"
 }
 
+enum QuizDifficulty {
+  easy
+  medium
+  hard
+}
+
 /// The rules quiz bank: the database is its source of truth, seeded once from src/quiz/data/
 model QuizQuestion {
   /// Hashtag-safe and never renamed once posted: the bot finds asked questions by it
   id          String  @id
-  /// easy | medium | hard
-  difficulty  String
+  difficulty  QuizDifficulty
   /// JSON array of outdoor | indoor
   modes       Json
   /// WFDF rule number, linked on urules.org
@@ -51,6 +56,15 @@ model QuizPost {
   @@index([chatId, postedAt])
 }
 
+/// The messages a training gets, as in src/training/domain/posts.ts
+enum TrainingPost {
+  announcement
+  keyRequest
+  trainerRequest
+  attendanceReminder
+  cancellationNotice
+}
+
 /// A training post the bot sent: how a restart finds the announcement and knows what was already sent
 model TrainingMessage {
   chatId     String
@@ -60,12 +74,25 @@ model TrainingMessage {
   messageId  Int
   /// The start of the training the post is about
   trainingAt DateTime
-  /// announcement, keyRequest, trainerRequest, attendanceReminder or cancellationNotice
-  post       String
+  post       TrainingPost
   sentAt     DateTime
+  reactions  MessageReaction[]
 
   @@id([chatId, messageId])
   @@index([chatId, trainingAt])
   /// The weekly purge deletes by training start, across chats (ADR DOT-012)
   @@index([trainingAt])
+}
+
+/// A member's latest reaction to a training post, as the Bot API pushes it. Holds a Telegram user id, so it goes with its post (ADR DOT-012)
+model MessageReaction {
+  chatId    String
+  messageId Int
+  /// `user:<id>`, or `chat:<id>` for an anonymous admin reacting as the group
+  actor     String
+  /// Whether the reaction holds 👍: the attendance count is the rows where it does
+  thumbsUp  Boolean
+  message   TrainingMessage @relation(fields: [chatId, messageId], references: [chatId, messageId], onDelete: Cascade)
+
+  @@id([chatId, messageId, actor])
 }

@@ -36,7 +36,7 @@ export const quizCommands = (rulesQuiz: RulesQuizService, publisher: QuizPublish
     description: 'Post the answer to the latest quiz question now',
     adminOnly: true,
     run: async ({ reply }) => {
-      const question = await rulesQuiz.answerLatest()
+      const question = await rulesQuiz.answerLatest(new Date())
       await reply.plain(question
         ? `${EMOJIS.CHECK_MARK} Quiz answer posted: ${question.id}`
         : `${EMOJIS.WARNING} Nothing to answer: no quiz question in the rules chat, or the latest one is answered already. A /quiz_preview comes with its answer.`)

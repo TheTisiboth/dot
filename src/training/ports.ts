@@ -30,9 +30,18 @@ export interface SentPost {
   sentAt: Date;
 }
 
-/** The training posts kept in the database, written right after each send. */
+/** A member's latest reaction to a message: whether it holds 👍. */
+interface Reaction {
+  messageId: number;
+  actor: string;
+  thumbsUp: boolean;
+}
+
+/** The training posts kept in the database, written right after each send, and the reactions to them. */
 export interface TrainingStore {
   recordSent: (chat: ChatTarget, sent: SentPost) => Promise<void>;
+  /** Keeps the actor's latest reaction when the message is a training post; others are ignored. */
+  recordReaction: (chat: ChatTarget, reaction: Reaction) => Promise<void>;
   /** Deletes the rows of trainings that started before `cutoff`; resolves to how many. */
   deleteTrainingsBefore: (cutoff: Date) => Promise<number>;
   /** How many rows `deleteTrainingsBefore` would delete. */

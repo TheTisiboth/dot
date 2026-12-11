@@ -1,4 +1,4 @@
-import type { BotConfig } from '#config/env'
+import type { BotConfig, Settings } from '#config/env'
 import { type TrainingCalendar } from '#training/domain/calendar'
 import { type TrainingMessages } from '#training/application/messages'
 import { type Announcer } from '#training/application/announcer'
@@ -14,6 +14,7 @@ import { type Command } from './registry'
 
 interface CommandDeps {
   config: BotConfig;
+  settings: Settings;
   calendar: TrainingCalendar;
   messages: TrainingMessages;
   announcer: Announcer;
@@ -22,7 +23,7 @@ interface CommandDeps {
   publisher: QuizPublisher;
   nextTraining: NextTraining;
   bank: QuizBank;
-  llmEnabled: boolean;
+  llmEnabled: () => boolean;
   mtprotoUp: () => boolean;
   dependencies: Dependencies;
   startedAt: Date;
@@ -30,10 +31,10 @@ interface CommandDeps {
 }
 
 /** Every command the bot has, in the order /help lists them: the one place that says which exist. */
-export const allCommands = ({ config, calendar, messages, announcer, attendance, rulesQuiz, publisher, nextTraining, bank, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
+export const allCommands = ({ config, settings, calendar, messages, announcer, attendance, rulesQuiz, publisher, nextTraining, bank, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
   ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp }),
   practiceCommand({ publisher, nextTraining, bank }),
-  ...trainingCommands({ config, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
+  ...trainingCommands({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
   ...quizCommands(rulesQuiz, publisher),
-  statusCommand({ config, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version })
+  statusCommand({ config, settings, calendar, attendance, rulesQuiz, nextTraining, dependencies, startedAt, version })
 ]

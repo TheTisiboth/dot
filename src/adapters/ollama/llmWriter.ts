@@ -16,9 +16,9 @@ const normalizeWhitespace = (message: string): string =>
     .filter(line => line.length > 0)
     .join('\n\n')
 
-/** `client` is null when the LLM is disabled: `write` then always answers null. */
-export const llmWriter = ({ model }: Pick<BotConfig['ollama'], 'model'>, client: LlmClient | null) => ({
-  enabled: client !== null,
+/** Writes while `enabled()` says so and there is a client (none in tests); otherwise `write` answers null. */
+export const llmWriter = ({ model }: Pick<BotConfig['ollama'], 'model'>, client: LlmClient | null, enabled: () => boolean) => ({
+  enabled: () => client !== null && enabled(),
 
   /** Health probe: lists the models. */
   async ping(): Promise<void> {
@@ -28,7 +28,7 @@ export const llmWriter = ({ model }: Pick<BotConfig['ollama'], 'model'>, client:
 
   /** The generated plain text, or null on any failure (the caller falls back to its template). */
   async write(label: string, prompt: string): Promise<string | null> {
-    if (!client) return null
+    if (!client || !enabled()) return null
 
     try {
       const response = await withTimeout(client.chat({

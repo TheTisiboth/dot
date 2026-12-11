@@ -1,8 +1,12 @@
 import { type Database, inChat } from './database'
 import { type TrainingHistory, type TrainingStore } from '#training/ports'
 
-/** The training posts the bot sent, kept in the TrainingMessage table: found by what they are, not by markers. The 👍 count stays on MTProto. */
-export const sentPosts = (database: Database): Omit<TrainingHistory, 'getThumbsUpCount'> & TrainingStore => ({
+/** The training posts the bot sent, kept in the TrainingMessage table: found by what they are, not by markers; and the reactions to them. */
+export const sentPosts = (database: Database): TrainingHistory & TrainingStore => ({
+  async getThumbsUpCount({ chatId }, messageId) {
+    return await database.messageReaction.count({ where: { chatId, messageId, thumbsUp: true } })
+  },
+
   async findAnnouncement(chat, trainingAt) {
     const announcement = await database.trainingMessage.findFirst({
       where: { ...inChat(chat), trainingAt, post: 'announcement' },
@@ -26,6 +30,14 @@ export const sentPosts = (database: Database): Omit<TrainingHistory, 'getThumbsU
     await database.trainingMessage.create({ data: { ...inChat(chat), ...sent } })
   },
 
+  async recordReaction({ chatId }, { messageId, actor, thumbsUp }) {
+    const post = { chatId, messageId }
+    // Reactions to any other message of the chat (discussion) are not kept
+    if (!await database.trainingMessage.findUnique({ where: { chatId_messageId: post }, select: { messageId: true } })) return
+    await database.messageReaction.upsert({ where: { chatId_messageId_actor: { ...post, actor } }, create: { ...post, actor, thumbsUp }, update: { thumbsUp } })
+  },
+
+  // Their reactions go with them: the foreign key cascades
   async deleteTrainingsBefore(cutoff) {
     const { count } = await database.trainingMessage.deleteMany({ where: { trainingAt: { lt: cutoff } } })
     return count
