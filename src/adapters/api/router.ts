@@ -134,6 +134,10 @@ export const apiRouter = (deps: ApiDeps) => {
       return { ...question, image: assetUrl(question.image), answerImage: assetUrl(question.answerImage) }
     }),
 
-    updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => await deps.updateSettings(input, user, new Date()))
+    updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => {
+      const result = await deps.updateSettings(input, user, new Date())
+      if ('refused' in result) throw new ORPCError('BAD_REQUEST', { message: `Nothing changed: ${result.refused}` })
+      return result.settings
+    })
   })
 }
