@@ -20,7 +20,7 @@ import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
-import { at, beforeTraining } from './fixtures/dates'
+import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { calendarOf, calendarWith, cancelled, movedTo, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
@@ -50,8 +50,10 @@ const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), ove
   const announceNext = () => { const now = new Date(); return trainingAnnouncer.announce(calendar.nextTraining(now), now) }
   const purges: Date[] = []
   const purgeTrainings = async (now: Date) => { purges.push(now) }
-  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api), purgeTrainings }) }
-  return { start, announceNext, attendance, bot, reader, quiz, purges }
+  const recordings: Date[] = []
+  const recordAttendance = async (now: Date) => { recordings.push(now) }
+  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api), purgeTrainings, recordAttendance }) }
+  return { start, announceNext, attendance, bot, reader, quiz, purges, recordings }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -535,6 +537,19 @@ test('with the database as history, a restart after each check sends nothing twi
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
   assert.equal(bot.sentTo(TEAM_CHAT)[0].options.reply_to_message_id, TRAINING_POST_ID)
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
+})
+
+test('attendance is recorded at startup before the purge, then at each practice time', async () => {
+  startAt(beforeTraining(MINUTE_MS))
+  const { start, recordings, purges } = build()
+  start()
+  await advance(0)
+  assert.equal(recordings.length, 1)
+  assert.equal(purges.length, 1)
+
+  await advance(MINUTE_MS)
+  assert.equal(recordings.length, 2)
+  assert.deepEqual(recordings[1], SUMMER_TRAINING.at)
 })
 
 test('the training purge runs at startup, then each Monday at 04:30', async () => {
