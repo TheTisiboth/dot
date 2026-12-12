@@ -61,7 +61,9 @@ export interface QuizStore {
 
 /** The question bank, kept in the database. */
 export interface QuizBank {
-  all: () => Promise<BankQuestion[]>;
+  /** The questions to ask: skipped ones left out. */
+  asked: () => Promise<BankQuestion[]>;
+  /** Skipped ones too: a quiz posted before its question was skipped still gets its answer. */
   find: (id: string) => Promise<BankQuestion | undefined>;
 }
 

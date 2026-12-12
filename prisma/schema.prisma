@@ -37,6 +37,8 @@ model QuizQuestion {
   sourceUrl   String
   /// A hand signal question: RULES_SIGNALS_EVERY_OTHER alternates them with the others
   signal      Boolean
+  /// Kept but never asked: found by id still, for a quiz posted before it was skipped
+  skip        Boolean @default(false)
 }
 
 /// A quiz question posted to a rules chat: the quiz history. No personal data, so kept without expiry

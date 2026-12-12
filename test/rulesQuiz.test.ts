@@ -45,6 +45,6 @@ test('images exist', () => {
 test('every mode has questions at every difficulty', () => {
   const levels: QuizDifficulty[] = ['easy', 'medium', 'hard']
   ALL_MODES.forEach(mode => levels.forEach(level =>
-    assert.ok(questions.some(q => q.modes.includes(mode) && q.difficulty === level), `${mode}/${level}`)
+    assert.ok(questions.some(q => !q.skip && q.modes.includes(mode) && q.difficulty === level), `${mode}/${level}`)
   ))
 })
