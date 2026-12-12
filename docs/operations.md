@@ -52,6 +52,16 @@ announcement: `Attendance history imported from the chats: N trainings`. Old tra
 today's schedule and today's minimum players. A failed import is logged and records nothing; the next
 practice time or start retries it.
 
+## Panel audit log
+
+Each change made from the admin panel (cancel, move, undo, and later settings and quiz edits) adds one
+`AuditEntry` row: when, who (Telegram id and name), the procedure, and the state before and after as
+JSON. The rows are kept; there are only as many as admin changes.
+
+```bash
+sqlite3 dot-copy.db "SELECT at, name, action FROM AuditEntry ORDER BY at DESC LIMIT 20"
+```
+
 ## Troubleshooting
 
 **Bot exits right after starting:** the log names every invalid variable; "Telegram polling

@@ -39,10 +39,11 @@ import { teamSettings } from './adapters/db/teamSettings'
 import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrides'
 import { trainingOverrides } from './training/application/overrides'
 import { recordAttendance } from './training/application/attendanceHistory'
-import { trainingStatus } from './training/application/status'
+import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { panelAccess } from './panel/application/access'
 import { sessions } from './adapters/db/sessions'
+import { auditLog } from './adapters/db/auditLog'
 import { adminChatMembership } from './adapters/telegram/membership'
 import { telegramLogin } from './adapters/oidc/telegramLogin'
 import { panelRoutes } from './adapters/api/http'
@@ -110,7 +111,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     isAdminChatMember: adminChatMembership(bot.api, config.telegram.adminChatId),
     ownerTelegramId: config.panel.ownerTelegramId
   }), config.panel.url, {
-    config, settings, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version
+    config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
+    overrides, audit: auditLog(database), rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await files(...route))

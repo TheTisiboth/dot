@@ -1,21 +1,35 @@
 import { ORPCError, implement } from '@orpc/server'
 import { type Authentication } from '#panel/application/access'
-import { type TrainingStatus, type TrainingStatusReader } from '#training/application/status'
+import { type PanelUser } from '#panel/domain/access'
+import { type AuditLog } from '#panel/ports'
+import { type TrainingStatus, type TrainingStatusReader, type trainingState, type trainingsAhead } from '#training/application/status'
+import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
+import { type Training } from '#training/domain/calendar'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type NextTraining } from '#quiz/ports'
 import type { BotConfig, Settings } from '#config/env'
 import { type ChatTarget, messageUrl } from '#shared/chat'
+import { atTime } from '#shared/time'
 import { contract } from './contract'
 
 // The /health probes' shape, declared here: adapters never import each other
 interface Check { status: 'ok' | 'disabled' | 'down'; error?: string }
 
+// The trainings page's reach
+const WEEKS_AHEAD = 8
+
 export interface ApiDeps {
   config: Pick<BotConfig, 'telegram'>;
   settings: Settings;
   status: TrainingStatusReader;
+  stateOf: ReturnType<typeof trainingState>;
+  trainingsAhead: ReturnType<typeof trainingsAhead>;
+  overrides: Pick<TrainingOverrides, 'cancel' | 'move' | 'undo'>;
+  audit: AuditLog;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
+  /** Whether the team chat's history can be read: the live count needs it. */
+  historyReadable: () => boolean;
   dependencies: () => Promise<Record<string, Check>>;
   startedAt: Date;
   version: string;
@@ -36,23 +50,66 @@ const api = implement(contract)
   })
 
 /** The procedures: each calls use cases, nothing else (DOT-014). */
-export const apiRouter = ({ config, settings, status, rulesQuiz, nextTraining, dependencies, startedAt, version }: ApiDeps) => api.router({
-  me: api.me.handler(({ context }) => context.user),
+export const apiRouter = (deps: ApiDeps) => {
+  const { config, settings, status, stateOf, overrides, audit, rulesQuiz, nextTraining, historyReadable, dependencies, startedAt, version } = deps
 
-  overview: api.overview.handler(async () => {
-    const health = await dependencies()
-    const now = new Date()
-    const current = await status(health.mtproto?.status === 'ok', now)
-    const { training, state, count, checks } = current
-    return {
-      training: { startsAt: training.startsAt, location: training.location, season: training.season, state },
-      announcement: announcementOf(current, config.telegram.teamChat),
-      count: typeof count === 'object' ? { count: count.count, threshold: count.threshold } : null,
-      checks,
-      quiz: { enabled: settings().rulesQuiz.enabled, mode: nextTraining.mode(), answerDue: rulesQuiz.answerDue() ?? null },
-      health,
-      version,
-      startedAt
-    }
+  const shown = (training: Training) => ({
+    scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
   })
-})
+
+  /** A refusal is a 400 naming it; a change is audited, then shown. */
+  const changed = async (action: string, user: PanelUser, result: OverrideResult, now: Date) => {
+    if ('refused' in result) throw new ORPCError('BAD_REQUEST', { message: `Nothing changed: ${result.refused}` })
+    await audit({ at: now, user, action, before: shown(result.before), after: shown(result.training) })
+    return { training: shown(result.training), teamTold: result.teamTold }
+  }
+
+  return api.router({
+    me: api.me.handler(({ context }) => context.user),
+
+    overview: api.overview.handler(async () => {
+      const health = await dependencies()
+      const current = await status(health.mtproto?.status === 'ok', new Date())
+      const { training, count, checks } = current
+      return {
+        training: shown(training),
+        announcement: announcementOf(current, config.telegram.teamChat),
+        count: typeof count === 'object' ? { count: count.count, threshold: count.threshold } : null,
+        checks,
+        quiz: { enabled: settings().rulesQuiz.enabled, mode: nextTraining.mode(), answerDue: rulesQuiz.answerDue() ?? null },
+        health,
+        version,
+        startedAt
+      }
+    }),
+
+    trainings: api.trainings.handler(async () => {
+      const now = new Date()
+      const next = await status(historyReadable(), now)
+      return deps.trainingsAhead(now, WEEKS_AHEAD).map(training => {
+        const isNext = training.scheduledAt.getTime() === next.training.scheduledAt.getTime()
+        const announced = isNext && next.announcementId !== undefined
+          ? { link: messageUrl(config.telegram.teamChat, next.announcementId), count: typeof next.count === 'object' ? next.count.count : undefined, threshold: training.minAttendance }
+          : null
+        return { ...shown(training), announced }
+      })
+    }),
+
+    cancelTraining: api.cancelTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
+      const now = new Date()
+      return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, now), now)
+    }),
+
+    moveTraining: api.moveTraining.handler(async ({ input: { scheduledAt, time, location }, context: { user } }) => {
+      const now = new Date()
+      const [hour, minute] = time?.split(':').map(Number) ?? []
+      const startsAt = time === undefined ? undefined : atTime(scheduledAt, { hour, minute })
+      return await changed('moveTraining', user, await overrides.move(scheduledAt, { startsAt, location }, now), now)
+    }),
+
+    undoOverride: api.undoOverride.handler(async ({ input: { scheduledAt }, context: { user } }) => {
+      const now = new Date()
+      return await changed('undoOverride', user, await overrides.undo(scheduledAt, now), now)
+    })
+  })
+}

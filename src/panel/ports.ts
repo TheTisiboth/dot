@@ -32,3 +32,15 @@ export interface SessionStore {
 
 /** Whether a Telegram user is a member of the admin chat, from the Bot API. */
 export type AdminChatMembership = (telegramId: string) => Promise<boolean>
+
+/** One write from the panel: who, what, the state before and after (JSON-serializable). */
+interface AuditEntry {
+  at: Date;
+  user: { telegramId: string; name: string };
+  action: string;
+  before: unknown;
+  after: unknown;
+}
+
+/** What admins changed from the panel, kept in the database. */
+export type AuditLog = (entry: AuditEntry) => Promise<void>

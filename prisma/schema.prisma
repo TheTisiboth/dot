@@ -170,3 +170,17 @@ model Session {
   name       String
   expiresAt  DateTime
 }
+
+/// What an admin changed from the panel, and who: one row per write
+model AuditEntry {
+  id         Int      @id @default(autoincrement())
+  at         DateTime
+  telegramId String
+  name       String
+  /// The procedure, e.g. cancelTraining
+  action     String
+  before     Json?
+  after      Json?
+
+  @@index([at])
+}

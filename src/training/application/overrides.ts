@@ -11,8 +11,8 @@ import { type AttendanceMonitor } from './attendance'
 // The /cancel menu: the next trainings an admin may cancel
 const CANCELLABLE_COUNT = 4
 
-/** The training as it now stands, and whether the team was told on its announcement; or why nothing changed. */
-export type OverrideResult = { training: Training; teamTold: boolean } | { refused: string }
+/** The training as it was and as it now stands, and whether the team was told on its announcement; or why nothing changed. */
+export type OverrideResult = { before: Training; training: Training; teamTold: boolean } | { refused: string }
 
 interface OverrideDeps {
   config: Pick<BotConfig, 'telegram'>;
@@ -30,8 +30,10 @@ export const trainingOverrides = ({ config, calendar, store, attendance, messeng
 
   /** Stores `change` (none: the regular training back), re-arms its checks, and replies on its announcement if it went out. */
   const apply = async (scheduledAt: Date, change: TrainingOverride | undefined, now: Date): Promise<OverrideResult> => {
-    if (!calendar.trainingStartingAt(scheduledAt)) return { refused: 'there is no training then' }
-    if (scheduledAt <= now) return { refused: 'that training already started' }
+    const before = calendar.trainingStartingAt(scheduledAt)
+    if (!before) return { refused: 'there is no training then' }
+    if (scheduledAt <= now || before.startsAt <= now) return { refused: 'that training already started' }
+    if (change?.startsAt && change.startsAt <= now) return { refused: 'the new start is already past' }
 
     if (change) await store.save(change)
     else await store.remove(scheduledAt)
@@ -41,9 +43,9 @@ export const trainingOverrides = ({ config, calendar, store, attendance, messeng
     log.scheduler(`✏️  Training of ${formatDateTimeLocale(scheduledAt)} ${change ? (change.cancelled ? 'cancelled' : 'moved') : 'restored'}`)
 
     const announcementId = await attendance.retrack(training, now)
-    if (announcementId === undefined) return { training, teamTold: false }
+    if (announcementId === undefined) return { before, training, teamTold: false }
     await toTeam.text(templates.changeNotice(training), { replyTo: announcementId })
-    return { training, teamTold: true }
+    return { before, training, teamTold: true }
   }
 
   return {
