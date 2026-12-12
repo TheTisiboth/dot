@@ -25,6 +25,7 @@ function Layout() {
         <span className="font-semibold">dot</span>
         <nav className="flex gap-4 text-sm">
           <Link to="/" activeProps={{ className: 'font-medium' }} activeOptions={{ exact: true }}>Overview</Link>
+          <Link to="/trainings" activeProps={{ className: 'font-medium' }}>Trainings</Link>
         </nav>
         <span className="ml-auto text-sm text-muted-foreground">{`${me.name} · ${me.role}`}</span>
         <a href="/auth/logout" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Log out</a>
