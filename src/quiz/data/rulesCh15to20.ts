@@ -91,6 +91,7 @@ export const rulesCh15to20: QuizBatch = {
     },
     {
       id: 'r15_08',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '15.12',
@@ -377,6 +378,7 @@ export const rulesCh15to20: QuizBatch = {
     },
     {
       id: 'r18_09',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '18.1.5',
@@ -499,6 +501,7 @@ export const rulesCh15to20: QuizBatch = {
     },
     {
       id: 'r19_03',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '19.2.1.2',
@@ -561,6 +564,7 @@ export const rulesCh15to20: QuizBatch = {
     },
     {
       id: 'r20_03',
+      skip: true,
       difficulty: 'hard',
       modes: OUTDOOR_ONLY,
       ref: '20.3.6',
@@ -571,6 +575,7 @@ export const rulesCh15to20: QuizBatch = {
     },
     {
       id: 'r20_04',
+      skip: true,
       difficulty: 'hard',
       modes: OUTDOOR_ONLY,
       ref: '20.3.5',
