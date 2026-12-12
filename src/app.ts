@@ -38,7 +38,7 @@ import { sentPosts } from './adapters/db/sentPosts'
 import { teamSettings } from './adapters/db/teamSettings'
 import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrides'
 import { trainingOverrides } from './training/application/overrides'
-import { recordAttendance } from './training/application/attendanceHistory'
+import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
 import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { panelAccess } from './panel/application/access'
@@ -123,7 +123,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     ownerTelegramId: config.panel.ownerTelegramId
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
-    overrides, audit: auditLog(database), settingsStore, updateSettings: saveSettings, rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
+    overrides, audit: auditLog(database), settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceHistory(database)), rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await files(...route))

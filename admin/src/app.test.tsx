@@ -9,10 +9,11 @@ type Me = Awaited<ReturnType<ApiClient['me']>>
 type Overview = Awaited<ReturnType<ApiClient['overview']>>
 type Trainings = Awaited<ReturnType<ApiClient['trainings']>>
 type TeamSettings = Awaited<ReturnType<ApiClient['settings']>>
+type AttendanceYear = Awaited<ReturnType<ApiClient['attendance']>>
 
 // The library boundary: the stand-in implements only the procedures the pages call
 const clientWith = (me: () => Promise<Me>, procedures: Partial<Record<keyof ApiClient, unknown>> = {}) =>
-  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, settings: async () => SETTINGS, ...procedures }) as unknown as ApiClient
+  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, settings: async () => SETTINGS, attendance: async () => ATTENDANCE, ...procedures }) as unknown as ApiClient
 
 const renderAt = (client: ApiClient, path = '/') =>
   render(<RouterProvider router={createAppRouter(orpcFor(client), createMemoryHistory({ initialEntries: [path] }))} />)
@@ -33,6 +34,14 @@ const OVERVIEW: Overview = {
 }
 const NEXT = new Date(2027, 5, 9, 19, 0)
 const SEASON = { startDate: { month: 4, day: 1 }, location: PLACE, practices: [{ day: 3, time: { hour: 19, minute: 30 } }], minAttendance: 8, keyRequestEnabled: false, throwingMinutesBefore: 15 }
+const ATTENDANCE: AttendanceYear = {
+  years: [2026, 2027],
+  records: [
+    { trainingAt: new Date(2026, 5, 3, 19, 30), season: 'summer', location: PLACE.name, thumbsUp: 9, needed: 8, outcome: 'held' },
+    { trainingAt: new Date(2026, 5, 7, 19, 0), season: 'summer', location: PLACE.name, thumbsUp: 0, needed: 8, outcome: 'cancelled' }
+  ],
+  summary: { held: 1, lowAttendance: 0, cancelled: 1, average: 9, byWeekday: [{ weekday: 3, trainings: 1, average: 9 }] }
+}
 const SETTINGS: TeamSettings = {
   attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
   seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON },
@@ -131,4 +140,20 @@ test('a valid save sends the whole settings with the change', async () => {
 
   expect(await screen.findByRole('status')).toBeInTheDocument()
   expect(calls).toEqual([{ ...SETTINGS, attendance: { ...SETTINGS.attendance, reminderHoursBefore: 4 } }])
+})
+
+test('the attendance page reads the year from the URL and shows its summary', async () => {
+  const years: unknown[] = []
+  renderAt(clientWith(async () => ADMIN, { attendance: async (input: unknown) => { years.push(input); return ATTENDANCE } }), '/attendance?year=2026')
+
+  expect(await screen.findByText('Cancelled: 1')).toBeInTheDocument()
+  expect(screen.getByText(/Wednesday: 9\.0 over 1/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: '2027' })).toHaveAttribute('href', '/attendance?year=2027')
+  expect(years).toEqual([{ year: 2026 }])
+})
+
+test('a year with no record shows an empty state', async () => {
+  renderAt(clientWith(async () => ADMIN, { attendance: async () => ({ ...ATTENDANCE, records: [], summary: { held: 0, lowAttendance: 0, cancelled: 0, average: null, byWeekday: [] } }) }), '/attendance?year=2025')
+
+  expect(await screen.findByText(/no training recorded in 2025/i)).toBeInTheDocument()
 })

@@ -10,6 +10,8 @@ export const attendanceHistory = (database: Database): AttendanceStore => {
   return {
     isEmpty: async () => await database.trainingAttendance.count() === 0,
 
+    all: async () => await database.trainingAttendance.findMany({ orderBy: { trainingAt: 'asc' } }),
+
     async record(records) {
       const recorded = await recordedAmong(records.map(({ trainingAt }) => trainingAt))
       const fresh = records.filter(({ trainingAt }) => !recorded.has(trainingAt.getTime()))

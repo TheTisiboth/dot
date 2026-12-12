@@ -1,0 +1,68 @@
+import { useSuspenseQuery } from '@tanstack/react-query'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { formatDay, weekdayName } from '@/format'
+import { type Orpc } from '@/orpc'
+
+export const Route = createFileRoute('/attendance')({
+  validateSearch: (search: Record<string, unknown>): { year?: number } => ({ year: Number.isInteger(search.year) ? search.year as number : undefined }),
+  loaderDeps: ({ search: { year } }) => ({ year: year ?? new Date().getFullYear() }),
+  loader: ({ context: { orpc, queryClient }, deps: { year } }) => queryClient.ensureQueryData(orpc.attendance.queryOptions({ input: { year } })),
+  component: Attendance
+})
+
+type Outcome = Awaited<ReturnType<Orpc['attendance']['call']>>['records'][number]['outcome']
+
+const OUTCOME_COLORS: Record<Outcome, string> = { held: 'var(--chart-held)', lowAttendance: 'var(--chart-low)', cancelled: 'var(--muted-foreground)' }
+const OUTCOME_LABELS: Record<Outcome, string> = { held: 'Held', lowAttendance: 'Low attendance', cancelled: 'Cancelled' }
+
+function Attendance() {
+  const { orpc } = Route.useRouteContext()
+  const { year } = Route.useLoaderDeps()
+  const { data: { years, records, summary } } = useSuspenseQuery(orpc.attendance.queryOptions({ input: { year } }))
+  const tabs = [...new Set([...years, new Date().getFullYear()])].sort((a, b) => a - b)
+  const points = records.map(record => ({ ...record, day: formatDay(record.trainingAt) }))
+  return (
+    <div className="flex flex-col gap-4">
+      <nav className="flex gap-4 text-sm">
+        {tabs.map(tab => <Link key={tab} to="/attendance" search={{ year: tab }} className={tab === year ? 'font-medium underline' : undefined}>{String(tab)}</Link>)}
+      </nav>
+      {records.length === 0
+        ? <p className="text-sm text-muted-foreground">{`No training recorded in ${year}.`}</p>
+        : (
+            <>
+              <ul className="flex flex-wrap gap-6 text-sm">
+                <li>{`Held: ${summary.held}`}</li>
+                <li>{`Low attendance: ${summary.lowAttendance}`}</li>
+                <li>{`Cancelled: ${summary.cancelled}`}</li>
+                <li>{`Average 👍: ${summary.average?.toFixed(1) ?? '–'}`}</li>
+                {summary.byWeekday.map(({ weekday, trainings, average }) => <li key={weekday}>{`${weekdayName(weekday)}: ${average.toFixed(1)} over ${trainings}`}</li>)}
+              </ul>
+              <div className="h-80" role="img" aria-label={`👍 per training in ${year}, against the players needed`}>
+                <ResponsiveContainer>
+                  <ComposedChart data={points}>
+                    <CartesianGrid vertical={false} stroke="var(--border)" />
+                    <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                    <Tooltip formatter={(value, name, { payload }) => name === 'needed' ? [value, 'Players needed'] : [value, `👍 (${OUTCOME_LABELS[(payload as { outcome: Outcome }).outcome]})`]} />
+                    <Bar dataKey="thumbsUp" radius={4}>
+                      {points.map(({ trainingAt, outcome }) => <Cell key={trainingAt.getTime()} fill={OUTCOME_COLORS[outcome]} />)}
+                    </Bar>
+                    <Line dataKey="needed" type="stepAfter" dot={false} stroke="var(--foreground)" strokeDasharray="4 4" />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className="flex gap-4 text-sm">
+                {(Object.keys(OUTCOME_LABELS) as Outcome[]).map(outcome => (
+                  <li key={outcome} className="flex items-center gap-1">
+                    <span className="inline-block size-3 rounded-sm" style={{ background: OUTCOME_COLORS[outcome] }} />
+                    {OUTCOME_LABELS[outcome]}
+                  </li>
+                ))}
+                <li>- - - Players needed</li>
+              </ul>
+            </>
+          )}
+    </div>
+  )
+}
