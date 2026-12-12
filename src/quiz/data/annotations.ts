@@ -156,6 +156,7 @@ export const annotations: QuizBatch = {
     },
     {
       id: 'ann_14',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '9.6',
@@ -448,6 +449,7 @@ export const annotations: QuizBatch = {
     // Infractions and violations
     {
       id: 'ann_42',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '18.1.3',
@@ -478,6 +480,7 @@ export const annotations: QuizBatch = {
     },
     {
       id: 'ann_45',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '18.1.3',
@@ -488,6 +491,7 @@ export const annotations: QuizBatch = {
     },
     {
       id: 'ann_46',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '18.2.1',

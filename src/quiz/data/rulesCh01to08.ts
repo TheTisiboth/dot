@@ -72,6 +72,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r1_07',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '1.10.2',
@@ -92,6 +93,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r1_09',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '1.2.1',
@@ -145,6 +147,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r2_04',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '2.7',
@@ -219,6 +222,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r4_02',
+      skip: true,
       difficulty: 'medium',
       modes: OUTDOOR_ONLY,
       ref: '4.3',
@@ -261,6 +265,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r5_02',
+      skip: true,
       difficulty: 'hard',
       modes: OUTDOOR_ONLY,
       ref: '5.1',
@@ -304,6 +309,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r6_02',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '6.3',
@@ -356,6 +362,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r7_05',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '7.5.2',
@@ -426,6 +433,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r7_12',
+      skip: true,
       difficulty: 'hard',
       modes: OUTDOOR_ONLY,
       ref: '7.11.1',

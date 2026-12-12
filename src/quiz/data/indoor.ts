@@ -30,6 +30,7 @@ export const indoor: QuizBatch = {
     },
     {
       id: 'in_02',
+      skip: true,
       difficulty: 'medium',
       modes: INDOOR_ONLY,
       question: 'How deep are the end zones on an indoor field (EUF)?',
