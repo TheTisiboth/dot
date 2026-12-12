@@ -10,6 +10,7 @@ import { adminChatMembership } from '#adapters/telegram/membership'
 import { panelAccess } from '#panel/application/access'
 import { type IdentityProvider } from '#panel/ports'
 import { migratedDatabase } from './helpers/database'
+import { testConfig } from './fixtures/config'
 
 const ADMIN_CHAT = '-300'
 const OWNER = '1'
@@ -29,6 +30,8 @@ const provider: IdentityProvider = {
 }
 
 const unused = async () => { throw new Error('not probed here') }
+// me needs none of them
+const apiDeps = { config: testConfig(), settings: () => testConfig().team, status: unused, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' as const }, dependencies: unused, startedAt: new Date(), version: '0.0.0' }
 
 const start = async () => {
   const members = new Set([Number(ADMIN)])
@@ -36,7 +39,7 @@ const start = async () => {
   // The library boundary: the stand-in answers the one Bot API call membership makes
   const access = panelAccess({ provider, sessions: sessions(await migratedDatabase()), isAdminChatMember: adminChatMembership(api as never, ADMIN_CHAT), ownerTelegramId: OWNER })
   const dependencies = { api: { getMe: unused, getChatMember: unused }, teamChatId: '-100', reader: { isConnected: () => true }, llm: { enabled: () => false, ping: unused }, database: { ping: async () => {} } } as unknown as HealthDependencies
-  const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL('https://panel.example')))
+  const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL('https://panel.example'), apiDeps))
   await once(server, 'listening')
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 

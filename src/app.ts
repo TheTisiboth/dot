@@ -39,6 +39,7 @@ import { teamSettings } from './adapters/db/teamSettings'
 import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrides'
 import { trainingOverrides } from './training/application/overrides'
 import { recordAttendance } from './training/application/attendanceHistory'
+import { trainingStatus } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { panelAccess } from './panel/application/access'
 import { sessions } from './adapters/db/sessions'
@@ -99,20 +100,24 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const attendance = new AttendanceMonitor(config, settings, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
+  const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceHistory(database), archive: attendanceArchive(history) })
+  const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
+  const probeDependencies = () => checkDependencies(dependencies, PROBE_TIMEOUT_MS)
+  const startedAt = new Date()
   const api = config.panel && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
     sessions: sessions(database),
     isAdminChatMember: adminChatMembership(bot.api, config.telegram.adminChatId),
     ownerTelegramId: config.panel.ownerTelegramId
-  }), config.panel.url)
+  }), config.panel.url, {
+    config, settings, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version
+  })
   const files = staticFiles(PANEL_DIST_DIR)
   const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await files(...route))
-  const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceHistory(database), archive: attendanceArchive(history) })
-  const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
-    dependencies: () => checkDependencies(dependencies, PROBE_TIMEOUT_MS), startedAt: new Date(), version
+    dependencies: probeDependencies, startedAt, version
   })
   routeCommands(bot, commands, adminChatId, messenger)
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))

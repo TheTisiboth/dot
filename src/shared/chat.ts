@@ -7,8 +7,12 @@ export interface ChatTarget {
 }
 
 /** A t.me link works for supergroups only, whose ids are -100 followed by the channel id. */
-export const messageLink = ({ chatId, threadId }: ChatTarget, messageId: number, text = 'open it'): string => {
+export const messageUrl = ({ chatId, threadId }: ChatTarget, messageId: number): string | undefined => {
   const channelId = /^-100(\d+)$/.exec(chatId)?.[1]
-  if (!channelId) return `message <code>${messageId}</code>`
-  return link(`https://t.me/c/${channelId}/${threadId ? `${threadId}/` : ''}${messageId}`, text)
+  return channelId && `https://t.me/c/${channelId}/${threadId ? `${threadId}/` : ''}${messageId}`
+}
+
+export const messageLink = (chat: ChatTarget, messageId: number, text = 'open it'): string => {
+  const url = messageUrl(chat, messageId)
+  return url ? link(url, text) : `message <code>${messageId}</code>`
 }

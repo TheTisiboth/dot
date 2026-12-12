@@ -4,6 +4,7 @@ import { type TrainingOverride } from '#training/domain/overrides'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { routeCommands } from '#adapters/commands/registry'
+import { trainingStatus } from '#training/application/status'
 import { statusCommand } from '#adapters/commands/status'
 import { type Check } from '#adapters/http/server'
 import { AttendanceMonitor } from '#training/application/attendance'
@@ -43,7 +44,7 @@ const build = ({ env = {}, history: chat = {}, override }: { env?: Record<string
   const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), countedHistory, senderFor(bot.api), timer, makeFakeTrainingStore())
   const rulesQuiz = new RulesQuizService(config.rulesChat, () => config.team, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, makeFakeQuizBank(), makeFakeQuizStore())
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
-  routeCommands(bot, [statusCommand({ config, settings: () => config.team, calendar, attendance, rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
+  routeCommands(bot, [statusCommand({ config, settings: () => config.team, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 
   const admin = { chatId: Number(config.telegram.adminChatId) }
   const status = async (): Promise<string> => {
