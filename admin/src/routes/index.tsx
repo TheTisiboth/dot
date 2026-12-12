@@ -1,11 +1,11 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { formatDateTime } from '@/format'
 import { type Orpc } from '@/orpc'
 
 export const Route = createFileRoute('/')({
-  loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.overview.queryOptions()),
+  loader: ({ context: { orpc, queryClient } }) => Promise.all([queryClient.ensureQueryData(orpc.overview.queryOptions()), queryClient.ensureQueryData(orpc.quizRequests.queryOptions())]),
   component: Overview
 })
 
@@ -46,6 +46,8 @@ function Announcement({ announcement }: { announcement: OverviewData['announceme
 function Overview() {
   const { orpc } = Route.useRouteContext()
   const { data: { training, announcement, count, checks, quiz, health, version, startedAt } } = useSuspenseQuery(orpc.overview.queryOptions())
+  const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
+  const waiting = requests.filter(({ status }) => status === 'pending').length
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card title="Next training">
@@ -62,6 +64,9 @@ function Overview() {
       <Card title="Rules quiz">
         <p>{quiz.enabled ? `On, ${quiz.mode} questions` : 'Off'}</p>
         {quiz.enabled && <p>{quiz.answerDue ? `Answer to ${quiz.answerDue.questionId} due ${formatDateTime(quiz.answerDue.at)}` : 'No answer pending'}</p>}
+      </Card>
+      <Card title="Quiz change requests">
+        <Link to="/requests" className="underline">{waiting === 0 ? 'None waiting' : `${waiting} waiting for the owner`}</Link>
       </Card>
       <Card title="Health">
         <ul>

@@ -22,7 +22,6 @@
     "verify": "npm run check && npm test && npm test -w admin",
     "mtproto:login": "tsx scripts/mtprotoLogin.ts",
     "db:seed": "tsx src/seed.ts",
-    "db:sync": "tsx src/seed.ts --sync",
     "db:seed:dev": "tsx src/seed.ts --dev",
     "docker:up": "docker compose up --build",
     "release": "npm version"

@@ -5,7 +5,7 @@ import { QUIZ_BATCHES, QUIZ_QUESTIONS } from '#quiz/data'
 import { type QuizDifficulty } from '#quiz/domain/question'
 import { ALL_MODES } from '#quiz/data/modes'
 import { signals } from '#quiz/data/signals'
-import { POLL_LIMITS } from '#quiz/domain/post'
+import { POLL_LIMITS } from '#shared/pollLimits'
 
 const questions = QUIZ_QUESTIONS
 

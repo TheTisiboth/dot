@@ -1,9 +1,46 @@
 import { oc } from '@orpc/contract'
 import { z } from 'zod'
 import { teamSettingsSchema } from '#config/teamSettings'
+import { POLL_LIMITS } from '#shared/pollLimits'
 
 // The panel validates its settings form with the schema the bot validates with
 export { teamSettingsSchema }
+
+// Room left in the message for the level, modes and hidden id before the question
+const HEADER_ROOM = 300
+const NOT_BLANK = 'must not be blank'
+const option = z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.option, `at most ${POLL_LIMITS.option} characters, a poll option's limit`)
+// The photos the bot may send: the hand-signal images it ships, never another file
+const assetImage = z.string().regex(/^assets\/signals\/[\w-]+\.png$/, 'must be one of the shipped hand-signal images')
+
+/** A question as the panel edits it, held to the limits the bot posts within. */
+export const quizQuestionSchema = z.object({
+  id: z.string().regex(/^[a-z0-9_]{1,40}$/, 'lowercase letters, digits and _ only, at most 40: it is hidden in the poll'),
+  difficulty: z.enum(['easy', 'medium', 'hard']),
+  modes: z.array(z.enum(['outdoor', 'indoor'])).min(1, 'needs at least one mode'),
+  ref: z.string().regex(/^\d+(\.\d+)*$/, 'a WFDF rule number, like 9.5.1').optional(),
+  question: z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.message - HEADER_ROOM, `at most ${POLL_LIMITS.message - HEADER_ROOM} characters`),
+  answer: option,
+  wrong: z.array(option).min(1, 'needs at least one wrong option').max(POLL_LIMITS.options - 1, `a poll has at most ${POLL_LIMITS.options} options`),
+  explanation: z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.message - HEADER_ROOM, `at most ${POLL_LIMITS.message - HEADER_ROOM} characters`).optional(),
+  image: assetImage.optional(),
+  answerImage: assetImage.optional(),
+  source: z.object({ title: z.string().trim().min(1, NOT_BLANK), url: z.string().refine(url => URL.canParse(url), 'must be a URL') }),
+  signal: z.boolean()
+}).refine(({ answer, wrong }) => new Set([answer, ...wrong]).size === wrong.length + 1, { path: ['wrong'], message: 'the options must all differ' })
+
+const quizChange = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('create'), question: quizQuestionSchema }),
+  z.object({ kind: z.literal('update'), question: quizQuestionSchema, baseVersion: z.number().int() }),
+  z.object({ kind: z.literal('archive'), id: z.string(), baseVersion: z.number().int() })
+])
+
+// Read back as stored, unchecked: a row older than today's limits must still load
+const storedQuestion = z.object({
+  id: z.string(), difficulty: z.enum(['easy', 'medium', 'hard']), modes: z.array(z.enum(['outdoor', 'indoor'])), ref: z.string().optional(),
+  question: z.string(), answer: z.string(), wrong: z.array(z.string()), explanation: z.string().optional(),
+  image: z.string().optional(), answerImage: z.string().optional(), source: z.object({ title: z.string(), url: z.string() }), signal: z.boolean()
+})
 
 // The panel's only import from src/ (DOT-014): zod schemas and oRPC, nothing else
 
@@ -100,6 +137,27 @@ export const contract = {
     image: z.string().nullable(), answerImage: z.string().nullable(),
     askedAt: z.array(z.date())
   })),
+  /** A question's fields as stored, for its edit form, with the version an edit is made on. */
+  quizDraft: oc.input(z.object({ id: z.string() })).output(storedQuestion.extend({ archived: z.boolean(), version: z.number() })),
+  /** The owner's change applies at once; an admin's becomes a request. A refusal is BAD_REQUEST naming why. */
+  submitQuizChange: oc.input(quizChange).output(z.union([z.object({ applied: z.literal(true) }), z.object({ requested: z.number() })])),
+  /** Every change request, newest first. */
+  quizRequests: oc.output(z.array(z.object({
+    id: z.number(),
+    kind: z.enum(['create', 'update', 'archive']),
+    questionId: z.string(),
+    question: storedQuestion.nullable(),
+    requester: z.string(),
+    status: z.enum(['pending', 'approved', 'rejected']),
+    reason: z.string().nullable(),
+    createdAt: z.date(),
+    reviewedAt: z.date().nullable()
+  }))),
+  /** The owner's decision; FORBIDDEN for anyone else. */
+  reviewQuizRequest: oc.input(z.discriminatedUnion('decision', [
+    z.object({ id: z.number().int(), decision: z.literal('approve') }),
+    z.object({ id: z.number().int(), decision: z.literal('reject'), reason: z.string().trim().min(1, 'say why, the requester sees it') })
+  ])).output(z.object({ status: z.enum(['approved', 'rejected']) })),
   /** One year of the attendance history, for the chart. */
   attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
   /** Validated with the bot's own schema, so a refusal reads as the bot's. */

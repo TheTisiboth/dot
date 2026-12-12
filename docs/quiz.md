@@ -17,10 +17,20 @@ In a private chat, `/quiz` sends a random question of the next training's mode, 
 Buttons: `Another`, `Indoor`, `Outdoor`, `Signals`. One question every 5 s per chat. Practice
 never reads or posts in the rules chat, so the rotation is unchanged.
 
-## Adding questions
+## Editing questions
 
-The bank lives in `src/quiz/data/`, one `QuizBatch` file per source document (`source` with
-`title` and `url`, then `questions`); a new file joins `QUIZ_BATCHES` in `index.ts`.
+Once the bank is in the database, it is edited from the admin panel's Quiz pages: new question, edit,
+archive. The panel holds each question to the poll limits the bot posts within. The owner's changes apply at
+once. An admin's become requests: the owner gets a DM with Approve and Reject (they must have started the bot
+in private once; `/quiz_requests` there lists the waiting ones), or reviews them on the panel's Requests page,
+where a rejection carries the reason the requester reads. A request made on a question changed since is
+rejected at approval. Questions are archived, never deleted: the quiz never picks an archived question again,
+and its id stays in the quiz history. Each applied change adds an audit entry.
+
+## Adding questions to the fixture
+
+The fixture seeds an empty bank only. It lives in `src/quiz/data/`, one `QuizBatch` file per source
+document (`source` with `title` and `url`, then `questions`); a new file joins `QUIZ_BATCHES` in `index.ts`.
 
 ```ts
 {

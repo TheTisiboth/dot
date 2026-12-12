@@ -7,12 +7,14 @@ import { trainingStatus } from '#training/application/status'
 import { type AttendanceMonitor } from '#training/application/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
+import { type QuizEdits } from '#quiz/application/edits'
 import { type NextTraining, type QuizBank } from '#quiz/ports'
 import { publicCommands } from './public'
 import { practiceCommand, quizCommands } from './quiz'
 import { type Dependencies, statusCommand } from './status'
 import { trainingCommands } from './training'
 import { overrideCommands } from './overrides'
+import { quizRequestCommand } from './quizRequests'
 import { type Command } from './registry'
 
 interface CommandDeps {
@@ -27,6 +29,8 @@ interface CommandDeps {
   publisher: QuizPublisher;
   nextTraining: NextTraining;
   bank: QuizBank;
+  /** With the admin panel only: the owner reviews quiz changes from Telegram too. */
+  quizReview?: { edits: QuizEdits; ownerTelegramId: string };
   llmEnabled: () => boolean;
   mtprotoUp: () => boolean;
   dependencies: Dependencies;
@@ -35,11 +39,12 @@ interface CommandDeps {
 }
 
 /** Every command the bot has, in the order /help lists them: the one place that says which exist. */
-export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
+export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank, quizReview, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
   ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp }),
   practiceCommand({ publisher, nextTraining, bank }),
   ...trainingCommands({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
   ...overrideCommands({ calendar, overrides }),
   ...quizCommands(rulesQuiz, publisher),
+  ...quizReview ? [quizRequestCommand(quizReview)] : [],
   statusCommand({ config, settings, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies, startedAt, version })
 ]

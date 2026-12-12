@@ -1,5 +1,6 @@
 import { type ChatTarget } from '#shared/chat'
 import { type BankQuestion, type QuizMode } from '#quiz/domain/question'
+import { type Editor, type QuizChange, type QuizChangeRequest, type StoredQuestion } from '#quiz/domain/edits'
 
 /** Rows of buttons under a message; a tap sends its callback data back to the bot. */
 export interface Buttons {
@@ -63,8 +64,27 @@ export interface QuizStore {
 
 /** The question bank, kept in the database. */
 export interface QuizBank {
+  /** The questions the quiz picks from: archived ones left out. */
   all: () => Promise<BankQuestion[]>;
+  /** Any question, archived too: posted ones keep their answer. */
   find: (id: string) => Promise<BankQuestion | undefined>;
+}
+
+/** What a change did: the question before it (none for a create), or why it did not apply. */
+export type Applied = { before: StoredQuestion | undefined } | { refused: 'stale' | 'taken' | 'missing' | 'closed' }
+
+/** The bank's writes and the change requests, in the database. */
+export interface QuizChangeStore {
+  stored: (id: string) => Promise<StoredQuestion | undefined>;
+  /** Writes `change` if the question is still at its base version (a create: if the id is free), bumping the version. */
+  apply: (change: QuizChange) => Promise<Applied>;
+  request: (change: QuizChange, requester: Editor, at: Date) => Promise<QuizChangeRequest>;
+  /** Newest first. */
+  requests: () => Promise<QuizChangeRequest[]>;
+  /** Applies a pending request and closes it, in one transaction; a stale one is rejected instead, one no longer pending refused. */
+  approve: (id: number, reviewer: Editor, at: Date) => Promise<Applied & { request?: QuizChangeRequest }>;
+  /** Closes a pending request unapplied; false if it is not pending. */
+  reject: (id: number, reviewer: Editor, reason: string, at: Date) => Promise<boolean>;
 }
 
 /** What the quiz needs to know of the next training. */

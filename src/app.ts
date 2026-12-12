@@ -32,7 +32,7 @@ import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
 import { routeReactions } from './adapters/telegram/reactions'
 import { recordReaction } from './training/application/reactions'
 import { type Database, pingDatabase } from './adapters/db/database'
-import { quizBank } from './adapters/db/quizBank'
+import { quizBank, quizChanges } from './adapters/db/quizBank'
 import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
 import { teamSettings } from './adapters/db/teamSettings'
@@ -40,6 +40,8 @@ import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrid
 import { trainingOverrides } from './training/application/overrides'
 import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
 import { quizCatalog } from './quiz/application/catalog'
+import { quizEdits } from './quiz/application/edits'
+import { requestButtons, requestText } from './adapters/commands/quizRequests'
 import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { panelAccess } from './panel/application/access'
@@ -110,6 +112,22 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const probeDependencies = () => checkDependencies(dependencies, PROBE_TIMEOUT_MS)
   const startedAt = new Date()
   let schedule: Schedule | undefined
+  const ownerTelegramId = config.panel?.ownerTelegramId
+  const toOwner = ownerTelegramId && messenger({ chatId: ownerTelegramId })
+  const edits = quizEdits({
+    store: quizChanges(database),
+    record: auditLog(database),
+    notifyOwner: async request => {
+      if (!toOwner) return
+      try {
+        await toOwner.text(requestText(request), { buttons: requestButtons(request.id) })
+      } catch (error) {
+        // The owner never started the bot in private: the request still waits on the panel
+        await messenger({ chatId: config.telegram.adminChatId }).plain(`Quiz change request ${request.id} waits for the owner on the panel: the bot cannot write to them in private (they have to start it there once).`)
+        throw error
+      }
+    }
+  })
   const saveSettings = updateSettings({
     store: settingsStore,
     audit: auditLog(database),
@@ -127,13 +145,14 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides, audit: auditLog(database), settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceHistory(database)),
-    quizCatalog: quizCatalog({ bank, store: storedQuizzes, chat: config.rulesChat }), rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
+    quizCatalog: quizCatalog({ bank, store: storedQuizzes, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const assets = staticFiles(ASSETS_DIR)
   const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await assets(...route) || await files(...route))
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
+    quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: probeDependencies, startedAt, version
   })

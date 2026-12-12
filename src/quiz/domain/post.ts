@@ -1,9 +1,7 @@
 import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question'
 import { quizTag } from './tag'
 import { type Random } from './picker'
-
-// Bot API sendPoll limits
-export const POLL_LIMITS = { question: 300, option: 100 } as const
+import { POLL_LIMITS } from '#shared/pollLimits'
 
 const LEVELS: Record<QuizDifficulty, string> = { easy: '🟢 Easy', medium: '🟡 Medium', hard: '🔴 Hard' }
 const MODES: Record<QuizMode, string> = { outdoor: '🌳 Outdoor', indoor: '🏢 Indoor' }

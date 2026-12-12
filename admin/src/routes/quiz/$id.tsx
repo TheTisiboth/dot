@@ -1,10 +1,16 @@
 import { ORPCError } from '@orpc/client'
-import { useSuspenseQuery } from '@tanstack/react-query'
+import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { submitOutcome } from '@/components/questionForm'
+import { buttonVariants } from '@/components/ui/button'
 import { type ErrorComponentProps, Link, createFileRoute } from '@tanstack/react-router'
 import { formatDateTime } from '@/format'
 
 export const Route = createFileRoute('/quiz/$id')({
-  loader: ({ context: { orpc, queryClient }, params: { id } }) => queryClient.ensureQueryData(orpc.quizQuestion.queryOptions({ input: { id } })),
+  loader: ({ context: { orpc, queryClient }, params: { id } }) => Promise.all([
+    queryClient.ensureQueryData(orpc.quizQuestion.queryOptions({ input: { id } })),
+    queryClient.ensureQueryData(orpc.quizDraft.queryOptions({ input: { id } }))
+  ]),
   errorComponent: QuestionError,
   component: QuizQuestion
 })
@@ -21,14 +27,38 @@ function QuestionError({ error }: ErrorComponentProps) {
   )
 }
 
+/** Archive, never delete: the id stays in the quiz history. Asks for confirmation first. */
+function Archive({ id, version }: { id: string; version: number }) {
+  const { orpc, queryClient } = Route.useRouteContext()
+  const [confirming, setConfirming] = useState(false)
+  const archive = useMutation(orpc.submitQuizChange.mutationOptions({
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: orpc.key() }) }
+  }))
+  const outcome = submitOutcome(archive.data, archive.error)
+  if (outcome) return <p role={archive.error ? 'alert' : 'status'}>{outcome}</p>
+  if (!confirming) return <button type="button" onClick={() => { setConfirming(true) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Archive</button>
+  return (
+    <span className="flex items-center gap-2">
+      The quiz will never pick it again.
+      <button type="button" disabled={archive.isPending} onClick={() => { archive.mutate({ kind: 'archive', id, baseVersion: version }) }} className={buttonVariants({ size: 'sm' })}>Confirm</button>
+      <button type="button" onClick={() => { setConfirming(false) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Back</button>
+    </span>
+  )
+}
+
 function QuizQuestion() {
   const { orpc } = Route.useRouteContext()
   const { id } = Route.useParams()
   const { data: question } = useSuspenseQuery(orpc.quizQuestion.queryOptions({ input: { id } }))
+  const { data: { archived, version } } = useSuspenseQuery(orpc.quizDraft.queryOptions({ input: { id } }))
   return (
     <div className="flex max-w-xl flex-col gap-4 text-sm">
       <Link to="/quiz" className="underline">Back to the questions</Link>
-      <h1 className="text-base font-semibold">{question.id}</h1>
+      <h1 className="text-base font-semibold">{archived ? `${question.id} (archived)` : question.id}</h1>
+      <div className="flex gap-2">
+        <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Edit</Link>
+        {!archived && <Archive id={id} version={version} />}
+      </div>
       <section aria-label="Poll" className="flex flex-col gap-2 rounded-md border border-border p-4">
         {question.image && <img src={question.image} alt="Sent before the poll" className="max-w-xs" />}
         {question.intro && <p className="whitespace-pre-line">{question.intro}</p>}

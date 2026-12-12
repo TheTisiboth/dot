@@ -30,6 +30,7 @@ function Layout() {
           <Link to="/trainings" activeProps={ACTIVE}>Trainings</Link>
           <Link to="/attendance" activeProps={ACTIVE}>Attendance</Link>
           <Link to="/quiz" activeProps={ACTIVE}>Quiz</Link>
+          <Link to="/requests" activeProps={ACTIVE}>Requests</Link>
           <Link to="/settings" activeProps={ACTIVE}>Settings</Link>
         </nav>
         <span className="ml-auto text-sm text-muted-foreground">{`${me.name} · ${me.role}`}</span>
