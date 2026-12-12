@@ -102,6 +102,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r1_10',
+      skip: true,
       difficulty: 'easy',
       modes: ALL_MODES,
       ref: '1.7.2',
@@ -154,6 +155,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r2_05',
+      skip: true,
       difficulty: 'easy',
       modes: ALL_MODES,
       ref: '2.6',
@@ -165,6 +167,7 @@ export const rulesCh01to08: QuizBatch = {
 
     {
       id: 'r2_06',
+      skip: true,
       difficulty: 'medium',
       modes: OUTDOOR_ONLY,
       ref: '2.1',
@@ -181,6 +184,7 @@ export const rulesCh01to08: QuizBatch = {
     // 3. Equipment
     {
       id: 'r3_01',
+      skip: true,
       difficulty: 'easy',
       modes: ALL_MODES,
       ref: '3.1',
@@ -191,6 +195,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r3_02',
+      skip: true,
       difficulty: 'easy',
       modes: ALL_MODES,
       ref: '3.3',
@@ -203,6 +208,7 @@ export const rulesCh01to08: QuizBatch = {
     // 4. Point, Goal and Game
     {
       id: 'r4_01',
+      skip: true,
       difficulty: 'easy',
       modes: OUTDOOR_ONLY,
       ref: '4.2',
@@ -275,6 +281,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r5_04',
+      skip: true,
       difficulty: 'medium',
       modes: ALL_MODES,
       ref: '5.2',
@@ -481,6 +488,7 @@ export const rulesCh01to08: QuizBatch = {
     },
     {
       id: 'r8_05',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '8.5.1.2',

@@ -18,6 +18,8 @@ export interface QuizQuestion {
   image?: string;
   /** Sent as a photo with the answer, relative to the app root */
   answerImage?: string;
+  /** Kept in the bank but never asked: too specific or not worth knowing */
+  skip?: true;
 }
 
 export interface QuizBatch {

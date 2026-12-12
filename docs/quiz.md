@@ -33,7 +33,8 @@ The bank lives in `src/quiz/data/`, one `QuizBatch` file per source document (`s
   wrong: ['100 × 37 metres', '60 × 30 metres', '30 × 15 metres'],  // Shuffled with the answer
   explanation: 'Indoors (EUF), the field is 40 × 20 metres...',     // Optional
   image: 'assets/signals/01-foul.png',  // Optional: photo sent before the poll
-  answerImage: 'assets/...png'          // Optional: photo sent with the answer
+  answerImage: 'assets/...png',         // Optional: photo sent with the answer
+  skip: true                            // Optional: kept, but never asked (nor practised)
 }
 ```
 
