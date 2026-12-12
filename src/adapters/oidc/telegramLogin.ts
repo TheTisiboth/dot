@@ -9,13 +9,18 @@ const OIDC_TIMEOUT_S = 5
 // Telegram has no userinfo endpoint: the user is in the ID token. `sub` is not the Telegram id, `id` is
 const claimsSchema = z.object({ id: z.union([z.number(), z.string()]).transform(String), name: z.string().optional(), given_name: z.string().optional() })
 
+// Telegram compares the Basic credentials as sent; the library's form-encoding turns - and _ in the secret into %2D and %5F
+export const telegramBasic = (clientSecret: string): oidc.ClientAuth => (_server, client, _body, headers) => {
+  headers.set('authorization', `Basic ${Buffer.from(`${client.client_id}:${clientSecret}`).toString('base64')}`)
+}
+
 interface TelegramLoginConfig { clientId: string; clientSecret: string; redirectUri: URL }
 
 /** Log in with Telegram through openid-client. Discovery waits for the first login, and is tried again after a failure. */
 export const telegramLogin = ({ clientId, clientSecret, redirectUri }: TelegramLoginConfig): IdentityProvider => {
   let configuration: Promise<oidc.Configuration> | undefined
   const discovered = () => {
-    configuration ??= oidc.discovery(TELEGRAM_ISSUER, clientId, clientSecret, oidc.ClientSecretBasic(clientSecret), { timeout: OIDC_TIMEOUT_S })
+    configuration ??= oidc.discovery(TELEGRAM_ISSUER, clientId, clientSecret, telegramBasic(clientSecret), { timeout: OIDC_TIMEOUT_S })
       .catch((error: unknown) => { configuration = undefined; throw error })
     return configuration
   }
