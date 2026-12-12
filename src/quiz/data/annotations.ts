@@ -57,6 +57,7 @@ export const annotations: QuizBatch = {
     },
     {
       id: 'ann_05',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '1.12',
@@ -79,6 +80,7 @@ export const annotations: QuizBatch = {
     // Field and equipment
     {
       id: 'ann_07',
+      skip: true,
       difficulty: 'medium',
       modes: OUTDOOR_ONLY,
       ref: '2.1',
@@ -99,6 +101,7 @@ export const annotations: QuizBatch = {
     },
     {
       id: 'ann_09',
+      skip: true,
       difficulty: 'medium',
       modes: ALL_MODES,
       ref: '3.4',
@@ -527,6 +530,7 @@ export const annotations: QuizBatch = {
     // Safety and time-outs
     {
       id: 'ann_50',
+      skip: true,
       difficulty: 'hard',
       modes: ALL_MODES,
       ref: '19.1.2',
@@ -547,6 +551,7 @@ export const annotations: QuizBatch = {
     },
     {
       id: 'ann_52',
+      skip: true,
       difficulty: 'hard',
       modes: OUTDOOR_ONLY,
       ref: '20.3',
@@ -557,6 +562,7 @@ export const annotations: QuizBatch = {
     },
     {
       id: 'ann_53',
+      skip: true,
       difficulty: 'medium',
       modes: OUTDOOR_ONLY,
       ref: '20.4',
