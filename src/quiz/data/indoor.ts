@@ -169,6 +169,7 @@ export const indoor: QuizBatch = {
     },
     {
       id: 'in_17',
+      skip: true,
       difficulty: 'hard',
       modes: INDOOR_ONLY,
       question: 'Indoors (EUF), a foul is contested at "Stalling 6". Where does the stall count restart?',
