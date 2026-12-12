@@ -98,8 +98,9 @@ export class AttendanceMonitor {
     return announcementId
   }
 
-  /** On startup: the next training's checks, which the restart dropped. */
+  /** On startup and after a settings save: drops every pending check, then arms the next training's from the current settings. */
   armNextChecks(now: Date): void {
+    this.stop()
     this.arm(this.calendar.nextTraining(now), now)
   }
 

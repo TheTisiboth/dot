@@ -13,7 +13,7 @@ import { senderFor } from './adapters/telegram/sender'
 import { timer } from './adapters/scheduler/timer'
 import { AttendanceMonitor } from './training/application/attendance'
 import { announcer } from './training/application/announcer'
-import { startSchedule } from './adapters/scheduler/schedule'
+import { type Schedule, startSchedule } from './adapters/scheduler/schedule'
 import { RulesQuizService } from './quiz/application/service'
 import { quizPublisher } from './quiz/application/publisher'
 import { type Messenger, type NextTraining, type QuizHistory } from './quiz/ports'
@@ -42,6 +42,7 @@ import { recordAttendance } from './training/application/attendanceHistory'
 import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { panelAccess } from './panel/application/access'
+import { updateSettings } from './panel/application/settings'
 import { sessions } from './adapters/db/sessions'
 import { auditLog } from './adapters/db/auditLog'
 import { adminChatMembership } from './adapters/telegram/membership'
@@ -105,6 +106,16 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const probeDependencies = () => checkDependencies(dependencies, PROBE_TIMEOUT_MS)
   const startedAt = new Date()
+  let schedule: Schedule | undefined
+  const saveSettings = updateSettings({
+    store: settingsStore,
+    audit: auditLog(database),
+    rearm: async now => {
+      await schedule?.practiceTimesChanged()
+      attendance.armNextChecks(now)
+    },
+    rulesChat: config.rulesChat
+  })
   const api = config.panel && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
     sessions: sessions(database),
@@ -112,7 +123,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     ownerTelegramId: config.panel.ownerTelegramId
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
-    overrides, audit: auditLog(database), rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
+    overrides, audit: auditLog(database), settingsStore, updateSettings: saveSettings, rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await files(...route))
@@ -132,7 +143,6 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }
 
   let health: Server | undefined
-  let stopSchedule: (() => Promise<void>) | undefined
 
   const start = async (onPollingStopped: (error: unknown) => void): Promise<void> => {
     // Before anything runs: the quiz, the history and the team settings live there
@@ -165,7 +175,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
       })
     }
 
-    stopSchedule = startSchedule({
+    schedule = startSchedule({
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
       purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purge),
       recordAttendance: recordStartedTrainings
@@ -190,7 +200,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     rulesQuiz.stop()
     const stopped = Promise.all([
       bot.stop(),
-      stopSchedule?.(),
+      schedule?.stop(),
       new Promise(resolve => { if (health) health.close(resolve); else resolve(undefined) }),
       mtproto.disconnect(),
       database.$disconnect()

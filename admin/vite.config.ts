@@ -13,6 +13,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '#contract': fileURLToPath(new URL('../src/adapters/api/contract.ts', import.meta.url)),
+      // The contract's one import: the zod schema of the settings the bot validates with
+      '#config/teamSettings': fileURLToPath(new URL('../src/config/teamSettings.ts', import.meta.url)),
       '@': fileURLToPath(new URL('src', import.meta.url))
     }
   },
