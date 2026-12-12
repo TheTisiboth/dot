@@ -9,6 +9,8 @@ interface RouterContext {
   queryClient: QueryClient;
 }
 
+const ACTIVE = { className: 'font-medium' }
+
 export const Route = createRootRouteWithContext<RouterContext>()({
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.me.queryOptions()),
   component: Layout,
@@ -24,8 +26,9 @@ function Layout() {
       <header className="mb-8 flex items-center gap-6 border-b border-border pb-4">
         <span className="font-semibold">dot</span>
         <nav className="flex gap-4 text-sm">
-          <Link to="/" activeProps={{ className: 'font-medium' }} activeOptions={{ exact: true }}>Overview</Link>
-          <Link to="/trainings" activeProps={{ className: 'font-medium' }}>Trainings</Link>
+          <Link to="/" activeProps={ACTIVE} activeOptions={{ exact: true }}>Overview</Link>
+          <Link to="/trainings" activeProps={ACTIVE}>Trainings</Link>
+          <Link to="/settings" activeProps={ACTIVE}>Settings</Link>
         </nav>
         <span className="ml-auto text-sm text-muted-foreground">{`${me.name} · ${me.role}`}</span>
         <a href="/auth/logout" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Log out</a>
