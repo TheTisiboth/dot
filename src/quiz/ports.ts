@@ -57,6 +57,8 @@ export interface QuizStore {
   isEmpty: (chat: ChatTarget) => Promise<boolean>;
   /** Writes posts from before the database; nothing once the chat has posts. Resolves to how many it wrote. */
   importPosts: (chat: ChatTarget, posts: PostedQuiz[]) => Promise<number>;
+  /** Every quiz posted to the chat, newest first. */
+  posts: (chat: ChatTarget) => Promise<PostedQuiz[]>;
 }
 
 /** The question bank, kept in the database. */

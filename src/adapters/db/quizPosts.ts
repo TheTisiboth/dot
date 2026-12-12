@@ -23,6 +23,11 @@ export const quizPosts = (database: Database): QuizHistory & QuizStore => ({
     await database.quizPost.updateMany({ where: { ...inChat(chat), messageId: quizMessageId }, data: { answeredAt } })
   },
 
+  async posts(chat) {
+    const posts = await database.quizPost.findMany({ where: inChat(chat), orderBy: NEWEST_FIRST })
+    return posts.map(({ messageId, questionId, postedAt, answeredAt }) => ({ messageId, questionId, postedAt, ...(answeredAt && { answeredAt }) }))
+  },
+
   async isEmpty(chat) {
     return await database.quizPost.count({ where: inChat(chat) }) === 0
   },

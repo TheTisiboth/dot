@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TrainingsRouteImport } from './routes/trainings'
+import { Route as QuizIndexRouteImport } from './routes/quiz/index'
+import { Route as QuizIdRouteImport } from './routes/quiz/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +36,32 @@ const TrainingsRoute = TrainingsRouteImport.update({
   path: '/trainings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuizIndexRoute = QuizIndexRouteImport.update({
+  id: '/quiz/',
+  path: '/quiz/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuizIdRoute = QuizIdRouteImport.update({
+  id: '/quiz/$id',
+  path: '/quiz/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/attendance': typeof AttendanceRoute
   '/settings': typeof SettingsRoute
   '/trainings': typeof TrainingsRoute
+  '/quiz/$id': typeof QuizIdRoute
+  '/quiz/': typeof QuizIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/attendance': typeof AttendanceRoute
   '/settings': typeof SettingsRoute
   '/trainings': typeof TrainingsRoute
+  '/quiz/$id': typeof QuizIdRoute
+  '/quiz': typeof QuizIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +69,23 @@ export interface FileRoutesById {
   '/attendance': typeof AttendanceRoute
   '/settings': typeof SettingsRoute
   '/trainings': typeof TrainingsRoute
+  '/quiz/$id': typeof QuizIdRoute
+  '/quiz/': typeof QuizIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/attendance' | '/settings' | '/trainings'
+  fullPaths:
+    '/' | '/attendance' | '/settings' | '/trainings' | '/quiz/$id' | '/quiz/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/attendance' | '/settings' | '/trainings'
-  id: '__root__' | '/' | '/attendance' | '/settings' | '/trainings'
+  to: '/' | '/attendance' | '/settings' | '/trainings' | '/quiz/$id' | '/quiz'
+  id:
+    | '__root__'
+    | '/'
+    | '/attendance'
+    | '/settings'
+    | '/trainings'
+    | '/quiz/$id'
+    | '/quiz/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +93,8 @@ export interface RootRouteChildren {
   AttendanceRoute: typeof AttendanceRoute
   SettingsRoute: typeof SettingsRoute
   TrainingsRoute: typeof TrainingsRoute
+  QuizIdRoute: typeof QuizIdRoute
+  QuizIndexRoute: typeof QuizIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +127,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TrainingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quiz/': {
+      id: '/quiz/'
+      path: '/quiz'
+      fullPath: '/quiz/'
+      preLoaderRoute: typeof QuizIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quiz/$id': {
+      id: '/quiz/$id'
+      path: '/quiz/$id'
+      fullPath: '/quiz/$id'
+      preLoaderRoute: typeof QuizIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +149,8 @@ const rootRouteChildren: RootRouteChildren = {
   AttendanceRoute: AttendanceRoute,
   SettingsRoute: SettingsRoute,
   TrainingsRoute: TrainingsRoute,
+  QuizIdRoute: QuizIdRoute,
+  QuizIndexRoute: QuizIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

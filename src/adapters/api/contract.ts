@@ -9,6 +9,8 @@ export { teamSettingsSchema }
 
 const location = z.object({ name: z.string(), url: z.string().optional() })
 const season = z.enum(['winter', 'summer'])
+const difficulty = z.enum(['easy', 'medium', 'hard'])
+const modes = z.array(z.enum(['outdoor', 'indoor']))
 
 const check = z.discriminatedUnion('state', [
   z.object({ state: z.literal('armed'), at: z.date() }),
@@ -81,6 +83,23 @@ export const contract = {
   }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
   undoOverride: oc.input(trainingAt).output(changed),
   settings: oc.output(teamSettingsSchema),
+  /** The question bank with how often each was asked, and each mode's round. */
+  quizQuestions: oc.output(z.object({
+    questions: z.array(z.object({ id: z.string(), difficulty, modes, signal: z.boolean(), ref: z.string().nullable(), question: z.string(), asked: z.number(), lastAskedAt: z.date().nullable() })),
+    rounds: z.array(z.object({ mode: z.enum(['outdoor', 'indoor']), round: z.number(), asked: z.number(), total: z.number() }))
+  })),
+  /** One question as the bot posts it; NOT_FOUND for an id the bank lacks. */
+  quizQuestion: oc.input(z.object({ id: z.string() })).output(z.object({
+    id: z.string(), difficulty, modes, signal: z.boolean(),
+    /** The text sent before the poll when the question is too long for one. */
+    intro: z.string().nullable(),
+    poll: z.string(), options: z.array(z.string()), correctOptionId: z.number(),
+    /** The answer as the bot replies it: Telegram HTML, escaped. */
+    answerHtml: z.string(),
+    /** Where the panel loads the photos from, when the question has them. */
+    image: z.string().nullable(), answerImage: z.string().nullable(),
+    askedAt: z.array(z.date())
+  })),
   /** One year of the attendance history, for the chart. */
   attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
   /** Validated with the bot's own schema, so a refusal reads as the bot's. */

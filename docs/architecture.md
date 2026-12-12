@@ -22,7 +22,7 @@ src/
 │   └── ports.ts         # IdentityProvider, SessionStore, AdminChatMembership
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
-│   ├── application/     # Quiz service (post question, post answer), publisher, practice, history import and comparison
+│   ├── application/     # Quiz service (post question, post answer), publisher, practice, history import and comparison, catalog for the panel
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── adapters/
@@ -129,6 +129,7 @@ end
 
 subgraph group_quiz_workflow["Rules quiz"]
   node_quiz_service["Quiz service<br/>[service.ts]"]
+  node_quiz_catalog["Quiz catalog<br/>[catalog.ts]"]
   node_quiz_publisher["Quiz publisher<br/>[publisher.ts]"]
   node_quiz_data["Quiz bank fixture"]
 end
@@ -252,6 +253,9 @@ node_panel_access -->|"stores sessions"| node_panel_sessions
 node_panel_sessions -->|"queries"| node_database
 node_panel_routes -->|"cancel, move, undo"| node_training_overrides
 node_panel_routes -->|"attendance per year"| node_attendance_history
+node_panel_routes -->|"quiz bank and history"| node_quiz_catalog
+node_quiz_catalog -->|"questions"| node_quiz_bank
+node_quiz_catalog -->|"times asked"| node_quiz_posts
 node_panel_routes -->|"records each write"| node_audit_log
 node_audit_log -->|"queries"| node_database
 node_panel_access -->|"asks who is in the admin chat (cached 5 min)"| node_membership
@@ -304,7 +308,7 @@ classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_attendance_history,node_training_status toneAmber
-class node_quiz_service,node_quiz_publisher,node_quiz_data toneMint
+class node_quiz_service,node_quiz_catalog,node_quiz_publisher,node_quiz_data toneMint
 class node_panel_access toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
 class node_panel_spa toneTeal

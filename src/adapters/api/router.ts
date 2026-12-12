@@ -6,6 +6,7 @@ import { type updateSettings } from '#panel/application/settings'
 import { type TrainingStatus, type TrainingStatusReader, type trainingState, type trainingsAhead } from '#training/application/status'
 import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
 import { type attendanceYear } from '#training/application/attendanceHistory'
+import { type QuizCatalog } from '#quiz/application/catalog'
 import { type Training } from '#training/domain/calendar'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type NextTraining } from '#quiz/ports'
@@ -20,6 +21,9 @@ interface Check { status: 'ok' | 'disabled' | 'down'; error?: string }
 // The trainings page's reach
 const WEEKS_AHEAD = 8
 
+// Quiz photos live under assets/; the bot serves that folder at the root
+const assetUrl = (path: string | null) => path && `/${path.replace(/^assets\//, '')}`
+
 export interface ApiDeps {
   config: Pick<BotConfig, 'telegram'>;
   settings: Settings;
@@ -31,6 +35,7 @@ export interface ApiDeps {
   settingsStore: Pick<SettingsStore, 'current'>;
   updateSettings: ReturnType<typeof updateSettings>;
   attendanceYear: ReturnType<typeof attendanceYear>;
+  quizCatalog: QuizCatalog;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
   /** Whether the team chat's history can be read: the live count needs it. */
@@ -120,6 +125,14 @@ export const apiRouter = (deps: ApiDeps) => {
     settings: api.settings.handler(() => settingsStore.current()),
 
     attendance: api.attendance.handler(async ({ input: { year } }) => await deps.attendanceYear(year)),
+
+    quizQuestions: api.quizQuestions.handler(async () => await deps.quizCatalog.list()),
+
+    quizQuestion: api.quizQuestion.handler(async ({ input: { id } }) => {
+      const question = await deps.quizCatalog.question(id)
+      if (!question) throw new ORPCError('NOT_FOUND', { message: `No question ${id}` })
+      return { ...question, image: assetUrl(question.image), answerImage: assetUrl(question.answerImage) }
+    }),
 
     updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => {
       const result = await deps.updateSettings(input, user, new Date())

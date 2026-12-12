@@ -39,6 +39,7 @@ import { teamSettings } from './adapters/db/teamSettings'
 import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrides'
 import { trainingOverrides } from './training/application/overrides'
 import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
+import { quizCatalog } from './quiz/application/catalog'
 import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { panelAccess } from './panel/application/access'
@@ -74,6 +75,8 @@ export interface App {
 /** Builds and wires every service; nothing talks to the outside until `start`. */
 // The panel's build (admin/), relative to the working directory: the repo locally, /app in the image
 const PANEL_DIST_DIR = 'admin/dist'
+// The quiz photos, which the panel shows too
+const ASSETS_DIR = 'assets'
 
 export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollama, database }: Clients, healthPort: number, version: string): App => {
   bot.api.config.use(pollingOutageLogger())
@@ -123,10 +126,12 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     ownerTelegramId: config.panel.ownerTelegramId
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
-    overrides, audit: auditLog(database), settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceHistory(database)), rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
+    overrides, audit: auditLog(database), settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceHistory(database)),
+    quizCatalog: quizCatalog({ bank, store: storedQuizzes, chat: config.rulesChat }), rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
-  const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await files(...route))
+  const assets = staticFiles(ASSETS_DIR)
+  const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await assets(...route) || await files(...route))
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
