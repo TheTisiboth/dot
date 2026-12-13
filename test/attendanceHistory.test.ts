@@ -1,7 +1,7 @@
 import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { archivedAttendance } from '#training/domain/attendanceHistory'
+import { archivedAttendance, attendanceSummary } from '#training/domain/attendanceHistory'
 import { recordAttendance } from '#training/application/attendanceHistory'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { sentPosts } from '#adapters/db/sentPosts'
@@ -148,4 +148,12 @@ test('an old announcement is the practice of the day after it; on a day without 
 
   assert.deepEqual(records.map(({ trainingAt, thumbsUp }) => [trainingAt, thumbsUp]), [[sunday, 5], [at(2027, 6, 11, 18, 0), 3]])
   assert.equal(records[0].needed, NEEDED)
+})
+
+test('the weekdays of a summary come most attended first, whatever the order of the week', () => {
+  const record = (trainingAt: Date, thumbsUp: number) => ({ trainingAt, season: 'summer' as const, location: 'Park', thumbsUp, needed: NEEDED, outcome: 'held' as const })
+  // A Sunday, a Monday and a Wednesday
+  const { byWeekday } = attendanceSummary([record(at(2027, 6, 13), 9), record(at(2027, 6, 14), 12), record(at(2027, 6, 16), 15)])
+
+  assert.deepEqual(byWeekday.map(({ weekday, average }) => [weekday, average]), [[3, 15], [1, 12], [0, 9]])
 })

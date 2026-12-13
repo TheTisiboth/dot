@@ -26,7 +26,7 @@ export const attendanceRecord = (training: Training, thumbsUp: number): Attendan
   outcome: training.cancelled ? 'cancelled' : outcomeOf(thumbsUp, training.minAttendance)
 })
 
-/** A year of attendance at a glance: how the trainings went, the average 👍 of those not cancelled, per weekday too. */
+/** A year of attendance at a glance: how the trainings went, the average 👍 of those not cancelled, per weekday too, the most attended first. */
 export interface AttendanceSummary {
   held: number;
   lowAttendance: number;
@@ -39,7 +39,7 @@ const averageOf = (records: readonly AttendanceRecord[]) => records.reduce((sum,
 
 export const attendanceSummary = (records: readonly AttendanceRecord[]): AttendanceSummary => {
   const happened = records.filter(({ outcome }) => outcome !== 'cancelled')
-  const weekdays = [...new Set(happened.map(({ trainingAt }) => trainingAt.getDay()))].sort((a, b) => a - b)
+  const weekdays = [...new Set(happened.map(({ trainingAt }) => trainingAt.getDay()))]
   return {
     held: records.filter(({ outcome }) => outcome === 'held').length,
     lowAttendance: records.filter(({ outcome }) => outcome === 'lowAttendance').length,
@@ -48,7 +48,7 @@ export const attendanceSummary = (records: readonly AttendanceRecord[]): Attenda
     byWeekday: weekdays.map(weekday => {
       const onDay = happened.filter(({ trainingAt }) => trainingAt.getDay() === weekday)
       return { weekday, trainings: onDay.length, average: averageOf(onDay) }
-    })
+    }).sort((a, b) => b.average - a.average)
   }
 }
 
