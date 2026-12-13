@@ -3,6 +3,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { botSettingsSchema, trainingSettingsSchema } from '#contract'
+import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
 import { buttonVariants } from '@/components/ui/button'
 
@@ -41,13 +42,12 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Settings() {
-  const { orpc } = Route.useRouteContext()
   const { tab = 'attendance' } = Route.useSearch()
-  const { data: me } = useSuspenseQuery(orpc.me.queryOptions())
+  const can = useCan()
   return (
     <div className="flex flex-col gap-4">
       <nav className="flex gap-4 text-sm">
-        {(me.roles.includes('admin') ? TABS : TRAINING_TABS).map(name => <Link key={name} to="/settings" search={{ tab: name }} className={name === tab ? 'font-medium underline' : undefined}>{TAB_LABELS[name]}</Link>)}
+        {(can('editBotSettings') ? TABS : TRAINING_TABS).map(name => <Link key={name} to="/settings" search={{ tab: name }} className={name === tab ? 'font-medium underline' : undefined}>{TAB_LABELS[name]}</Link>)}
       </nav>
       {tab === 'bot' ? <BotSettings /> : <TrainingSettings tab={tab} />}
     </div>

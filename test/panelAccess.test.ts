@@ -67,7 +67,7 @@ const start = async () => {
   const sessionOf = async (telegramId: string) => cookieOf(await login(telegramId), 'dot_session') ?? ''
   const post = (procedure: string, cookie?: string) => fetch(`${base}/rpc/${procedure}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: '{}' })
   const me = (cookie?: string) => post('me', cookie)
-  const roleOf = async (cookie: string) => ((await (await me(cookie)).json()) as { json: { roles?: string[] } }).json.roles?.at(-1)
+  const roleOf = async (cookie: string) => ((await (await me(cookie)).json()) as { json: { role?: string } }).json.role
   return { server, base, members, refusals, login, sessionOf, post, me, roleOf, cookieOf }
 }
 
@@ -79,7 +79,9 @@ test('a login sets a session cookie, and me answers who it is, with the role', a
   try {
     const admin = await me(await sessionOf(ADMIN))
     assert.equal(admin.status, 200)
-    assert.deepEqual(((await admin.json()) as { json: unknown }).json, { telegramId: ADMIN, name: `User ${ADMIN}`, roles: ['user', 'trainer', 'admin'] })
+    const { permissions, ...who } = ((await admin.json()) as { json: { permissions: string[] } }).json
+    assert.deepEqual(who, { telegramId: ADMIN, name: `User ${ADMIN}`, role: 'admin' })
+    assert.ok(permissions.includes('editBotSettings'))
   } finally { server.close() }
 })
 

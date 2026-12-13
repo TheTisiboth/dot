@@ -7,6 +7,7 @@ import { POLL_LIMITS } from '#shared/pollLimits'
 export { botSettingsSchema, trainingSettingsSchema }
 
 const role = z.enum(['user', 'trainer', 'admin'])
+const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'editBotSettings', 'seeBotHealth'])
 
 // Room left in the message for the level, modes and hidden id before the question
 const HEADER_ROOM = 300
@@ -107,15 +108,14 @@ const overview = z.object({
   }).nullable()
 })
 
-// Which role each procedure needs is the router's: user unless said here
+// Which permission each procedure needs is the router's
 export const contract = {
-  /** Who is signed in, with every role they hold, the highest last. The panel hides what they lack; the API is what refuses it. */
-  me: oc.output(z.object({ telegramId: z.string(), name: z.string(), roles: z.array(role).min(1) })),
+  /** Who is signed in, and what they may do. The panel hides the rest; the API is what refuses it. */
+  me: oc.output(z.object({ telegramId: z.string(), name: z.string(), role, permissions: z.array(permission) })),
   /** What `/status` says, now. */
   overview: oc.output(overview),
-  /** Trainers: the trainings of the next 8 weeks. */
+  /** The trainings of the next 8 weeks. */
   trainings: oc.output(z.array(training.extend({ announced }))),
-  /** Trainers, like the two below. */
   cancelTraining: oc.input(trainingAt).output(changed),
   /** A new start the same day and/or a new place; what is left out stays as scheduled. */
   moveTraining: oc.input(trainingAt.extend({
@@ -145,9 +145,9 @@ export const contract = {
   })),
   /** A question's fields as stored, for its edit form, with the version an edit is made on. */
   quizDraft: oc.input(z.object({ id: z.string() })).output(storedQuestion.extend({ archived: z.boolean(), version: z.number() })),
-  /** A trainer's change applies at once; a user's becomes a request. A refusal is BAD_REQUEST naming why. */
+  /** A reviewer's change applies at once; anyone else's becomes a request. A refusal is BAD_REQUEST naming why. */
   submitQuizChange: oc.input(quizChange).output(z.union([z.object({ applied: z.literal(true) }), z.object({ requested: z.number() })])),
-  /** The change requests, newest first: all for trainers, a user's own for them. */
+  /** The change requests, newest first: all for a reviewer, anyone else's own for them. */
   quizRequests: oc.output(z.array(z.object({
     id: z.number(),
     kind: z.enum(['create', 'update', 'archive']),
@@ -159,17 +159,17 @@ export const contract = {
     createdAt: z.date(),
     reviewedAt: z.date().nullable()
   }))),
-  /** Trainers: the decision on a request. */
+  /** A reviewer's decision on a request. */
   reviewQuizRequest: oc.input(z.discriminatedUnion('decision', [
     z.object({ id: z.number().int(), decision: z.literal('approve') }),
     z.object({ id: z.number().int(), decision: z.literal('reject'), reason: z.string().trim().min(1, 'say why, the requester sees it') })
   ])).output(z.object({ status: z.enum(['approved', 'rejected']) })),
   /** One year of the attendance history, for the chart. */
   attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
-  /** Trainers: seasons and attendance checks. Validated with the bot's own schema, so a refusal reads as the bot's. */
+  /** Seasons and attendance checks. Validated with the bot's own schema, so a refusal reads as the bot's. */
   trainingSettings: oc.output(trainingSettingsSchema),
   updateTrainingSettings: oc.input(trainingSettingsSchema).output(trainingSettingsSchema),
-  /** Admins: feature toggles and the quiz. */
+  /** Feature toggles and the quiz. */
   botSettings: oc.output(botSettingsSchema),
   updateBotSettings: oc.input(botSettingsSchema).output(botSettingsSchema)
 }

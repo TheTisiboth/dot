@@ -1,7 +1,8 @@
 import { ORPCError } from '@orpc/client'
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useRouteContext } from '@tanstack/react-router'
 import { quizQuestionSchema } from '#contract'
+import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
 import { buttonVariants } from '@/components/ui/button'
 import { type ApiClient } from '@/orpc'
@@ -24,7 +25,7 @@ export const submitOutcome = (result: Submitted | undefined, error: Error | null
 export function QuestionForm({ draft, baseVersion }: { draft: QuestionDraft; baseVersion?: number }) {
   const { orpc, queryClient } = useRouteContext({ from: '__root__' })
   const navigate = useNavigate()
-  const { data: me } = useSuspenseQuery(orpc.me.queryOptions())
+  const can = useCan()
   const saveLabel = baseVersion === undefined ? 'Create' : 'Save'
   const submit = useMutation(orpc.submitQuizChange.mutationOptions({
     onSuccess: async (result, change) => {
@@ -75,7 +76,7 @@ export function QuestionForm({ draft, baseVersion }: { draft: QuestionDraft; bas
       <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
       <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
       <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
-        {([canSubmit, isSubmitting]) => <button type="submit" disabled={!canSubmit || isSubmitting} className={buttonVariants()}>{me.roles.includes('trainer') ? saveLabel : 'Send for review'}</button>}
+        {([canSubmit, isSubmitting]) => <button type="submit" disabled={!canSubmit || isSubmitting} className={buttonVariants()}>{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</button>}
       </form.Subscribe>
       {outcome && <p role={submit.error ? 'alert' : 'status'} className={submit.error ? 'text-sm text-red-700' : 'text-sm'}>{outcome}</p>}
     </form>

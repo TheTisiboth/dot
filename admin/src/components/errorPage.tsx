@@ -28,7 +28,7 @@ export function RootError({ error }: ErrorComponentProps) {
   return <Centered><p>{`Something went wrong: ${error instanceof Error ? error.message : String(error)}`}</p></Centered>
 }
 
-/** Instead of one page, inside the layout: the role does not open it, or what the root says of the rest. */
+/** Instead of one page, inside the layout: the person may not open it, or what the root says of the rest. */
 export function PageError(props: ErrorComponentProps) {
   if (!(props.error instanceof ORPCError && props.error.code === 'FORBIDDEN')) return <RootError {...props} />
   return (

@@ -13,7 +13,6 @@ import { timer } from '#adapters/scheduler/timer'
 import { senderFor } from '#adapters/telegram/sender'
 import { type BotSettings, CANCEL_AFTER_REMINDER, type TeamSettings } from '#config/teamSettings'
 import { updateSettings } from '#panel/application/settings'
-import { type Role } from '#panel/domain/access'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { trainingMessages } from '#training/application/messages'
@@ -32,8 +31,7 @@ import { testConfig } from './fixtures/config'
 
 const config = testConfig()
 const TEAM_CHAT = config.telegram.teamChat.chatId
-const TRAINER_ROLES: Role[] = ['user', 'trainer']
-const as = (role: 'trainer' | 'admin') => ({ context: { authentication: { user: { telegramId: '2', name: 'Alex', roles: role === 'admin' ? [...TRAINER_ROLES, role] : TRAINER_ROLES } } } })
+const as = (role: 'trainer' | 'admin') => ({ context: { authentication: { user: { telegramId: '2', name: 'Alex', role } } } })
 const WEDNESDAY = 3
 const LATER_MINUTES = 15
 

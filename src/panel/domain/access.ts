@@ -9,8 +9,8 @@ export type Role = typeof ROLES[number]
 export interface PanelUser {
   telegramId: string;
   name: string;
-  /** Every role they hold, the highest last: whether one may do something is whether it is in here. */
-  roles: Role[];
+  /** The highest they hold. What it lets them do: `application/permissions.ts`. */
+  role: Role;
 }
 
 export const SESSION_TTL_MS = 7 * DAY_MS

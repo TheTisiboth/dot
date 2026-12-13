@@ -36,7 +36,7 @@ const page = (res: ServerResponse, code: number, text: string) => {
 
 /**
  * The panel's routes on the bot's HTTP server: `/auth/login`, `/auth/callback`, `/auth/logout`, and
- * the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or whose role is too low).
+ * the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or without the permission).
  * Resolves to false for any other path.
  */
 export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) => {

@@ -18,7 +18,7 @@ src/
 │   └── ports.ts         # Messenger, TrainingHistory, OverrideStore, AttendanceStore, AttendanceArchive, TextWriter, Timer
 ├── panel/               # Admin panel hexagon
 │   ├── domain/          # Roles (user, trainer, admin), session lifetime
-│   ├── application/     # Panel access: login, the roles of each call from the chats, logout; settings saves
+│   ├── application/     # Panel access: login, the roles of each call from the chats, logout; permissions: what each role may do; settings saves
 │   └── ports.ts         # IdentityProvider, SessionStore, ChatMembership, AuditLog, SettingsStore
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
@@ -118,6 +118,7 @@ end
 
 subgraph group_panel["Admin panel"]
   node_panel_access["Panel access<br/>[panel/application/access.ts]"]
+  node_panel_permissions["Panel permissions<br/>[panel/application/permissions.ts]"]
   node_panel_routes["Panel routes and API<br/>[api/http.ts]"]
   node_telegram_login["Telegram login<br/>[oidc/telegramLogin.ts]"]
   node_panel_sessions["Sessions<br/>[db/sessions.ts]"]
@@ -249,7 +250,8 @@ node_panel_routes -->|"overview"| node_training_status
 node_status_commands -->|"/status"| node_training_status
 node_status_commands -->|"/health"| node_health_server
 node_training_status -->|"reads count and checks"| node_attendance_checks
-node_panel_routes -->|"logs in, checks each call"| node_panel_access
+node_panel_routes -->|"logs in, who is calling"| node_panel_access
+node_panel_routes -->|"asks what they may do"| node_panel_permissions
 node_panel_access -->|"code flow with PKCE"| node_telegram_login
 node_telegram_login -.->|"discovery, token"| node_telegram_oidc
 node_panel_access -->|"stores sessions"| node_panel_sessions
@@ -318,6 +320,7 @@ class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_attendance_history,node_training_status toneAmber
 class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_data toneMint
 class node_panel_access toneTeal
+class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
 class node_panel_spa toneTeal
 class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_sent_posts,node_team_settings,node_override_rows,node_attendance_rows,node_override_commands,node_quiz_request_commands,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose

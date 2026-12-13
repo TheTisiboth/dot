@@ -372,14 +372,18 @@ which nothing outside the bot process can do. SQLite takes one writer.
   `OWNER_TELEGRAM_ID` is an admin in none of them. Leaving a chat ends what it gave. A lookup
   Telegram cannot answer fails the call, it never lowers the role. Sessions live in the database
   (DOT-006).
-- The API alone protects: every procedure is declared for a role (`apiFor` in
-  `src/adapters/api/router.ts`) and refuses the others before reading their input. The panel gets
-  the list of roles held from the API, only to hide what would be refused.
+- Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
+  One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.
+- The API alone protects: every procedure is declared for a permission (`apiFor` in
+  `src/adapters/api/router.ts`) and refuses anyone without it before reading their input. The
+  panel gets its permissions from the API and asks them through `useCan` (`admin/src/auth.ts`),
+  only to hide what would be refused.
 
 **Why:** a change made in the panel takes effect in the process that acts on it, through the
 same use cases as the commands. One language and one repo: the contract types the panel at
 compile time, and one PR changes both sides. The role lists are the chats the team already
-keeps. A check in the panel runs in the visitor's browser, where they can change it.
+keeps. A check in the panel runs in the visitor's browser, where they can change it. With roles
+named in one table, changing what a role may do, or adding one, is one edit there.
 
 Rejected: TanStack Start next to the bot (its server functions would only forward calls to the
 bot); the bot moved into a Start server (dev reloads restart polling and crons, Vite bundles

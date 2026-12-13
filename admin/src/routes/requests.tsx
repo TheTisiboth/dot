@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { useCan } from '@/auth'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDateTime } from '@/format'
 import { type Orpc } from '@/orpc'
@@ -42,7 +43,7 @@ function Review({ id }: { id: number }) {
 function Requests() {
   const { orpc } = Route.useRouteContext()
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
-  const { data: me } = useSuspenseQuery(orpc.me.queryOptions())
+  const can = useCan()
   if (requests.length === 0) return <p className="text-sm text-muted-foreground">No quiz change request yet.</p>
   const row = ({ id, kind, questionId, question, requester, status, reason, createdAt }: Request) => (
     <tr key={id} className="border-b border-border align-top">
@@ -54,7 +55,7 @@ function Requests() {
         {question && <p className="max-w-md text-muted-foreground">{`${question.question} ✅ ${question.answer}`}</p>}
       </td>
       <td>{reason ? `${STATUS_LABELS[status]}: ${reason}` : STATUS_LABELS[status]}</td>
-      <td>{status === 'pending' && me.roles.includes('trainer') && <Review id={id} />}</td>
+      <td>{status === 'pending' && can('reviewQuizChanges') && <Review id={id} />}</td>
     </tr>
   )
   return (

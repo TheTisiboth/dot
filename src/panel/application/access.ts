@@ -15,12 +15,10 @@ export type Authentication = { user: PanelUser } | { refused: 'unauthenticated' 
 
 /** Signing in to the panel and checking each call: roles come from the chats, so leaving one ends what it gave. */
 export const panelAccess = ({ provider, sessions, isChatMember, roleChats, ownerTelegramId }: PanelAccessDeps) => {
-  const rolesFor = async (telegramId: string): Promise<Role[]> => {
-    if (telegramId === ownerTelegramId) return [...ROLES]
-    for (let highest = ROLES.length - 1; highest >= 0; highest--) {
-      if (await isChatMember(roleChats[ROLES[highest]], telegramId)) return ROLES.slice(0, highest + 1)
-    }
-    return []
+  const roleFor = async (telegramId: string): Promise<Role | undefined> => {
+    if (telegramId === ownerTelegramId) return 'admin'
+    for (const role of [...ROLES].reverse()) if (await isChatMember(roleChats[role], telegramId)) return role
+    return undefined
   }
 
   return {
@@ -29,7 +27,7 @@ export const panelAccess = ({ provider, sessions, isChatMember, roleChats, owner
     /** A session for the user the callback names, if they may use the panel. */
     async finishLogin(callbackUrl: URL, check: LoginCheck, now: Date): Promise<{ sessionId: string; expiresAt: Date } | { refused: 'forbidden' }> {
       const identity = await provider.finish(callbackUrl, check)
-      if ((await rolesFor(identity.telegramId)).length === 0) return { refused: 'forbidden' }
+      if (!await roleFor(identity.telegramId)) return { refused: 'forbidden' }
       const expiresAt = new Date(now.getTime() + SESSION_TTL_MS)
       return { sessionId: await sessions.create({ ...identity, expiresAt }, now), expiresAt }
     },
@@ -37,8 +35,8 @@ export const panelAccess = ({ provider, sessions, isChatMember, roleChats, owner
     async authenticate(sessionId: string | undefined, now: Date): Promise<Authentication> {
       const session = sessionId === undefined ? undefined : await sessions.find(sessionId)
       if (!session || session.expiresAt <= now) return { refused: 'unauthenticated' }
-      const roles = await rolesFor(session.telegramId)
-      return roles.length > 0 ? { user: { telegramId: session.telegramId, name: session.name, roles } } : { refused: 'forbidden' }
+      const role = await roleFor(session.telegramId)
+      return role ? { user: { telegramId: session.telegramId, name: session.name, role } } : { refused: 'forbidden' }
     },
 
     signOut: (sessionId: string): Promise<void> => sessions.delete(sessionId)

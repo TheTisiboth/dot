@@ -32,7 +32,7 @@ const config = testConfig({ TEAM_CHAT_ID: '-1001234' })
 const ATTENDING = 5
 const USER = { telegramId: '2', name: 'Alex' }
 interface Caller { context: { authentication: Authentication } }
-const as = (role: Role, telegramId = USER.telegramId): Caller => ({ context: { authentication: { user: { ...USER, telegramId, roles: ROLES.slice(0, ROLES.indexOf(role) + 1) } } } })
+const as = (role: Role, telegramId = USER.telegramId): Caller => ({ context: { authentication: { user: { ...USER, telegramId, role } } } })
 const TRAINING = SUMMER_TRAINING.at
 type Health = Record<string, { status: 'ok' | 'disabled' | 'down'; error?: string }>
 const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }, mtproto: { status: 'ok' } }
@@ -213,6 +213,17 @@ test('each procedure answers the roles it is for, refuses the others, and anyone
       assert.equal(outcome === 'FORBIDDEN', !ALLOWED[needs].includes(role), `${name} as ${role}: ${outcome}`)
     }
   }
+})
+
+test('me names what the role may do, and nothing above it', async () => {
+  const { router } = await build()
+  const permissions = async (role: Role) => (await call(router.me, undefined, as(role))).permissions
+
+  assert.ok(!(await permissions('user')).includes('reviewQuizChanges'))
+  assert.ok((await permissions('trainer')).includes('reviewQuizChanges'))
+  assert.ok(!(await permissions('trainer')).includes('editBotSettings'))
+  assert.ok((await permissions('admin')).includes('reviewQuizChanges'))
+  assert.ok((await permissions('admin')).includes('editBotSettings'))
 })
 
 test('only admins get the health, the version and the start time with the overview', async () => {

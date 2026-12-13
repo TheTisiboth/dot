@@ -23,7 +23,9 @@ const clientWith = (me: () => Promise<Me>, procedures: Partial<Record<keyof ApiC
 const renderAt = (client: ApiClient, path = '/') =>
   render(<RouterProvider router={createAppRouter(orpcFor(client), createMemoryHistory({ initialEntries: [path] }))} />)
 
-const ADMIN: Me = { telegramId: '2', name: 'Alex', roles: ['user', 'trainer', 'admin'] }
+const PLAYER: Me = { telegramId: '3', name: 'Kim', role: 'user', permissions: ['usePanel'] }
+const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges'] }
+const ADMIN: Me = { telegramId: '2', name: 'Alex', role: 'admin', permissions: [...TRAINER.permissions, 'editBotSettings', 'seeBotHealth'] }
 const PLACE = { name: 'Beach Courts' }
 const POST_LINK = 'https://t.me/c/1234/42'
 const TRAININGS_PAGE = '/trainings'
@@ -70,8 +72,6 @@ const REQUESTS: Requests = [
   { id: 7, kind: 'update', questionId: 'pick_up', question: DRAFT, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
   { id: 6, kind: 'archive', questionId: 'stall_count', question: null, requester: 'Alex', status: 'rejected', reason: 'Still asked', createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
 ]
-const TRAINER: Me = { telegramId: '1', name: 'Sam', roles: ['user', 'trainer'] }
-const PLAYER: Me = { telegramId: '3', name: 'Kim', roles: ['user'] }
 const TRAINING_SETTINGS: TrainingSettings = {
   attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
   seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON }
@@ -104,7 +104,7 @@ test('someone in none of the chats is told so, with no page behind', async () =>
 
 test('the menu holds the pages the role opens, and the health card is for admins', async () => {
   const menuOf = async (me: Me) => {
-    const { unmount } = renderAt(clientWith(async () => me, { overview: async () => ({ ...OVERVIEW, bot: me.roles.includes('admin') ? OVERVIEW.bot : null }) }))
+    const { unmount } = renderAt(clientWith(async () => me, { overview: async () => ({ ...OVERVIEW, bot: me.permissions.includes('seeBotHealth') ? OVERVIEW.bot : null }) }))
     await screen.findByText(PLACE.name)
     const links = within(screen.getByRole('navigation')).getAllByRole('link').map(link => link.textContent)
     const health = screen.queryByText('Health') !== null
