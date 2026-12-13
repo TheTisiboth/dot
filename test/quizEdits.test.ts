@@ -64,6 +64,21 @@ test('a user\'s edit changes nothing until a reviewer approves it; trainers and 
   assert.ok('refused' in await edits.approve(result.requested, REVIEWER, new Date()))
 })
 
+test('a user\'s new question joins the bank once approved; one whose id is taken is refused at once, with nobody told', async () => {
+  const { edits, bank, notified } = await build()
+  const question = { ...FIRST, id: 'proposed_by_alex' }
+
+  assert.ok('refused' in await edits.submit({ kind: 'create', question: FIRST }, PLAYER, new Date()))
+  assert.equal((await edits.requests(REVIEWER)).length, 0)
+  assert.equal(notified.length, 0)
+
+  const result = await edits.submit({ kind: 'create', question }, PLAYER, new Date())
+  assert.ok('requested' in result)
+  assert.equal(await bank.find(question.id), undefined)
+  assert.deepEqual(await edits.approve(result.requested, REVIEWER, new Date()), { approved: true })
+  assert.ok(await bank.find(question.id))
+})
+
 test('a notice that fails is reported, the others still go out, and the request waits all the same', async () => {
   const { edits, notified, reports } = await build({ trainerChatDown: true })
 

@@ -57,6 +57,7 @@ export const quizEdits = ({ store, record, notices, report }: EditsDeps) => {
   return {
     async submit(change: QuizChange, editor: Editor, now: Date): Promise<SubmitResult> {
       if (!editor.reviewer) {
+        if (change.kind === 'create' && await store.stored(change.question.id)) return { refused: REFUSALS.taken }
         const request = await store.request(change, editor, now)
         await Promise.all(notices.map(notice => notify(request, notice)))
         return { requested: request.id }

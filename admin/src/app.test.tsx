@@ -54,6 +54,8 @@ const CATALOG: Catalog = {
   rounds: [{ mode: 'outdoor', round: 2, asked: 1, total: 3 }, { mode: 'indoor', round: 1, asked: 2, total: 2 }]
 }
 const RIGHT_OPTION = 'Any offensive player'
+const RIGHT_LABEL = 'Right option'
+const REJECTED_ROW = 'Rejected: Still asked'
 const QUESTION: Question = {
   id: 'pick_up', difficulty: 'easy', modes: ['outdoor'], signal: false, intro: null, poll: '🟢 Easy · 🌳 Outdoor\n\nWho picks up the disc?',
   options: [RIGHT_OPTION, 'The marker'], correctOptionId: 0, answerHtml: `<b>Answer</b>\n<tg-spoiler>✅ ${RIGHT_OPTION}</tg-spoiler>`,
@@ -264,13 +266,13 @@ test('a trainer approves a waiting request from the requests page', async () => 
 
   await screen.findByRole('button', { name: 'Approve' })
   expect(reviews).toEqual([{ id: 7, decision: 'approve' }])
-  expect(screen.getByText('Rejected: Still asked')).toBeInTheDocument()
+  expect(screen.getByText(REJECTED_ROW)).toBeInTheDocument()
 })
 
 test('a user sees their requests and the reasons, with nothing to review', async () => {
   renderAt(clientWith(async () => PLAYER), '/requests')
 
-  expect(await screen.findByText('Rejected: Still asked')).toBeInTheDocument()
+  expect(await screen.findByText(REJECTED_ROW)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
 })
 
@@ -278,18 +280,37 @@ test('a user\'s edit is sent with the version it was made on, and goes to review
   const changes: unknown[] = []
   renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), '/quiz/edit/pick_up')
 
-  fireEvent.change(await screen.findByLabelText('Right option'), { target: { value: 'Any player of the offence' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  fireEvent.change(await screen.findByLabelText(RIGHT_LABEL), { target: { value: 'Any player of the offence' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Send for review' }))
 
-  expect(await screen.findByRole('status')).toHaveTextContent(/review/)
+  expect(await screen.findByText(REJECTED_ROW)).toBeInTheDocument()
   expect(changes).toEqual([{ kind: 'update', question: { ...DRAFT_QUESTION, answer: 'Any player of the offence' }, baseVersion: 3 }])
+})
+
+test('a user proposes a new question from the quiz page, then lands on their requests', async () => {
+  const changes: Array<{ kind: string; question: { id: string } }> = []
+  renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: typeof changes[number]) => { changes.push(input); return { requested: 8 } } }), '/quiz')
+
+  fireEvent.click(await screen.findByRole('link', { name: 'New question' }))
+  // A field's error sits in its label, after the label's own text
+  const fill = async (label: RegExp, value: string) => { fireEvent.change(await screen.findByLabelText(label), { target: { value } }) }
+  await fill(/^Id/, 'team_size')
+  await fill(/^Question/, 'How many players of a team are on the field?')
+  await fill(/^Right option/, 'Seven')
+  await fill(/^Wrong option 1/, 'Six')
+  await fill(/^Source(?! link)/, 'WFDF rules')
+  await fill(/^Source link/, 'https://rules.wfdf.sport')
+  fireEvent.click(screen.getByRole('button', { name: 'Send for review' }))
+
+  expect(await screen.findByText(REJECTED_ROW)).toBeInTheDocument()
+  expect(changes.map(({ kind, question }) => [kind, question.id])).toEqual([['create', 'team_size']])
 })
 
 test('an option past the poll limit is refused in the form, before any call', async () => {
   const changes: unknown[] = []
   renderAt(clientWith(async () => ADMIN, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), '/quiz/edit/pick_up')
 
-  fireEvent.change(await screen.findByLabelText('Right option'), { target: { value: 'x'.repeat(101) } })
+  fireEvent.change(await screen.findByLabelText(RIGHT_LABEL), { target: { value: 'x'.repeat(101) } })
 
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
