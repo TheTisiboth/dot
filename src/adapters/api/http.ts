@@ -21,9 +21,16 @@ const cookiesOf = (req: IncomingMessage): Map<string, string> => new Map(
 const cookie = (name: string, value: string, maxAgeS: number, path = '/') =>
   `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAgeS}; HttpOnly; Secure; SameSite=Lax`
 
-const parseLoginCheck = (raw: string | undefined): LoginCheck | undefined => {
-  const [state, codeVerifier] = raw?.split('.') ?? []
-  return state && codeVerifier ? { state, codeVerifier } : undefined
+/** The login under way, and the page it was started from. */
+const parseLogin = (raw: string | undefined): { check: LoginCheck; returnTo: string } | undefined => {
+  const [state, codeVerifier, ...returnTo] = raw?.split('.') ?? []
+  return state && codeVerifier ? { check: { state, codeVerifier }, returnTo: returnTo.join('.') } : undefined
+}
+
+/** Absolute, and on the panel only: a crafted login link must not send anyone to another site. */
+const pageAt = (returnTo: string, panelUrl: URL): string => {
+  const url = URL.canParse(returnTo, panelUrl) ? new URL(returnTo, panelUrl) : panelUrl
+  return (url.origin === panelUrl.origin ? url : panelUrl).href
 }
 
 const redirect = (res: ServerResponse, location: string, cookies: string[] = []) => {
@@ -35,7 +42,7 @@ const page = (res: ServerResponse, code: number, text: string) => {
 }
 
 /**
- * The panel's routes on the bot's HTTP server: `/auth/login`, `/auth/callback`, `/auth/logout`, and
+ * The panel's routes on the bot's HTTP server: `/auth/login?to=<page>`, `/auth/callback`, `/auth/logout`, and
  * the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or without the permission).
  * Resolves to false for any other path.
  */
@@ -47,21 +54,22 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) =
     switch (path) {
       case '/auth/login': {
         const { url, check } = await access.startLogin()
-        redirect(res, url.href, [cookie(LOGIN_COOKIE, `${check.state}.${check.codeVerifier}`, LOGIN_TTL_S, '/auth')])
+        const returnTo = new URLSearchParams(req.url?.split('?')[1]).get('to') ?? '/'
+        redirect(res, url.href, [cookie(LOGIN_COOKIE, `${check.state}.${check.codeVerifier}.${returnTo}`, LOGIN_TTL_S, '/auth')])
         return true
       }
       case '/auth/callback': {
-        const check = parseLoginCheck(cookiesOf(req).get(LOGIN_COOKIE))
+        const login = parseLogin(cookiesOf(req).get(LOGIN_COOKIE))
         const clearLogin = cookie(LOGIN_COOKIE, '', 0, '/auth')
         try {
-          if (!check) throw new Error('no login in progress in this browser')
-          const result = await access.finishLogin(new URL(req.url ?? '', panelUrl), check, new Date())
+          if (!login) throw new Error('no login in progress in this browser')
+          const result = await access.finishLogin(new URL(req.url ?? '', panelUrl), login.check, new Date())
           if ('refused' in result) {
             res.setHeader('Set-Cookie', clearLogin)
             page(res, 403, 'Only members of the team chat can use the panel.')
             return true
           }
-          redirect(res, '/', [clearLogin, cookie(SESSION_COOKIE, result.sessionId, Math.floor((result.expiresAt.getTime() - Date.now()) / 1000))])
+          redirect(res, pageAt(login.returnTo, panelUrl), [clearLogin, cookie(SESSION_COOKIE, result.sessionId, Math.floor((result.expiresAt.getTime() - Date.now()) / 1000))])
         } catch (error) {
           log.error('Panel login callback', error)
           res.setHeader('Set-Cookie', clearLogin)

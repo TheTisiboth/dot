@@ -68,25 +68,27 @@ await attendanceHistory(database).record(SAMPLE_THUMBS_UP.map((thumbsUp, weeksAg
 await buildApp(config, { bot, mtproto: fakeMtproto(), ollama: null, database }, APP_PORT, 'demo')
   .start(error => { console.error('Polling stopped', error) })
 
-const picker = `<!doctype html><meta charset="utf-8"><title>Demo login</title><body style="font:16px system-ui;margin:3rem"><h1>Log in as</h1><ul>${
-  PEOPLE.map(({ telegramId, name, chats }) => `<li style="margin:.5rem 0"><a href="/auth/as/${telegramId}">${name}</a> (${chats.map(chat => CHAT_NAMES.get(chat)).join(', ') || 'in no chat'})</li>`).join('')
+const pickerFor = (to: string) => `<!doctype html><meta charset="utf-8"><title>Demo login</title><body style="font:16px system-ui;margin:3rem"><h1>Log in as</h1><ul>${
+  PEOPLE.map(({ telegramId, name, chats }) => `<li style="margin:.5rem 0"><a href="/auth/as/${telegramId}?to=${encodeURIComponent(to)}">${name}</a> (${chats.map(chat => CHAT_NAMES.get(chat)).join(', ') || 'in no chat'})</li>`).join('')
 }</ul>`
 
-const signIn = async ({ telegramId, name }: Person, res: ServerResponse) => {
+const signIn = async ({ telegramId, name }: Person, to: string, res: ServerResponse) => {
   const now = new Date()
   const id = await sessions(database).create({ telegramId, name, expiresAt: new Date(now.getTime() + SESSION_TTL_MS) }, now)
-  res.writeHead(302, { 'Location': '/', 'Set-Cookie': `dot_session=${id}; Path=/; HttpOnly; SameSite=Lax` }).end()
+  res.writeHead(302, { 'Location': to, 'Set-Cookie': `dot_session=${id}; Path=/; HttpOnly; SameSite=Lax` }).end()
 }
 
 // On localhost only: anyone who reaches it is anyone they want
 createServer((req, res) => {
-  if (req.url === '/auth/login') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(picker)
+  const [path, query] = (req.url ?? '').split('?')
+  const to = new URLSearchParams(query).get('to') ?? '/'
+  if (path === '/auth/login') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(pickerFor(to))
     return
   }
-  const person = PEOPLE.find(({ telegramId }) => req.url === `/auth/as/${telegramId}`)
+  const person = PEOPLE.find(({ telegramId }) => path === `/auth/as/${telegramId}`)
   if (person) {
-    void signIn(person, res)
+    void signIn(person, to, res)
     return
   }
   req.pipe(request({ port: APP_PORT, path: req.url, method: req.method, headers: req.headers }, answer => {

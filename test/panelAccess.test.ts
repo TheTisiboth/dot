@@ -19,6 +19,7 @@ const ADMIN = '2'
 const STRANGER = '3'
 const TRAINER = '4'
 const PLAYER = '5'
+const PANEL = 'https://panel.example/'
 const PICTURE = 'https://cdn.example/admin.jpg'
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
@@ -55,13 +56,13 @@ const start = async () => {
   // The library boundary: the stand-in answers the one Bot API call membership makes
   const access = panelAccess({ provider, sessions: sessions(await migratedDatabase()), isChatMember: chatMembership(api as never), roleChats: CHATS, ownerTelegramId: OWNER })
   const dependencies = { api: { getMe: unused, getChatMember: unused }, teamChatId: '-100', reader: { isConnected: () => true }, llm: { enabled: () => false, ping: unused }, database: { ping: async () => {} } } as unknown as HealthDependencies
-  const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL('https://panel.example'), apiDeps), '127.0.0.1')
+  const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL(PANEL), apiDeps), '127.0.0.1')
   await once(server, 'listening')
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
   const cookieOf = (response: Response, name: string) => response.headers.getSetCookie().find(cookie => cookie.startsWith(`${name}=`))?.split(';')[0]
-  const login = async (telegramId: string, state = 's1') => {
-    const started = await fetch(`${base}/auth/login`, { redirect: 'manual' })
+  const login = async (telegramId: string, { state = 's1', query = '' } = {}) => {
+    const started = await fetch(`${base}/auth/login${query}`, { redirect: 'manual' })
     const loginCookie = cookieOf(started, 'dot_login') ?? ''
     return await fetch(`${base}/auth/callback?code=${telegramId}&state=${state}`, { redirect: 'manual', headers: { cookie: loginCookie } })
   }
@@ -139,7 +140,21 @@ test('the login page sends the browser to Telegram, then back to the panel', asy
 
     const callback = await login(ADMIN)
     assert.equal(callback.status, 302)
-    assert.equal(callback.headers.get('location'), '/')
+    assert.equal(callback.headers.get('location'), PANEL)
+  } finally { server.close() }
+})
+
+test('a login goes back to the page it was started from, never to another site', async () => {
+  mock.method(console, 'log', () => {})
+  const { server, login } = await start()
+  const landsOn = async (to: string) => (await login(PLAYER, { query: `?to=${encodeURIComponent(to)}` })).headers.get('location')
+  try {
+    assert.equal(await landsOn('/quiz/ann_01'), `${PANEL}quiz/ann_01`)
+    assert.equal(await landsOn('/quiz?q=a.b&flagged=true'), `${PANEL}quiz?q=a.b&flagged=true`)
+    for (const elsewhere of ['https://evil.example/', '//evil.example', '/\\evil.example', 'javascript:alert(1)', 'http://']) {
+      assert.equal(await landsOn(elsewhere), PANEL, elsewhere)
+    }
+    assert.equal(new URL(await landsOn('/.//evil.example') ?? '').origin, new URL(PANEL).origin)
   } finally { server.close() }
 })
 
@@ -195,7 +210,7 @@ test('a callback with a wrong state, or no login under way, is an error page, lo
   const errors = mock.method(console, 'error', () => {})
   const { server, base, login, cookieOf } = await start()
   try {
-    const wrongState = await login(ADMIN, 'forged')
+    const wrongState = await login(ADMIN, { state: 'forged' })
     const noLogin = await fetch(`${base}/auth/callback?code=${ADMIN}&state=s1`, { redirect: 'manual' })
 
     assert.equal(wrongState.status, 400)
