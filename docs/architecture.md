@@ -146,6 +146,7 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_quiz_history["Quiz history<br/>[quizHistory.ts]"]
   node_llm_writer["Ollama writer<br/>[llmWriter.ts]"]
   node_quiz_bank["Quiz bank<br/>[quizBank.ts]"]
+  node_quiz_changes["Quiz changes and requests<br/>[quizChanges.ts]"]
   node_quiz_posts["Quiz posts<br/>[quizPosts.ts]"]
   node_sent_posts["Training posts sent<br/>[sentPosts.ts]"]
   node_team_settings["Team settings<br/>[teamSettings.ts]"]
@@ -263,9 +264,11 @@ node_quiz_catalog -->|"questions"| node_quiz_bank
 node_quiz_catalog -->|"times asked"| node_quiz_posts
 node_panel_routes -->|"edit, archive, review"| node_quiz_edits
 node_quiz_request_commands -->|"approve, reject"| node_quiz_edits
-node_quiz_edits -->|"applies, requests"| node_quiz_bank
+node_quiz_edits -->|"applies, requests"| node_quiz_changes
+node_quiz_changes -->|"queries"| node_database
 node_quiz_edits -->|"records each change"| node_audit_log
-node_quiz_edits -.->|"tells the trainer chat and the owner of a request"| node_telegram_sender
+node_quiz_edits -.->|"tells the trainer chat and the owner of a request"| node_quiz_request_commands
+node_quiz_request_commands -->|"sends the request"| node_telegram_sender
 node_panel_routes -->|"records each write"| node_audit_log
 node_audit_log -->|"queries"| node_database
 node_panel_access -->|"asks which chats the user is in (cached 5 min)"| node_membership
@@ -299,6 +302,7 @@ click node_quiz_commands "https://github.com/thetisiboth/dot/blob/main/src/adapt
 click node_health_server "https://github.com/thetisiboth/dot/blob/main/src/adapters/http/server.ts"
 click node_seed "https://github.com/thetisiboth/dot/blob/main/src/seed.ts"
 click node_quiz_bank "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizBank.ts"
+click node_quiz_changes "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizChanges.ts"
 click node_quiz_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizPosts.ts"
 click node_sent_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/sentPosts.ts"
 click node_team_settings "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/teamSettings.ts"
@@ -323,6 +327,6 @@ class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
 class node_panel_spa toneTeal
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_sent_posts,node_team_settings,node_override_rows,node_attendance_rows,node_override_commands,node_quiz_request_commands,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_sent_posts,node_team_settings,node_override_rows,node_attendance_rows,node_override_commands,node_quiz_request_commands,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

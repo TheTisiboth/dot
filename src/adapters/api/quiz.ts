@@ -40,8 +40,8 @@ export const quizProcedures = ({ quizCatalog, quizEdits }: QuizDeps) => ({
     return result
   }),
 
-  quizRequests: panelApi.quizRequests.handler(async ({ context: { user } }) => (await quizEdits.requests(editor(user))).map(({ id, change, question, effect, requester, status, reason, createdAt, reviewedAt }) => ({
-    id, kind: change.kind, questionId: 'question' in change ? change.question.id : change.id, question, answer: 'question' in change ? change.question.answer : null, effect: effect ?? null,
+  quizRequests: panelApi.quizRequests.handler(async ({ context: { user } }) => (await quizEdits.requests(editor(user))).map(({ id, change, questionId, question, effect, requester, status, reason, createdAt, reviewedAt }) => ({
+    id, kind: change.kind, questionId, question, answer: 'question' in change ? change.question.answer : null, effect: effect ?? null,
     requester: requester.name, status, reason: reason ?? null, createdAt, reviewedAt: reviewedAt ?? null
   }))),
 

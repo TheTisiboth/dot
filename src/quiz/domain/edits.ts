@@ -43,6 +43,7 @@ type ChangeStatus = 'pending' | 'approved' | 'rejected'
 export interface QuizChangeRequest {
   id: number;
   change: QuizChange;
+  questionId: string;
   /** The question's text: an archive or unarchive change holds only its id. */
   question: string;
   /** While it is pending only: a reviewed request no longer compares with the question. */

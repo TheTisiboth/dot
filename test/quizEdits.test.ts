@@ -2,10 +2,11 @@ import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { auditLog } from '#adapters/db/auditLog'
-import { quizBank, quizChanges, seedQuizQuestions } from '#adapters/db/quizBank'
+import { quizBank, seedQuizQuestions } from '#adapters/db/quizBank'
+import { quizChanges } from '#adapters/db/quizChanges'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { quizQuestionSchema } from '#adapters/api/contract'
-import { quizRequestCommand, requestText } from '#adapters/commands/quizRequests'
+import { quizRequestCommand, requestNotices, requestText } from '#adapters/commands/quizRequests'
 import { routeCommands } from '#adapters/commands/registry'
 import { senderFor } from '#adapters/telegram/sender'
 import { quizEdits } from '#quiz/application/edits'
@@ -263,4 +264,43 @@ test('the owner approves from the DM buttons; a tap from anyone else changes not
 
   await bot.tap(`quiz_requests:approve:${request.requested}`, { chatId: Number(REVIEWER.telegramId), private: true, messageId: 5 })
   assert.equal((await bank.find(FIRST.id))?.answer, 'Proposed')
+})
+
+/** What the real notices send for a player's request. */
+const noticesSent = async ({ trainerMessages = true, ownerTelegramId }: { trainerMessages?: boolean; ownerTelegramId?: string }) => {
+  const { edits, notified } = await build()
+  const { team, telegram } = testConfig()
+  const bot = makeFakeBot()
+  await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, PLAYER, new Date())
+  const request = notified[0]?.request
+  assert.ok(request)
+
+  const notices = requestNotices({ settings: () => ({ ...team, enableTrainerMessages: trainerMessages }), messenger: senderFor(bot.api), trainerChat: telegram.trainerChat, panelUrl: new URL('https://panel.example'), ownerTelegramId })
+  for (const { send } of notices) await send(request)
+  return { request, sent: bot.sent, toTrainers: bot.sentTo(telegram.trainerChat.chatId) }
+}
+
+test('a request reaches the trainer chat with a link to the panel, and the owner in private with Approve and Reject', async () => {
+  const { request, sent, toTrainers } = await noticesSent({ ownerTelegramId: REVIEWER.telegramId })
+
+  assert.equal(sent.length, 2)
+  assert.ok(toTrainers[0]?.text.includes(requestText(request)))
+  assert.ok(toTrainers[0]?.text.includes('https://panel.example/requests'))
+  const toOwner = sent.find(({ chatId }) => chatId === REVIEWER.telegramId)
+  assert.ok(toOwner)
+  assert.ok(toOwner.text.includes(requestText(request)))
+  assert.ok(['approve', 'reject'].every(decision => JSON.stringify(toOwner.options.reply_markup).includes(`quiz_requests:${decision}:${request.id}`)))
+})
+
+test('with trainer messages off, a request is told to the owner only', async () => {
+  const { sent } = await noticesSent({ trainerMessages: false, ownerTelegramId: REVIEWER.telegramId })
+
+  assert.deepEqual(sent.map(({ chatId }) => chatId), [REVIEWER.telegramId])
+})
+
+test('with no owner set, a request is told to the trainer chat only', async () => {
+  const { sent, toTrainers } = await noticesSent({})
+
+  assert.equal(sent.length, 1)
+  assert.deepEqual(sent, toTrainers)
 })

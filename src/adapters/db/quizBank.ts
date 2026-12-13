@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { type BankQuestion } from '#quiz/domain/question'
-import { type QuizChange, type QuizChangeRequest, type StoredQuestion, changedId, effectOf } from '#quiz/domain/edits'
-import { type Applied, type QuizBank, type QuizChangeStore } from '#quiz/ports'
+import { type StoredQuestion } from '#quiz/domain/edits'
+import { type QuizBank } from '#quiz/ports'
 import { type Database } from './database'
-import { type Prisma, type QuizChangeRequest as RequestRow, type QuizQuestion as Row } from './generated/client'
+import { type Prisma, type QuizQuestion as Row } from './generated/client'
 
 // Checked on the way out: a question edited by hand in the database must not reach the quiz malformed
 const modes = z.array(z.enum(['outdoor', 'indoor'])).min(1)
@@ -24,9 +24,9 @@ const toQuestion = (row: Row): BankQuestion => ({
   signal: row.signal
 })
 
-const toStored = (row: Row): StoredQuestion => ({ ...toQuestion(row), archived: row.archived, version: row.version })
+export const toStored = (row: Row): StoredQuestion => ({ ...toQuestion(row), archived: row.archived, version: row.version })
 
-const toRow = (question: BankQuestion): Prisma.QuizQuestionCreateInput => ({
+export const toRow = (question: BankQuestion): Prisma.QuizQuestionCreateInput => ({
   id: question.id,
   difficulty: question.difficulty,
   modes: question.modes,
@@ -61,89 +61,3 @@ export const seedQuizQuestions = async (database: Database, questions: BankQuest
     if (await transaction.quizQuestion.count() > 0) return 0
     return (await transaction.quizQuestion.createMany({ data: questions.map(toRow) })).count
   })
-
-// Why an approval did not apply: the request is then rejected with it
-const NOT_APPLIED: Record<'stale' | 'taken' | 'missing', string> = {
-  stale: 'The question changed since this request',
-  taken: 'Another question took this id since this request',
-  missing: 'The question is no longer in the bank'
-}
-
-/** The change a request row holds: its payload was validated when the request was made (DOT-004). */
-const toChange = ({ kind, questionId, payload, baseVersion }: RequestRow): QuizChange => {
-  // The library boundary: Prisma types JSON columns loosely
-  const question = payload as unknown as BankQuestion
-  if (kind === 'create') return { kind, question }
-  return kind === 'update' ? { kind, question, baseVersion: baseVersion ?? 0 } : { kind, id: questionId, baseVersion: baseVersion ?? 0 }
-}
-
-const toRequest = async (database: Pick<Database, 'quizQuestion'>, row: RequestRow): Promise<QuizChangeRequest> => {
-  const change = toChange(row)
-  const stored = await database.quizQuestion.findUnique({ where: { id: changedId(change) } })
-  return {
-    id: row.id,
-    change,
-    question: 'question' in change ? change.question.question : stored?.question ?? change.id,
-    ...(row.status === 'pending' && { effect: effectOf(change, stored ? toStored(stored) : undefined) }),
-    requester: { telegramId: row.requesterId, name: row.requesterName },
-    status: row.status,
-    ...(row.reason !== null && { reason: row.reason }),
-    createdAt: row.createdAt,
-    ...(row.reviewedAt !== null && { reviewedAt: row.reviewedAt })
-  }
-}
-
-const applyIn = async (tx: Prisma.TransactionClient, change: QuizChange): Promise<Applied> => {
-  const row = await tx.quizQuestion.findUnique({ where: { id: changedId(change) } })
-  if (change.kind === 'create') {
-    if (row) return { refused: 'taken' }
-    await tx.quizQuestion.create({ data: toRow(change.question) })
-    return { before: undefined }
-  }
-  if (!row) return { refused: 'missing' }
-  if (row.version !== change.baseVersion) return { refused: 'stale' }
-  const fields = 'question' in change ? toRow(change.question) : { archived: change.kind === 'archive' }
-  await tx.quizQuestion.update({ where: { id: row.id }, data: { ...fields, version: row.version + 1 } })
-  return { before: toStored(row) }
-}
-
-/** The panel's writes to the bank, and the change requests waiting for a reviewer. */
-export const quizChanges = (database: Database): QuizChangeStore => ({
-  stored: async id => {
-    const row = await database.quizQuestion.findUnique({ where: { id } })
-    return row ? toStored(row) : undefined
-  },
-
-  apply: async change => await database.$transaction(async tx => await applyIn(tx, change)),
-
-  request: async (change, { telegramId, name }, at) => await toRequest(database, await database.quizChangeRequest.create({
-    data: {
-      kind: change.kind,
-      questionId: changedId(change),
-      ...('question' in change && { payload: change.question as unknown as Prisma.InputJsonObject }),
-      baseVersion: change.kind === 'create' ? null : change.baseVersion,
-      requesterId: telegramId,
-      requesterName: name,
-      createdAt: at
-    }
-  })),
-
-  requests: async () => await Promise.all((await database.quizChangeRequest.findMany({ orderBy: { id: 'desc' } })).map(async row => await toRequest(database, row))),
-
-  approve: async (id, reviewer, at) => await database.$transaction(async tx => {
-    const row = await tx.quizChangeRequest.findUnique({ where: { id } })
-    if (row?.status !== 'pending') return { refused: 'closed' as const }
-    const request = await toRequest(tx, row)
-    const applied = await applyIn(tx, request.change)
-    await tx.quizChangeRequest.update({
-      where: { id },
-      data: { status: 'refused' in applied ? 'rejected' : 'approved', reviewerId: reviewer.telegramId, reviewedAt: at, ...('refused' in applied && applied.refused !== 'closed' && { reason: NOT_APPLIED[applied.refused] }) }
-    })
-    return { ...applied, request }
-  }),
-
-  reject: async (id, reviewer, reason, at) => {
-    const { count } = await database.quizChangeRequest.updateMany({ where: { id, status: 'pending' }, data: { status: 'rejected', reviewerId: reviewer.telegramId, reason, reviewedAt: at } })
-    return count === 1
-  }
-})
