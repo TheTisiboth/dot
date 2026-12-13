@@ -30,7 +30,7 @@ const checksOf = (scenario: Scenario) => checkDependencies(dependencies(scenario
 
 const get = async (scenario: Scenario, path: string) => {
   mock.method(console, 'log', () => {})
-  const server = startHealthServer(dependencies(scenario), 0, PROBE_TIMEOUT_MS)
+  const server = startHealthServer(dependencies(scenario), 0, PROBE_TIMEOUT_MS, undefined, '127.0.0.1')
   await once(server, 'listening')
   try {
     const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`)
@@ -94,12 +94,12 @@ test('/health answers 503 within the timeout when Telegram hangs', async () => {
 
 test('a malformed path is answered 404, not a crash', async () => {
   mock.method(console, 'log', () => {})
-  const server = startHealthServer(dependencies(), 0, PROBE_TIMEOUT_MS)
+  const server = startHealthServer(dependencies(), 0, PROBE_TIMEOUT_MS, undefined, '127.0.0.1')
   await once(server, 'listening')
   try {
     // fetch would normalise the path; a raw request sends it as an attacker would
     const code = await new Promise<number | undefined>((resolve, reject) => {
-      httpGet({ port: (server.address() as AddressInfo).port, path: '//[' }, response => { response.resume(); resolve(response.statusCode) }).on('error', reject)
+      httpGet({ host: '127.0.0.1', port: (server.address() as AddressInfo).port, path: '//[' }, response => { response.resume(); resolve(response.statusCode) }).on('error', reject)
     })
     assert.equal(code, 404)
   } finally {

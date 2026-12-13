@@ -55,7 +55,7 @@ const start = async () => {
   // The library boundary: the stand-in answers the one Bot API call membership makes
   const access = panelAccess({ provider, sessions: sessions(await migratedDatabase()), isChatMember: chatMembership(api as never), roleChats: CHATS, ownerTelegramId: OWNER })
   const dependencies = { api: { getMe: unused, getChatMember: unused }, teamChatId: '-100', reader: { isConnected: () => true }, llm: { enabled: () => false, ping: unused }, database: { ping: async () => {} } } as unknown as HealthDependencies
-  const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL('https://panel.example'), apiDeps))
+  const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL('https://panel.example'), apiDeps), '127.0.0.1')
   await once(server, 'listening')
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
