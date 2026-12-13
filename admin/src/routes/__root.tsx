@@ -1,6 +1,7 @@
-import { ORPCError } from '@orpc/client'
-import { type QueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { type ErrorComponentProps, Link, Outlet, createRootRouteWithContext } from '@tanstack/react-router'
+import { type QueryClient } from '@tanstack/react-query'
+import { Link, Outlet, createRootRouteWithContext } from '@tanstack/react-router'
+import { useCan, useMe } from '@/auth'
+import { RootError } from '@/components/errorPage'
 import { buttonVariants } from '@/components/ui/button'
 import { type Orpc } from '@/orpc'
 
@@ -19,21 +20,21 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 })
 
 function Layout() {
-  const { orpc } = Route.useRouteContext()
-  const { data: me } = useSuspenseQuery(orpc.me.queryOptions())
+  const { name, role } = useMe()
+  const can = useCan()
   return (
     <div className="mx-auto max-w-5xl p-6">
       <header className="mb-8 flex items-center gap-6 border-b border-border pb-4">
         <span className="font-semibold">dot</span>
         <nav className="flex gap-4 text-sm">
           <Link to="/" activeProps={ACTIVE} activeOptions={{ exact: true }}>Overview</Link>
-          <Link to="/trainings" activeProps={ACTIVE}>Trainings</Link>
+          {can('manageTrainings') && <Link to="/trainings" activeProps={ACTIVE}>Trainings</Link>}
           <Link to="/attendance" activeProps={ACTIVE}>Attendance</Link>
           <Link to="/quiz" activeProps={ACTIVE}>Quiz</Link>
           <Link to="/requests" activeProps={ACTIVE}>Requests</Link>
-          <Link to="/settings" activeProps={ACTIVE}>Settings</Link>
+          {can('editTrainingSettings') && <Link to="/settings" activeProps={ACTIVE}>Settings</Link>}
         </nav>
-        <span className="ml-auto text-sm text-muted-foreground">{`${me.name} · ${me.role}`}</span>
+        <span className="ml-auto text-sm text-muted-foreground">{`${name} · ${role}`}</span>
         <a href="/auth/logout" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Log out</a>
       </header>
       <main>
@@ -41,30 +42,6 @@ function Layout() {
       </main>
     </div>
   )
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>
-}
-
-function RootError({ error }: ErrorComponentProps) {
-  if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') {
-    return (
-      <Centered>
-        <h1 className="text-2xl font-semibold">dot admin</h1>
-        <a href="/auth/login" className={buttonVariants()}>Log in with Telegram</a>
-      </Centered>
-    )
-  }
-  if (error instanceof ORPCError && error.code === 'FORBIDDEN') {
-    return (
-      <Centered>
-        <p>Only members of the admin chat can use the panel.</p>
-        <a href="/auth/logout" className={buttonVariants({ variant: 'ghost' })}>Log out</a>
-      </Centered>
-    )
-  }
-  return <Centered><p>{`Something went wrong: ${error instanceof Error ? error.message : String(error)}`}</p></Centered>
 }
 
 function NotFound() {

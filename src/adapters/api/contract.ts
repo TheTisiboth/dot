@@ -1,10 +1,13 @@
 import { oc } from '@orpc/contract'
 import { z } from 'zod'
-import { teamSettingsSchema } from '#config/teamSettings'
+import { botSettingsSchema, trainingSettingsSchema } from '#config/teamSettings'
 import { POLL_LIMITS } from '#shared/pollLimits'
 
-// The panel validates its settings form with the schema the bot validates with
-export { teamSettingsSchema }
+// The panel validates its settings forms with the schemas the bot validates with
+export { botSettingsSchema, trainingSettingsSchema }
+
+const role = z.enum(['user', 'trainer', 'admin'])
+const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'editBotSettings', 'seeBotHealth'])
 
 // Room left in the message for the level, modes and hidden id before the question
 const HEADER_ROOM = 300
@@ -97,15 +100,19 @@ const overview = z.object({
   count: z.object({ count: z.number(), threshold: z.number() }).nullable(),
   checks: z.object({ attendanceReminder: check.optional(), cancellationNotice: check.optional() }),
   quiz: z.object({ enabled: z.boolean(), mode: z.enum(['outdoor', 'indoor']), answerDue: z.object({ questionId: z.string(), at: z.date() }).nullable() }),
-  health: z.record(z.string(), z.object({ status: z.enum(['ok', 'disabled', 'down']), error: z.string().optional() })),
-  version: z.string(),
-  startedAt: z.date()
+  /** For admins only. */
+  bot: z.object({
+    health: z.record(z.string(), z.object({ status: z.enum(['ok', 'disabled', 'down']), error: z.string().optional() })),
+    version: z.string(),
+    startedAt: z.date()
+  }).nullable()
 })
 
+// Which permission each procedure needs is the router's
 export const contract = {
-  /** Who is signed in. */
-  me: oc.output(z.object({ telegramId: z.string(), name: z.string(), role: z.enum(['admin', 'owner']) })),
-  /** What `/status` and `/health` say, now. */
+  /** Who is signed in, and what they may do. The panel hides the rest; the API is what refuses it. */
+  me: oc.output(z.object({ telegramId: z.string(), name: z.string(), role, permissions: z.array(permission) })),
+  /** What `/status` says, now. */
   overview: oc.output(overview),
   /** The trainings of the next 8 weeks. */
   trainings: oc.output(z.array(training.extend({ announced }))),
@@ -119,7 +126,6 @@ export const contract = {
     }).optional()
   }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
   undoOverride: oc.input(trainingAt).output(changed),
-  settings: oc.output(teamSettingsSchema),
   /** The question bank with how often each was asked, and each mode's round. */
   quizQuestions: oc.output(z.object({
     questions: z.array(z.object({ id: z.string(), difficulty, modes, signal: z.boolean(), ref: z.string().nullable(), question: z.string(), asked: z.number(), lastAskedAt: z.date().nullable() })),
@@ -139,9 +145,9 @@ export const contract = {
   })),
   /** A question's fields as stored, for its edit form, with the version an edit is made on. */
   quizDraft: oc.input(z.object({ id: z.string() })).output(storedQuestion.extend({ archived: z.boolean(), version: z.number() })),
-  /** The owner's change applies at once; an admin's becomes a request. A refusal is BAD_REQUEST naming why. */
+  /** A reviewer's change applies at once; anyone else's becomes a request. A refusal is BAD_REQUEST naming why. */
   submitQuizChange: oc.input(quizChange).output(z.union([z.object({ applied: z.literal(true) }), z.object({ requested: z.number() })])),
-  /** Every change request, newest first. */
+  /** The change requests, newest first: all for a reviewer, anyone else's own for them. */
   quizRequests: oc.output(z.array(z.object({
     id: z.number(),
     kind: z.enum(['create', 'update', 'archive']),
@@ -153,13 +159,17 @@ export const contract = {
     createdAt: z.date(),
     reviewedAt: z.date().nullable()
   }))),
-  /** The owner's decision; FORBIDDEN for anyone else. */
+  /** A reviewer's decision on a request. */
   reviewQuizRequest: oc.input(z.discriminatedUnion('decision', [
     z.object({ id: z.number().int(), decision: z.literal('approve') }),
     z.object({ id: z.number().int(), decision: z.literal('reject'), reason: z.string().trim().min(1, 'say why, the requester sees it') })
   ])).output(z.object({ status: z.enum(['approved', 'rejected']) })),
   /** One year of the attendance history, for the chart. */
   attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
-  /** Validated with the bot's own schema, so a refusal reads as the bot's. */
-  updateSettings: oc.input(teamSettingsSchema).output(teamSettingsSchema)
+  /** Seasons and attendance checks. Validated with the bot's own schema, so a refusal reads as the bot's. */
+  trainingSettings: oc.output(trainingSettingsSchema),
+  updateTrainingSettings: oc.input(trainingSettingsSchema).output(trainingSettingsSchema),
+  /** Feature toggles and the quiz. */
+  botSettings: oc.output(botSettingsSchema),
+  updateBotSettings: oc.input(botSettingsSchema).output(botSettingsSchema)
 }

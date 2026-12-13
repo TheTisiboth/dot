@@ -1,0 +1,40 @@
+import { ORPCError } from '@orpc/client'
+import { type ErrorComponentProps, Link } from '@tanstack/react-router'
+import { type ReactNode } from 'react'
+import { buttonVariants } from '@/components/ui/button'
+
+function Centered({ children }: { children: ReactNode }) {
+  return <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>
+}
+
+/** Instead of the whole panel: signed out, in none of the chats, or broken. */
+export function RootError({ error }: ErrorComponentProps) {
+  if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') {
+    return (
+      <Centered>
+        <h1 className="text-2xl font-semibold">dot admin</h1>
+        <a href="/auth/login" className={buttonVariants()}>Log in with Telegram</a>
+      </Centered>
+    )
+  }
+  if (error instanceof ORPCError && error.code === 'FORBIDDEN') {
+    return (
+      <Centered>
+        <p>Only members of the team chat can use the panel.</p>
+        <a href="/auth/logout" className={buttonVariants({ variant: 'ghost' })}>Log out</a>
+      </Centered>
+    )
+  }
+  return <Centered><p>{`Something went wrong: ${error instanceof Error ? error.message : String(error)}`}</p></Centered>
+}
+
+/** Instead of one page, inside the layout: the person may not open it, or what the root says of the rest. */
+export function PageError(props: ErrorComponentProps) {
+  if (!(props.error instanceof ORPCError && props.error.code === 'FORBIDDEN')) return <RootError {...props} />
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <h1 className="text-xl font-semibold">You do not have access to this page</h1>
+      <Link to="/" className={buttonVariants({ variant: 'ghost' })}>Back to the overview</Link>
+    </div>
+  )
+}

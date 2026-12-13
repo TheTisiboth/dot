@@ -366,14 +366,24 @@ which nothing outside the bot process can do. SQLite takes one writer.
 - The panel is a React single-page app in the `admin/` npm workspace (Vite, TanStack Router,
   Query, Table, Form, Tailwind, shadcn/ui), built to static files the bot serves on the same
   origin as the API: one container, one domain, no CORS.
-- Sign-in is Log in with Telegram (OpenID Connect). An admin is a member of the admin chat,
-  checked with the Bot API; the owner, who approves quiz edits, is `OWNER_TELEGRAM_ID`. Leaving
-  the admin chat revokes access. Sessions live in the database (DOT-006).
+- Sign-in is Log in with Telegram (OpenID Connect). Roles come from the chats, checked with the
+  Bot API at each call (cached 5 minutes): a member of the team chat is a user, of the trainer
+  chat a trainer, of the admin chat an admin, and each role comes with those below it.
+  `OWNER_TELEGRAM_ID` is an admin in none of them. Leaving a chat ends what it gave. A lookup
+  Telegram cannot answer fails the call, it never lowers the role. Sessions live in the database
+  (DOT-006).
+- Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
+  One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.
+- The API alone protects: every procedure is declared for a permission (`apiFor` in
+  `src/adapters/api/router.ts`) and refuses anyone without it before reading their input. The
+  panel gets its permissions from the API and asks them through `useCan` (`admin/src/auth.ts`),
+  only to hide what would be refused.
 
 **Why:** a change made in the panel takes effect in the process that acts on it, through the
 same use cases as the commands. One language and one repo: the contract types the panel at
-compile time, and one PR changes both sides. The admin list is the admin chat the team already
-keeps.
+compile time, and one PR changes both sides. The role lists are the chats the team already
+keeps. A check in the panel runs in the visitor's browser, where they can change it. With roles
+named in one table, changing what a role may do, or adding one, is one edit there.
 
 Rejected: TanStack Start next to the bot (its server functions would only forward calls to the
 bot); the bot moved into a Start server (dev reloads restart polling and crons, Vite bundles
@@ -383,9 +393,11 @@ apps of one repo); Kinde or Clerk (a vendor, and a second user list next to the 
 Start reuses Router's route files, so a move later stays open.
 
 **Consequence:** the bot's HTTP server is reachable from the internet through the panel's
-domain; every route but `/health` and the panel's static files requires a session.
+domain; every route but `/health` and the panel's static files requires a session. `/health` therefore
+answers only `ok` or `down`: the details are in the admin chat (`/health`) and on an admin's overview.
 
-**Enforced by:** lint (`admin/` imports only the contract from `src/`), review.
+**Enforced by:** lint (`admin/` imports only the contract from `src/`), a test of every procedure
+against every role (a procedure left out does not compile), review.
 
 ---
 

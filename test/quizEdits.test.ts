@@ -16,58 +16,90 @@ import { makeFakeBot } from './fakes/bot'
 import { migratedDatabase } from './helpers/database'
 import { testConfig } from './fixtures/config'
 
-const OWNER = { telegramId: '1', name: 'Owner', owner: true }
-const ADMIN = { telegramId: '2', name: 'Alex', owner: false }
+const REVIEWER = { telegramId: '1', name: 'Owner', reviewer: true }
+const PLAYER = { telegramId: '2', name: 'Alex', reviewer: false }
 const RULES_CHAT = { chatId: '-100777' }
 const [FIRST] = QUIZ_QUESTIONS as [BankQuestion]
 
-const build = async () => {
+const build = async ({ trainerChatDown = false } = {}) => {
   const database = await migratedDatabase()
   await seedQuizQuestions(database, QUIZ_QUESTIONS)
-  const notified: QuizChangeRequest[] = []
-  const edits = quizEdits({ store: quizChanges(database), record: auditLog(database), notifyOwner: async request => { notified.push(request) } })
+  const notified: Array<{ to: string; request: QuizChangeRequest }> = []
+  const reports: string[] = []
+  const notice = (to: string, down = false) => ({ to, send: async (request: QuizChangeRequest) => { if (down) throw new Error('Forbidden: bot was kicked'); notified.push({ to, request }) } })
+  const edits = quizEdits({
+    store: quizChanges(database), record: auditLog(database), notices: [notice('trainers', trainerChatDown), notice('owner')], report: async text => { reports.push(text) }
+  })
   const bank = quizBank(database)
   const audited = async () => await database.auditEntry.findMany()
-  return { database, edits, bank, notified, audited }
+  return { database, edits, bank, notified, reports, audited }
 }
 
 const edited = (answer: string): BankQuestion => ({ ...FIRST, answer })
 
-test('an owner edit applies at once: the next quiz reads it, with one audit entry', async () => {
-  const { edits, bank, audited } = await build()
+test('a reviewer\'s edit applies at once: the next quiz reads it, with one audit entry, and nobody is asked to review', async () => {
+  const { edits, bank, notified, audited } = await build()
 
-  const result = await edits.submit({ kind: 'update', question: edited('Edited'), baseVersion: 1 }, OWNER, new Date())
+  const result = await edits.submit({ kind: 'update', question: edited('Edited'), baseVersion: 1 }, REVIEWER, new Date())
 
   assert.deepEqual(result, { applied: true })
   assert.equal((await bank.all()).find(({ id }) => id === FIRST.id)?.answer, 'Edited')
   assert.equal((await edits.stored(FIRST.id))?.version, 2)
+  assert.equal(notified.length, 0)
   assert.equal((await audited()).length, 1)
 })
 
-test('an admin edit changes nothing until the owner approves it; the owner is told once; approval applies it', async () => {
+test('a user\'s edit changes nothing until a reviewer approves it; trainers and owner are told once; approval applies it', async () => {
   const { edits, bank, notified, audited } = await build()
 
-  const result = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, ADMIN, new Date())
+  const result = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, PLAYER, new Date())
   assert.ok('requested' in result)
   assert.equal((await bank.find(FIRST.id))?.answer, FIRST.answer)
-  assert.equal(notified.length, 1)
+  assert.deepEqual(notified.map(({ to }) => to), ['trainers', 'owner'])
 
-  assert.deepEqual(await edits.approve(result.requested, OWNER, new Date()), { approved: true })
+  assert.deepEqual(await edits.approve(result.requested, REVIEWER, new Date()), { approved: true })
   assert.equal((await bank.find(FIRST.id))?.answer, 'Proposed')
-  assert.equal((await edits.requests())[0]?.status, 'approved')
+  assert.equal((await edits.requests(REVIEWER))[0]?.status, 'approved')
   assert.equal((await audited()).length, 1)
-  assert.ok('refused' in await edits.approve(result.requested, OWNER, new Date()))
+  assert.ok('refused' in await edits.approve(result.requested, REVIEWER, new Date()))
+})
+
+test('a user\'s new question joins the bank once approved; one whose id is taken is refused at once, with nobody told', async () => {
+  const { edits, bank, notified } = await build()
+  const question = { ...FIRST, id: 'proposed_by_alex' }
+
+  assert.ok('refused' in await edits.submit({ kind: 'create', question: FIRST }, PLAYER, new Date()))
+  assert.equal((await edits.requests(REVIEWER)).length, 0)
+  assert.equal(notified.length, 0)
+
+  const result = await edits.submit({ kind: 'create', question }, PLAYER, new Date())
+  assert.ok('requested' in result)
+  assert.equal(await bank.find(question.id), undefined)
+  assert.deepEqual(await edits.approve(result.requested, REVIEWER, new Date()), { approved: true })
+  assert.ok(await bank.find(question.id))
+})
+
+test('a notice that fails is reported, the others still go out, and the request waits all the same', async () => {
+  const { edits, notified, reports } = await build({ trainerChatDown: true })
+
+  const result = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, PLAYER, new Date())
+
+  assert.ok('requested' in result)
+  assert.deepEqual(notified.map(({ to }) => to), ['owner'])
+  assert.equal(reports.length, 1)
+  assert.ok(reports[0]?.includes('trainers'))
+  assert.equal((await edits.requests(REVIEWER))[0]?.status, 'pending')
 })
 
 test('a rejected request leaves the question as it was, and its requester sees the reason', async () => {
   const { edits, bank, audited } = await build()
-  const result = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, ADMIN, new Date())
+  const result = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, PLAYER, new Date())
   assert.ok('requested' in result)
 
-  assert.deepEqual(await edits.reject(result.requested, OWNER, 'Wrong rule', new Date()), { rejected: true })
+  assert.deepEqual(await edits.reject(result.requested, REVIEWER, 'Wrong rule', new Date()), { rejected: true })
 
   assert.equal((await bank.find(FIRST.id))?.answer, FIRST.answer)
-  const [request] = await edits.requests()
+  const [request] = await edits.requests(PLAYER)
   assert.equal(request?.status, 'rejected')
   assert.equal(request?.reason, 'Wrong rule')
   assert.equal((await audited()).length, 0)
@@ -75,23 +107,23 @@ test('a rejected request leaves the question as it was, and its requester sees t
 
 test('a request made on a version edited since is refused at approval, and rejected with why', async () => {
   const { edits, bank } = await build()
-  const request = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, ADMIN, new Date())
+  const request = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, PLAYER, new Date())
   assert.ok('requested' in request)
-  await edits.submit({ kind: 'update', question: edited('Owner edit'), baseVersion: 1 }, OWNER, new Date())
+  await edits.submit({ kind: 'update', question: edited('Owner edit'), baseVersion: 1 }, REVIEWER, new Date())
 
-  assert.ok('refused' in await edits.approve(request.requested, OWNER, new Date()))
+  assert.ok('refused' in await edits.approve(request.requested, REVIEWER, new Date()))
 
   assert.equal((await bank.find(FIRST.id))?.answer, 'Owner edit')
-  const [stale] = await edits.requests()
+  const [stale] = await edits.requests(REVIEWER)
   assert.equal(stale?.status, 'rejected')
   assert.ok(stale?.reason)
 })
 
-test('an owner edit made on an old version is refused, nothing stored', async () => {
+test('a reviewer\'s edit made on an old version is refused, nothing stored', async () => {
   const { edits, bank } = await build()
-  await edits.submit({ kind: 'update', question: edited('First'), baseVersion: 1 }, OWNER, new Date())
+  await edits.submit({ kind: 'update', question: edited('First'), baseVersion: 1 }, REVIEWER, new Date())
 
-  assert.ok('refused' in await edits.submit({ kind: 'update', question: edited('Second'), baseVersion: 1 }, OWNER, new Date()))
+  assert.ok('refused' in await edits.submit({ kind: 'update', question: edited('Second'), baseVersion: 1 }, REVIEWER, new Date()))
   assert.equal((await bank.find(FIRST.id))?.answer, 'First')
 })
 
@@ -100,7 +132,7 @@ test('an archived question is never picked again, and keeps its answer and its p
   const posts = quizPosts(database)
   await posts.importPosts(RULES_CHAT, [{ messageId: 1, questionId: FIRST.id, postedAt: new Date(2027, 4, 1) }])
 
-  await edits.submit({ kind: 'archive', id: FIRST.id, baseVersion: 1 }, OWNER, new Date())
+  await edits.submit({ kind: 'archive', id: FIRST.id, baseVersion: 1 }, REVIEWER, new Date())
 
   assert.equal((await bank.all()).some(({ id }) => id === FIRST.id), false)
   assert.equal((await bank.find(FIRST.id))?.answer, FIRST.answer)
@@ -110,8 +142,8 @@ test('an archived question is never picked again, and keeps its answer and its p
 test('a create with a taken id is refused; a new id is added', async () => {
   const { edits, bank } = await build()
 
-  assert.ok('refused' in await edits.submit({ kind: 'create', question: FIRST }, OWNER, new Date()))
-  assert.deepEqual(await edits.submit({ kind: 'create', question: { ...FIRST, id: 'brand_new' } }, OWNER, new Date()), { applied: true })
+  assert.ok('refused' in await edits.submit({ kind: 'create', question: FIRST }, REVIEWER, new Date()))
+  assert.deepEqual(await edits.submit({ kind: 'create', question: { ...FIRST, id: 'brand_new' } }, REVIEWER, new Date()), { applied: true })
   assert.ok(await bank.find('brand_new'))
 })
 
@@ -129,13 +161,13 @@ test('the panel holds a question to the poll limits and to the shipped images', 
 test('the owner approves from the DM buttons; a tap from anyone else changes nothing', async () => {
   const { edits, bank } = await build()
   const bot = makeFakeBot()
-  routeCommands(bot, [quizRequestCommand({ edits, ownerTelegramId: OWNER.telegramId })], testConfig().telegram.adminChatId, senderFor(bot.api))
-  const request = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, ADMIN, new Date())
+  routeCommands(bot, [quizRequestCommand({ edits, ownerTelegramId: REVIEWER.telegramId })], testConfig().telegram.adminChatId, senderFor(bot.api))
+  const request = await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, PLAYER, new Date())
   assert.ok('requested' in request)
 
   await bot.tap(`quiz_requests:approve:${request.requested}`, { chatId: 999, private: true, messageId: 5 })
   assert.equal((await bank.find(FIRST.id))?.answer, FIRST.answer)
 
-  await bot.tap(`quiz_requests:approve:${request.requested}`, { chatId: Number(OWNER.telegramId), private: true, messageId: 5 })
+  await bot.tap(`quiz_requests:approve:${request.requested}`, { chatId: Number(REVIEWER.telegramId), private: true, messageId: 5 })
   assert.equal((await bank.find(FIRST.id))?.answer, 'Proposed')
 })

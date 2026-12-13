@@ -2,10 +2,14 @@ import './helpers/testEnv'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { type ORPCError, call } from '@orpc/server'
+import { type contract } from '#adapters/api/contract'
 import { apiRouter } from '#adapters/api/router'
 import { auditLog } from '#adapters/db/auditLog'
-import { quizChanges } from '#adapters/db/quizBank'
+import { quizChanges, seedQuizQuestions } from '#adapters/db/quizBank'
 import { quizEdits } from '#quiz/application/edits'
+import { QUIZ_QUESTIONS } from '#quiz/data'
+import { type Authentication } from '#panel/application/access'
+import { ROLES, type Role } from '#panel/domain/access'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { attendanceYear } from '#training/application/attendanceHistory'
 import { llmWriter } from '#adapters/ollama/llmWriter'
@@ -26,7 +30,9 @@ import { testConfig } from './fixtures/config'
 
 const config = testConfig({ TEAM_CHAT_ID: '-1001234' })
 const ATTENDING = 5
-const USER = { telegramId: '2', name: 'Alex', role: 'admin' as const }
+const USER = { telegramId: '2', name: 'Alex' }
+interface Caller { context: { authentication: Authentication } }
+const as = (role: Role, telegramId = USER.telegramId): Caller => ({ context: { authentication: { user: { ...USER, telegramId, role } } } })
 const TRAINING = SUMMER_TRAINING.at
 type Health = Record<string, { status: 'ok' | 'disabled' | 'down'; error?: string }>
 const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }, mtproto: { status: 'ok' } }
@@ -34,18 +40,19 @@ const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }
 const build = async ({ health = HEALTHY, announced = true }: { health?: Health; announced?: boolean } = {}) => {
   const bot = makeFakeBot()
   const database = await migratedDatabase()
+  await seedQuizQuestions(database, QUIZ_QUESTIONS)
   const store = makeFakeOverrideStore()
   const calendar = trainingCalendar(() => config.team, store.all)
   const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), makeFakeTrainingHistory({ thumbsUp: ATTENDING, postId: announced ? TRAINING_POST_ID : undefined }), senderFor(bot.api), timer, makeFakeTrainingStore())
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
-    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined },
-    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notifyOwner: async () => {} }),
+    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => ({ questions: [], rounds: [] }), question: async () => undefined },
+    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9'
   })
-  const context = { context: { authentication: { user: USER } } }
+  const context = as('admin')
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => text.includes(CHANGE_NOTICE_SIGNATURE))
   const audited = async () => await database.auditEntry.findMany({ orderBy: { id: 'asc' } })
   return { router, context, teamNotices, audited, attendance: attendanceHistory(database) }
@@ -82,7 +89,7 @@ test('a dependency down shows as down, MTProto down leaves the count unread, and
 
   const overview = await call(router.overview, undefined, context)
 
-  assert.deepEqual(overview.health, health)
+  assert.deepEqual(overview.bot?.health, health)
   assert.equal(overview.count, null)
 })
 
@@ -166,9 +173,93 @@ test('an id the bank lacks is NOT_FOUND', async () => {
   await assert.rejects(call(router.quizQuestion, { id: 'nope' }, context), (error: ORPCError<string, unknown>) => error.code === 'NOT_FOUND')
 })
 
-test('only the owner reviews quiz requests', async () => {
-  startAt(beforeTraining(20 * HOUR_MS))
-  const { router, context } = await build()
+const [QUESTION] = QUIZ_QUESTIONS
+const ARCHIVE = { kind: 'archive' as const, id: QUESTION?.id ?? '', baseVersion: 1 }
 
-  await assert.rejects(call(router.reviewQuizRequest, { id: 1, decision: 'approve' }, context), (error: ORPCError<string, unknown>) => error.code === 'FORBIDDEN')
+// The lowest role each procedure answers, with an input it takes: a procedure missing here does not compile
+const ACCESS: Record<keyof typeof contract, { needs: Role; input?: unknown }> = {
+  me: { needs: 'user' },
+  overview: { needs: 'user' },
+  attendance: { needs: 'user', input: { year: 2027 } },
+  quizQuestions: { needs: 'user' },
+  quizQuestion: { needs: 'user', input: { id: 'nope' } },
+  quizDraft: { needs: 'user', input: { id: 'nope' } },
+  submitQuizChange: { needs: 'user', input: ARCHIVE },
+  quizRequests: { needs: 'user' },
+  reviewQuizRequest: { needs: 'trainer', input: { id: 1, decision: 'approve' } },
+  trainings: { needs: 'trainer' },
+  cancelTraining: { needs: 'trainer', input: { scheduledAt: TRAINING } },
+  moveTraining: { needs: 'trainer', input: { scheduledAt: TRAINING, time: '20:15' } },
+  undoOverride: { needs: 'trainer', input: { scheduledAt: TRAINING } },
+  trainingSettings: { needs: 'trainer' },
+  updateTrainingSettings: { needs: 'trainer', input: config.team },
+  botSettings: { needs: 'admin' },
+  updateBotSettings: { needs: 'admin', input: config.team }
+}
+const ALLOWED: Record<Role, Role[]> = { user: ['user', 'trainer', 'admin'], trainer: ['trainer', 'admin'], admin: ['admin'] }
+const SIGNED_OUT: Caller = { context: { authentication: { refused: 'unauthenticated' } } }
+
+test('each procedure answers the roles it is for, refuses the others, and anyone signed out', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router } = await build()
+
+  for (const [name, { needs, input }] of Object.entries(ACCESS)) {
+    // The library boundary: each procedure has its own input type
+    const outcomeFor = async (caller: Caller) =>
+      await call(router[name as keyof typeof contract] as never, input as never, caller).then(() => 'answered', (error: ORPCError<string, unknown>) => error.code)
+    assert.equal(await outcomeFor(SIGNED_OUT), 'UNAUTHORIZED', name)
+    for (const role of ROLES) {
+      const outcome = await outcomeFor(as(role))
+      assert.equal(outcome === 'FORBIDDEN', !ALLOWED[needs].includes(role), `${name} as ${role}: ${outcome}`)
+    }
+  }
+})
+
+test('me names what the role may do, and nothing above it', async () => {
+  const { router } = await build()
+  const permissions = async (role: Role) => (await call(router.me, undefined, as(role))).permissions
+
+  assert.ok(!(await permissions('user')).includes('reviewQuizChanges'))
+  assert.ok((await permissions('trainer')).includes('reviewQuizChanges'))
+  assert.ok(!(await permissions('trainer')).includes('editBotSettings'))
+  assert.ok((await permissions('admin')).includes('reviewQuizChanges'))
+  assert.ok((await permissions('admin')).includes('editBotSettings'))
+})
+
+test('only admins get the health, the version and the start time with the overview', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router } = await build()
+
+  for (const role of ['user', 'trainer'] as const) assert.equal((await call(router.overview, undefined, as(role))).bot, null)
+  assert.equal((await call(router.overview, undefined, as('admin'))).bot?.version, '9.9.9')
+})
+
+test('each half of the settings holds nothing of the other', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router } = await build()
+
+  const { attendance, seasons, ...bot } = config.team
+  assert.deepEqual(await call(router.trainingSettings, undefined, as('trainer')), { attendance, seasons })
+  assert.deepEqual(await call(router.botSettings, undefined, as('admin')), bot)
+})
+
+test('a user sees their own change requests with the reason of a rejection, not those of others; a trainer sees all', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router } = await build()
+  const mine = await call(router.submitQuizChange, ARCHIVE, as('user', '11'))
+  await call(router.submitQuizChange, ARCHIVE, as('user', '12'))
+  assert.ok('requested' in mine)
+
+  await call(router.reviewQuizRequest, { id: mine.requested, decision: 'reject', reason: 'Still asked' }, as('trainer'))
+
+  const seen = await call(router.quizRequests, undefined, as('user', '11'))
+  assert.deepEqual(seen.map(({ id, status, reason }) => ({ id, status, reason })), [{ id: mine.requested, status: 'rejected', reason: 'Still asked' }])
+  assert.equal((await call(router.quizRequests, undefined, as('trainer'))).length, 2)
+})
+
+test('a trainer\'s own quiz change applies at once', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router } = await build()
+
+  assert.deepEqual(await call(router.submitQuizChange, ARCHIVE, as('trainer')), { applied: true })
 })

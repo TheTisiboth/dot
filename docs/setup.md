@@ -19,6 +19,9 @@ group only while it is an admin there, and the database counts the 👍 from the
 receives every message of the chat; it handles only commands and reactions, and logs no message text.
 `/status` and `GET /health/reactions` say when the bot is no longer an admin.
 
+With the admin panel, make it an admin of the trainer chat too: Telegram answers who is in a chat
+reliably only to its admins.
+
 ## MTProto
 
 The Bot API cannot read reactions (*"Only users can use this method"*), so the bot also logs in
@@ -44,8 +47,8 @@ then the seed, then runs the bot; any failure stops the start.
 
 - **Seed:** fills an empty quiz bank from the files of `src/quiz/data/`, its fixture; does nothing once
   the bank holds questions. The database is then the bank's source of truth: questions are edited there.
-- **Edits:** from the admin panel's quiz pages: the owner's apply at once, an admin's wait for the owner's
-  approval (on the panel's Requests page, or the buttons of the bot's DM). Questions are archived, never
+- **Edits:** from the admin panel's quiz pages: a trainer's or an admin's apply at once, a user's wait for
+  their approval (on the panel's Requests page, or the buttons of the owner's DM). Questions are archived, never
   deleted: their ids are in the quiz history. The fixture is only the seed of an empty bank.
 - **Quiz history:** each post and answer is written to the database. On the first start with a rules chat,
   its past quiz posts are imported from the chat history (MTProto), so the rotation carries on; while the
@@ -89,8 +92,21 @@ once). On SIGTERM the bot stops everything within 5 s.
 Optional. In @BotFather: the bot, **Login Widget**: copy the Client ID and Client Secret into
 `PANEL_OIDC_CLIENT_ID` and `PANEL_OIDC_CLIENT_SECRET`, and add `<PANEL_URL>/auth/callback` to the
 Allowed URLs. In Dokploy, route the panel's domain (https) to the bot container's port 3004 and set
-`PANEL_URL` to it. Set `OWNER_TELEGRAM_ID` to your Telegram user id. Admins are the admin chat's
-members: leaving it ends their access within 5 minutes.
+`PANEL_URL` to it. Set `OWNER_TELEGRAM_ID` to your Telegram user id.
+
+Who may do what comes from the chats, the highest role winning; leaving a chat ends its role within
+5 minutes.
+
+| | User: team chat | Trainer: trainer chat | Admin: admin chat, or `OWNER_TELEGRAM_ID` |
+|---|---|---|---|
+| Overview, attendance, quiz questions | yes | yes | yes, with the health |
+| Quiz changes | proposes, sees their own requests | applies, reviews all requests | same |
+| Trainings, training settings | no | yes | yes |
+| Bot settings | no | no | yes |
+
+The trainer chat has to be a group of its own: membership is per group, so as a topic of the team
+chat it would make everyone a trainer. `npm run panel:demo` shows each role
+([development](development.md#admin-panel)).
 
 ## Release
 

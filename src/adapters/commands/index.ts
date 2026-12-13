@@ -11,7 +11,7 @@ import { type QuizEdits } from '#quiz/application/edits'
 import { type NextTraining, type QuizBank } from '#quiz/ports'
 import { publicCommands } from './public'
 import { practiceCommand, quizCommands } from './quiz'
-import { type Dependencies, statusCommand } from './status'
+import { type Dependencies, healthCommand, statusCommand } from './status'
 import { trainingCommands } from './training'
 import { overrideCommands } from './overrides'
 import { quizRequestCommand } from './quizRequests'
@@ -46,5 +46,6 @@ export const allCommands = ({ config, settings, calendar, messages, announcer, o
   ...overrideCommands({ calendar, overrides }),
   ...quizCommands(rulesQuiz, publisher),
   ...quizReview ? [quizRequestCommand(quizReview)] : [],
-  statusCommand({ config, settings, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies, startedAt, version })
+  statusCommand({ config, settings, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies, startedAt, version }),
+  healthCommand(dependencies)
 ]

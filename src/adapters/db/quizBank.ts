@@ -100,7 +100,7 @@ const applyIn = async (tx: Prisma.TransactionClient, change: QuizChange): Promis
   return { before: toStored(row) }
 }
 
-/** The panel's writes to the bank, and the admins' change requests waiting for the owner. */
+/** The panel's writes to the bank, and the change requests waiting for a reviewer. */
 export const quizChanges = (database: Database): QuizChangeStore => ({
   stored: async id => {
     const row = await database.quizQuestion.findUnique({ where: { id } })

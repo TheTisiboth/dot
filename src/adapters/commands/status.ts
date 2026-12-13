@@ -9,12 +9,12 @@ import { type NextTraining } from '#quiz/ports'
 import type { BotConfig, Settings, TeamSettings } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { capitalize, formatClock, formatDay } from '#shared/formatters'
-import { locationLink } from '#shared/html'
+import { escapeHtml, locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
 import { type Command } from './registry'
 
 // The /health probes' shape, declared here: adapters never import each other
-interface Check { status: 'ok' | 'disabled' | 'down' }
+interface Check { status: 'ok' | 'disabled' | 'down'; responseTimeMs?: number; error?: string }
 export type Dependencies = () => Promise<Record<string, Check>>
 
 interface StatusDeps {
@@ -115,5 +115,18 @@ export const statusCommand = ({ config, settings, status, rulesQuiz, nextTrainin
       dependencies: checks
     }
     await reply.text(statusText(snapshot, { config, settings, startedAt, version }, now))
+  }
+})
+
+const healthLine = ([name, { status, responseTimeMs, error }]: [string, Check]): string =>
+  `${DEPENDENCY_NAMES[name] ?? name}: ${DEPENDENCY_STATES[status]}${responseTimeMs === undefined ? '' : `, ${responseTimeMs} ms`}${error === undefined ? '' : `\n<i>${escapeHtml(error)}</i>`}`
+
+/** Admin command: each dependency in detail, which the public `GET /health` leaves out. */
+export const healthCommand = (dependencies: Dependencies): Command => ({
+  name: 'health',
+  description: 'Show each dependency: status, response time, error',
+  adminOnly: true,
+  run: async ({ reply }) => {
+    await reply.text(`<b>Health</b>\n${Object.entries(await dependencies()).map(healthLine).join('\n')}`)
   }
 })

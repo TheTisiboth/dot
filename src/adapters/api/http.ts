@@ -36,7 +36,7 @@ const page = (res: ServerResponse, code: number, text: string) => {
 
 /**
  * The panel's routes on the bot's HTTP server: `/auth/login`, `/auth/callback`, `/auth/logout`, and
- * the API under `/rpc` (401 without a live session, 403 for a user no longer in the admin chat).
+ * the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or without the permission).
  * Resolves to false for any other path.
  */
 export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) => {
@@ -58,7 +58,7 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) =
           const result = await access.finishLogin(new URL(req.url ?? '', panelUrl), check, new Date())
           if ('refused' in result) {
             res.setHeader('Set-Cookie', clearLogin)
-            page(res, 403, 'Only members of the admin chat can use the panel.')
+            page(res, 403, 'Only members of the team chat can use the panel.')
             return true
           }
           redirect(res, '/', [clearLogin, cookie(SESSION_COOKIE, result.sessionId, Math.floor((result.expiresAt.getTime() - Date.now()) / 1000))])

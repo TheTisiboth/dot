@@ -1,8 +1,10 @@
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form'
+import { type ReactNode } from 'react'
+import { buttonVariants } from '@/components/ui/button'
 
 // The form fields of the panel, bound to TanStack Form: each reads and writes its field, and shows its errors
 
-const { fieldContext, formContext, useFieldContext } = createFormHookContexts()
+const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
 
 const INPUT = 'h-9 rounded-md border border-border px-2 text-sm'
 const LABEL = 'flex flex-col gap-1 text-sm'
@@ -124,9 +126,34 @@ function WeekdayField({ label }: { label: string }) {
   )
 }
 
+/** A form saved as a whole: its fields, then Save and what came of it; Save is off while a field is invalid. */
+function SavedForm({ saved, refused, children }: { saved: boolean; refused: string | undefined; children: ReactNode }) {
+  const form = useFormContext()
+  return (
+    <form
+      className="flex max-w-xl flex-col gap-4"
+      onSubmit={event => {
+        event.preventDefault()
+        void form.handleSubmit()
+      }}
+    >
+      {children}
+      <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
+        {([canSubmit, isSubmitting]) => (
+          <div className="flex items-center gap-3">
+            <button type="submit" disabled={!canSubmit || isSubmitting} className={buttonVariants()}>Save</button>
+            {saved && <p role="status" className="text-sm">Saved, in effect now</p>}
+          </div>
+        )}
+      </form.Subscribe>
+      {refused !== undefined && <p role="alert" className="text-sm text-red-700">{refused}</p>}
+    </form>
+  )
+}
+
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
   fieldComponents: { Errors, NumberField, TextField, TextAreaField, SelectField, ChoicesField, CheckboxField, TimeField, WeekdayField },
-  formComponents: {}
+  formComponents: { SavedForm }
 })

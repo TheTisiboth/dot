@@ -49,7 +49,7 @@ and changing the variable changes nothing.
 | `PANEL_URL` | | The panel's https origin, routed to the bot's port 3004 |
 | `PANEL_OIDC_CLIENT_ID` | | BotFather, the bot, Login Widget: Client ID. Allowed URLs there: `<PANEL_URL>/auth/callback` |
 | `PANEL_OIDC_CLIENT_SECRET` | | BotFather, Login Widget: Client Secret |
-| `OWNER_TELEGRAM_ID` | | The owner's Telegram user id: approves quiz edits, signs in even outside the admin chat |
+| `OWNER_TELEGRAM_ID` | | The owner's Telegram user id: an admin even outside the admin chat, told of quiz change requests in private |
 | **LLM** | | |
 | `OLLAMA_ENABLED` | `false` (Docker: `true`) | LLM-written posts |
 | `OLLAMA_HOST` | `http://localhost:11434` | Local runs only; Docker uses the `ollama` service |

@@ -63,6 +63,7 @@ Admin only:
 /quiz_post - Post the next quiz question to the rules chat
 /quiz_answer - Post the answer to the latest quiz question now
 /status - Show what the bot will do next
+/health - Show each dependency: status, response time, error
 ```
 
 ## Docs

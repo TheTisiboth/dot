@@ -2,6 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useRouteContext } from '@tanstack/react-router'
 import { quizQuestionSchema } from '#contract'
+import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
 import { buttonVariants } from '@/components/ui/button'
 import { type ApiClient } from '@/orpc'
@@ -10,24 +11,27 @@ type Change = Parameters<ApiClient['submitQuizChange']>[0]
 export type QuestionDraft = Extract<Change, { kind: 'create' }>['question']
 type Submitted = Awaited<ReturnType<ApiClient['submitQuizChange']>>
 
-/** What the server said of a submit: applied, waiting for the owner, or why it refused. */
+/** What the server said of a submit: applied, waiting for a review, or why it refused. */
 export const submitOutcome = (result: Submitted | undefined, error: Error | null): string | undefined => {
   if (error) {
     const issues = error instanceof ORPCError ? (error.data as { issues?: { message: string }[] } | undefined)?.issues : undefined
     return issues?.map(({ message }) => message).join(', ') ?? error.message
   }
   if (!result) return undefined
-  return 'applied' in result ? 'Saved: the next quiz uses it.' : `Sent to the owner for approval (request ${result.requested}).`
+  return 'applied' in result ? 'Saved: the next quiz uses it.' : `Sent for review (request ${result.requested}).`
 }
 
-/** Create (no `baseVersion`) or edit a question, validated as the bot validates it. */
+/** Create (no `baseVersion`) or edit a question, validated as the bot validates it; a user's goes to review. */
 export function QuestionForm({ draft, baseVersion }: { draft: QuestionDraft; baseVersion?: number }) {
   const { orpc, queryClient } = useRouteContext({ from: '__root__' })
   const navigate = useNavigate()
+  const can = useCan()
+  const saveLabel = baseVersion === undefined ? 'Create' : 'Save'
   const submit = useMutation(orpc.submitQuizChange.mutationOptions({
     onSuccess: async (result, change) => {
       await queryClient.invalidateQueries({ queryKey: orpc.key() })
-      if ('applied' in result && change.kind !== 'archive') await navigate({ to: '/quiz/$id', params: { id: change.question.id } })
+      if ('requested' in result) await navigate({ to: '/requests' })
+      else if (change.kind !== 'archive') await navigate({ to: '/quiz/$id', params: { id: change.question.id } })
     }
   }))
   const form = useAppForm({
@@ -72,7 +76,7 @@ export function QuestionForm({ draft, baseVersion }: { draft: QuestionDraft; bas
       <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
       <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
       <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
-        {([canSubmit, isSubmitting]) => <button type="submit" disabled={!canSubmit || isSubmitting} className={buttonVariants()}>{baseVersion === undefined ? 'Create' : 'Save'}</button>}
+        {([canSubmit, isSubmitting]) => <button type="submit" disabled={!canSubmit || isSubmitting} className={buttonVariants()}>{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</button>}
       </form.Subscribe>
       {outcome && <p role={submit.error ? 'alert' : 'status'} className={submit.error ? 'text-sm text-red-700' : 'text-sm'}>{outcome}</p>}
     </form>

@@ -32,8 +32,8 @@ export interface SessionStore {
   delete: (id: string) => Promise<void>;
 }
 
-/** Whether a Telegram user is a member of the admin chat, from the Bot API. */
-export type AdminChatMembership = (telegramId: string) => Promise<boolean>
+/** Whether a Telegram user is a member of a chat, from the Bot API. Throws when Telegram cannot tell. */
+export type ChatMembership = (chatId: string, telegramId: string) => Promise<boolean>
 
 /** One write from the panel: who, what, the state before and after (JSON-serializable). */
 interface AuditEntry {
@@ -44,7 +44,7 @@ interface AuditEntry {
   after: unknown;
 }
 
-/** What admins changed from the panel, kept in the database. */
+/** What was changed from the panel, kept in the database. */
 export type AuditLog = (entry: AuditEntry) => Promise<void>
 
 /** The team settings the bot runs with: `save` validates, stores, then serves them. */

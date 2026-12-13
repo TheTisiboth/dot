@@ -201,7 +201,7 @@ enum QuizChangeStatus {
   rejected
 }
 
-/// An admin's quiz edit, waiting for the owner's review
+/// A user's quiz edit, waiting for a trainer's or an admin's review
 model QuizChangeRequest {
   id            Int              @id @default(autoincrement())
   kind          QuizChangeKind
@@ -214,7 +214,7 @@ model QuizChangeRequest {
   requesterName String
   status        QuizChangeStatus @default(pending)
   reviewerId    String?
-  /// Why the owner rejected it
+  /// Why it was rejected
   reason        String?
   createdAt     DateTime
   reviewedAt    DateTime?

@@ -41,6 +41,7 @@ import { trainingOverrides } from './training/application/overrides'
 import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
+import { type QuizChangeRequest } from './quiz/domain/edits'
 import { requestButtons, requestText } from './adapters/commands/quizRequests'
 import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
@@ -48,7 +49,7 @@ import { panelAccess } from './panel/application/access'
 import { updateSettings } from './panel/application/settings'
 import { sessions } from './adapters/db/sessions'
 import { auditLog } from './adapters/db/auditLog'
-import { adminChatMembership } from './adapters/telegram/membership'
+import { chatMembership } from './adapters/telegram/membership'
 import { telegramLogin } from './adapters/oidc/telegramLogin'
 import { panelRoutes } from './adapters/api/http'
 import { type TrainingHistory } from './training/ports'
@@ -113,20 +114,25 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const startedAt = new Date()
   let schedule: Schedule | undefined
   const ownerTelegramId = config.panel?.ownerTelegramId
-  const toOwner = ownerTelegramId && messenger({ chatId: ownerTelegramId })
+  const requestsPage = config.panel && new URL('/requests', config.panel.url).href
   const edits = quizEdits({
     store: quizChanges(database),
     record: auditLog(database),
-    notifyOwner: async request => {
-      if (!toOwner) return
-      try {
-        await toOwner.text(requestText(request), { buttons: requestButtons(request.id) })
-      } catch (error) {
-        // The owner never started the bot in private: the request still waits on the panel
-        await messenger({ chatId: config.telegram.adminChatId }).plain(`Quiz change request ${request.id} waits for the owner on the panel: the bot cannot write to them in private (they have to start it there once).`)
-        throw error
-      }
-    }
+    notices: [
+      {
+        to: 'the trainer chat',
+        send: async request => {
+          if (settings().enableTrainerMessages) await messenger(trainerChat).text(`${requestText(request)}\n\n<a href="${requestsPage}">Review it on the panel</a>`)
+        }
+      },
+      ...ownerTelegramId === undefined
+        ? []
+        : [{
+            to: 'the owner in private (they have to start the bot there once)',
+            send: (request: QuizChangeRequest) => messenger({ chatId: ownerTelegramId }).text(requestText(request), { buttons: requestButtons(request.id) })
+          }]
+    ],
+    report: text => messenger({ chatId: adminChatId }).plain(text)
   })
   const saveSettings = updateSettings({
     store: settingsStore,
@@ -140,7 +146,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const api = config.panel && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
     sessions: sessions(database),
-    isAdminChatMember: adminChatMembership(bot.api, config.telegram.adminChatId),
+    isChatMember: chatMembership(bot.api),
+    roleChats: { admin: adminChatId, trainer: trainerChat.chatId, user: teamChat.chatId },
     ownerTelegramId: config.panel.ownerTelegramId
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),

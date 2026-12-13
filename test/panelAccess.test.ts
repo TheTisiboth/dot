@@ -3,19 +3,22 @@ import { test, mock, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { type AddressInfo } from 'node:net'
+import { GrammyError } from 'grammy'
 import { startHealthServer, type HealthDependencies } from '#adapters/http/server'
 import { panelRoutes } from '#adapters/api/http'
 import { sessions } from '#adapters/db/sessions'
-import { adminChatMembership } from '#adapters/telegram/membership'
+import { chatMembership } from '#adapters/telegram/membership'
 import { panelAccess } from '#panel/application/access'
 import { type IdentityProvider } from '#panel/ports'
 import { migratedDatabase } from './helpers/database'
 import { testConfig } from './fixtures/config'
 
-const ADMIN_CHAT = '-300'
+const CHATS = { admin: '-200', trainer: '-300', user: '-100' }
 const OWNER = '1'
 const ADMIN = '2'
 const STRANGER = '3'
+const TRAINER = '4'
+const PLAYER = '5'
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
 
@@ -38,10 +41,18 @@ const apiDeps = {
 }
 
 const start = async () => {
-  const members = new Set([Number(ADMIN)])
-  const api = { getChatMember: async (_chat: string, userId: number) => ({ status: members.has(userId) ? 'member' : 'left' }) }
+  const members: Record<string, Set<string>> = { [CHATS.admin]: new Set([ADMIN]), [CHATS.trainer]: new Set([ADMIN, TRAINER]), [CHATS.user]: new Set([ADMIN, TRAINER, PLAYER]) }
+  // What Telegram refuses to say of a chat, by chat id
+  const refusals = new Map<string, string>()
+  const api = {
+    getChatMember: async (chat: string, userId: number) => {
+      const description = refusals.get(chat)
+      if (description !== undefined) throw new GrammyError(description, { ok: false, error_code: 400, description }, 'getChatMember', {})
+      return { status: members[chat]?.has(String(userId)) ? 'member' : 'left' }
+    }
+  }
   // The library boundary: the stand-in answers the one Bot API call membership makes
-  const access = panelAccess({ provider, sessions: sessions(await migratedDatabase()), isAdminChatMember: adminChatMembership(api as never, ADMIN_CHAT), ownerTelegramId: OWNER })
+  const access = panelAccess({ provider, sessions: sessions(await migratedDatabase()), isChatMember: chatMembership(api as never), roleChats: CHATS, ownerTelegramId: OWNER })
   const dependencies = { api: { getMe: unused, getChatMember: unused }, teamChatId: '-100', reader: { isConnected: () => true }, llm: { enabled: () => false, ping: unused }, database: { ping: async () => {} } } as unknown as HealthDependencies
   const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL('https://panel.example'), apiDeps))
   await once(server, 'listening')
@@ -54,8 +65,10 @@ const start = async () => {
     return await fetch(`${base}/auth/callback?code=${telegramId}&state=${state}`, { redirect: 'manual', headers: { cookie: loginCookie } })
   }
   const sessionOf = async (telegramId: string) => cookieOf(await login(telegramId), 'dot_session') ?? ''
-  const me = (cookie?: string) => fetch(`${base}/rpc/me`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: '{}' })
-  return { server, base, members, login, sessionOf, me, cookieOf }
+  const post = (procedure: string, cookie?: string) => fetch(`${base}/rpc/${procedure}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: '{}' })
+  const me = (cookie?: string) => post('me', cookie)
+  const roleOf = async (cookie: string) => ((await (await me(cookie)).json()) as { json: { role?: string } }).json.role
+  return { server, base, members, refusals, login, sessionOf, post, me, roleOf, cookieOf }
 }
 
 afterEach(() => { mock.restoreAll(); mock.timers.reset() })
@@ -66,10 +79,49 @@ test('a login sets a session cookie, and me answers who it is, with the role', a
   try {
     const admin = await me(await sessionOf(ADMIN))
     assert.equal(admin.status, 200)
-    assert.deepEqual(((await admin.json()) as { json: unknown }).json, { telegramId: ADMIN, name: `User ${ADMIN}`, role: 'admin' })
+    const { permissions, ...who } = ((await admin.json()) as { json: { permissions: string[] } }).json
+    assert.deepEqual(who, { telegramId: ADMIN, name: `User ${ADMIN}`, role: 'admin' })
+    assert.ok(permissions.includes('editBotSettings'))
+  } finally { server.close() }
+})
 
-    const owner = await me(await sessionOf(OWNER))
-    assert.equal(((await owner.json()) as { json: { role: string } }).json.role, 'owner')
+test('the role is the highest one the chats give; the owner is an admin in none of them', async () => {
+  mock.method(console, 'log', () => {})
+  const { server, sessionOf, roleOf } = await start()
+  try {
+    assert.equal(await roleOf(await sessionOf(PLAYER)), 'user')
+    assert.equal(await roleOf(await sessionOf(TRAINER)), 'trainer')
+    assert.equal(await roleOf(await sessionOf(ADMIN)), 'admin')
+    assert.equal(await roleOf(await sessionOf(OWNER)), 'admin')
+  } finally { server.close() }
+})
+
+test('over HTTP, a call above the role is 403, and a link cannot make one: GET is refused', async () => {
+  mock.method(console, 'log', () => {})
+  const { server, base, sessionOf, post } = await start()
+  try {
+    assert.equal((await post('botSettings', await sessionOf(TRAINER))).status, 403)
+    const admin = await sessionOf(ADMIN)
+    assert.equal((await post('botSettings', admin)).status, 200)
+    assert.equal((await fetch(`${base}/rpc/botSettings`, { headers: { cookie: admin } })).status, 405)
+  } finally { server.close() }
+})
+
+test('when Telegram cannot look into a chat, the call fails: nobody silently gets a lower role', async () => {
+  mock.method(console, 'log', () => {})
+  mock.method(console, 'error', () => {})
+  const { server, me, refusals, sessionOf, roleOf } = await start()
+  try {
+    mock.timers.enable({ apis: ['Date'], now: Date.now() })
+    const session = await sessionOf(TRAINER)
+    mock.timers.tick(5 * MINUTE_MS)
+    for (const description of ['Bad Request: chat not found', 'Bad Request: member list is inaccessible']) {
+      refusals.set(CHATS.trainer, description)
+      assert.equal((await me(session)).status, 500)
+    }
+
+    refusals.set(CHATS.trainer, 'Bad Request: user not found')
+    assert.equal(await roleOf(session), 'user')
   } finally { server.close() }
 })
 
@@ -87,7 +139,7 @@ test('the login page sends the browser to Telegram, then back to the panel', asy
   } finally { server.close() }
 })
 
-test('someone outside the admin chat is refused at login, with no session', async () => {
+test('someone in none of the chats is refused at login, with no session', async () => {
   mock.method(console, 'log', () => {})
   const { server, login, cookieOf } = await start()
   try {
@@ -97,15 +149,20 @@ test('someone outside the admin chat is refused at login, with no session', asyn
   } finally { server.close() }
 })
 
-test('an admin removed from the admin chat is refused within 5 minutes', async () => {
+test('leaving a chat ends the role it gave within 5 minutes, without a new login; leaving all ends access', async () => {
   mock.method(console, 'log', () => {})
-  const { server, me, members, sessionOf } = await start()
+  const { server, me, members, sessionOf, roleOf } = await start()
   try {
     mock.timers.enable({ apis: ['Date'], now: Date.now() })
     const session = await sessionOf(ADMIN)
-    members.delete(Number(ADMIN))
-    assert.equal((await me(session)).status, 200)
+    members[CHATS.admin]?.delete(ADMIN)
+    assert.equal(await roleOf(session), 'admin')
 
+    mock.timers.tick(5 * MINUTE_MS)
+    assert.equal(await roleOf(session), 'trainer')
+
+    members[CHATS.trainer]?.delete(ADMIN)
+    members[CHATS.user]?.delete(ADMIN)
     mock.timers.tick(5 * MINUTE_MS)
     assert.equal((await me(session)).status, 403)
   } finally { server.close() }

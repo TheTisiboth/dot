@@ -27,7 +27,12 @@ nothing from `src/` but the API contract, as `#contract`. `npm run verify` and `
 npm run dev                  # the bot, on port 3004: the panel's API and login
 npm run dev -w admin         # the panel on Vite's port, /rpc and /auth proxied to the bot
 npm test -w admin            # its Vitest tests
+npm run panel:demo           # the built panel on http://localhost:3005, with a fake login: no .env, no Telegram
 ```
+
+`panel:demo` replaces Log in with Telegram by a page where you pick who you are: one person per set of chats
+(team, trainer, admin, none), and the owner. Its data is made up and lost at exit; what the bot would post in a chat is
+printed in the terminal instead. Telegram commands need the real bot (`npm run dev`).
 
 The login needs the panel variables in `.env` (see [configuration](configuration.md)), with the Vite address
 in `PANEL_URL` and `<PANEL_URL>/auth/callback` in the bot's Allowed URLs at BotFather. A production build
@@ -50,6 +55,9 @@ One word per concept, one concept per word, in code, logs and docs.
 | Attendance check | The timed run that may send an attendance reminder or a cancellation notice, keyed by the post it sends | "reminder check", "cancellation check" |
 | Quiz question / answer | Rules quiz. "Poll" only means a Telegram poll | "rule" in command names |
 | Team / trainer / rules / admin chat | A `ChatTarget` (chat id + optional topic) | bare `chatId` |
+| User / trainer / admin | The panel's roles: a member of the team, trainer or admin chat | "owner" as a role |
+| Permission | What a role lets someone do on the panel (`reviewQuizChanges`); code checks these, not roles | |
+| Owner | The person of `OWNER_TELEGRAM_ID`: an admin outside the chats too | |
 | Use case | One action a feature performs, in its `application/` | "handler" (that is the inbound adapter's part) |
 | Port | Interface in a feature's `ports.ts` for what it needs from outside, in domain types | "gateway", "client" |
 | Adapter | Code in `src/adapters/` that talks to one technology: inbound calls use cases, outbound implements ports | "infrastructure", "infra" |

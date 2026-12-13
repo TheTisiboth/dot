@@ -1,18 +1,25 @@
-import { type PanelUser, SESSION_TTL_MS, roleOf } from '#panel/domain/access'
-import { type AdminChatMembership, type IdentityProvider, type LoginCheck, type SessionStore } from '#panel/ports'
+import { type PanelUser, ROLES, type Role, SESSION_TTL_MS } from '#panel/domain/access'
+import { type ChatMembership, type IdentityProvider, type LoginCheck, type SessionStore } from '#panel/ports'
 
 interface PanelAccessDeps {
   provider: IdentityProvider;
   sessions: SessionStore;
-  isAdminChatMember: AdminChatMembership;
+  isChatMember: ChatMembership;
+  /** The chat whose members hold each role. */
+  roleChats: Record<Role, string>;
+  /** An admin even outside the admin chat. */
   ownerTelegramId: string | undefined;
 }
 
 export type Authentication = { user: PanelUser } | { refused: 'unauthenticated' | 'forbidden' }
 
-/** Signing in to the panel and checking each call: admins are the admin chat's members, so leaving it ends access. */
-export const panelAccess = ({ provider, sessions, isAdminChatMember, ownerTelegramId }: PanelAccessDeps) => {
-  const roleFor = async (telegramId: string) => roleOf(telegramId, await isAdminChatMember(telegramId), ownerTelegramId)
+/** Signing in to the panel and checking each call: roles come from the chats, so leaving one ends what it gave. */
+export const panelAccess = ({ provider, sessions, isChatMember, roleChats, ownerTelegramId }: PanelAccessDeps) => {
+  const roleFor = async (telegramId: string): Promise<Role | undefined> => {
+    if (telegramId === ownerTelegramId) return 'admin'
+    for (const role of [...ROLES].reverse()) if (await isChatMember(roleChats[role], telegramId)) return role
+    return undefined
+  }
 
   return {
     startLogin: () => provider.start(),

@@ -17,20 +17,20 @@ src/
 │   ├── application/     # Announcer, attendance checks, overrides (cancel, move, undo), attendance history, next training status, LLM messages, previews, purge
 │   └── ports.ts         # Messenger, TrainingHistory, OverrideStore, AttendanceStore, AttendanceArchive, TextWriter, Timer
 ├── panel/               # Admin panel hexagon
-│   ├── domain/          # Roles (admin, owner), session lifetime
-│   ├── application/     # Panel access: login, each call checked against the admin chat, logout
-│   └── ports.ts         # IdentityProvider, SessionStore, AdminChatMembership
+│   ├── domain/          # Roles (user, trainer, admin), session lifetime
+│   ├── application/     # Panel access: login, the roles of each call from the chats, logout; permissions: what each role may do; settings saves
+│   └── ports.ts         # IdentityProvider, SessionStore, ChatMembership, AuditLog, SettingsStore
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
 │   ├── application/     # Quiz service (post question, post answer), publisher, practice, history import and comparison, catalog and edits for the panel
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── adapters/
-│   ├── telegram/        # Outbound: sender, polling outage logger, admin chat membership; inbound: reactions
+│   ├── telegram/        # Outbound: sender, polling outage logger, chat membership; inbound: reactions
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups, attendance archive
 │   ├── ollama/          # Outbound: LLM writer
 │   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz posts, training posts sent, team settings, training overrides, attendance history, panel sessions, audit log; client generated in generated/
-│   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status
+│   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status and health
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
 │   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc), the contract `admin/` imports
@@ -118,11 +118,12 @@ end
 
 subgraph group_panel["Admin panel"]
   node_panel_access["Panel access<br/>[panel/application/access.ts]"]
+  node_panel_permissions["Panel permissions<br/>[panel/application/permissions.ts]"]
   node_panel_routes["Panel routes and API<br/>[api/http.ts]"]
   node_telegram_login["Telegram login<br/>[oidc/telegramLogin.ts]"]
   node_panel_sessions["Sessions<br/>[db/sessions.ts]"]
   node_audit_log["Audit log<br/>[db/auditLog.ts]"]
-  node_membership["Admin chat membership<br/>[telegram/membership.ts]"]
+  node_membership["Chat membership<br/>[telegram/membership.ts]"]
   node_panel_files["Panel files<br/>[http/staticFiles.ts]"]
   node_panel_spa["Panel SPA<br/>[admin/]"]
 end
@@ -247,8 +248,10 @@ node_panel_files -->|"admin/dist, index.html for deep links"| node_panel_spa
 node_panel_spa -.->|"calls through the contract"| node_panel_routes
 node_panel_routes -->|"overview"| node_training_status
 node_status_commands -->|"/status"| node_training_status
+node_status_commands -->|"/health"| node_health_server
 node_training_status -->|"reads count and checks"| node_attendance_checks
-node_panel_routes -->|"logs in, checks each call"| node_panel_access
+node_panel_routes -->|"logs in, who is calling"| node_panel_access
+node_panel_routes -->|"asks what they may do"| node_panel_permissions
 node_panel_access -->|"code flow with PKCE"| node_telegram_login
 node_telegram_login -.->|"discovery, token"| node_telegram_oidc
 node_panel_access -->|"stores sessions"| node_panel_sessions
@@ -262,9 +265,10 @@ node_panel_routes -->|"edit, archive, review"| node_quiz_edits
 node_quiz_request_commands -->|"approve, reject"| node_quiz_edits
 node_quiz_edits -->|"applies, requests"| node_quiz_bank
 node_quiz_edits -->|"records each change"| node_audit_log
+node_quiz_edits -.->|"tells the trainer chat and the owner of a request"| node_telegram_sender
 node_panel_routes -->|"records each write"| node_audit_log
 node_audit_log -->|"queries"| node_database
-node_panel_access -->|"asks who is in the admin chat (cached 5 min)"| node_membership
+node_panel_access -->|"asks which chats the user is in (cached 5 min)"| node_membership
 node_membership -.->|"getChatMember"| node_telegram_service
 node_app_composition -->|"wires panel when PANEL_URL is set"| node_panel_routes
 node_player_actor -.->|"reacts thumbs-up"| node_telegram_service
@@ -316,6 +320,7 @@ class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_attendance_history,node_training_status toneAmber
 class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_data toneMint
 class node_panel_access toneTeal
+class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
 class node_panel_spa toneTeal
 class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_posts,node_sent_posts,node_team_settings,node_override_rows,node_attendance_rows,node_override_commands,node_quiz_request_commands,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
