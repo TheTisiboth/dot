@@ -1,6 +1,7 @@
+import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, DRAFT_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, REJECTED_ROW, RIGHT_LABEL, TRAINER } from './fixtures'
+import { ADMIN, DRAFT_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, REJECTED_ROW, RIGHT_LABEL, RIGHT_OPTION, TRAINER } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const EDIT_PAGE = '/quiz/edit/pick_up'
@@ -87,4 +88,14 @@ test('wrong options can be added and removed, and a blank explanation is none', 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(changes.map(({ question: { wrong, explanation } }) => ({ wrong, explanation }))).toEqual([{ wrong: ['The thrower'], explanation: undefined }]) })
+})
+
+test('a question the server refuses stays in the form, with why', async () => {
+  const issues = [{ message: 'must not be blank' }, { message: 'the options must all differ' }]
+  renderAt(clientWith(async () => TRAINER, { submitQuizChange: async () => { throw new ORPCError('BAD_REQUEST', { data: { issues } }) } }), EDIT_PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('must not be blank, the options must all differ')
+  expect(screen.getByLabelText(RIGHT_LABEL)).toHaveValue(RIGHT_OPTION)
 })

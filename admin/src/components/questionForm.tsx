@@ -48,7 +48,8 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
       className="flex max-w-xl flex-col gap-3"
       onSubmit={event => {
         event.preventDefault()
-        void form.handleSubmit()
+        // Refused by the server: the mutation's error, shown below, says why
+        form.handleSubmit().catch(() => undefined)
       }}
     >
       <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={['easy', 'medium', 'hard']} />}</form.AppField>

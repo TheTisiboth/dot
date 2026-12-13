@@ -160,7 +160,8 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
       className="flex max-w-xl flex-col gap-4"
       onSubmit={event => {
         event.preventDefault()
-        void form.handleSubmit()
+        // Refused by the server: the mutation's error, shown below, says why
+        form.handleSubmit().catch(() => undefined)
       }}
     >
       {children}
