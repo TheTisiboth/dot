@@ -37,7 +37,7 @@ model QuizQuestion {
   sourceUrl   String
   /// A hand signal question: RULES_SIGNALS_EVERY_OTHER alternates them with the others
   signal      Boolean
-  /// Archived questions are never picked again; their posts and id stay
+  /// Archived questions are not picked until unarchived; their posts and id stay
   archived    Boolean @default(false)
   /// Bumped at each panel write: a change request based on an older one is stale
   version     Int     @default(1)
@@ -195,6 +195,7 @@ enum QuizChangeKind {
   create
   update
   archive
+  unarchive
 }
 
 enum QuizChangeStatus {

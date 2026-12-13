@@ -3,19 +3,22 @@ import { useRouteContext } from '@tanstack/react-router'
 import { submitOutcome } from '@/components/questionForm'
 import { buttonVariants } from '@/components/ui/button'
 
-/** Archive, never delete: the id stays in the quiz history. Asks for confirmation first. */
-export function ArchiveQuestion({ id, version, onBack }: { id: string; version: number; onBack: () => void }) {
+/** Archive, never delete: the id stays in the quiz history; or unarchive. Asks for confirmation first. */
+export function ArchiveQuestion({ id, version, archived, onDone }: { id: string; version: number; archived: boolean; onDone: () => void }) {
   const { orpc, queryClient } = useRouteContext({ from: '__root__' })
-  const archive = useMutation(orpc.submitQuizChange.mutationOptions({
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: orpc.key() }) }
+  const change = useMutation(orpc.submitQuizChange.mutationOptions({
+    onSuccess: async result => {
+      await queryClient.invalidateQueries({ queryKey: orpc.key() })
+      if ('applied' in result) onDone()
+    }
   }))
-  const outcome = submitOutcome(archive.data, archive.error)
-  if (outcome) return <p role={archive.error ? 'alert' : 'status'}>{outcome}</p>
+  const outcome = submitOutcome(change.data, change.error)
+  if (outcome) return <p role={change.error ? 'alert' : 'status'}>{outcome}</p>
   return (
     <span className="flex items-center gap-2">
-      The quiz will never pick it again.
-      <button type="button" disabled={archive.isPending} onClick={() => { archive.mutate({ kind: 'archive', id, baseVersion: version }) }} className={buttonVariants({ size: 'sm' })}>Confirm</button>
-      <button type="button" onClick={onBack} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Back</button>
+      {archived ? 'The quiz can pick it again.' : 'The quiz will no longer pick it.'}
+      <button type="button" disabled={change.isPending} onClick={() => { change.mutate({ kind: archived ? 'unarchive' : 'archive', id, baseVersion: version }) }} className={buttonVariants({ size: 'sm' })}>Confirm</button>
+      <button type="button" onClick={onDone} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Back</button>
     </span>
   )
 }

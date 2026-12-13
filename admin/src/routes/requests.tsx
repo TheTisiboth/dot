@@ -15,7 +15,7 @@ export const Route = createFileRoute('/requests')({
 
 type Request = Awaited<ReturnType<Orpc['quizRequests']['call']>>[number]
 
-const KIND_LABELS = { create: 'New', update: 'Edit', archive: 'Archive' }
+const KIND_LABELS = { create: 'New', update: 'Edit', archive: 'Archive', unarchive: 'Unarchive' }
 const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' }
 
 const errorText = (error: Error): string => {

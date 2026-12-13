@@ -3,14 +3,14 @@ import { type QuizChangeRequest } from '#quiz/domain/edits'
 import { escapeHtml } from '#shared/html'
 import { type Command } from './registry'
 
-const KIND_LABELS = { create: 'New question', update: 'Edit of', archive: 'Archive of' }
+const KIND_LABELS = { create: 'New question', update: 'Edit of', archive: 'Archive of', unarchive: 'Unarchive of' }
 // Taps from Telegram carry no reason: the panel's Requests page asks for one
 const TELEGRAM_REJECTION = 'Rejected from Telegram'
 
 /** A request as its reviewers read it: what, who, and the question as it would be. */
 export const requestText = ({ id, change, question, requester }: QuizChangeRequest): string => {
-  const questionId = change.kind === 'archive' ? change.id : change.question.id
-  const answer = change.kind === 'archive' ? '' : `\n✅ ${escapeHtml(change.question.answer)}`
+  const questionId = 'question' in change ? change.question.id : change.id
+  const answer = 'question' in change ? `\n✅ ${escapeHtml(change.question.answer)}` : ''
   return `📝 <b>Quiz change request ${id}</b>\n${KIND_LABELS[change.kind]} <code>${escapeHtml(questionId)}</code>, by ${escapeHtml(requester.name)}\n\n${escapeHtml(question)}${answer}`
 }
 

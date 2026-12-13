@@ -10,7 +10,7 @@ export interface StoredQuestion extends BankQuestion {
 export type QuizChange =
   | { kind: 'create'; question: BankQuestion }
   | { kind: 'update'; question: BankQuestion; baseVersion: number }
-  | { kind: 'archive'; id: string; baseVersion: number }
+  | { kind: 'archive' | 'unarchive'; id: string; baseVersion: number }
 
 /** A change as its editor submits it: a new question has no id yet. */
 export type SubmittedChange = { kind: 'create'; question: Omit<BankQuestion, 'id'> } | Exclude<QuizChange, { kind: 'create' }>
@@ -27,7 +27,7 @@ type ChangeStatus = 'pending' | 'approved' | 'rejected'
 export interface QuizChangeRequest {
   id: number;
   change: QuizChange;
-  /** The question's text: an archive change holds only its id. */
+  /** The question's text: an archive or unarchive change holds only its id. */
   question: string;
   requester: { telegramId: string; name: string };
   status: ChangeStatus;
@@ -36,4 +36,4 @@ export interface QuizChangeRequest {
   reviewedAt?: Date;
 }
 
-export const changedId = (change: QuizChange): string => change.kind === 'archive' ? change.id : change.question.id
+export const changedId = (change: QuizChange): string => 'question' in change ? change.question.id : change.id
