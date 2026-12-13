@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { type BankQuestion } from '#quiz/domain/question'
-import { type QuizChange, type QuizChangeRequest, type StoredQuestion, changedId } from '#quiz/domain/edits'
+import { type QuizChange, type QuizChangeRequest, type StoredQuestion, changedId, effectOf } from '#quiz/domain/edits'
 import { type Applied, type QuizBank, type QuizChangeStore } from '#quiz/ports'
 import { type Database } from './database'
 import { type Prisma, type QuizChangeRequest as RequestRow, type QuizQuestion as Row } from './generated/client'
@@ -77,17 +77,14 @@ const toChange = ({ kind, questionId, payload, baseVersion }: RequestRow): QuizC
   return kind === 'update' ? { kind, question, baseVersion: baseVersion ?? 0 } : { kind, id: questionId, baseVersion: baseVersion ?? 0 }
 }
 
-const questionText = async (database: Pick<Database, 'quizQuestion'>, change: QuizChange): Promise<string> => {
-  if ('question' in change) return change.question.question
-  return (await database.quizQuestion.findUnique({ where: { id: change.id }, select: { question: true } }))?.question ?? change.id
-}
-
 const toRequest = async (database: Pick<Database, 'quizQuestion'>, row: RequestRow): Promise<QuizChangeRequest> => {
   const change = toChange(row)
+  const stored = await database.quizQuestion.findUnique({ where: { id: changedId(change) } })
   return {
     id: row.id,
     change,
-    question: await questionText(database, change),
+    question: 'question' in change ? change.question.question : stored?.question ?? change.id,
+    ...(row.status === 'pending' && { effect: effectOf(change, stored ? toStored(stored) : undefined) }),
     requester: { telegramId: row.requesterId, name: row.requesterName },
     status: row.status,
     ...(row.reason !== null && { reason: row.reason }),
