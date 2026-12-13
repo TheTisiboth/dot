@@ -5,17 +5,14 @@ import { readFileSync } from 'node:fs'
 import { envVars } from '#config/env'
 import { allCommands } from '#adapters/commands'
 import { commandList } from '#adapters/commands/registry'
-import { llmWriter } from '#adapters/ollama/llmWriter'
-import { trainingMessages } from '#training/application/messages'
-import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { trainingOverrides } from '#training/application/overrides'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
+import { makeFakeOverrideStore, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
-import { timer } from '#adapters/scheduler/timer'
+import { attendanceMonitor, templateMessages } from './attendanceMonitor'
 
 const readme = readFileSync('README.md', 'utf8')
 const configuration = readFileSync('docs/configuration.md', 'utf8')
@@ -25,9 +22,8 @@ const adminHelp = (): string => {
   const config = testConfig()
   const bot = makeFakeBot()
   const calendar = calendarOf(config)
-  const writer = llmWriter(config.ollama, null, () => true)
-  const messages = trainingMessages(writer)
-  const attendance = new AttendanceMonitor(config, () => config.team, calendar, messages, makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
+  const messages = templateMessages(config)
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, messages })
   const rulesQuiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({

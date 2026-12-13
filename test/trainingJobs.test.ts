@@ -4,13 +4,11 @@ import { type TrainingOverride } from '#training/domain/overrides'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Api } from 'grammy'
-import { llmWriter } from '#adapters/ollama/llmWriter'
-import { trainingMessages } from '#training/application/messages'
 import * as templates from '#training/domain/templates'
 import { type TrainingHistory, type TrainingStore } from '#training/ports'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { migratedDatabase } from './helpers/database'
-import { AttendanceMonitor } from '#training/application/attendance'
+import { type AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
 import { startSchedule } from '#adapters/scheduler/schedule'
@@ -24,8 +22,8 @@ import { at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { calendarOf, calendarWith, cancelled, movedTo, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
-import { timer } from '#adapters/scheduler/timer'
 import { QUIZ_PART_NAMES } from '#quiz/application/service'
+import { attendanceMonitor, templateMessages } from './attendanceMonitor'
 
 // testConfig keeps the default attendance timing: reminder 3h, cancellation 1h before the training
 const config = testConfig()
@@ -36,7 +34,7 @@ const RETRY_DELAY_MS = 10 * MINUTE_MS
 const THRESHOLD = config.team.seasons.summer.minAttendance
 
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
-  new AttendanceMonitor(config, () => config.team, calendarOf(config), trainingMessages(llmWriter(config.ollama, null, () => true)), reader, senderFor(bot), timer, makeFakeTrainingStore())
+  attendanceMonitor({ config, api: bot, history: reader })
 
 const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), override }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'>; override?: (training: Training) => TrainingOverride } = {}) => {
   const botConfig = testConfig(env)
@@ -44,8 +42,8 @@ const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), ove
   const reader = makeFakeTrainingHistory(history)
   const quiz = makeFakeRulesQuiz()
   const calendar = calendarWith(botConfig, override)
-  const messages = trainingMessages(llmWriter(botConfig.ollama, null, () => true))
-  const attendance = new AttendanceMonitor(botConfig, () => botConfig.team, calendar, messages, reader, senderFor(bot.api), timer, store)
+  const messages = templateMessages(botConfig)
+  const attendance = attendanceMonitor({ config: botConfig, api: bot.api, calendar, messages, history: reader, store })
   const trainingAnnouncer = announcer({ config: botConfig, settings: () => botConfig.team, messages, attendance, messenger: senderFor(bot.api), store })
   const announceNext = () => { const now = new Date(); return trainingAnnouncer.announce(calendar.nextTraining(now), now) }
   const purges: Date[] = []
@@ -520,7 +518,7 @@ test('with the database as history, a restart after each check sends nothing twi
   // The old process is gone: its timers with it
   const restart = async () => {
     running?.stop()
-    running = new AttendanceMonitor(config, () => config.team, calendarOf(config), trainingMessages(llmWriter(config.ollama, null, () => true)), history, senderFor(bot.api), timer, stored)
+    running = attendanceMonitor({ config, api: bot.api, history, store: stored })
     running.armNextChecks(new Date())
     for (let i = 0; i < 5; i++) await advance(0)
   }

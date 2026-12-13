@@ -17,19 +17,24 @@ const RETRY_DELAY_MS = 10 * 60_000
 
 export const QUIZ_PART_NAMES = { quiz: 'Quiz question' } as const
 
+export interface RulesQuizDeps {
+  /** The rules chat; undefined when none is configured. */
+  chat: ChatTarget | undefined;
+  settings: Settings;
+  publisher: QuizPublisher;
+  nextTraining: NextTraining;
+  history: QuizHistory;
+  timer: Timer;
+  bank: QuizBank;
+  store: Pick<QuizStore, 'recordPost' | 'recordAnswer'>;
+}
+
 /**
  * Posts the rules quiz: one poll the day before each training, picked from the rules chat history,
  * then its answer behind a spoiler, RULES_ANSWER_DELAY_MINUTES later.
  */
 export class RulesQuizService {
-  private readonly chat: ChatTarget | undefined
-  private readonly settings: Settings
-  private readonly publisher: QuizPublisher
-  private readonly nextTraining: NextTraining
-  private readonly history: QuizHistory
-  private readonly timer: Timer
-  private readonly bank: QuizBank
-  private readonly store: Pick<QuizStore, 'recordPost' | 'recordAnswer'>
+  private readonly deps: RulesQuizDeps
   // Posts and answers run one after another: two overlapping ones would read the same history,
   // and could post the same question or answer the same poll twice
   private queue: Promise<unknown> = Promise.resolve()
@@ -41,15 +46,8 @@ export class RulesQuizService {
   private lastPosted?: LatestQuiz
   private readonly answeredIds = new Set<number>()
 
-  constructor(chat: ChatTarget | undefined, settings: Settings, publisher: QuizPublisher, nextTraining: NextTraining, history: QuizHistory, timer: Timer, bank: QuizBank, store: Pick<QuizStore, 'recordPost' | 'recordAnswer'>) {
-    this.chat = chat
-    this.settings = settings
-    this.publisher = publisher
-    this.nextTraining = nextTraining
-    this.history = history
-    this.timer = timer
-    this.bank = bank
-    this.store = store
+  constructor(deps: RulesQuizDeps) {
+    this.deps = deps
   }
 
   /**
@@ -57,7 +55,7 @@ export class RulesQuizService {
    * A failed post is retried once, later: a network blip at send time must not cost the quiz.
    */
   async sendScheduled(now: Date): Promise<PartResult> {
-    if (!this.settings().rulesQuiz.enabled) {
+    if (!this.deps.settings().rulesQuiz.enabled) {
       log.scheduler('Rules quiz disabled, skipping')
       return { status: 'skipped', reason: 'off' }
     }
@@ -71,7 +69,7 @@ export class RulesQuizService {
     } catch (error) {
       log.error('Sending rules quiz', error)
       log.scheduler(`🔁 Rules quiz retry in ${RETRY_DELAY_MS / 60_000} min`)
-      this.cancelRetry = this.timer(new Date(now.getTime() + RETRY_DELAY_MS), firedAt => { void this.retryScheduled(firedAt) })
+      this.cancelRetry = this.deps.timer(new Date(now.getTime() + RETRY_DELAY_MS), firedAt => { void this.retryScheduled(firedAt) })
       return { status: 'failed', error: `${errorMessage(error)}, retrying in ${RETRY_DELAY_MS / 60_000} min` }
     }
   }
@@ -91,7 +89,7 @@ export class RulesQuizService {
     )
     this.lastPosted = { messageId: quizMessageId, questionId: question.id, postedAt: now, answered: false }
     // Armed from the post itself, not a history lookup that would not see this poll yet
-    if (this.settings().rulesQuiz.enabled) this.armAnswerFor(quizMessageId, question.id, now, now)
+    if (this.deps.settings().rulesQuiz.enabled) this.armAnswerFor(quizMessageId, question.id, now, now)
     return question
   }
 
@@ -105,10 +103,10 @@ export class RulesQuizService {
    * fires at once (catch-up); the history check keeps it from answering twice. Never throws.
    */
   async armAnswer(now: Date): Promise<void> {
-    if (!this.settings().rulesQuiz.enabled) return
+    if (!this.deps.settings().rulesQuiz.enabled) return
 
     try {
-      const latest = await this.history.getLatestQuiz(this.rulesChat())
+      const latest = await this.deps.history.getLatestQuiz(this.rulesChat())
       if (latest && !latest.answered) this.armAnswerFor(latest.messageId, latest.questionId, latest.postedAt, now)
     } catch (error) {
       log.error('Arming rules quiz answer', error)
@@ -118,11 +116,11 @@ export class RulesQuizService {
   private armAnswerFor(quizMessageId: number, questionId: string, postedAt: Date, now: Date): void {
     this.cancelAnswer?.()
 
-    const answerAt = answerTimeFor(postedAt, this.settings().rulesQuiz.answerDelayMinutes)
+    const answerAt = answerTimeFor(postedAt, this.deps.settings().rulesQuiz.answerDelayMinutes)
     log.scheduler(`⏰ Rules quiz answer armed for ${answerAt <= now ? 'now (catch-up)' : formatDateTimeLocale(answerAt)}`)
 
     this.pendingAnswer = { quizMessageId, questionId, at: answerAt }
-    this.cancelAnswer = this.timer(answerAt, firedAt => {
+    this.cancelAnswer = this.deps.timer(answerAt, firedAt => {
       this.pendingAnswer = undefined
       void this.answerOnTimer(quizMessageId, firedAt)
     })
@@ -163,9 +161,9 @@ export class RulesQuizService {
   private async pickAndPost(now: Date): Promise<{ question: BankQuestion; quizMessageId: number }> {
     const chat = this.rulesChat()
     const question = await this.pickNext()
-    const quizMessageId = await this.publisher.post(chat, question)
+    const quizMessageId = await this.deps.publisher.post(chat, question)
     log.scheduler(`❓ Rules quiz posted: ${question.id} (${question.difficulty})`)
-    await this.record('post', () => this.store.recordPost(chat, { messageId: quizMessageId, questionId: question.id, postedAt: now }))
+    await this.record('post', () => this.deps.store.recordPost(chat, { messageId: quizMessageId, questionId: question.id, postedAt: now }))
     return { question, quizMessageId }
   }
 
@@ -180,7 +178,7 @@ export class RulesQuizService {
 
   private async answerLatestQuiz(now: Date, onlyQuizMessageId?: number): Promise<BankQuestion | undefined> {
     const chat = this.rulesChat()
-    const latest = this.unansweredPost(onlyQuizMessageId) ?? await this.history.getLatestQuiz(chat)
+    const latest = this.unansweredPost(onlyQuizMessageId) ?? await this.deps.history.getLatestQuiz(chat)
     const reason = this.answerSkipReason(latest, onlyQuizMessageId)
 
     if (!latest || reason) {
@@ -188,15 +186,15 @@ export class RulesQuizService {
       return undefined
     }
 
-    const question = await this.bank.find(latest.questionId)
+    const question = await this.deps.bank.find(latest.questionId)
     if (!question) {
       log.warn('Rules quiz', `Question ${latest.questionId} is no longer in the bank - not answering`)
       return undefined
     }
 
-    await this.publisher.answer(chat, question, latest.messageId)
+    await this.deps.publisher.answer(chat, question, latest.messageId)
     this.answeredIds.add(latest.messageId)
-    await this.record('answer', () => this.store.recordAnswer(chat, latest.messageId, now))
+    await this.record('answer', () => this.deps.store.recordAnswer(chat, latest.messageId, now))
     log.scheduler(`✅ Rules quiz answered: ${question.id}`)
     return question
   }
@@ -221,20 +219,20 @@ export class RulesQuizService {
 
   /** The question with `id`, if the bank still has it. */
   async find(id: string): Promise<BankQuestion | undefined> {
-    return await this.bank.find(id)
+    return await this.deps.bank.find(id)
   }
 
   /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
   async pickNext(): Promise<BankQuestion> {
-    const mode = this.nextTraining.mode()
-    const [questions, askedIds] = await Promise.all([this.bank.all(), this.history.getAskedQuizIds(this.rulesChat())])
+    const mode = this.deps.nextTraining.mode()
+    const [questions, askedIds] = await Promise.all([this.deps.bank.all(), this.deps.history.getAskedQuizIds(this.rulesChat())])
     const signalIds = new Set(questions.filter(q => q.signal).map(q => q.id))
-    const isFocus = this.settings().rulesQuiz.signalsEveryOther ? (id: string) => signalIds.has(id) : undefined
+    const isFocus = this.deps.settings().rulesQuiz.signalsEveryOther ? (id: string) => signalIds.has(id) : undefined
     return pickQuestion(questions, mode, askedIds, Math.random, isFocus)
   }
 
   private rulesChat(): ChatTarget {
-    const { chat } = this
+    const { chat } = this.deps
     if (!chat) throw new Error('RULES_CHAT_ID is not set')
     return chat
   }

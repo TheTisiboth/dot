@@ -9,11 +9,7 @@ import { RulesQuizService } from '#quiz/application/service'
 import { type QuizHistory } from '#quiz/ports'
 import { findQuizQuestion } from '#quiz/data'
 import { parseQuizTag } from '#quiz/domain/tag'
-import { AttendanceMonitor } from '#training/application/attendance'
-import { llmWriter } from '#adapters/ollama/llmWriter'
-import { trainingMessages } from '#training/application/messages'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeQuizBank, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { beforeTraining } from './fixtures/dates'
 import { HOUR_MS, advance, startAt } from './helpers/clock'
@@ -21,6 +17,7 @@ import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 import { type NextTraining } from '#quiz/ports'
+import { attendanceMonitor } from './attendanceMonitor'
 
 const config = testConfig()
 const DM = { chatId: 555, private: true }
@@ -49,8 +46,8 @@ const build = ({ random }: { random?: () => number } = {}) => {
   const publisher = quizPublisher(senderFor(bot.api))
   const { reads, history } = recordingHistory()
   const bank = makeFakeQuizBank()
-  const rulesQuiz = new RulesQuizService(config.rulesChat, () => config.team, publisher, nextTraining, history, timer, bank, makeFakeQuizStore())
-  const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), makeFakeTrainingHistory(), senderFor(bot.api), timer, makeFakeTrainingStore())
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher, nextTraining, history, timer, bank, store: makeFakeQuizStore() })
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar })
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
     practiceCommand({ publisher, nextTraining, bank, random }),

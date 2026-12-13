@@ -5,18 +5,16 @@ import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { routeCommands } from '#adapters/commands/registry'
 import { publicCommands } from '#adapters/commands/public'
-import { AttendanceMonitor, LIVE_COUNT_TIMEOUT_MS } from '#training/application/attendance'
-import { llmWriter } from '#adapters/ollama/llmWriter'
-import { trainingMessages } from '#training/application/messages'
+import { LIVE_COUNT_TIMEOUT_MS } from '#training/application/attendance'
 import { EMOJIS } from '#shared/emojis'
 import { countdown, getDayName } from '#shared/formatters'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeTrainingHistory, TRAINING_POST_ID, makeFakeTrainingStore } from './fakes/trainingHistory'
+import { makeFakeTrainingHistory, TRAINING_POST_ID } from './fakes/trainingHistory'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { calendarWith, cancelled, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
-import { timer } from '#adapters/scheduler/timer'
+import { attendanceMonitor } from './attendanceMonitor'
 
 // A supergroup id, so the announcement gets a t.me link
 const TEAM_CHAT_ID = '-1001234'
@@ -35,7 +33,7 @@ const build = ({ env = {}, mtprotoUp = true, read, override }: { env?: Record<st
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
-  const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), countedHistory, senderFor(bot.api), timer, makeFakeTrainingStore())
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: countedHistory })
   routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId, senderFor(bot.api))
 
   const training = async (): Promise<string> => {

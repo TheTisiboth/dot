@@ -13,21 +13,18 @@ import { type Authentication } from '#panel/application/access'
 import { ROLES, type Role } from '#panel/domain/access'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { attendanceYear } from '#training/application/attendanceHistory'
-import { llmWriter } from '#adapters/ollama/llmWriter'
 import { senderFor } from '#adapters/telegram/sender'
-import { timer } from '#adapters/scheduler/timer'
-import { AttendanceMonitor } from '#training/application/attendance'
-import { trainingMessages } from '#training/application/messages'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
 import { CHANGE_NOTICE_SIGNATURE } from '#training/domain/markers'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore, TRAINING_POST_ID } from './fakes/trainingHistory'
+import { makeFakeOverrideStore, makeFakeTrainingHistory, TRAINING_POST_ID } from './fakes/trainingHistory'
 import { migratedDatabase } from './helpers/database'
 import { HOUR_MS, startAt } from './helpers/clock'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { testConfig } from './fixtures/config'
+import { attendanceMonitor } from './attendanceMonitor'
 
 const config = testConfig({ TEAM_CHAT_ID: '-1001234' })
 const ATTENDING = 5
@@ -44,7 +41,7 @@ const build = async ({ health = HEALTHY, announced = true }: { health?: Health; 
   await seedQuizQuestions(database, QUIZ_QUESTIONS)
   const store = makeFakeOverrideStore()
   const calendar = trainingCalendar(() => config.team, store.all)
-  const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), makeFakeTrainingHistory({ thumbsUp: ATTENDING, postId: announced ? TRAINING_POST_ID : undefined }), senderFor(bot.api), timer, makeFakeTrainingStore())
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: makeFakeTrainingHistory({ thumbsUp: ATTENDING, postId: announced ? TRAINING_POST_ID : undefined }) })
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
