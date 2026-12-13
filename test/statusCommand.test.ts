@@ -5,7 +5,7 @@ import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { routeCommands } from '#adapters/commands/registry'
 import { trainingStatus } from '#training/application/status'
-import { statusCommand } from '#adapters/commands/status'
+import { healthCommand, statusCommand } from '#adapters/commands/status'
 import { type Check } from '#adapters/http/server'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { llmWriter } from '#adapters/ollama/llmWriter'
@@ -139,4 +139,19 @@ test('/status names the store the quiz history is read from first, and DATABASE_
 
   assert.match(await storageLine('false'), /MTProto.*database/i)
   assert.match(await storageLine('true'), /database.*MTProto/i)
+})
+
+test('/health details each dependency in the admin chat, errors escaped, and is ignored elsewhere', async () => {
+  const config = testConfig()
+  const bot = makeFakeBot()
+  const checks: Record<string, Check> = { telegram: { status: 'ok', responseTimeMs: 12 }, ollama: { status: 'down', error: 'connect <refused>' } }
+  routeCommands(bot, [healthCommand(async () => checks)], config.telegram.adminChatId, senderFor(bot.api))
+
+  await bot.command('/health', { chatId: Number(config.telegram.teamChat.chatId) })
+  assert.equal(bot.sent.length, 0)
+
+  await bot.command('/health', { chatId: Number(config.telegram.adminChatId) })
+  const [reply] = bot.sentTo(config.telegram.adminChatId)
+  assert.ok(reply?.text.includes('12 ms'))
+  assert.ok(reply?.text.includes('connect &lt;refused&gt;'))
 })

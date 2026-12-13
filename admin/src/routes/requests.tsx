@@ -20,7 +20,7 @@ const errorText = (error: Error): string => {
   return issues?.map(({ message }) => message).join(', ') ?? error.message
 }
 
-/** The owner's Approve, and Reject with the reason the requester will read. */
+/** A reviewer's Approve, and Reject with the reason the requester will read. */
 function Review({ id }: { id: number }) {
   const { orpc, queryClient } = Route.useRouteContext()
   const review = useMutation(orpc.reviewQuizRequest.mutationOptions({
@@ -54,7 +54,7 @@ function Requests() {
         {question && <p className="max-w-md text-muted-foreground">{`${question.question} ✅ ${question.answer}`}</p>}
       </td>
       <td>{reason ? `${STATUS_LABELS[status]}: ${reason}` : STATUS_LABELS[status]}</td>
-      <td>{status === 'pending' && me.role === 'owner' && <Review id={id} />}</td>
+      <td>{status === 'pending' && me.roles.includes('trainer') && <Review id={id} />}</td>
     </tr>
   )
   return (

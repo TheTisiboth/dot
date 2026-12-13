@@ -7,7 +7,7 @@ const KIND_LABELS = { create: 'New question', update: 'Edit of', archive: 'Archi
 // Taps from Telegram carry no reason: the panel's Requests page asks for one
 const TELEGRAM_REJECTION = 'Rejected from Telegram'
 
-/** A request as the owner reads it in the DM: what, who, and the question as it would be. */
+/** A request as its reviewers read it: what, who, and the question as it would be. */
 export const requestText = ({ id, change, requester }: QuizChangeRequest): string => {
   const what = change.kind === 'archive' ? change.id : change.question.id
   const question = change.kind === 'archive' ? '' : `\n\n${escapeHtml(change.question.question)}\n✅ ${escapeHtml(change.question.answer)}`
@@ -20,14 +20,14 @@ export const requestButtons = (id: number) => ({
 
 /** The owner's review from Telegram: the pending requests, each with Approve and Reject; anyone else gets nothing. */
 export const quizRequestCommand = ({ edits, ownerTelegramId }: { edits: QuizEdits; ownerTelegramId: string }): Command => {
-  const owner = { telegramId: ownerTelegramId, name: 'Owner (Telegram)', owner: true }
+  const owner = { telegramId: ownerTelegramId, name: 'Owner (Telegram)', reviewer: true }
   return {
     name: 'quiz_requests',
-    description: 'Quiz change requests waiting for the owner',
+    description: 'Quiz change requests waiting for a review',
     privateOnly: true,
     run: async ({ chat, reply }) => {
       if (chat.chatId !== ownerTelegramId) return
-      const pending = (await edits.requests()).filter(({ status }) => status === 'pending')
+      const pending = (await edits.requests(owner)).filter(({ status }) => status === 'pending')
       if (pending.length === 0) await reply.plain('No quiz change request waiting.')
       for (const request of pending) await reply.text(requestText(request), { buttons: requestButtons(request.id) })
     },

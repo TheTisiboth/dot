@@ -20,10 +20,12 @@ never reads or posts in the rules chat, so the rotation is unchanged.
 ## Editing questions
 
 Once the bank is in the database, it is edited from the admin panel's Quiz pages: new question, edit,
-archive. The panel holds each question to the poll limits the bot posts within. The owner's changes apply at
-once. An admin's become requests: the owner gets a DM with Approve and Reject (they must have started the bot
-in private once; `/quiz_requests` there lists the waiting ones), or reviews them on the panel's Requests page,
-where a rejection carries the reason the requester reads. A request made on a question changed since is
+archive. The panel holds each question to the poll limits the bot posts within. A trainer's or an
+admin's changes apply at once. A user's become requests: the trainer chat is told of each (unless the messages
+to the trainers are off), and any trainer or admin reviews it on the panel's Requests page, where a rejection
+carries the reason the requester reads. The owner also gets a DM with Approve and Reject (they must have
+started the bot in private once; `/quiz_requests` there lists the waiting ones). A notice that fails is
+reported in the admin chat. A request made on a question changed since is
 rejected at approval. Questions are archived, never deleted: the quiz never picks an archived question again,
 and its id stays in the quiz history. Each applied change adds an audit entry.
 

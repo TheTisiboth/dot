@@ -11,8 +11,9 @@ import { llmWriter } from '#adapters/ollama/llmWriter'
 import { startSchedule } from '#adapters/scheduler/schedule'
 import { timer } from '#adapters/scheduler/timer'
 import { senderFor } from '#adapters/telegram/sender'
-import { CANCEL_AFTER_REMINDER, type TeamSettings } from '#config/teamSettings'
+import { type BotSettings, CANCEL_AFTER_REMINDER, type TeamSettings } from '#config/teamSettings'
 import { updateSettings } from '#panel/application/settings'
+import { type Role } from '#panel/domain/access'
 import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { trainingMessages } from '#training/application/messages'
@@ -31,7 +32,8 @@ import { testConfig } from './fixtures/config'
 
 const config = testConfig()
 const TEAM_CHAT = config.telegram.teamChat.chatId
-const USER = { telegramId: '2', name: 'Alex', role: 'admin' as const }
+const TRAINER_ROLES: Role[] = ['user', 'trainer']
+const as = (role: 'trainer' | 'admin') => ({ context: { authentication: { user: { telegramId: '2', name: 'Alex', roles: role === 'admin' ? [...TRAINER_ROLES, role] : TRAINER_ROLES } } } })
 const WEDNESDAY = 3
 const LATER_MINUTES = 15
 
@@ -61,21 +63,20 @@ const build = async ({ withRulesChat = true } = {}) => {
     config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
     settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined },
-    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notifyOwner: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
+    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9'
   })
-  const context = { context: { authentication: { user: USER } } }
   const announcements = () => bot.sentTo(TEAM_CHAT).filter(({ text }) => text.includes(EMOJIS.THUMBS_UP) && !isKeyRequest(text))
-  return { router, context, store, calendar, attendance, schedule, announcements, audited: async () => await database.auditEntry.findMany() }
+  return { router, store, calendar, attendance, schedule, announcements, audited: async () => await database.auditEntry.findMany() }
 }
 
 afterEach(() => { mock.timers.reset() })
 
 test('a save applies at the next decision: the cron moves to the new practice time and the checks follow, without a restart', async () => {
   startAt(beforeTraining(30 * HOUR_MS))
-  const { router, context, store, calendar, attendance, schedule, announcements } = await build()
+  const { router, store, calendar, attendance, schedule, announcements } = await build()
 
-  await call(router.updateSettings, later(store.current()), context)
+  await call(router.updateTrainingSettings, later(store.current()), as('trainer'))
   const training = calendar.nextTraining(new Date())
   await advance(6 * HOUR_MS)
 
@@ -90,13 +91,12 @@ test('a save applies at the next decision: the cron moves to the new practice ti
 
 test('a save stores the settings and records one audit entry with before and after', async () => {
   startAt(beforeTraining(30 * HOUR_MS))
-  const { router, context, store, schedule, audited } = await build()
+  const { router, store, schedule, audited } = await build()
   const next = later(store.current())
 
-  const saved = await call(router.updateSettings, next, context)
+  await call(router.updateTrainingSettings, next, as('trainer'))
 
-  assert.deepEqual(saved, next)
-  assert.deepEqual(await call(router.settings, undefined, context), next)
+  assert.deepEqual(store.current(), next)
   const entries = await audited()
   assert.equal(entries.length, 1)
   assert.equal(entries[0]?.action, 'updateSettings')
@@ -106,11 +106,11 @@ test('a save stores the settings and records one audit entry with before and aft
 
 test('an invalid value is refused with the message the bot gives, nothing stored nor audited', async () => {
   startAt(beforeTraining(30 * HOUR_MS))
-  const { router, context, store, schedule, audited } = await build()
+  const { router, store, schedule, audited } = await build()
   const before = store.current()
   const invalid = { ...before, attendance: { reminderHoursBefore: 1, cancelHoursBefore: 2 } }
 
-  await assert.rejects(call(router.updateSettings, invalid, context), (error: ORPCError<string, { issues: { message: string }[] }>) =>
+  await assert.rejects(call(router.updateTrainingSettings, invalid, as('trainer')), (error: ORPCError<string, { issues: { message: string }[] }>) =>
     error.code === 'BAD_REQUEST' && error.data.issues.some(({ message }) => message === CANCEL_AFTER_REMINDER.message))
 
   assert.deepEqual(store.current(), before)
@@ -120,14 +120,28 @@ test('an invalid value is refused with the message the bot gives, nothing stored
 
 test('without a rules chat, turning the quiz on is refused, nothing stored nor audited; off is still saved', async () => {
   startAt(beforeTraining(30 * HOUR_MS))
-  const { router, context, store, schedule, audited } = await build({ withRulesChat: false })
+  const { router, store, schedule, audited } = await build({ withRulesChat: false })
   const before = store.current()
-  const quiz = (enabled: boolean): TeamSettings => ({ ...before, rulesQuiz: { ...before.rulesQuiz, enabled } })
+  const quiz = (enabled: boolean): BotSettings => ({ enableTrainerMessages: before.enableTrainerMessages, llmEnabled: before.llmEnabled, rulesQuiz: { ...before.rulesQuiz, enabled } })
 
-  await assert.rejects(call(router.updateSettings, quiz(true), context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
+  await assert.rejects(call(router.updateBotSettings, quiz(true), as('admin')), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
   assert.deepEqual(store.current(), before)
   assert.equal((await audited()).length, 0)
 
-  assert.deepEqual(await call(router.updateSettings, quiz(false), context), quiz(false))
+  assert.deepEqual(await call(router.updateBotSettings, quiz(false), as('admin')), quiz(false))
+  await schedule.stop()
+})
+
+test('a trainer\'s save leaves the bot settings as they are, even when it carries some, and is not refused for them', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  // The quiz is on with no rules chat: an admin's problem, not the trainer's
+  const { router, store, schedule } = await build({ withRulesChat: false })
+  const before = store.current()
+
+  await call(router.updateTrainingSettings, { ...later(before), llmEnabled: !before.llmEnabled } as TeamSettings, as('trainer'))
+
+  assert.equal(store.current().llmEnabled, before.llmEnabled)
+  assert.deepEqual(store.current().rulesQuiz, before.rulesQuiz)
+  assert.equal(store.current().attendance.reminderHoursBefore, before.attendance.reminderHoursBefore + 1)
   await schedule.stop()
 })

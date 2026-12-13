@@ -2,24 +2,31 @@ import { ORPCError } from '@orpc/client'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
-import { teamSettingsSchema } from '#contract'
+import { botSettingsSchema, trainingSettingsSchema } from '#contract'
 import { useAppForm } from '@/components/form'
 import { buttonVariants } from '@/components/ui/button'
 
-const TABS = ['general', 'winter', 'summer'] as const
-type Tab = typeof TABS[number]
-type Season = Exclude<Tab, 'general'>
+const TRAINING_TABS = ['attendance', 'winter', 'summer'] as const
+type TrainingTab = typeof TRAINING_TABS[number]
+type Season = Exclude<TrainingTab, 'attendance'>
 
-const TAB_LABELS: Record<Tab, string> = { general: 'General', winter: 'Winter season', summer: 'Summer season' }
+const TABS = [...TRAINING_TABS, 'bot'] as const
+type Tab = typeof TABS[number]
+
+const TAB_LABELS: Record<Tab, string> = { attendance: 'Attendance checks', winter: 'Winter season', summer: 'Summer season', bot: 'Bot' }
 
 export const Route = createFileRoute('/settings')({
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({ tab: TABS.find(tab => tab === search.tab) }),
-  loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.settings.queryOptions()),
+  loaderDeps: ({ search: { tab } }) => ({ bot: tab === 'bot' }),
+  loader: async ({ context: { orpc, queryClient }, deps: { bot } }) => {
+    await (bot ? queryClient.ensureQueryData(orpc.botSettings.queryOptions()) : queryClient.ensureQueryData(orpc.trainingSettings.queryOptions()))
+  },
   component: Settings
 })
 
 /** What the server refused, field by field, in the schema's words. */
-const refusal = (error: Error): string => {
+const refusal = (error: Error | null): string | undefined => {
+  if (!error) return undefined
   const issues = error instanceof ORPCError ? (error.data as { issues?: { message: string; path?: (string | number)[] }[] } | undefined)?.issues : undefined
   return issues?.map(({ message, path }) => `${path?.join('.') ?? ''}: ${message}`).join('; ') ?? error.message
 }
@@ -34,15 +41,56 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Settings() {
+  const { orpc } = Route.useRouteContext()
+  const { tab = 'attendance' } = Route.useSearch()
+  const { data: me } = useSuspenseQuery(orpc.me.queryOptions())
+  return (
+    <div className="flex flex-col gap-4">
+      <nav className="flex gap-4 text-sm">
+        {(me.roles.includes('admin') ? TABS : TRAINING_TABS).map(name => <Link key={name} to="/settings" search={{ tab: name }} className={name === tab ? 'font-medium underline' : undefined}>{TAB_LABELS[name]}</Link>)}
+      </nav>
+      {tab === 'bot' ? <BotSettings /> : <TrainingSettings tab={tab} />}
+    </div>
+  )
+}
+
+function BotSettings() {
   const { orpc, queryClient } = Route.useRouteContext()
-  const { tab = 'general' } = Route.useSearch()
-  const { data: settings } = useSuspenseQuery(orpc.settings.queryOptions())
-  const save = useMutation(orpc.updateSettings.mutationOptions({
+  const { data: settings } = useSuspenseQuery(orpc.botSettings.queryOptions())
+  const save = useMutation(orpc.updateBotSettings.mutationOptions({
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: orpc.key() }) }
   }))
   const form = useAppForm({
     defaultValues: settings,
-    validators: { onChange: teamSettingsSchema },
+    validators: { onChange: botSettingsSchema },
+    onSubmit: async ({ value }) => { await save.mutateAsync(value) }
+  })
+  return (
+    <form.AppForm>
+      <form.SavedForm saved={save.isSuccess} refused={refusal(save.error)}>
+        <Group title="Features">
+          <form.AppField name="enableTrainerMessages">{field => <field.CheckboxField label="Messages to the trainers" />}</form.AppField>
+          <form.AppField name="llmEnabled">{field => <field.CheckboxField label="LLM-written messages" />}</form.AppField>
+        </Group>
+        <Group title="Rules quiz">
+          <form.AppField name="rulesQuiz.enabled">{field => <field.CheckboxField label="Rules quiz" />}</form.AppField>
+          <form.AppField name="rulesQuiz.answerDelayMinutes">{field => <field.NumberField label="Answer, minutes after" />}</form.AppField>
+          <form.AppField name="rulesQuiz.signalsEveryOther">{field => <field.CheckboxField label="Signals question every other time" />}</form.AppField>
+        </Group>
+      </form.SavedForm>
+    </form.AppForm>
+  )
+}
+
+function TrainingSettings({ tab }: { tab: TrainingTab }) {
+  const { orpc, queryClient } = Route.useRouteContext()
+  const { data: settings } = useSuspenseQuery(orpc.trainingSettings.queryOptions())
+  const save = useMutation(orpc.updateTrainingSettings.mutationOptions({
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: orpc.key() }) }
+  }))
+  const form = useAppForm({
+    defaultValues: settings,
+    validators: { onChange: trainingSettingsSchema },
     onSubmit: async ({ value }) => { await save.mutateAsync(value) }
   })
 
@@ -81,44 +129,17 @@ function Settings() {
   )
 
   return (
-    <form
-      className="flex max-w-xl flex-col gap-4"
-      onSubmit={event => {
-        event.preventDefault()
-        void form.handleSubmit()
-      }}
-    >
-      <nav className="flex gap-4 text-sm">
-        {TABS.map(name => <Link key={name} to="/settings" search={{ tab: name }} className={name === tab ? 'font-medium underline' : undefined}>{TAB_LABELS[name]}</Link>)}
-      </nav>
-      {tab === 'general'
-        ? (
-            <>
+    <form.AppForm>
+      <form.SavedForm saved={save.isSuccess} refused={refusal(save.error)}>
+        {tab === 'attendance'
+          ? (
               <Group title="Attendance checks">
                 <form.AppField name="attendance.reminderHoursBefore">{field => <field.NumberField label="Reminder, hours before" />}</form.AppField>
                 <form.AppField name="attendance.cancelHoursBefore">{field => <field.NumberField label="Cancellation, hours before" />}</form.AppField>
               </Group>
-              <Group title="Features">
-                <form.AppField name="enableTrainerMessages">{field => <field.CheckboxField label="Messages to the trainers" />}</form.AppField>
-                <form.AppField name="llmEnabled">{field => <field.CheckboxField label="LLM-written messages" />}</form.AppField>
-              </Group>
-              <Group title="Rules quiz">
-                <form.AppField name="rulesQuiz.enabled">{field => <field.CheckboxField label="Rules quiz" />}</form.AppField>
-                <form.AppField name="rulesQuiz.answerDelayMinutes">{field => <field.NumberField label="Answer, minutes after" />}</form.AppField>
-                <form.AppField name="rulesQuiz.signalsEveryOther">{field => <field.CheckboxField label="Signals question every other time" />}</form.AppField>
-              </Group>
-            </>
-          )
-        : seasonFields(tab)}
-      <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
-        {([canSubmit, isSubmitting]) => (
-          <div className="flex items-center gap-3">
-            <button type="submit" disabled={!canSubmit || isSubmitting} className={buttonVariants()}>Save</button>
-            {save.isSuccess && <p role="status" className="text-sm">Saved, in effect now</p>}
-          </div>
-        )}
-      </form.Subscribe>
-      {save.error && <p role="alert" className="text-sm text-red-700">{refusal(save.error)}</p>}
-    </form>
+            )
+          : seasonFields(tab)}
+      </form.SavedForm>
+    </form.AppForm>
   )
 }

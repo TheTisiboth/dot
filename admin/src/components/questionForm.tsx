@@ -10,14 +10,14 @@ type Change = Parameters<ApiClient['submitQuizChange']>[0]
 export type QuestionDraft = Extract<Change, { kind: 'create' }>['question']
 type Submitted = Awaited<ReturnType<ApiClient['submitQuizChange']>>
 
-/** What the server said of a submit: applied, waiting for the owner, or why it refused. */
+/** What the server said of a submit: applied, waiting for a review, or why it refused. */
 export const submitOutcome = (result: Submitted | undefined, error: Error | null): string | undefined => {
   if (error) {
     const issues = error instanceof ORPCError ? (error.data as { issues?: { message: string }[] } | undefined)?.issues : undefined
     return issues?.map(({ message }) => message).join(', ') ?? error.message
   }
   if (!result) return undefined
-  return 'applied' in result ? 'Saved: the next quiz uses it.' : `Sent to the owner for approval (request ${result.requested}).`
+  return 'applied' in result ? 'Saved: the next quiz uses it.' : `Sent for review (request ${result.requested}).`
 }
 
 /** Create (no `baseVersion`) or edit a question, validated as the bot validates it. */

@@ -1,6 +1,6 @@
 import { ORPCError, implement } from '@orpc/server'
 import { type Authentication } from '#panel/application/access'
-import { type PanelUser } from '#panel/domain/access'
+import { type PanelUser, type Role } from '#panel/domain/access'
 import { type AuditLog, type SettingsStore } from '#panel/ports'
 import { type updateSettings } from '#panel/application/settings'
 import { type TrainingStatus, type TrainingStatusReader, type trainingState, type trainingsAhead } from '#training/application/status'
@@ -12,7 +12,7 @@ import { type Editor } from '#quiz/domain/edits'
 import { type Training } from '#training/domain/calendar'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type NextTraining } from '#quiz/ports'
-import type { BotConfig, Settings } from '#config/env'
+import type { BotConfig, Settings, TeamSettings } from '#config/env'
 import { type ChatTarget, messageUrl } from '#shared/chat'
 import { atTime } from '#shared/time'
 import { contract } from './contract'
@@ -54,38 +54,51 @@ const announcementOf = ({ training, nextAnnouncement, announcementId, count }: T
   return { state: count === 'unreadable' ? 'unreadable' as const : 'missing' as const }
 }
 
-const api = implement(contract)
+/** The procedures for a live session of someone who still holds `role`. */
+const apiFor = (role: Role) => implement(contract)
   .$context<{ authentication: Authentication }>()
-  // Every procedure needs a live session of someone still in the admin chat
   .use(({ context: { authentication }, next }) => {
     if ('refused' in authentication) throw new ORPCError(authentication.refused === 'unauthenticated' ? 'UNAUTHORIZED' : 'FORBIDDEN')
+    if (!authentication.user.roles.includes(role)) throw new ORPCError('FORBIDDEN')
     return next({ context: { user: authentication.user } })
   })
+
+const userApi = apiFor('user')
+const trainerApi = apiFor('trainer')
+const adminApi = apiFor('admin')
+
+const trainingHalf = ({ attendance, seasons }: TeamSettings) => ({ attendance, seasons })
+const botHalf = ({ enableTrainerMessages, llmEnabled, rulesQuiz }: TeamSettings) => ({ enableTrainerMessages, llmEnabled, rulesQuiz })
 
 /** The procedures: each calls use cases, nothing else (DOT-014). */
 export const apiRouter = (deps: ApiDeps) => {
   const { config, settings, status, stateOf, overrides, audit, settingsStore, rulesQuiz, nextTraining, historyReadable, dependencies, startedAt, version } = deps
 
-  const editor = ({ telegramId, name, role }: PanelUser): Editor => ({ telegramId, name, owner: role === 'owner' })
+  const editor = ({ telegramId, name, roles }: PanelUser): Editor => ({ telegramId, name, reviewer: roles.includes('trainer') })
   const refuse = (why: string) => new ORPCError('BAD_REQUEST', { message: `Nothing changed: ${why}` })
 
   const shown = (training: Training) => ({
     scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
   })
 
+  const saved = async (half: Parameters<ApiDeps['updateSettings']>[0], user: PanelUser): Promise<TeamSettings> => {
+    const result = await deps.updateSettings(half, user, new Date())
+    if ('refused' in result) throw refuse(result.refused)
+    return result.settings
+  }
+
   /** A refusal is a 400 naming it; a change is audited, then shown. */
   const changed = async (action: string, user: PanelUser, result: OverrideResult, now: Date) => {
-    if ('refused' in result) throw new ORPCError('BAD_REQUEST', { message: `Nothing changed: ${result.refused}` })
+    if ('refused' in result) throw refuse(result.refused)
     await audit({ at: now, user, action, before: shown(result.before), after: shown(result.training) })
     return { training: shown(result.training), teamTold: result.teamTold }
   }
 
-  return api.router({
-    me: api.me.handler(({ context }) => context.user),
+  return userApi.router({
+    me: userApi.me.handler(({ context }) => context.user),
 
-    overview: api.overview.handler(async () => {
-      const health = await dependencies()
-      const current = await status(health.mtproto?.status === 'ok', new Date())
+    overview: userApi.overview.handler(async ({ context: { user } }) => {
+      const current = await status(historyReadable(), new Date())
       const { training, count, checks } = current
       return {
         training: shown(training),
@@ -93,13 +106,11 @@ export const apiRouter = (deps: ApiDeps) => {
         count: typeof count === 'object' ? { count: count.count, threshold: count.threshold } : null,
         checks,
         quiz: { enabled: settings().rulesQuiz.enabled, mode: nextTraining.mode(), answerDue: rulesQuiz.answerDue() ?? null },
-        health,
-        version,
-        startedAt
+        bot: user.roles.includes('admin') ? { health: await dependencies(), version, startedAt } : null
       }
     }),
 
-    trainings: api.trainings.handler(async () => {
+    trainings: trainerApi.trainings.handler(async () => {
       const now = new Date()
       const next = await status(historyReadable(), now)
       return deps.trainingsAhead(now, WEEKS_AHEAD).map(training => {
@@ -111,64 +122,63 @@ export const apiRouter = (deps: ApiDeps) => {
       })
     }),
 
-    cancelTraining: api.cancelTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
+    cancelTraining: trainerApi.cancelTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
       const now = new Date()
       return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, now), now)
     }),
 
-    moveTraining: api.moveTraining.handler(async ({ input: { scheduledAt, time, location }, context: { user } }) => {
+    moveTraining: trainerApi.moveTraining.handler(async ({ input: { scheduledAt, time, location }, context: { user } }) => {
       const now = new Date()
       const [hour, minute] = time?.split(':').map(Number) ?? []
       const startsAt = time === undefined ? undefined : atTime(scheduledAt, { hour, minute })
       return await changed('moveTraining', user, await overrides.move(scheduledAt, { startsAt, location }, now), now)
     }),
 
-    undoOverride: api.undoOverride.handler(async ({ input: { scheduledAt }, context: { user } }) => {
+    undoOverride: trainerApi.undoOverride.handler(async ({ input: { scheduledAt }, context: { user } }) => {
       const now = new Date()
       return await changed('undoOverride', user, await overrides.undo(scheduledAt, now), now)
     }),
 
-    settings: api.settings.handler(() => settingsStore.current()),
+    attendance: userApi.attendance.handler(async ({ input: { year } }) => await deps.attendanceYear(year)),
 
-    attendance: api.attendance.handler(async ({ input: { year } }) => await deps.attendanceYear(year)),
+    quizQuestions: userApi.quizQuestions.handler(async () => await deps.quizCatalog.list()),
 
-    quizQuestions: api.quizQuestions.handler(async () => await deps.quizCatalog.list()),
-
-    quizQuestion: api.quizQuestion.handler(async ({ input: { id } }) => {
+    quizQuestion: userApi.quizQuestion.handler(async ({ input: { id } }) => {
       const question = await deps.quizCatalog.question(id)
       if (!question) throw new ORPCError('NOT_FOUND', { message: `No question ${id}` })
       return { ...question, image: assetUrl(question.image), answerImage: assetUrl(question.answerImage) }
     }),
 
-    quizDraft: api.quizDraft.handler(async ({ input: { id } }) => {
+    quizDraft: userApi.quizDraft.handler(async ({ input: { id } }) => {
       const stored = await deps.quizEdits.stored(id)
       if (!stored) throw new ORPCError('NOT_FOUND', { message: `No question ${id}` })
       return stored
     }),
 
-    submitQuizChange: api.submitQuizChange.handler(async ({ input, context: { user } }) => {
+    submitQuizChange: userApi.submitQuizChange.handler(async ({ input, context: { user } }) => {
       const result = await deps.quizEdits.submit(input, editor(user), new Date())
       if ('refused' in result) throw refuse(result.refused)
       return result
     }),
 
-    quizRequests: api.quizRequests.handler(async () => (await deps.quizEdits.requests()).map(({ id, change, requester, status, reason, createdAt, reviewedAt }) => ({
+    quizRequests: userApi.quizRequests.handler(async ({ context: { user } }) => (await deps.quizEdits.requests(editor(user))).map(({ id, change, requester, status, reason, createdAt, reviewedAt }) => ({
       id, kind: change.kind, questionId: change.kind === 'archive' ? change.id : change.question.id, question: change.kind === 'archive' ? null : change.question,
       requester: requester.name, status, reason: reason ?? null, createdAt, reviewedAt: reviewedAt ?? null
     }))),
 
-    reviewQuizRequest: api.reviewQuizRequest.handler(async ({ input, context: { user } }) => {
-      if (user.role !== 'owner') throw new ORPCError('FORBIDDEN', { message: 'Only the owner reviews quiz changes' })
+    reviewQuizRequest: trainerApi.reviewQuizRequest.handler(async ({ input, context: { user } }) => {
       const now = new Date()
       const result = input.decision === 'approve' ? await deps.quizEdits.approve(input.id, editor(user), now) : await deps.quizEdits.reject(input.id, editor(user), input.reason, now)
       if ('refused' in result) throw refuse(result.refused)
       return { status: 'approved' in result ? 'approved' as const : 'rejected' as const }
     }),
 
-    updateSettings: api.updateSettings.handler(async ({ input, context: { user } }) => {
-      const result = await deps.updateSettings(input, user, new Date())
-      if ('refused' in result) throw new ORPCError('BAD_REQUEST', { message: `Nothing changed: ${result.refused}` })
-      return result.settings
-    })
+    trainingSettings: trainerApi.trainingSettings.handler(() => trainingHalf(settingsStore.current())),
+
+    updateTrainingSettings: trainerApi.updateTrainingSettings.handler(async ({ input, context: { user } }) => trainingHalf(await saved(input, user))),
+
+    botSettings: adminApi.botSettings.handler(() => botHalf(settingsStore.current())),
+
+    updateBotSettings: adminApi.updateBotSettings.handler(async ({ input, context: { user } }) => botHalf(await saved(input, user)))
   })
 }

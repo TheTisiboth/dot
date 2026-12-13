@@ -12,11 +12,11 @@ export type QuizChange =
   | { kind: 'update'; question: BankQuestion; baseVersion: number }
   | { kind: 'archive'; id: string; baseVersion: number }
 
-/** Who edits: the owner's changes apply at once, an admin's wait for the owner. */
+/** Who edits: a reviewer's changes apply at once, anyone else's wait for a reviewer. */
 export interface Editor {
   telegramId: string;
   name: string;
-  owner: boolean;
+  reviewer: boolean;
 }
 
 type ChangeStatus = 'pending' | 'approved' | 'rejected'

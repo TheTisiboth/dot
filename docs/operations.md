@@ -5,10 +5,11 @@
 Port 3004. Each dependency is `ok`, `disabled` or `down`; probes time out after 5 s.
 
 - `GET /health`: 503 only when Telegram or the database is down (MTProto and Ollama are optional).
-  Used by the compose healthcheck. Body: `status`, then `checks.telegram|database|reactions|mtproto|ollama`
-  with `status`, `responseTimeMs`, `error`.
+  Used by the compose healthcheck.
 - `GET /health/telegram`, `/health/database`, `/health/reactions` (the bot is an admin of the team chat),
   `/health/mtproto`, `/health/ollama`: one dependency, 503 when it is not `ok` (Ollama disabled included).
+- `/health` in the admin chat: each dependency with its response time and error. The HTTP answers need no
+  session, so their body says only `ok` or `down`.
 
 MTProto status is the connection state; a request that finds the connection dead reconnects and
 retries once. Uptime Kuma monitors `http://frisbee-bot:3004/health` and `/health/ollama` every 60 s.
@@ -54,9 +55,9 @@ practice time or start retries it.
 
 ## Panel audit log
 
-Each change made from the admin panel (cancel, move, undo, and later settings and quiz edits) adds one
+Each change made from the admin panel (cancel, move, undo, settings, quiz edits and approvals) adds one
 `AuditEntry` row: when, who (Telegram id and name), the procedure, and the state before and after as
-JSON. The rows are kept; there are only as many as admin changes.
+JSON. The rows are kept; there are only as many as changes.
 
 ```bash
 sqlite3 dot-copy.db "SELECT at, name, action FROM AuditEntry ORDER BY at DESC LIMIT 20"

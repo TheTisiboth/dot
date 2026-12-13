@@ -59,17 +59,16 @@ export const checkDependencies = (dependencies: HealthDependencies, timeoutMs: n
   runAll(dependencyChecks(dependencies, timeoutMs))
 
 const respond = async (path: string, checks: Record<string, () => Promise<Check>>): Promise<{ code: number; body: object }> => {
-  const timestamp = new Date().toISOString()
+  // Answered without a session: no detail here, the /health command and the panel have them
+  const answer = (ok: boolean) => ok ? { code: 200, body: { status: 'ok' } } : { code: 503, body: { status: 'down' } }
   if (path === '/health') {
-    const results = await runAll(checks)
+    const [telegram, database] = await Promise.all([checks.telegram(), checks.database()])
     // Only Telegram and the database are vital: without reactions, MTProto or Ollama the bot still posts, with templates as the LLM fallback
-    const status = results.telegram.status === 'ok' && results.database.status === 'ok' ? 'ok' : 'down'
-    return { code: status === 'ok' ? 200 : 503, body: { status, checks: results, timestamp } }
+    return answer(telegram.status === 'ok' && database.status === 'ok')
   }
   const name = path.startsWith('/health/') ? path.slice('/health/'.length) : ''
   if (!Object.hasOwn(checks, name)) return { code: 404, body: { error: 'Not found' } }
-  const result = await checks[name]()
-  return { code: result.status === 'ok' ? 200 : 503, body: { name, ...result, timestamp } }
+  return answer((await checks[name]()).status === 'ok')
 }
 
 /** Other routes on this server: resolves to whether it answered `path`. */

@@ -41,15 +41,23 @@ export const DISTINCT_SEASON_STARTS = {
   message: 'must differ from the winter start date'
 }
 
-/** What admins tune: seasons, attendance timings, feature toggles, quiz timing. */
-export const teamSettingsSchema = z.object({
+/** What trainers tune: seasons, attendance timings. */
+export const trainingSettingsSchema = z.object({
   attendance: z.object({ reminderHoursBefore: z.number().positive(), cancelHoursBefore: z.number().positive() }),
-  seasons: z.object({ winter: seasonSchema, summer: seasonSchema }),
-  enableTrainerMessages: z.boolean(),
-  llmEnabled: z.boolean(),
-  rulesQuiz: z.object({ enabled: z.boolean(), answerDelayMinutes: z.number().int().nonnegative(), signalsEveryOther: z.boolean() })
+  seasons: z.object({ winter: seasonSchema, summer: seasonSchema })
 })
   .refine(({ attendance }) => CANCEL_AFTER_REMINDER.holds(attendance), { path: ['attendance', 'cancelHoursBefore'], message: CANCEL_AFTER_REMINDER.message })
   .refine(({ seasons }) => DISTINCT_SEASON_STARTS.holds(seasons.winter.startDate, seasons.summer.startDate), { path: ['seasons', 'summer', 'startDate'], message: DISTINCT_SEASON_STARTS.message })
 
-export type TeamSettings = z.output<typeof teamSettingsSchema>
+/** What only admins tune: feature toggles, quiz timing. */
+export const botSettingsSchema = z.object({
+  enableTrainerMessages: z.boolean(),
+  llmEnabled: z.boolean(),
+  rulesQuiz: z.object({ enabled: z.boolean(), answerDelayMinutes: z.number().int().nonnegative(), signalsEveryOther: z.boolean() })
+})
+
+export const teamSettingsSchema = trainingSettingsSchema.and(botSettingsSchema)
+
+export type TrainingSettings = z.output<typeof trainingSettingsSchema>
+export type BotSettings = z.output<typeof botSettingsSchema>
+export type TeamSettings = TrainingSettings & BotSettings

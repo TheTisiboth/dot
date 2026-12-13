@@ -15,8 +15,16 @@ interface EditsDeps {
   store: QuizChangeStore;
   /** Records each applied change. */
   record: (change: AppliedChange) => Promise<void>;
-  /** Tells the owner a request waits; may fail (the owner never started the bot in private). */
-  notifyOwner: (request: QuizChangeRequest) => Promise<void>;
+  /** Who hears that a request waits. Each may fail: the request waits on the panel all the same. */
+  notices: RequestNotice[];
+  /** Tells the operators a notice failed. */
+  report: (text: string) => Promise<unknown>;
+}
+
+interface RequestNotice {
+  /** As the report names them. */
+  to: string;
+  send: (request: QuizChangeRequest) => Promise<unknown>;
 }
 
 type SubmitResult = { applied: true } | { requested: number } | { refused: string }
@@ -30,17 +38,27 @@ const REFUSALS = {
 
 const afterOf = (change: QuizChange) => change.kind === 'archive' ? { archived: true } : change.question
 
-/** Quiz edits from the panel: the owner's apply at once; an admin's become requests the owner approves or rejects. */
-export const quizEdits = ({ store, record, notifyOwner }: EditsDeps) => {
+/** Quiz edits from the panel: a reviewer's apply at once; anyone else's become requests a reviewer approves or rejects. */
+export const quizEdits = ({ store, record, notices, report }: EditsDeps) => {
   const audit = async (action: string, editor: Editor, change: QuizChange, before: unknown, now: Date) => {
     await record({ at: now, user: { telegramId: editor.telegramId, name: editor.name }, action: `${action} ${change.kind} ${changedId(change)}`, before, after: afterOf(change) })
   }
 
+  const notify = async (request: QuizChangeRequest, { to, send }: RequestNotice) => {
+    try {
+      await send(request)
+    } catch (error) {
+      log.error(`Telling ${to} of quiz change request ${request.id}`, error)
+      await report(`Quiz change request ${request.id} waits on the panel, but the bot could not tell ${to}.`)
+        .catch((reportError: unknown) => { log.error('Reporting an untold quiz change request', reportError) })
+    }
+  }
+
   return {
     async submit(change: QuizChange, editor: Editor, now: Date): Promise<SubmitResult> {
-      if (!editor.owner) {
+      if (!editor.reviewer) {
         const request = await store.request(change, editor, now)
-        await notifyOwner(request).catch((error: unknown) => { log.error(`Telling the owner of quiz change request ${request.id}`, error) })
+        await Promise.all(notices.map(notice => notify(request, notice)))
         return { requested: request.id }
       }
       const applied = await store.apply(change)
@@ -49,18 +67,23 @@ export const quizEdits = ({ store, record, notifyOwner }: EditsDeps) => {
       return { applied: true }
     },
 
-    async approve(id: number, owner: Editor, now: Date): Promise<{ approved: true } | { refused: string }> {
-      const result = await store.approve(id, owner, now)
+    async approve(id: number, reviewer: Editor, now: Date): Promise<{ approved: true } | { refused: string }> {
+      const result = await store.approve(id, reviewer, now)
       if ('refused' in result) return { refused: result.refused === 'closed' ? REFUSALS.closed : `${REFUSALS[result.refused]}, so the request was rejected` }
-      if (result.request) await audit('quizRequestApproved', owner, result.request.change, result.before ?? null, now)
+      if (result.request) await audit('quizRequestApproved', reviewer, result.request.change, result.before ?? null, now)
       return { approved: true }
     },
 
-    async reject(id: number, owner: Editor, reason: string, now: Date): Promise<{ rejected: true } | { refused: string }> {
-      return await store.reject(id, owner, reason, now) ? { rejected: true } : { refused: REFUSALS.closed }
+    async reject(id: number, reviewer: Editor, reason: string, now: Date): Promise<{ rejected: true } | { refused: string }> {
+      return await store.reject(id, reviewer, reason, now) ? { rejected: true } : { refused: REFUSALS.closed }
     },
 
-    requests: store.requests,
+    /** The requests `viewer` may see, newest first: a reviewer all, anyone else their own. */
+    async requests(viewer: Editor): Promise<QuizChangeRequest[]> {
+      const requests = await store.requests()
+      return viewer.reviewer ? requests : requests.filter(({ requester }) => requester.telegramId === viewer.telegramId)
+    },
+
     stored: store.stored
   }
 }

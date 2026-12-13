@@ -45,7 +45,7 @@ function Announcement({ announcement }: { announcement: OverviewData['announceme
 
 function Overview() {
   const { orpc } = Route.useRouteContext()
-  const { data: { training, announcement, count, checks, quiz, health, version, startedAt } } = useSuspenseQuery(orpc.overview.queryOptions())
+  const { data: { training, announcement, count, checks, quiz, bot } } = useSuspenseQuery(orpc.overview.queryOptions())
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
   const waiting = requests.filter(({ status }) => status === 'pending').length
   return (
@@ -66,18 +66,20 @@ function Overview() {
         {quiz.enabled && <p>{quiz.answerDue ? `Answer to ${quiz.answerDue.questionId} due ${formatDateTime(quiz.answerDue.at)}` : 'No answer pending'}</p>}
       </Card>
       <Card title="Quiz change requests">
-        <Link to="/requests" className="underline">{waiting === 0 ? 'None waiting' : `${waiting} waiting for the owner`}</Link>
+        <Link to="/requests" className="underline">{waiting === 0 ? 'None waiting' : `${waiting} waiting for a review`}</Link>
       </Card>
-      <Card title="Health">
-        <ul>
-          {Object.entries(health).map(([name, { status, error }]) => (
-            <li key={name} title={error} className={status === 'down' ? 'text-red-700' : undefined}>
-              {`${DEPENDENCY_NAMES[name] ?? name}: ${HEALTH_LABELS[status]}`}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-muted-foreground">{`dot ${version}, up since ${formatDateTime(startedAt)}`}</p>
-      </Card>
+      {bot && (
+        <Card title="Health">
+          <ul>
+            {Object.entries(bot.health).map(([name, { status, error }]) => (
+              <li key={name} title={error} className={status === 'down' ? 'text-red-700' : undefined}>
+                {`${DEPENDENCY_NAMES[name] ?? name}: ${HEALTH_LABELS[status]}`}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-muted-foreground">{`dot ${bot.version}, up since ${formatDateTime(bot.startedAt)}`}</p>
+        </Card>
+      )}
     </div>
   )
 }
