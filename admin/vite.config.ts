@@ -21,5 +21,5 @@ export default defineConfig({
     }
   },
   server: { proxy: { '/rpc': BOT, '/auth': BOT } },
-  test: { environment: 'jsdom', setupFiles: ['./src/testSetup.ts'] }
+  test: { environment: 'jsdom', setupFiles: ['./src/test/setup.ts'] }
 })

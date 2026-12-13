@@ -1,0 +1,145 @@
+import { ORPCError } from '@orpc/client'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import { ADMIN, CATALOG, DRAFT, OLD_QUESTION, PICK_UP_QUESTION, PLAYER, QUESTION_PAGE, RIGHT_OPTION, SIGNAL_QUESTION, STALL_QUESTION } from './fixtures'
+import { clientWith, renderAt } from './render'
+
+test('the quiz table applies the filters in the URL', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz?difficulty=hard')
+
+  expect(await screen.findByRole('link', { name: STALL_QUESTION })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: 'stall_count' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
+})
+
+const shownQuestions = () => screen.getAllByRole('link').map(link => link.textContent).filter(text => CATALOG.questions.some(({ question }) => question === text))
+
+test('the quiz table sorts by the column in the URL, and its header says so', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz?sort=asked&desc=true')
+
+  expect(await screen.findByRole('columnheader', { name: 'Times asked' })).toHaveAttribute('aria-sort', 'descending')
+  expect(screen.getByRole('columnheader', { name: 'Level' })).not.toHaveAttribute('aria-sort')
+  expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION])
+})
+
+test('a click on a header sorts by it, the next one the other way round', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz')
+  const header = async () => await screen.findByRole('columnheader', { name: 'Question' })
+
+  fireEvent.click(within(await header()).getByRole('button'))
+  await waitFor(async () => { expect(await header()).toHaveAttribute('aria-sort', 'ascending') })
+  expect(shownQuestions()).toEqual([STALL_QUESTION, SIGNAL_QUESTION, PICK_UP_QUESTION])
+
+  fireEvent.click(within(await header()).getByRole('button'))
+  await waitFor(async () => { expect(await header()).toHaveAttribute('aria-sort', 'descending') })
+  expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION])
+})
+
+test('a long table is paged, and a page or a sort the table does not have still shows rows', async () => {
+  const [question] = CATALOG.questions
+  const questions = Array.from({ length: 30 }, (_, index) => ({ ...question, id: `q_${index}`, question: `Question ${index}` }))
+  const quizQuestions = async () => ({ ...CATALOG, questions })
+  const { unmount } = renderAt(clientWith(async () => ADMIN, { quizQuestions }), '/quiz')
+
+  expect(await screen.findByText('1–25 of 30 questions')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(await screen.findByText('26–30 of 30 questions')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
+  unmount()
+
+  renderAt(clientWith(async () => ADMIN, { quizQuestions }), '/quiz?page=9&sort=nope')
+  expect(await screen.findByText('26–30 of 30 questions')).toBeInTheDocument()
+})
+
+test('archived questions are listed only once asked for, to unarchive rather than archive', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz')
+
+  expect(await screen.findByRole('link', { name: PICK_UP_QUESTION })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: OLD_QUESTION })).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'archived' } })
+
+  expect(await screen.findByRole('link', { name: OLD_QUESTION })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/quiz/edit/old_rule')
+  expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Unarchive' })).toBeInTheDocument()
+})
+
+test('unarchiving from the question page asks first, then offers to archive again', async () => {
+  const changes: unknown[] = []
+  let archived = true
+  renderAt(clientWith(async () => ADMIN, {
+    quizDraft: async () => ({ ...DRAFT, archived }),
+    submitQuizChange: async (input: unknown) => { changes.push(input); archived = false; return { applied: 'pick_up' } }
+  }), QUESTION_PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Unarchive' }))
+  expect(changes).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByRole('button', { name: 'Archive' })).toBeInTheDocument()
+  expect(changes).toEqual([{ kind: 'unarchive', id: 'pick_up', baseVersion: 3 }])
+})
+
+test('archiving from the quiz table asks first, then sends the version the table shows', async () => {
+  const changes: unknown[] = []
+  renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), '/quiz?q=pick_up')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
+  expect(changes).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(/request 8/)
+  expect(changes).toEqual([{ kind: 'archive', id: 'pick_up', baseVersion: 3 }])
+})
+
+test('a question shows its poll with the right option, the bot\'s answer and its history', async () => {
+  renderAt(clientWith(async () => ADMIN), QUESTION_PAGE)
+
+  expect(await screen.findByText('✓ Any offensive player')).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Answer' })).toHaveTextContent(RIGHT_OPTION)
+  expect(screen.getByText('Asked once')).toBeInTheDocument()
+})
+
+test('an unknown question id says so inside the layout', async () => {
+  renderAt(clientWith(async () => ADMIN, { quizQuestion: async () => { throw new ORPCError('NOT_FOUND') } }), '/quiz/nope')
+
+  expect(await screen.findByText(/no question with this id/i)).toBeInTheDocument()
+  expect(screen.getByText(/Alex · admin/)).toBeInTheDocument()
+})
+
+test('each filter narrows the questions, and "Any" lifts it', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz')
+  await screen.findByRole('link', { name: PICK_UP_QUESTION })
+  const pick = async (label: string, value: string, shown: string[]) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    await waitFor(() => { expect(shownQuestions()).toEqual(shown) })
+  }
+  const all = [PICK_UP_QUESTION, STALL_QUESTION, SIGNAL_QUESTION]
+
+  await pick('Level', 'medium', [SIGNAL_QUESTION])
+  await pick('Level', '', all)
+  await pick('Indoor / outdoor', 'indoor', [PICK_UP_QUESTION, SIGNAL_QUESTION])
+  await pick('Indoor / outdoor', '', all)
+  await pick('Type', 'true', [SIGNAL_QUESTION])
+  await pick('Type', 'false', [PICK_UP_QUESTION, STALL_QUESTION])
+  await pick('Type', '', all)
+  await pick('Search', 'STALL', [STALL_QUESTION])
+})
+
+test('a filter the table does not have is left out of the URL\'s filters', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz?difficulty=impossible&mode=beach&signal=maybe')
+
+  await screen.findByRole('link', { name: PICK_UP_QUESTION })
+  expect(shownQuestions()).toEqual([PICK_UP_QUESTION, STALL_QUESTION, SIGNAL_QUESTION])
+})
+
+test('an archive the server refuses says why', async () => {
+  renderAt(clientWith(async () => ADMIN, { submitQuizChange: async () => { throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the question changed since it was opened' }) } }), QUESTION_PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('the question changed since it was opened')
+})

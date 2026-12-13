@@ -1,0 +1,73 @@
+import { ORPCError } from '@orpc/client'
+import { fireEvent, screen } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import { PLAYER, REJECTED_ROW, REQUESTS, TRAINER, WRONG_OPTION } from './fixtures'
+import { clientWith, renderAt } from './render'
+
+test('a trainer approves a waiting request from the requests page', async () => {
+  const reviews: unknown[] = []
+  renderAt(clientWith(async () => TRAINER, { reviewQuizRequest: async (input: unknown) => { reviews.push(input); return { status: 'approved' } } }), '/requests')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+
+  await screen.findByRole('button', { name: 'Approve' })
+  expect(reviews).toEqual([{ id: 7, decision: 'approve' }])
+  expect(screen.getByText(REJECTED_ROW)).toBeInTheDocument()
+})
+
+test('a waiting request shows what it removes and adds, field by field', async () => {
+  renderAt(clientWith(async () => PLAYER), '/requests')
+
+  expect(await screen.findByText('Wrong options')).toBeInTheDocument()
+  expect(screen.getByText(WRONG_OPTION).tagName).toBe('DEL')
+  expect(screen.getByText('The thrower').tagName).toBe('INS')
+})
+
+test('a request on a question edited since says so, and can only be rejected', async () => {
+  const [waiting] = REQUESTS
+  renderAt(clientWith(async () => TRAINER, { quizRequests: async () => [{ ...waiting, effect: { stale: true, changes: [] } }], reviewQuizRequest: async () => ({ status: 'rejected' }) }), '/requests')
+
+  expect(await screen.findByText(/edited after the request/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+})
+
+test('a user sees their requests and the reasons, with nothing to review', async () => {
+  renderAt(clientWith(async () => PLAYER), '/requests')
+
+  expect(await screen.findByText(REJECTED_ROW)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+})
+
+test('a review shows its outcome at once: the page reads the requests again', async () => {
+  let requests = REQUESTS.slice(0, 1)
+  renderAt(clientWith(async () => TRAINER, {
+    quizRequests: async () => requests,
+    reviewQuizRequest: async () => { requests = requests.map(request => ({ ...request, status: 'approved', effect: null })) }
+  }), '/requests')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+
+  expect(await screen.findByRole('cell', { name: 'Approved' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+})
+
+test('a rejection sends the reason typed, and a refused one says why', async () => {
+  const reviews: unknown[] = []
+  const refusal = new ORPCError('BAD_REQUEST', { message: 'Input validation failed', data: { issues: [{ message: 'say why, the requester sees it' }] } })
+  renderAt(clientWith(async () => TRAINER, { reviewQuizRequest: async (input: unknown) => { reviews.push(input); throw refusal } }), '/requests')
+
+  fireEvent.change(await screen.findByLabelText('Why you reject it'), { target: { value: 'Wrong rule' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('say why, the requester sees it')
+  expect(reviews).toEqual([{ id: 7, decision: 'reject', reason: 'Wrong rule' }])
+})
+
+test('a refusal without details shows its message', async () => {
+  renderAt(clientWith(async () => TRAINER, { reviewQuizRequest: async () => { throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the request is no longer pending' }) } }), '/requests')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nothing changed: the request is no longer pending')
+})
