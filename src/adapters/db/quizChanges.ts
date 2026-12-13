@@ -51,6 +51,8 @@ const applyIn = async (tx: Prisma.TransactionClient, change: QuizChange): Promis
   if (row.version !== change.baseVersion) return { refused: 'stale' }
   const fields = 'question' in change ? toRow(change.question) : { archived: change.kind === 'archive' }
   await tx.quizQuestion.update({ where: { id: row.id }, data: { ...fields, version: row.version + 1 } })
+  // They were about the question before this change
+  await tx.quizFlag.deleteMany({ where: { questionId: row.id } })
   return { before: toStored(row) }
 }
 

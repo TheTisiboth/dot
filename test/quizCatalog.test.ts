@@ -2,25 +2,26 @@ import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { quizBank, seedQuizQuestions } from '#adapters/db/quizBank'
+import { quizFlags } from '#adapters/db/quizFlags'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { quizCatalog } from '#quiz/application/catalog'
 import { type BankQuestion } from '#quiz/domain/question'
 import { QUIZ_QUESTIONS } from '#quiz/data'
-import { makeFakeQuizBank } from './fakes/rulesQuiz'
+import { makeFakeQuizBank, makeFakeQuizFlags } from './fakes/rulesQuiz'
 import { migratedDatabase } from './helpers/database'
 import { at } from './fixtures/dates'
 
 const CHAT = { chatId: '-100777' }
 const [FIRST, SECOND, THIRD] = QUIZ_QUESTIONS as [BankQuestion, BankQuestion, BankQuestion]
 
-const build = async (bank: BankQuestion[] = QUIZ_QUESTIONS) => {
+const build = async (bank: BankQuestion[] = QUIZ_QUESTIONS, flags = makeFakeQuizFlags()) => {
   const store = quizPosts(await migratedDatabase())
   await store.importPosts(CHAT, [
     { messageId: 1, questionId: FIRST.id, postedAt: at(2027, 5, 1, 18, 0) },
     { messageId: 2, questionId: SECOND.id, postedAt: at(2027, 5, 3, 18, 0) },
     { messageId: 3, questionId: FIRST.id, postedAt: at(2027, 5, 5, 18, 0) }
   ])
-  return quizCatalog({ bank: makeFakeQuizBank(bank), store, chat: CHAT })
+  return quizCatalog({ bank: makeFakeQuizBank(bank), store, flags, chat: CHAT })
 }
 
 test('each question counts its asks in the quiz history, with the last time it was asked', async () => {
@@ -40,7 +41,7 @@ test('an archived question is listed as such', async () => {
   await seedQuizQuestions(database, [FIRST, SECOND])
   await database.quizQuestion.update({ where: { id: FIRST.id }, data: { archived: true } })
 
-  const { questions } = await quizCatalog({ bank: quizBank(database), store: quizPosts(database), chat: CHAT }).list()
+  const { questions } = await quizCatalog({ bank: quizBank(database), store: quizPosts(database), flags: quizFlags(database), chat: CHAT }).list()
 
   assert.deepEqual(new Map(questions.map(({ id, archived }) => [id, archived])), new Map([[FIRST.id, true], [SECOND.id, false]]))
 })
@@ -54,6 +55,32 @@ test('a question shows as the bot posts it: poll with its options, the answer, a
   assert.equal(question.options.length, FIRST.wrong.length + 1)
   assert.ok(question.answerHtml.includes('tg-spoiler'))
   assert.deepEqual(question.askedAt, [at(2027, 5, 5, 18, 0), at(2027, 5, 1, 18, 0)])
+})
+
+test('with flagging off, the catalog says so and shows no flag', async () => {
+  const database = await migratedDatabase()
+  const catalog = quizCatalog({ bank: makeFakeQuizBank(QUIZ_QUESTIONS), store: quizPosts(database), flags: undefined, chat: CHAT })
+
+  const { flagging, questions } = await catalog.list()
+  assert.equal(flagging, false)
+  assert.ok(questions.every(({ flags }) => flags === 0))
+  assert.deepEqual((await catalog.question(FIRST.id))?.flags, [])
+  assert.equal((await (await build()).list()).flagging, true)
+})
+
+test('a question counts the people who flagged it, and its page lists their reasons, newest first, not who they are', async () => {
+  const flags = makeFakeQuizFlags()
+  await flags.record({ questionId: FIRST.id, reason: 'typo', flaggedAt: at(2027, 5, 1, 20, 0) }, '11')
+  await flags.record({ questionId: FIRST.id, reason: 'unclear', flaggedAt: at(2027, 5, 2, 20, 0) }, '12')
+  await flags.record({ questionId: SECOND.id, reason: 'other', flaggedAt: at(2027, 5, 3, 20, 0) }, '11')
+  const catalog = await build(QUIZ_QUESTIONS, flags)
+
+  const counts = new Map((await catalog.list()).questions.map(question => [question.id, question.flags]))
+  assert.deepEqual([FIRST, SECOND, THIRD].map(({ id }) => counts.get(id)), [2, 1, 0])
+  assert.deepEqual((await catalog.question(FIRST.id))?.flags, [
+    { reason: 'unclear', flaggedAt: at(2027, 5, 2, 20, 0) },
+    { reason: 'typo', flaggedAt: at(2027, 5, 1, 20, 0) }
+  ])
 })
 
 test('an id the bank lacks is no question', async () => {

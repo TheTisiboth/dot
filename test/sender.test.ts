@@ -70,13 +70,14 @@ test('photo sends the local file with an HTML caption behind a spoiler', async (
   assert.deepEqual(options, { message_thread_id: 7, reply_to_message_id: 3, caption: '<b>A</b>', parse_mode: 'HTML', has_spoiler: true })
 })
 
-test('poll is an anonymous quiz pointing at the right option', async () => {
+test('poll is an anonymous quiz pointing at the right option, with its buttons', async () => {
   const { api, calls } = makeApi()
+  const buttons = { inline_keyboard: [[{ text: 'Flag', callback_data: 'flag' }]] }
 
-  await senderFor(api)(TOPIC).poll('Q?', ['a', 'b'], { correctOptionId: 1, replyTo: 3 })
+  await senderFor(api)(TOPIC).poll('Q?', ['a', 'b'], { correctOptionId: 1, replyTo: 3, buttons })
 
   assert.deepEqual(calls, [{
     method: 'sendPoll',
-    args: ['-100', 'Q?', ['a', 'b'], { message_thread_id: 7, reply_to_message_id: 3, is_anonymous: true, type: 'quiz', correct_option_ids: [1] }]
+    args: ['-100', 'Q?', ['a', 'b'], { message_thread_id: 7, reply_to_message_id: 3, is_anonymous: true, type: 'quiz', correct_option_ids: [1], reply_markup: buttons }]
   }])
 })

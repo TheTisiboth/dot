@@ -10,6 +10,8 @@ export interface Filters {
   difficulty?: typeof DIFFICULTIES[number];
   mode?: typeof MODES[number];
   signal?: boolean;
+  /** Only the questions someone flagged. */
+  flagged?: boolean;
   /** The archived questions, in place of those in use. */
   archived?: boolean;
 }
@@ -22,15 +24,17 @@ export const quizFilters = (search: Record<string, unknown>): Filters => ({
   difficulty: oneOf(DIFFICULTIES, search.difficulty),
   mode: oneOf(MODES, search.mode),
   signal: typeof search.signal === 'boolean' ? search.signal : undefined,
+  flagged: search.flagged === true ? true : undefined,
   archived: search.archived === true ? true : undefined
 })
 
-export const matchesFilters = ({ q = '', difficulty, mode, signal, archived = false }: Filters) => (question: Question): boolean =>
+export const matchesFilters = ({ q = '', difficulty, mode, signal, flagged = false, archived = false }: Filters) => (question: Question): boolean =>
   question.archived === archived
   && `${question.id} ${question.question}`.toLowerCase().includes(q.toLowerCase())
   && (difficulty === undefined || question.difficulty === difficulty)
   && (mode === undefined || question.modes.includes(mode))
   && (signal === undefined || question.signal === signal)
+  && (!flagged || question.flags > 0)
 
 type Option = readonly [value: string, text: string]
 
@@ -47,8 +51,8 @@ function FilterSelect({ label, value, options, onPick }: { label: string; value:
   )
 }
 
-export function QuizFilters({ filters, onChange }: { filters: Filters; onChange: (change: Filters) => void }) {
-  const { q = '', difficulty = '', mode = '', signal = '', archived } = filters
+export function QuizFilters({ filters, flagging, onChange }: { filters: Filters; flagging: boolean; onChange: (change: Filters) => void }) {
+  const { q = '', difficulty = '', mode = '', signal = '', flagged, archived } = filters
   return (
     <div className="flex flex-wrap items-end gap-3 text-sm">
       <Labelled label="Search">
@@ -57,6 +61,7 @@ export function QuizFilters({ filters, onChange }: { filters: Filters; onChange:
       <FilterSelect label="Level" value={difficulty} options={[ANY, ...DIFFICULTIES.map(sameText)]} onPick={value => { onChange({ difficulty: oneOf(DIFFICULTIES, value) }) }} />
       <FilterSelect label="Indoor / outdoor" value={mode} options={[ANY, ...MODES.map(sameText)]} onPick={value => { onChange({ mode: oneOf(MODES, value) }) }} />
       <FilterSelect label="Type" value={String(signal)} options={[ANY, ['false', 'Rules'], ['true', 'Hand signals']]} onPick={value => { onChange({ signal: value === '' ? undefined : value === 'true' }) }} />
+      {flagging && <FilterSelect label="Flags" value={flagged ? 'flagged' : ''} options={[ANY, ['flagged', 'Flagged']]} onPick={value => { onChange({ flagged: value === 'flagged' ? true : undefined }) }} />}
       <FilterSelect label="Status" value={archived ? 'archived' : 'inUse'} options={[['inUse', 'In use'], ['archived', 'Archived']]} onPick={value => { onChange({ archived: value === 'archived' ? true : undefined }) }} />
     </div>
   )

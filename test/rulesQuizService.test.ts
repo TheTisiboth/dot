@@ -12,6 +12,7 @@ import { type BankQuestion } from '#quiz/domain/question'
 import { makeFakeQuizBank, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { parseQuizTag } from '#quiz/domain/tag'
 import { testConfig } from './fixtures/config'
+import { flagButtons } from '#adapters/commands/quizFlags'
 import { senderFor } from '#adapters/telegram/sender'
 import { type NextTraining } from '#quiz/ports'
 import { type ChatTarget } from '#shared/chat'
@@ -65,7 +66,7 @@ const reader = {
   getLatestQuiz: async () => latestQuiz
 } as unknown as QuizHistory
 
-const publisher = quizPublisher(senderFor(bot))
+const publisher = quizPublisher(senderFor(bot), flagButtons)
 const bank = makeFakeQuizBank()
 let store = makeFakeQuizStore()
 

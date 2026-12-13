@@ -191,6 +191,24 @@ model AuditEntry {
   @@index([at])
 }
 
+/// What is wrong with a question, as in src/quiz/domain/flag.ts
+enum QuizFlagReason {
+  wrongAnswer
+  unclear
+  typo
+  other
+}
+
+/// A player's flag on a quiz question. Holds a Telegram user id, only to count each person once: deleted when the question changes (ADR DOT-012)
+model QuizFlag {
+  questionId String
+  telegramId String
+  reason     QuizFlagReason
+  flaggedAt  DateTime
+
+  @@id([questionId, telegramId])
+}
+
 enum QuizChangeKind {
   create
   update

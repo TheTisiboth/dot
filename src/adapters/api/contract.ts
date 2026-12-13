@@ -13,6 +13,7 @@ export const MODES = ['outdoor', 'indoor'] as const
 const difficulty = z.enum(DIFFICULTIES)
 const mode = z.enum(MODES)
 const modes = z.array(mode)
+const flagReason = z.enum(['wrongAnswer', 'unclear', 'typo', 'other'])
 
 const role = z.enum(['user', 'trainer', 'admin'])
 const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'editBotSettings', 'seeBotHealth'])
@@ -129,9 +130,11 @@ export const contract = {
     }).optional()
   }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
   undoOverride: oc.input(trainingAt).output(changed),
-  /** The question bank, archived questions too, with how often each was asked. */
+  /** The question bank, archived questions too, with how often each was asked, and by how many people flagged. */
   quizQuestions: oc.output(z.object({
-    questions: z.array(z.object({ id: z.string(), difficulty, modes, signal: z.boolean(), ref: z.string().nullable(), question: z.string(), archived: z.boolean(), version: z.number(), asked: z.number(), lastAskedAt: z.date().nullable() }))
+    /** Whether questions can be flagged: without it, the panel shows nothing about flags. */
+    flagging: z.boolean(),
+    questions: z.array(z.object({ id: z.string(), difficulty, modes, signal: z.boolean(), ref: z.string().nullable(), question: z.string(), archived: z.boolean(), version: z.number(), asked: z.number(), lastAskedAt: z.date().nullable(), flags: z.number() }))
   })),
   /** One question as the bot posts it; NOT_FOUND for an id the bank lacks. */
   quizQuestion: oc.input(z.object({ id: z.string() })).output(z.object({
@@ -143,7 +146,9 @@ export const contract = {
     answerHtml: z.string(),
     /** Where the panel loads the photos from, when the question has them. */
     image: z.string().nullable(), answerImage: z.string().nullable(),
-    askedAt: z.array(z.date())
+    askedAt: z.array(z.date()),
+    /** Newest first, without who made them. */
+    flags: z.array(z.object({ reason: flagReason, flaggedAt: z.date() }))
   })),
   /** A question's fields as stored, for its edit form, with the version an edit is made on. */
   quizDraft: oc.input(z.object({ id: z.string() })).output(storedQuestion.extend({ archived: z.boolean(), version: z.number() })),

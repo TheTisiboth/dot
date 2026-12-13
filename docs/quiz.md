@@ -17,6 +17,19 @@ In a private chat, `/quiz` sends a random question of the next training's mode, 
 Buttons: `Another`, `Indoor`, `Outdoor`, `Signals`. One question every 5 s per chat. Practice
 never reads or posts in the rules chat, so the rotation is unchanged.
 
+## Flagging a question
+
+Only with `DATABASE_PRIMARY=true`. Otherwise new polls have no button, a tap on an older one does nothing, and the panel
+shows nothing about flags; those already stored are kept.
+
+Each poll has a `🚩 Flag this question` button. The bot asks why (wrong answer, unclear, typo, something else),
+then thanks and links to the question on the panel, when there is one. Only the person tapping sees this: it is one
+of Telegram's ephemeral messages, which may disappear when the app restarts, and the 🚩 can be tapped again. Anyone
+who sees the poll can flag it, once per question: flagging again replaces the reason.
+
+The panel counts the flags in the Quiz table, filters on them, and lists the reasons on the question's page, never who
+flagged. The overview links to the flagged questions. An applied edit, archive or unarchive clears the question's flags.
+
 ## Editing questions
 
 Once the bank is in the database, it is edited from the admin panel's Quiz pages: new question, edit,

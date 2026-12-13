@@ -1,6 +1,6 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, MISSING_PLAYERS, OVERVIEW, PLACE, PLAYER, POST_LINK, QUESTION_PAGE } from './fixtures'
+import { ADMIN, CATALOG, MISSING_PLAYERS, OVERVIEW, PICK_UP_QUESTION, PLACE, PLAYER, POST_LINK, QUESTION_PAGE, STALL_QUESTION } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 test('the overview shows the next training, the count against the players needed, and each dependency', async () => {
@@ -11,7 +11,7 @@ test('the overview shows the next training, the count against the players needed
   expect(screen.getByText(MISSING_PLAYERS)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Posted/ })).toHaveAttribute('href', POST_LINK)
   expect(screen.getByText(/MTProto.*not working/)).toHaveAttribute('title', 'disconnected')
-  expect(screen.getByRole('link', { name: '1 waiting for a review' })).toHaveAttribute('href', '/requests')
+  expect(screen.getByRole('link', { name: '1 change waiting for a review' })).toHaveAttribute('href', '/requests')
 })
 
 test('with enough players, the overview says so, and a check that ran is not shown as a message sent', async () => {
@@ -32,4 +32,29 @@ test('the overview links the question whose answer is to come, and says nothing 
   renderAt(clientWith(async () => PLAYER))
   expect(await screen.findByText(/outdoor question goes out/)).toBeInTheDocument()
   expect(screen.queryByText(/Answer to/)).not.toBeInTheDocument()
+})
+
+test('the overview counts the flagged questions in use and links to exactly those', async () => {
+  renderAt(clientWith(async () => PLAYER))
+
+  fireEvent.click(await screen.findByRole('link', { name: '1 flagged question' }))
+
+  expect(await screen.findByRole('link', { name: STALL_QUESTION })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Flags')).toHaveValue('flagged')
+})
+
+test('with flagging off, the overview keeps the changes to review and says nothing of flags', async () => {
+  renderAt(clientWith(async () => PLAYER, { quizQuestions: async () => ({ ...CATALOG, flagging: false }) }))
+
+  expect(await screen.findByRole('link', { name: '1 change waiting for a review' })).toBeInTheDocument()
+  expect(screen.queryByText(/flag/i)).not.toBeInTheDocument()
+})
+
+test('with nothing to review, the overview says so', async () => {
+  const questions = CATALOG.questions.map(question => ({ ...question, flags: 0 }))
+  renderAt(clientWith(async () => PLAYER, { quizRequests: async () => [], quizQuestions: async () => ({ ...CATALOG, questions }) }))
+
+  expect(await screen.findByRole('link', { name: 'No changes waiting for a review' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'No flagged questions' })).toBeInTheDocument()
 })

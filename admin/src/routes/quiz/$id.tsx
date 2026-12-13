@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { type ErrorComponentProps, Link, createFileRoute } from '@tanstack/react-router'
-import { formatDateTime } from '@/format'
+import { FLAG_REASON_LABELS, formatDateTime } from '@/format'
 
 export const Route = createFileRoute('/quiz/$id')({
   loader: ({ context: { orpc, queryClient }, params: { id } }) => Promise.all([
@@ -52,6 +52,13 @@ function QuizQuestion() {
           ? <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(false) }} />
           : <Button variant="ghost" size="sm" onClick={() => { setArchiving(true) }}>{archived ? 'Unarchive' : 'Archive'}</Button>}
       </div>
+      {question.flags.length > 0 && (
+        <section aria-label="Flags" className="rounded-md border border-border p-4">
+          <h2 className="font-semibold">{question.flags.length === 1 ? '🚩 Flagged by 1 person' : `🚩 Flagged by ${question.flags.length} people`}</h2>
+          <ul>{question.flags.map(({ reason, flaggedAt }) => <li key={`${reason} ${flaggedAt.getTime()}`}>{`${FLAG_REASON_LABELS[reason]}, ${formatDateTime(flaggedAt)}`}</li>)}</ul>
+          <p className="text-muted-foreground">Flags clear once the question is edited or archived.</p>
+        </section>
+      )}
       <section aria-label="Poll" className="flex flex-col gap-2 rounded-md border border-border p-4">
         {question.image && <img src={question.image} alt="Sent before the poll" className="max-w-xs" />}
         {question.intro && <p className="whitespace-pre-line">{question.intro}</p>}

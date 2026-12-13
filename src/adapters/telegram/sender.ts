@@ -12,7 +12,7 @@ export interface Sender {
   /** A local image; the caption is HTML. */
   photo: (path: string, options?: { caption?: string; spoiler?: boolean; replyTo?: number; buttons?: InlineKeyboardMarkup }) => Promise<number>;
   /** Anonymous quiz-type poll: each voter sees the right option as soon as they vote. */
-  poll: (question: string, options: string[], quiz: { correctOptionId: number; replyTo?: number }) => Promise<number>;
+  poll: (question: string, options: string[], quiz: { correctOptionId: number; replyTo?: number; buttons?: InlineKeyboardMarkup }) => Promise<number>;
 }
 
 const isParseError = (error: unknown): boolean =>
@@ -56,12 +56,13 @@ export const senderFor = (api: Api) => ({ chatId, threadId }: ChatTarget): Sende
         ...(buttons && { reply_markup: buttons })
       })).message_id,
 
-    poll: async (question, options, { correctOptionId, replyTo }) =>
+    poll: async (question, options, { correctOptionId, replyTo, buttons }) =>
       (await api.sendPoll(chatId, question, options, {
         ...target(replyTo),
         is_anonymous: true,
         type: 'quiz',
-        correct_option_ids: [correctOptionId]
+        correct_option_ids: [correctOptionId],
+        ...(buttons && { reply_markup: buttons })
       })).message_id
   }
 }
