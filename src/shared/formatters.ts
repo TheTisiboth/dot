@@ -26,6 +26,9 @@ export const formatTime = ({ hour, minute }: TimeOfDay): string => `${twoDigits(
 /** HH:MM of a date */
 export const formatClock = (date: Date): string => formatTime({ hour: date.getHours(), minute: date.getMinutes() })
 
+/** Weekday, date and time: "Wednesday, Jun 9, 2027 at 19:30" */
+export const formatDayTime = (date: Date): string => `${formatDay(date)} at ${formatClock(date)}`
+
 export function capitalize(str: string): string {
   return str.charAt(0).toUpperCase() + str.slice(1)
 }

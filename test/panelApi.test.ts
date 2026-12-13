@@ -82,6 +82,17 @@ test('before the announcement, the overview says when it is due and counts nothi
   assert.equal(overview.count, null)
 })
 
+test('an announcement that should be out but is not in the team chat is missing; with the chat unread, the overview cannot tell', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const unread: Health = { ...HEALTHY, mtproto: { status: 'down' } }
+
+  const read = await build({ announced: false })
+  const blind = await build({ announced: false, health: unread })
+
+  assert.deepEqual((await call(read.router.overview, undefined, read.context)).announcement, { state: 'missing' })
+  assert.deepEqual((await call(blind.router.overview, undefined, blind.context)).announcement, { state: 'unreadable' })
+})
+
 test('a dependency down shows as down, MTProto down leaves the count unread, and the overview still answers', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const health: Health = { ...HEALTHY, mtproto: { status: 'down', error: 'disconnected' } }
