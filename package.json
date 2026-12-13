@@ -23,6 +23,7 @@
     "mtproto:login": "tsx scripts/mtprotoLogin.ts",
     "db:seed": "tsx src/seed.ts",
     "db:seed:dev": "tsx src/seed.ts --dev",
+    "panel:demo": "npm run build -w admin && tsx test/panelDemo.ts",
     "docker:up": "docker compose up --build",
     "release": "npm version"
   },

@@ -1,0 +1,96 @@
+import { type ServerResponse, createServer, request } from 'node:http'
+import { Bot, type Transformer } from 'grammy'
+import { buildApp } from '#app'
+import { attendanceHistory } from '#adapters/db/attendanceHistory'
+import { seedQuizQuestions } from '#adapters/db/quizBank'
+import { sessions } from '#adapters/db/sessions'
+import { SESSION_TTL_MS } from '#panel/domain/access'
+import { QUIZ_QUESTIONS } from '#quiz/data'
+import { DAY_MS } from '#shared/time'
+import { fakeMtproto } from './fakes/mtproto'
+import { testConfig } from './fixtures/config'
+import { migratedDatabase } from './helpers/database'
+
+// `npm run panel:demo`: the panel with a fake login. In test/, so .dockerignore keeps it out of the image
+
+const PORT = 3005
+const APP_PORT = 3006
+const BOT_ID = 1
+const OWNER = { telegramId: '15', name: 'Owner', chats: [] }
+
+const config = testConfig({
+  PANEL_URL: `http://localhost:${PORT}`, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId
+})
+const { teamChat: { chatId: team }, trainerChat: { chatId: trainers }, adminChatId: admins } = config.telegram
+
+interface Person { telegramId: string; name: string; chats: string[] }
+
+const PEOPLE: Person[] = [
+  { telegramId: '11', name: 'User', chats: [team] },
+  { telegramId: '12', name: 'Second user', chats: [team] },
+  { telegramId: '13', name: 'Trainer', chats: [team, trainers] },
+  { telegramId: '14', name: 'Admin', chats: [team, trainers, admins] },
+  OWNER,
+  { telegramId: '16', name: 'Stranger', chats: [] }
+]
+const CHAT_NAMES = new Map([[team, 'team chat'], [trainers, 'trainer chat'], [admins, 'admin chat'], [config.rulesChat?.chatId, 'rules chat'], [OWNER.telegramId, 'owner, in private']])
+
+let nextMessageId = 1
+
+const answerTo = async (method: string, payload: Record<string, unknown>, signal?: { addEventListener: (type: 'abort', listener: () => void) => void }): Promise<unknown> => {
+  if (method === 'getMe') return { id: BOT_ID, is_bot: true, first_name: 'Dot', username: 'dot_bot' }
+  if (method === 'getUpdates') {
+    if ('timeout' in payload) await new Promise<void>(resolve => { signal?.addEventListener('abort', resolve) })
+    return []
+  }
+  if (method === 'getChatMember') {
+    if (payload.user_id === BOT_ID) return { status: 'administrator' }
+    const person = PEOPLE.find(({ telegramId }) => telegramId === String(payload.user_id))
+    return { status: person?.chats.includes(String(payload.chat_id)) ? 'member' : 'left' }
+  }
+  if (!method.startsWith('send')) return true
+  console.log(`📨 To the ${CHAT_NAMES.get(String(payload.chat_id)) ?? payload.chat_id}:\n${String(payload.text ?? payload.caption ?? payload.question ?? method)}\n`)
+  return { message_id: nextMessageId++ }
+}
+
+const bot = new Bot(config.telegram.token)
+// The library boundary: each method's result type is generic over the method name
+bot.api.config.use(async (_prev, method, payload, signal) => ({ ok: true, result: await answerTo(method, payload, signal) }) as Awaited<ReturnType<Transformer>>)
+
+const database = await migratedDatabase()
+await seedQuizQuestions(database, QUIZ_QUESTIONS)
+const SAMPLE_THUMBS_UP = [12, 9, 6, 14, 3, 10, 8, 11]
+await attendanceHistory(database).record(SAMPLE_THUMBS_UP.map((thumbsUp, weeksAgo) => ({
+  trainingAt: new Date(Date.now() - (weeksAgo + 1) * 7 * DAY_MS), season: 'winter', location: 'Hall', thumbsUp, needed: 8,
+  outcome: thumbsUp >= 8 ? 'held' : thumbsUp > 5 ? 'lowAttendance' : 'cancelled'
+})))
+
+await buildApp(config, { bot, mtproto: fakeMtproto(), ollama: null, database }, APP_PORT, 'demo')
+  .start(error => { console.error('Polling stopped', error) })
+
+const picker = `<!doctype html><meta charset="utf-8"><title>Demo login</title><body style="font:16px system-ui;margin:3rem"><h1>Log in as</h1><ul>${
+  PEOPLE.map(({ telegramId, name, chats }) => `<li style="margin:.5rem 0"><a href="/auth/as/${telegramId}">${name}</a> (${chats.map(chat => CHAT_NAMES.get(chat)).join(', ') || 'in no chat'})</li>`).join('')
+}</ul>`
+
+const signIn = async ({ telegramId, name }: Person, res: ServerResponse) => {
+  const now = new Date()
+  const id = await sessions(database).create({ telegramId, name, expiresAt: new Date(now.getTime() + SESSION_TTL_MS) }, now)
+  res.writeHead(302, { 'Location': '/', 'Set-Cookie': `dot_session=${id}; Path=/; HttpOnly; SameSite=Lax` }).end()
+}
+
+// On localhost only: anyone who reaches it is anyone they want
+createServer((req, res) => {
+  if (req.url === '/auth/login') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(picker)
+    return
+  }
+  const person = PEOPLE.find(({ telegramId }) => req.url === `/auth/as/${telegramId}`)
+  if (person) {
+    void signIn(person, res)
+    return
+  }
+  req.pipe(request({ port: APP_PORT, path: req.url, method: req.method, headers: req.headers }, answer => {
+    res.writeHead(answer.statusCode ?? 502, answer.headers)
+    answer.pipe(res)
+  }))
+}).listen(PORT, 'localhost', () => { console.log(`\nPanel: http://localhost:${PORT} (Ctrl+C to stop)\n`) })

@@ -3,7 +3,7 @@ import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { Bot, type Transformer } from 'grammy'
 import { SHUTDOWN_DEADLINE_MS, buildApp } from '#app'
-import type { MtprotoClient } from '#adapters/mtproto/client'
+import { fakeMtproto } from './fakes/mtproto'
 import { testConfig } from './fixtures/config'
 import { settle } from './helpers/clock'
 import { migratedDatabase } from './helpers/database'
@@ -27,21 +27,6 @@ const offlineBot = (polls: Array<Record<string, unknown>> = []) => {
   }
   bot.api.config.use(offline)
   return bot
-}
-
-/** A GramJS client stand-in with an empty history; `disconnect` can be made to hang. */
-const fakeMtproto = ({ disconnect = async () => {} }: { disconnect?: () => Promise<void> } = {}) => {
-  const client = {
-    connected: false,
-    connect: async () => { client.connected = true },
-    disconnect,
-    getDialogs: async () => [],
-    getInputEntity: async () => ({}),
-    invoke: async () => ({ messages: [] }),
-    getMessages: async () => []
-  }
-  // The library boundary: the fake implements only the GramJS methods the app calls
-  return client as unknown as MtprotoClient
 }
 
 /** The handles open now that were not in `before`; the runner's own come and go. */
