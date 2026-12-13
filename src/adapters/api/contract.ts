@@ -1,3 +1,4 @@
+// The panel's only import from src/ (DOT-014): zod schemas and oRPC, nothing else
 import { oc } from '@orpc/contract'
 import { z } from 'zod'
 import { botSettingsSchema, trainingSettingsSchema } from '#config/teamSettings'
@@ -5,6 +6,13 @@ import { POLL_LIMITS } from '#shared/pollLimits'
 
 // The panel validates its settings forms with the schemas the bot validates with
 export { botSettingsSchema, trainingSettingsSchema }
+
+export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const
+export const MODES = ['outdoor', 'indoor'] as const
+
+const difficulty = z.enum(DIFFICULTIES)
+const mode = z.enum(MODES)
+const modes = z.array(mode)
 
 const role = z.enum(['user', 'trainer', 'admin'])
 const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'editBotSettings', 'seeBotHealth'])
@@ -18,8 +26,8 @@ const assetImage = z.string().regex(/^assets\/signals\/[\w-]+\.png$/, 'must be o
 
 /** A question as the panel edits it, held to the limits the bot posts within; its id is the server's to give. */
 export const quizQuestionSchema = z.object({
-  difficulty: z.enum(['easy', 'medium', 'hard']),
-  modes: z.array(z.enum(['outdoor', 'indoor'])).min(1, 'needs at least one mode'),
+  difficulty,
+  modes: modes.min(1, 'needs at least one mode'),
   ref: z.string().regex(/^\d+(\.\d+)*$/, 'a WFDF rule number, like 9.5.1').optional(),
   question: z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.message - HEADER_ROOM, `at most ${POLL_LIMITS.message - HEADER_ROOM} characters`),
   answer: option,
@@ -39,17 +47,13 @@ const quizChange = z.discriminatedUnion('kind', [
 
 // Read back as stored, unchecked: a row older than today's limits must still load
 const storedQuestion = z.object({
-  id: z.string(), difficulty: z.enum(['easy', 'medium', 'hard']), modes: z.array(z.enum(['outdoor', 'indoor'])), ref: z.string().optional(),
+  id: z.string(), difficulty, modes, ref: z.string().optional(),
   question: z.string(), answer: z.string(), wrong: z.array(z.string()), explanation: z.string().optional(),
   image: z.string().optional(), answerImage: z.string().optional(), source: z.object({ title: z.string(), url: z.string() }), signal: z.boolean()
 })
 
-// The panel's only import from src/ (DOT-014): zod schemas and oRPC, nothing else
-
 const location = z.object({ name: z.string(), url: z.string().optional() })
 const season = z.enum(['winter', 'summer'])
-const difficulty = z.enum(['easy', 'medium', 'hard'])
-const modes = z.array(z.enum(['outdoor', 'indoor']))
 
 const check = z.discriminatedUnion('state', [
   z.object({ state: z.literal('armed'), at: z.date() }),
@@ -98,7 +102,7 @@ const overview = z.object({
   /** The 👍 so far against the players needed, once the announcement is out and the chat readable. */
   count: z.object({ count: z.number(), threshold: z.number() }).nullable(),
   checks: z.object({ attendanceReminder: check.optional(), cancellationNotice: check.optional() }),
-  quiz: z.object({ enabled: z.boolean(), mode: z.enum(['outdoor', 'indoor']), answerDue: z.object({ questionId: z.string(), at: z.date() }).nullable() }),
+  quiz: z.object({ enabled: z.boolean(), mode, answerDue: z.object({ questionId: z.string(), at: z.date() }).nullable() }),
   /** For admins only. */
   bot: z.object({
     health: z.record(z.string(), z.object({ status: z.enum(['ok', 'disabled', 'down']), error: z.string().optional() })),

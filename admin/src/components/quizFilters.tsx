@@ -1,18 +1,14 @@
+import { DIFFICULTIES, MODES } from '#contract'
 import { INPUT, Labelled } from '@/components/ui/labelled'
 import { type ApiOutputs } from '@/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]
-type Difficulty = Question['difficulty']
-type Mode = Question['modes'][number]
-
-export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
-export const MODES: Mode[] = ['outdoor', 'indoor']
 
 /** The quiz table's filters, in the URL like its sort and page. */
 export interface Filters {
   q?: string;
-  difficulty?: Difficulty;
-  mode?: Mode;
+  difficulty?: typeof DIFFICULTIES[number];
+  mode?: typeof MODES[number];
   signal?: boolean;
   /** The archived questions, in place of those in use. */
   archived?: boolean;

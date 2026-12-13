@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useRouteContext } from '@tanstack/react-router'
-import { quizQuestionSchema } from '#contract'
+import { DIFFICULTIES, MODES, quizQuestionSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
@@ -41,8 +41,8 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
   return (
     <form.AppForm>
       <form.Form className="gap-3">
-        <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={['easy', 'medium', 'hard']} />}</form.AppField>
-        <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={['outdoor', 'indoor']} />}</form.AppField>
+        <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={DIFFICULTIES} />}</form.AppField>
+        <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={MODES} />}</form.AppField>
         <form.AppField name="question">{field => <field.TextField label="Question" multiline />}</form.AppField>
         <form.AppField name="answer">{field => <field.TextField label="Right option" />}</form.AppField>
         <form.AppField name="wrong" mode="array">
