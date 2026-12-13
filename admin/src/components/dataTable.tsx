@@ -78,7 +78,7 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
   return (
     <div className="flex flex-col gap-3 text-sm">
       <div className="overflow-x-auto">
-        <table className="w-full text-left [&_tr>*]:px-2">
+        <table className="w-full text-left [&_tr>*]:px-2 [&_tr>*:last-child]:pr-4">
           <thead>
             {table.getHeaderGroups().map(group => (
               <tr key={group.id} className="border-b border-border">

@@ -16,9 +16,8 @@ const option = z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.option, `at m
 // The photos the bot may send: the hand-signal images it ships, never another file
 const assetImage = z.string().regex(/^assets\/signals\/[\w-]+\.png$/, 'must be one of the shipped hand-signal images')
 
-/** A question as the panel edits it, held to the limits the bot posts within. */
+/** A question as the panel edits it, held to the limits the bot posts within; its id is the server's to give. */
 export const quizQuestionSchema = z.object({
-  id: z.string().regex(/^[a-z0-9_]{1,40}$/, 'lowercase letters, digits and _ only, at most 40: it is hidden in the poll'),
   difficulty: z.enum(['easy', 'medium', 'hard']),
   modes: z.array(z.enum(['outdoor', 'indoor'])).min(1, 'needs at least one mode'),
   ref: z.string().regex(/^\d+(\.\d+)*$/, 'a WFDF rule number, like 9.5.1').optional(),
@@ -34,7 +33,7 @@ export const quizQuestionSchema = z.object({
 
 const quizChange = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('create'), question: quizQuestionSchema }),
-  z.object({ kind: z.literal('update'), question: quizQuestionSchema, baseVersion: z.number().int() }),
+  z.object({ kind: z.literal('update'), question: quizQuestionSchema.and(z.object({ id: z.string() })), baseVersion: z.number().int() }),
   z.object({ kind: z.literal('archive'), id: z.string(), baseVersion: z.number().int() })
 ])
 
@@ -145,14 +144,16 @@ export const contract = {
   })),
   /** A question's fields as stored, for its edit form, with the version an edit is made on. */
   quizDraft: oc.input(z.object({ id: z.string() })).output(storedQuestion.extend({ archived: z.boolean(), version: z.number() })),
-  /** A reviewer's change applies at once; anyone else's becomes a request. A refusal is BAD_REQUEST naming why. */
-  submitQuizChange: oc.input(quizChange).output(z.union([z.object({ applied: z.literal(true) }), z.object({ requested: z.number() })])),
+  /** A reviewer's change applies at once, answering the question's id; anyone else's becomes a request, answering the request's. A refusal is BAD_REQUEST naming why. */
+  submitQuizChange: oc.input(quizChange).output(z.union([z.object({ applied: z.string() }), z.object({ requested: z.number() })])),
   /** The change requests, newest first: all for a reviewer, anyone else's own for them. */
   quizRequests: oc.output(z.array(z.object({
     id: z.number(),
     kind: z.enum(['create', 'update', 'archive']),
     questionId: z.string(),
-    question: storedQuestion.nullable(),
+    question: z.string(),
+    /** The right option as it would be; null for an archive. */
+    answer: z.string().nullable(),
     requester: z.string(),
     status: z.enum(['pending', 'approved', 'rejected']),
     reason: z.string().nullable(),

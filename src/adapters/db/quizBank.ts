@@ -77,15 +77,24 @@ const toChange = ({ kind, questionId, payload, baseVersion }: RequestRow): QuizC
   return kind === 'update' ? { kind, question, baseVersion: baseVersion ?? 0 } : { kind, id: questionId, baseVersion: baseVersion ?? 0 }
 }
 
-const toRequest = (row: RequestRow): QuizChangeRequest => ({
-  id: row.id,
-  change: toChange(row),
-  requester: { telegramId: row.requesterId, name: row.requesterName },
-  status: row.status,
-  ...(row.reason !== null && { reason: row.reason }),
-  createdAt: row.createdAt,
-  ...(row.reviewedAt !== null && { reviewedAt: row.reviewedAt })
-})
+const questionText = async (database: Pick<Database, 'quizQuestion'>, change: QuizChange): Promise<string> => {
+  if (change.kind !== 'archive') return change.question.question
+  return (await database.quizQuestion.findUnique({ where: { id: change.id }, select: { question: true } }))?.question ?? change.id
+}
+
+const toRequest = async (database: Pick<Database, 'quizQuestion'>, row: RequestRow): Promise<QuizChangeRequest> => {
+  const change = toChange(row)
+  return {
+    id: row.id,
+    change,
+    question: await questionText(database, change),
+    requester: { telegramId: row.requesterId, name: row.requesterName },
+    status: row.status,
+    ...(row.reason !== null && { reason: row.reason }),
+    createdAt: row.createdAt,
+    ...(row.reviewedAt !== null && { reviewedAt: row.reviewedAt })
+  }
+}
 
 const applyIn = async (tx: Prisma.TransactionClient, change: QuizChange): Promise<Applied> => {
   const row = await tx.quizQuestion.findUnique({ where: { id: changedId(change) } })
@@ -110,7 +119,7 @@ export const quizChanges = (database: Database): QuizChangeStore => ({
 
   apply: async change => await database.$transaction(async tx => await applyIn(tx, change)),
 
-  request: async (change, { telegramId, name }, at) => toRequest(await database.quizChangeRequest.create({
+  request: async (change, { telegramId, name }, at) => await toRequest(database, await database.quizChangeRequest.create({
     data: {
       kind: change.kind,
       questionId: changedId(change),
@@ -122,12 +131,12 @@ export const quizChanges = (database: Database): QuizChangeStore => ({
     }
   })),
 
-  requests: async () => (await database.quizChangeRequest.findMany({ orderBy: { id: 'desc' } })).map(toRequest),
+  requests: async () => await Promise.all((await database.quizChangeRequest.findMany({ orderBy: { id: 'desc' } })).map(async row => await toRequest(database, row))),
 
   approve: async (id, reviewer, at) => await database.$transaction(async tx => {
     const row = await tx.quizChangeRequest.findUnique({ where: { id } })
     if (row?.status !== 'pending') return { refused: 'closed' as const }
-    const request = toRequest(row)
+    const request = await toRequest(tx, row)
     const applied = await applyIn(tx, request.change)
     await tx.quizChangeRequest.update({
       where: { id },

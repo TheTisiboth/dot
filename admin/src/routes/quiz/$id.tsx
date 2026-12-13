@@ -36,7 +36,11 @@ function QuizQuestion() {
   return (
     <div className="flex max-w-xl flex-col gap-4 text-sm">
       <Link to="/quiz" className="underline">Back to the questions</Link>
-      <h1 className="text-base font-semibold">{archived ? `${question.id} (archived)` : question.id}</h1>
+      <h1 className="text-base font-semibold">
+        {archived ? 'Question (archived)' : 'Question'}
+        {/* The id /quiz_preview takes */}
+        <code className="ml-2 text-xs font-normal text-muted-foreground">{question.id}</code>
+      </h1>
       <div className="flex gap-2">
         <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Edit</Link>
         {!archived && (archiving

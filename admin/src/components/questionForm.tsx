@@ -21,24 +21,24 @@ export const submitOutcome = (result: Submitted | undefined, error: Error | null
   return 'applied' in result ? 'Saved: the next quiz uses it.' : `Sent for review (request ${result.requested}).`
 }
 
-/** Create (no `baseVersion`) or edit a question, validated as the bot validates it; a user's goes to review. */
-export function QuestionForm({ draft, baseVersion }: { draft: QuestionDraft; baseVersion?: number }) {
+/** Create a question, or edit the `stored` one, validated as the bot validates it; a user's goes to review. */
+export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?: { id: string; version: number } }) {
   const { orpc, queryClient } = useRouteContext({ from: '__root__' })
   const navigate = useNavigate()
   const can = useCan()
-  const saveLabel = baseVersion === undefined ? 'Create' : 'Save'
+  const saveLabel = stored ? 'Save' : 'Create'
   const submit = useMutation(orpc.submitQuizChange.mutationOptions({
-    onSuccess: async (result, change) => {
+    onSuccess: async result => {
       await queryClient.invalidateQueries({ queryKey: orpc.key() })
       if ('requested' in result) await navigate({ to: '/requests' })
-      else if (change.kind !== 'archive') await navigate({ to: '/quiz/$id', params: { id: change.question.id } })
+      else await navigate({ to: '/quiz/$id', params: { id: result.applied } })
     }
   }))
   const form = useAppForm({
     defaultValues: draft,
     validators: { onChange: quizQuestionSchema },
     onSubmit: async ({ value }) => {
-      await submit.mutateAsync(baseVersion === undefined ? { kind: 'create', question: value } : { kind: 'update', question: value, baseVersion })
+      await submit.mutateAsync(stored ? { kind: 'update', question: { ...value, id: stored.id }, baseVersion: stored.version } : { kind: 'create', question: value })
     }
   })
   const outcome = submitOutcome(submit.data, submit.error)
@@ -51,7 +51,6 @@ export function QuestionForm({ draft, baseVersion }: { draft: QuestionDraft; bas
         void form.handleSubmit()
       }}
     >
-      <form.AppField name="id">{field => <field.TextField label="Id (never changes once posted)" disabled={baseVersion !== undefined} />}</form.AppField>
       <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={['easy', 'medium', 'hard']} />}</form.AppField>
       <form.AppField name="modes">{field => <field.ChoicesField label="Modes" choices={['outdoor', 'indoor']} />}</form.AppField>
       <form.AppField name="question">{field => <field.TextAreaField label="Question" />}</form.AppField>

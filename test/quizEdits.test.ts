@@ -5,13 +5,15 @@ import { auditLog } from '#adapters/db/auditLog'
 import { quizBank, quizChanges, seedQuizQuestions } from '#adapters/db/quizBank'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { quizQuestionSchema } from '#adapters/api/contract'
-import { quizRequestCommand } from '#adapters/commands/quizRequests'
+import { quizRequestCommand, requestText } from '#adapters/commands/quizRequests'
 import { routeCommands } from '#adapters/commands/registry'
 import { senderFor } from '#adapters/telegram/sender'
 import { quizEdits } from '#quiz/application/edits'
 import { type QuizChangeRequest } from '#quiz/domain/edits'
 import { type BankQuestion } from '#quiz/domain/question'
+import { parseQuizTag, quizTag } from '#quiz/domain/tag'
 import { QUIZ_QUESTIONS } from '#quiz/data'
+import { escapeHtml } from '#shared/html'
 import { makeFakeBot } from './fakes/bot'
 import { migratedDatabase } from './helpers/database'
 import { testConfig } from './fixtures/config'
@@ -35,6 +37,10 @@ const build = async ({ trainerChatDown = false } = {}) => {
   return { database, edits, bank, notified, reports, audited }
 }
 
+const NEW_QUESTION = {
+  difficulty: 'easy' as const, modes: ['outdoor' as const], question: 'How many players of a team are on the field?', answer: 'Seven', wrong: ['Six'],
+  source: { title: 'WFDF rules', url: 'https://rules.wfdf.sport' }, signal: false
+}
 const edited = (answer: string): BankQuestion => ({ ...FIRST, answer })
 
 test('a reviewer\'s edit applies at once: the next quiz reads it, with one audit entry, and nobody is asked to review', async () => {
@@ -42,7 +48,7 @@ test('a reviewer\'s edit applies at once: the next quiz reads it, with one audit
 
   const result = await edits.submit({ kind: 'update', question: edited('Edited'), baseVersion: 1 }, REVIEWER, new Date())
 
-  assert.deepEqual(result, { applied: true })
+  assert.deepEqual(result, { applied: FIRST.id })
   assert.equal((await bank.all()).find(({ id }) => id === FIRST.id)?.answer, 'Edited')
   assert.equal((await edits.stored(FIRST.id))?.version, 2)
   assert.equal(notified.length, 0)
@@ -64,19 +70,27 @@ test('a user\'s edit changes nothing until a reviewer approves it; trainers and 
   assert.ok('refused' in await edits.approve(result.requested, REVIEWER, new Date()))
 })
 
-test('a user\'s new question joins the bank once approved; one whose id is taken is refused at once, with nobody told', async () => {
+test('a user\'s new question joins the bank once approved, under an id the server gave it', async () => {
   const { edits, bank, notified } = await build()
-  const question = { ...FIRST, id: 'proposed_by_alex' }
 
-  assert.ok('refused' in await edits.submit({ kind: 'create', question: FIRST }, PLAYER, new Date()))
-  assert.equal((await edits.requests(REVIEWER)).length, 0)
-  assert.equal(notified.length, 0)
-
-  const result = await edits.submit({ kind: 'create', question }, PLAYER, new Date())
+  const result = await edits.submit({ kind: 'create', question: NEW_QUESTION }, PLAYER, new Date())
   assert.ok('requested' in result)
-  assert.equal(await bank.find(question.id), undefined)
+  assert.equal(notified.length, 2)
+  assert.equal((await bank.all()).length, QUIZ_QUESTIONS.length)
+
   assert.deepEqual(await edits.approve(result.requested, REVIEWER, new Date()), { approved: true })
-  assert.ok(await bank.find(question.id))
+  const added = (await bank.all()).filter(({ question }) => question === NEW_QUESTION.question)
+  assert.equal(added.length, 1)
+})
+
+test('a request to archive names the question by its text, to the reviewers and on the panel', async () => {
+  const { edits, notified } = await build()
+
+  await edits.submit({ kind: 'archive', id: FIRST.id, baseVersion: 1 }, PLAYER, new Date())
+
+  assert.deepEqual(notified.map(({ request }) => request.question), [FIRST.question, FIRST.question])
+  assert.equal((await edits.requests(PLAYER))[0]?.question, FIRST.question)
+  assert.ok(notified.every(({ request }) => requestText(request).includes(escapeHtml(FIRST.question))))
 })
 
 test('a notice that fails is reported, the others still go out, and the request waits all the same', async () => {
@@ -139,12 +153,24 @@ test('an archived question is never picked again, and keeps its answer and its p
   assert.deepEqual(await posts.getAskedQuizIds(RULES_CHAT), [FIRST.id])
 })
 
-test('a create with a taken id is refused; a new id is added', async () => {
+test('a reviewer\'s new questions are added at once, each under its own id, which the hidden tag of its poll can carry', async () => {
   const { edits, bank } = await build()
 
-  assert.ok('refused' in await edits.submit({ kind: 'create', question: FIRST }, REVIEWER, new Date()))
-  assert.deepEqual(await edits.submit({ kind: 'create', question: { ...FIRST, id: 'brand_new' } }, REVIEWER, new Date()), { applied: true })
-  assert.ok(await bank.find('brand_new'))
+  const results = [await edits.submit({ kind: 'create', question: NEW_QUESTION }, REVIEWER, new Date()), await edits.submit({ kind: 'create', question: NEW_QUESTION }, REVIEWER, new Date())]
+
+  const ids = results.map(result => 'applied' in result ? result.applied : '')
+  assert.equal(new Set(ids).size, 2)
+  for (const id of ids) {
+    assert.equal((await bank.find(id))?.question, NEW_QUESTION.question)
+    assert.equal(parseQuizTag(quizTag(id)), id)
+  }
+})
+
+test('the bank never overwrites a question whose id a new one would take', async () => {
+  const { database, bank } = await build()
+
+  assert.deepEqual(await quizChanges(database).apply({ kind: 'create', question: edited('Overwritten') }), { refused: 'taken' })
+  assert.equal((await bank.find(FIRST.id))?.answer, FIRST.answer)
 })
 
 test('the panel holds a question to the poll limits and to the shipped images', () => {
@@ -155,7 +181,6 @@ test('the panel holds a question to the poll limits and to the shipped images', 
   assert.equal(quizQuestionSchema.safeParse({ ...valid, wrong: Array.from({ length: 10 }, (_, i) => `Option ${i}`) }).success, false)
   assert.equal(quizQuestionSchema.safeParse({ ...valid, wrong: [valid.answer] }).success, false)
   assert.equal(quizQuestionSchema.safeParse({ ...valid, image: '../.env' }).success, false)
-  assert.equal(quizQuestionSchema.safeParse({ ...valid, id: 'Has Spaces' }).success, false)
 })
 
 test('the owner approves from the DM buttons; a tap from anyone else changes nothing', async () => {

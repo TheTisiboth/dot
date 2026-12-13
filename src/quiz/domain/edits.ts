@@ -12,6 +12,9 @@ export type QuizChange =
   | { kind: 'update'; question: BankQuestion; baseVersion: number }
   | { kind: 'archive'; id: string; baseVersion: number }
 
+/** A change as its editor submits it: a new question has no id yet. */
+export type SubmittedChange = { kind: 'create'; question: Omit<BankQuestion, 'id'> } | Exclude<QuizChange, { kind: 'create' }>
+
 /** Who edits: a reviewer's changes apply at once, anyone else's wait for a reviewer. */
 export interface Editor {
   telegramId: string;
@@ -24,6 +27,8 @@ type ChangeStatus = 'pending' | 'approved' | 'rejected'
 export interface QuizChangeRequest {
   id: number;
   change: QuizChange;
+  /** The question's text: an archive change holds only its id. */
+  question: string;
   requester: { telegramId: string; name: string };
   status: ChangeStatus;
   reason?: string;

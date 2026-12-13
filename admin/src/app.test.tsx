@@ -74,8 +74,8 @@ const DRAFT_QUESTION = {
 }
 const DRAFT: Draft = { ...DRAFT_QUESTION, archived: false, version: 3 }
 const REQUESTS: Requests = [
-  { id: 7, kind: 'update', questionId: 'pick_up', question: DRAFT, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
-  { id: 6, kind: 'archive', questionId: 'stall_count', question: null, requester: 'Alex', status: 'rejected', reason: 'Still asked', createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
+  { id: 7, kind: 'update', questionId: 'pick_up', question: PICK_UP_QUESTION, answer: RIGHT_OPTION, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
+  { id: 6, kind: 'archive', questionId: 'stall_count', question: STALL_QUESTION, answer: null, requester: 'Alex', status: 'rejected', reason: 'Still asked', createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
 ]
 const TRAINING_SETTINGS: TrainingSettings = {
   attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
@@ -358,23 +358,37 @@ test('a user\'s edit is sent with the version it was made on, and goes to review
   expect(changes).toEqual([{ kind: 'update', question: { ...DRAFT_QUESTION, answer: 'Any player of the offence' }, baseVersion: 3 }])
 })
 
-test('a user proposes a new question from the quiz page, then lands on their requests', async () => {
-  const changes: Array<{ kind: string; question: { id: string } }> = []
-  renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: typeof changes[number]) => { changes.push(input); return { requested: 8 } } }), '/quiz')
-
-  fireEvent.click(await screen.findByRole('link', { name: 'New question' }))
-  // A field's error sits in its label, after the label's own text
-  const fill = async (label: RegExp, value: string) => { fireEvent.change(await screen.findByLabelText(label), { target: { value } }) }
-  await fill(/^Id/, 'team_size')
+// A field's error sits in its label, after the label's own text
+const fill = async (label: RegExp, value: string) => { fireEvent.change(await screen.findByLabelText(label), { target: { value } }) }
+const fillNewQuestion = async () => {
   await fill(/^Question/, 'How many players of a team are on the field?')
   await fill(/^Right option/, 'Seven')
   await fill(/^Wrong option 1/, 'Six')
   await fill(/^Source(?! link)/, 'WFDF rules')
   await fill(/^Source link/, 'https://rules.wfdf.sport')
+}
+
+test('a user proposes a new question from the quiz page, asked for no id, then lands on their requests', async () => {
+  const changes: Array<{ kind: string; question: object }> = []
+  renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: typeof changes[number]) => { changes.push(input); return { requested: 8 } } }), '/quiz')
+
+  fireEvent.click(await screen.findByRole('link', { name: 'New question' }))
+  await fillNewQuestion()
   fireEvent.click(screen.getByRole('button', { name: 'Send for review' }))
 
   expect(await screen.findByText(REJECTED_ROW)).toBeInTheDocument()
-  expect(changes.map(({ kind, question }) => [kind, question.id])).toEqual([['create', 'team_size']])
+  expect(changes.map(({ kind, question }) => [kind, 'id' in question])).toEqual([['create', false]])
+})
+
+test('a trainer\'s new question opens under the id the server gave it', async () => {
+  const opened: unknown[] = []
+  renderAt(clientWith(async () => TRAINER, { submitQuizChange: async () => ({ applied: 'q_new' }), quizQuestion: async (input: unknown) => { opened.push(input); return { ...QUESTION, id: 'q_new' } } }), '/quiz/new')
+
+  await fillNewQuestion()
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+  expect(await screen.findByText('q_new')).toBeInTheDocument()
+  expect(opened).toEqual([{ id: 'q_new' }])
 })
 
 test('an option past the poll limit is refused in the form, before any call', async () => {

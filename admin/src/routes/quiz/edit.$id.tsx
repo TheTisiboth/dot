@@ -14,7 +14,7 @@ function EditQuestion() {
   return (
     <div className="flex flex-col gap-3">
       {archived && <p className="text-sm text-muted-foreground">Archived: the quiz no longer picks it.</p>}
-      <QuestionForm draft={draft} baseVersion={version} />
+      <QuestionForm draft={draft} stored={{ id, version }} />
     </div>
   )
 }
