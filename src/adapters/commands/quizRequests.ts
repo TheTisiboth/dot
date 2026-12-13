@@ -1,5 +1,8 @@
-import { type QuizEdits } from '#quiz/application/edits'
+import { type QuizEdits, type RequestNotice } from '#quiz/application/edits'
 import { type QuizChangeRequest } from '#quiz/domain/edits'
+import { type Messenger } from '#quiz/ports'
+import type { Settings } from '#config/env'
+import { type ChatTarget } from '#shared/chat'
 import { escapeHtml } from '#shared/html'
 import { type Command } from './registry'
 
@@ -28,16 +31,39 @@ const effectLines = ({ change, effect }: QuizChangeRequest): string[] => {
 
 /** A request as its reviewers read it: what, who, and what approving it would change. */
 export const requestText = (request: QuizChangeRequest): string => {
-  const { id, change, question, requester } = request
-  const questionId = 'question' in change ? change.question.id : change.id
+  const { id, change, questionId, question, requester } = request
   // A new question's text is among its changes
   const named = change.kind === 'create' ? '' : shortened(question)
   return `📝 <b>Quiz change request ${id}</b>\n${KIND_LABELS[change.kind]} <code>${escapeHtml(questionId)}</code>, by ${escapeHtml(requester.name)}${[named, effectLines(request).join('\n')].filter(Boolean).map(part => `\n\n${part}`).join('')}`
 }
 
-export const requestButtons = (id: number) => ({
+const requestButtons = (id: number) => ({
   inline_keyboard: [[{ text: '✅ Approve', callback_data: `quiz_requests:approve:${id}` }, { text: '❌ Reject', callback_data: `quiz_requests:reject:${id}` }]]
 })
+
+interface NoticesDeps {
+  settings: Settings;
+  messenger: Messenger;
+  trainerChat: ChatTarget;
+  panelUrl: URL;
+  ownerTelegramId: string | undefined;
+}
+
+/** Who hears that a request waits: the trainers, who review it on the panel, and the owner, who can from Telegram. */
+export const requestNotices = ({ settings, messenger, trainerChat, panelUrl, ownerTelegramId }: NoticesDeps): RequestNotice[] => [
+  {
+    to: 'the trainer chat',
+    send: async request => {
+      if (settings().enableTrainerMessages) await messenger(trainerChat).text(`${requestText(request)}\n\n<a href="${new URL('/requests', panelUrl).href}">Review it on the panel</a>`)
+    }
+  },
+  ...ownerTelegramId === undefined
+    ? []
+    : [{
+        to: 'the owner in private (they have to start the bot there once)',
+        send: (request: QuizChangeRequest) => messenger({ chatId: ownerTelegramId }).text(requestText(request), { buttons: requestButtons(request.id) })
+      }]
+]
 
 /** The owner's review from Telegram: the pending requests, each with Approve and Reject; anyone else gets nothing. */
 export const quizRequestCommand = ({ edits, ownerTelegramId }: { edits: QuizEdits; ownerTelegramId: string }): Command => {

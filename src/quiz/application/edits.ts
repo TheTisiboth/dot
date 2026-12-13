@@ -22,7 +22,7 @@ interface EditsDeps {
   report: (text: string) => Promise<unknown>;
 }
 
-interface RequestNotice {
+export interface RequestNotice {
   /** As the report names them. */
   to: string;
   send: (request: QuizChangeRequest) => Promise<unknown>;

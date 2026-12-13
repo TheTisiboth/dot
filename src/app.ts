@@ -32,7 +32,8 @@ import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
 import { routeReactions } from './adapters/telegram/reactions'
 import { recordReaction } from './training/application/reactions'
 import { type Database, pingDatabase } from './adapters/db/database'
-import { quizBank, quizChanges } from './adapters/db/quizBank'
+import { quizBank } from './adapters/db/quizBank'
+import { quizChanges } from './adapters/db/quizChanges'
 import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
 import { teamSettings } from './adapters/db/teamSettings'
@@ -41,8 +42,7 @@ import { trainingOverrides } from './training/application/overrides'
 import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
-import { type QuizChangeRequest } from './quiz/domain/edits'
-import { requestButtons, requestText } from './adapters/commands/quizRequests'
+import { requestNotices } from './adapters/commands/quizRequests'
 import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { panelAccess } from './panel/application/access'
@@ -75,12 +75,12 @@ export interface App {
   stop: () => Promise<void>;
 }
 
-/** Builds and wires every service; nothing talks to the outside until `start`. */
 // The panel's build (admin/), relative to the working directory: the repo locally, /app in the image
 const PANEL_DIST_DIR = 'admin/dist'
 // The quiz photos, which the panel shows too
 const ASSETS_DIR = 'assets'
 
+/** Builds and wires every service; nothing talks to the outside until `start`. */
 export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollama, database }: Clients, healthPort: number, version: string): App => {
   bot.api.config.use(pollingOutageLogger())
   // grammY awaits each update before the next: not awaiting keeps a slow command (LLM) from holding up the others
@@ -103,40 +103,29 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const chatQuizzes = quizHistory(history)
   const storedQuizzes = quizPosts(database)
   const storedPosts = sentPosts(database)
+  const attendanceRecords = attendanceHistory(database)
+  const audit = auditLog(database)
   const check = shadowCheck(config, messenger)
   const rulesQuiz = new RulesQuizService(config.rulesChat, settings, publisher, nextTraining, comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, storedQuizzes)
   const attendance = new AttendanceMonitor(config, settings, calendar, messages, comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, storedPosts)
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
-  const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceHistory(database), archive: attendanceArchive(history) })
+  const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceRecords, archive: attendanceArchive(history) })
   const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const probeDependencies = () => checkDependencies(dependencies, PROBE_TIMEOUT_MS)
   const startedAt = new Date()
   let schedule: Schedule | undefined
   const ownerTelegramId = config.panel?.ownerTelegramId
-  const requestsPage = config.panel && new URL('/requests', config.panel.url).href
   const edits = quizEdits({
     store: quizChanges(database),
-    record: auditLog(database),
-    notices: [
-      {
-        to: 'the trainer chat',
-        send: async request => {
-          if (settings().enableTrainerMessages) await messenger(trainerChat).text(`${requestText(request)}\n\n<a href="${requestsPage}">Review it on the panel</a>`)
-        }
-      },
-      ...ownerTelegramId === undefined
-        ? []
-        : [{
-            to: 'the owner in private (they have to start the bot there once)',
-            send: (request: QuizChangeRequest) => messenger({ chatId: ownerTelegramId }).text(requestText(request), { buttons: requestButtons(request.id) })
-          }]
-    ],
+    record: audit,
+    // Without the panel, nothing makes requests
+    notices: config.panel ? requestNotices({ settings, messenger, trainerChat, panelUrl: config.panel.url, ownerTelegramId }) : [],
     report: text => messenger({ chatId: adminChatId }).plain(text)
   })
   const saveSettings = updateSettings({
     store: settingsStore,
-    audit: auditLog(database),
+    audit,
     rearm: async now => {
       await schedule?.practiceTimesChanged()
       attendance.armNextChecks(now)
@@ -151,7 +140,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     ownerTelegramId: config.panel.ownerTelegramId
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
-    overrides, audit: auditLog(database), settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceHistory(database)),
+    overrides, audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords),
     quizCatalog: quizCatalog({ bank, store: storedQuizzes, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
