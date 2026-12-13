@@ -99,12 +99,13 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const history = new History(bot.api, mtproto)
   const { teamChat, trainerChat, adminChatId } = config.telegram
   const messenger = senderFor(bot.api)
-  const publisher = quizPublisher(messenger, flagButtons)
+  // Flags are in the database alone: off until it is the one the bot relies on (epic #177)
+  const flags = config.database.primary ? quizFlags(database) : undefined
+  const publisher = quizPublisher(messenger, flags && flagButtons)
   const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
   const bank = quizBank(database)
   const chatQuizzes = quizHistory(history)
   const storedQuizzes = quizPosts(database)
-  const flags = quizFlags(database)
   const storedPosts = sentPosts(database)
   const attendanceRecords = attendanceHistory(database)
   const audit = auditLog(database)
@@ -155,7 +156,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: probeDependencies, startedAt, version
   })
-  routeCommands(bot, commands, adminChatId, messenger, [quizFlagButtons({ bank, store: flags, panelUrl: config.panel?.url })])
+  routeCommands(bot, commands, adminChatId, messenger, flags && [quizFlagButtons({ bank, store: flags, panelUrl: config.panel?.url })])
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
 
   /** Flags a chat the history is read in that the account cannot see. */

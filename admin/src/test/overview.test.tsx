@@ -44,9 +44,16 @@ test('the overview counts the flagged questions in use and links to exactly thos
   expect(screen.getByLabelText('Flags')).toHaveValue('flagged')
 })
 
+test('with flagging off, the overview keeps the changes to review and says nothing of flags', async () => {
+  renderAt(clientWith(async () => PLAYER, { quizQuestions: async () => ({ ...CATALOG, flagging: false }) }))
+
+  expect(await screen.findByRole('link', { name: '1 change waiting for a review' })).toBeInTheDocument()
+  expect(screen.queryByText(/flag/i)).not.toBeInTheDocument()
+})
+
 test('with nothing to review, the overview says so', async () => {
   const questions = CATALOG.questions.map(question => ({ ...question, flags: 0 }))
-  renderAt(clientWith(async () => PLAYER, { quizRequests: async () => [], quizQuestions: async () => ({ questions }) }))
+  renderAt(clientWith(async () => PLAYER, { quizRequests: async () => [], quizQuestions: async () => ({ ...CATALOG, questions }) }))
 
   expect(await screen.findByRole('link', { name: 'No changes waiting for a review' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'No flagged questions' })).toBeInTheDocument()

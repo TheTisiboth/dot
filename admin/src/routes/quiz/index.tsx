@@ -26,8 +26,10 @@ function QuizTable() {
   const { orpc } = Route.useRouteContext()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const { data: { questions } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
+  const { data: { questions, flagging } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
   const [archiving, setArchiving] = useState<string>()
+  // A link saved while flagging was on must not empty the table, with no filter to lift
+  const filters = flagging ? search : { ...search, flagged: undefined }
 
   const refine = (change: Filters) => { void navigate({ search: previous => ({ ...previous, ...change, page: undefined }), replace: true }) }
   const columns = column.columns([
@@ -45,7 +47,7 @@ function QuizTable() {
       id: 'lastAskedAt', header: 'Last asked', sortFn: 'datetime', sortUndefined: 'last',
       cell: ({ row: { original: { lastAskedAt } } }) => lastAskedAt ? formatDay(lastAskedAt) : 'never'
     }),
-    column.accessor('flags', { header: 'Flags', sortFn: 'basic' }),
+    ...(flagging ? [column.accessor('flags', { header: 'Flags', sortFn: 'basic' })] : []),
     column.display({
       id: 'actions',
       header: 'Actions',
@@ -62,10 +64,10 @@ function QuizTable() {
   return (
     <div className="flex flex-col gap-4">
       <Link to="/quiz/new" className={`${buttonVariants({ size: 'sm' })} self-start`}>New question</Link>
-      <QuizFilters filters={search} onChange={refine} />
+      <QuizFilters filters={filters} flagging={flagging} onChange={refine} />
       <DataTable
         columns={columns}
-        data={questions.filter(matchesFilters(search))}
+        data={questions.filter(matchesFilters(filters))}
         rowId={({ id }) => id}
         noun="questions"
         detail={({ id, version, archived }) => archiving === id && (

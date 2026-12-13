@@ -8,6 +8,8 @@ import { testConfig } from './fixtures/config'
 import { settle } from './helpers/clock'
 import { migratedDatabase } from './helpers/database'
 import { openDatabase } from '#adapters/db/database'
+import { seedQuizQuestions } from '#adapters/db/quizBank'
+import { QUIZ_QUESTIONS } from '#quiz/data'
 
 afterEach(() => { mock.timers.reset() })
 
@@ -27,6 +29,13 @@ const offlineBot = (polls: Array<Record<string, unknown>> = []) => {
   }
   bot.api.config.use(offline)
   return bot
+}
+
+const until = async (done: () => boolean | Promise<boolean>) => {
+  for (let tries = 0; !await done(); tries++) {
+    assert.ok(tries < 500, 'never happened')
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
 }
 
 /** The handles open now that were not in `before`; the runner's own come and go. */
@@ -86,6 +95,38 @@ test('stop resolves within the deadline when the MTProto disconnect hangs', asyn
   mock.timers.tick(SHUTDOWN_DEADLINE_MS)
   await stopping
   assert.ok(stopped)
+})
+
+test('questions can be flagged only with the database primary: else no button under the poll, and a tap on an older one records nothing', async () => {
+  mock.method(console, 'log', () => {})
+  const [{ id }] = QUIZ_QUESTIONS
+  const from = { id: 11, is_bot: false, first_name: 'Kim' }
+  const message = { message_id: 1, date: 0, chat: { id: from.id, type: 'private' as const, first_name: 'Kim' }, from }
+
+  for (const primary of [true, false]) {
+    const database = await migratedDatabase()
+    await seedQuizQuestions(database, QUIZ_QUESTIONS)
+    const bot = offlineBot()
+    const calls = new Map<string, Record<string, unknown>>()
+    bot.api.config.use(async (prev, method, payload, signal) => {
+      const result = await prev(method, payload, signal)
+      calls.set(method, payload)
+      return result
+    })
+    const app = buildApp(testConfig({ DATABASE_PRIMARY: String(primary) }), { bot, mtproto: fakeMtproto(), ollama: null, database }, 0, '0.0.0')
+    await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
+
+    await bot.handleUpdate({ update_id: 1, message: { ...message, text: '/quiz' } })
+    await until(() => calls.has('sendPoll'))
+    assert.equal(JSON.stringify(calls.get('sendPoll')).includes('quiz_flag'), primary)
+
+    await bot.handleUpdate({ update_id: 2, callback_query: { id: 'tap', from, chat_instance: '1', data: `quiz_flag:${id}:typo`, message } })
+    await until(async () => primary ? await database.quizFlag.count() === 1 : calls.has('answerCallbackQuery'))
+    await settle()
+    assert.equal(await database.quizFlag.count(), primary ? 1 : 0)
+
+    await app.stop()
+  }
 })
 
 test('a database the bot cannot open stops the start, before polling begins', async () => {

@@ -266,7 +266,7 @@ node_panel_routes -->|"quiz bank and history"| node_quiz_catalog
 node_quiz_catalog -->|"questions"| node_quiz_bank
 node_quiz_catalog -->|"times asked"| node_quiz_posts
 node_quiz_catalog -->|"flags"| node_quiz_flag_rows
-node_app_composition -->|"puts the flag button under each poll"| node_quiz_flag_buttons
+node_app_composition -->|"puts the flag button under each poll (with DATABASE_PRIMARY)"| node_quiz_flag_buttons
 node_quiz_flag_buttons -->|"uses registry"| node_command_registry
 node_quiz_flag_buttons -->|"flags a question"| node_quiz_flag
 node_quiz_flag -->|"checks the question"| node_quiz_bank

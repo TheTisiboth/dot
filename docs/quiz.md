@@ -19,6 +19,9 @@ never reads or posts in the rules chat, so the rotation is unchanged.
 
 ## Flagging a question
 
+Only with `DATABASE_PRIMARY=true`. Otherwise new polls have no button, a tap on an older one does nothing, and the panel
+shows nothing about flags; those already stored are kept.
+
 Each poll has a `🚩 Flag this question` button. The bot asks why (wrong answer, unclear, typo, something else),
 then thanks and links to the question on the panel, when there is one. Only the person tapping sees this: it is one
 of Telegram's ephemeral messages, which may disappear when the app restarts, and the 🚩 can be tapped again. Anyone

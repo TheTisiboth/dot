@@ -5,7 +5,7 @@ import { type ChatTarget } from '#shared/chat'
 import { type Buttons, type Messenger } from '#quiz/ports'
 
 export interface QuizPublisher {
-  /** Image, then the long question text if any, then the poll with its flag button: each one replying to the previous. Resolves to the poll's id. */
+  /** Image, then the long question text if any, then the poll: each one replying to the previous. Resolves to the poll's id. */
   post: (chat: ChatTarget, question: QuizQuestion) => Promise<number>;
   /** The answer behind a spoiler, replying to the poll, `buttons` under it. The poll stays open: whoever reads the chat later can still vote. */
   answer: (chat: ChatTarget, question: BankQuestion, quizMessageId: number, buttons?: Buttons) => Promise<void>;
@@ -13,15 +13,15 @@ export interface QuizPublisher {
   preview: (chat: ChatTarget, question: BankQuestion, buttons?: Buttons) => Promise<void>;
 }
 
-/** Sends quiz questions and answers where it is told: what to send and when is the service's call. `flagButtons` go under each poll. */
-export const quizPublisher = (messenger: Messenger, flagButtons: (questionId: string) => Buttons): QuizPublisher => {
+/** Sends quiz questions and answers where it is told: what to send and when is the service's call. `flagButtons`, if any, go under each poll. */
+export const quizPublisher = (messenger: Messenger, flagButtons?: (questionId: string) => Buttons): QuizPublisher => {
   const post: QuizPublisher['post'] = async (chat, question) => {
     const { intro, poll, options, correctOptionId } = buildQuizPost(question)
     const to = messenger(chat)
 
     let replyTo = question.image ? await to.photo(question.image) : undefined
     if (intro) replyTo = await to.plain(intro, { replyTo })
-    return await to.poll(poll, options, { correctOptionId, replyTo, buttons: flagButtons(question.id) })
+    return await to.poll(poll, options, { correctOptionId, replyTo, buttons: flagButtons?.(question.id) })
   }
 
   const answer: QuizPublisher['answer'] = async (chat, question, quizMessageId, buttons) => {

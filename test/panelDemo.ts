@@ -20,6 +20,7 @@ const BOT_ID = 1
 const OWNER = { telegramId: '15', name: 'Owner', chats: [] }
 
 const config = testConfig({
+  DATABASE_PRIMARY: 'true',
   PANEL_URL: `http://localhost:${PORT}`, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId
 })
 const { teamChat: { chatId: team }, trainerChat: { chatId: trainers }, adminChatId: admins } = config.telegram

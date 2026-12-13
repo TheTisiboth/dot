@@ -57,6 +57,17 @@ test('a question shows as the bot posts it: poll with its options, the answer, a
   assert.deepEqual(question.askedAt, [at(2027, 5, 5, 18, 0), at(2027, 5, 1, 18, 0)])
 })
 
+test('with flagging off, the catalog says so and shows no flag', async () => {
+  const database = await migratedDatabase()
+  const catalog = quizCatalog({ bank: makeFakeQuizBank(QUIZ_QUESTIONS), store: quizPosts(database), flags: undefined, chat: CHAT })
+
+  const { flagging, questions } = await catalog.list()
+  assert.equal(flagging, false)
+  assert.ok(questions.every(({ flags }) => flags === 0))
+  assert.deepEqual((await catalog.question(FIRST.id))?.flags, [])
+  assert.equal((await (await build()).list()).flagging, true)
+})
+
 test('a question counts the people who flagged it, and its page lists their reasons, newest first, not who they are', async () => {
   const flags = makeFakeQuizFlags()
   await flags.record({ questionId: FIRST.id, reason: 'typo', flaggedAt: at(2027, 5, 1, 20, 0) }, '11')

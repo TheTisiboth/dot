@@ -58,7 +58,7 @@ function Overview() {
   const { orpc } = Route.useRouteContext()
   const { data: { training, announcement, count, checks, quiz, bot } } = useSuspenseQuery(orpc.overview.queryOptions())
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
-  const { data: { questions } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
+  const { data: { questions, flagging } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
   const waiting = requests.filter(({ status }) => status === 'pending').length
   const flagged = questions.filter(matchesFilters(FLAGGED)).length
   return (
@@ -86,7 +86,7 @@ function Overview() {
       </Card>
       <Card title="Quiz review">
         <Link to="/requests" className="underline">{`${counted(waiting, 'change')} waiting for a review`}</Link>
-        <Link to="/quiz" search={FLAGGED} className="underline">{counted(flagged, 'flagged question')}</Link>
+        {flagging && <Link to="/quiz" search={FLAGGED} className="underline">{counted(flagged, 'flagged question')}</Link>}
       </Card>
       {bot && (
         <Card title="Bot health">
