@@ -290,7 +290,7 @@ test('a long table is paged, and a page or a sort the table does not have still 
   expect(await screen.findByText('26–30 of 30 questions')).toBeInTheDocument()
 })
 
-test('archived questions are listed only once asked for, with nothing to archive', async () => {
+test('archived questions are listed only once asked for, to unarchive rather than archive', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz')
 
   expect(await screen.findByRole('link', { name: PICK_UP_QUESTION })).toBeInTheDocument()
@@ -301,6 +301,23 @@ test('archived questions are listed only once asked for, with nothing to archive
   expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/quiz/edit/old_rule')
   expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Unarchive' })).toBeInTheDocument()
+})
+
+test('unarchiving from the question page asks first, then offers to archive again', async () => {
+  const changes: unknown[] = []
+  let archived = true
+  renderAt(clientWith(async () => ADMIN, {
+    quizDraft: async () => ({ ...DRAFT, archived }),
+    submitQuizChange: async (input: unknown) => { changes.push(input); archived = false; return { applied: 'pick_up' } }
+  }), '/quiz/pick_up')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Unarchive' }))
+  expect(changes).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByRole('button', { name: 'Archive' })).toBeInTheDocument()
+  expect(changes).toEqual([{ kind: 'unarchive', id: 'pick_up', baseVersion: 3 }])
 })
 
 test('archiving from the quiz table asks first, then sends the version the table shows', async () => {

@@ -1,4 +1,4 @@
-import { Archive, Ban, CalendarClock, Eye, Pencil, Undo2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Ban, CalendarClock, Eye, Pencil, Undo2 } from 'lucide-react'
 
 const ACTIONS = {
   cancel: { icon: Ban, label: 'Cancel' },
@@ -6,7 +6,8 @@ const ACTIONS = {
   undo: { icon: Undo2, label: 'Undo' },
   preview: { icon: Eye, label: 'Preview' },
   edit: { icon: Pencil, label: 'Edit' },
-  archive: { icon: Archive, label: 'Archive' }
+  archive: { icon: Archive, label: 'Archive' },
+  unarchive: { icon: ArchiveRestore, label: 'Unarchive' }
 }
 
 /** What a button or link of size `icon` holds: the action's icon, its label as the tooltip and accessible name. */

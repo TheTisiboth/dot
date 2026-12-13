@@ -141,7 +141,7 @@ test('a reviewer\'s edit made on an old version is refused, nothing stored', asy
   assert.equal((await bank.find(FIRST.id))?.answer, 'First')
 })
 
-test('an archived question is never picked again, and keeps its answer and its posts', async () => {
+test('an archived question is no longer picked, and keeps its answer and its posts', async () => {
   const { database, edits, bank } = await build()
   const posts = quizPosts(database)
   await posts.importPosts(RULES_CHAT, [{ messageId: 1, questionId: FIRST.id, postedAt: new Date(2027, 4, 1) }])
@@ -151,6 +151,20 @@ test('an archived question is never picked again, and keeps its answer and its p
   assert.equal((await bank.all()).some(({ id }) => id === FIRST.id), false)
   assert.equal((await bank.find(FIRST.id))?.answer, FIRST.answer)
   assert.deepEqual(await posts.getAskedQuizIds(RULES_CHAT), [FIRST.id])
+})
+
+test('an unarchived question is picked again, a user\'s unarchive only once approved', async () => {
+  const { edits, bank, notified } = await build()
+  const picked = async () => (await bank.all()).some(({ id }) => id === FIRST.id)
+  await edits.submit({ kind: 'archive', id: FIRST.id, baseVersion: 1 }, REVIEWER, new Date())
+
+  const result = await edits.submit({ kind: 'unarchive', id: FIRST.id, baseVersion: 2 }, PLAYER, new Date())
+  assert.ok('requested' in result)
+  assert.equal(await picked(), false)
+  assert.ok(notified.every(({ request }) => requestText(request).includes('Unarchive')))
+
+  assert.deepEqual(await edits.approve(result.requested, REVIEWER, new Date()), { approved: true })
+  assert.equal(await picked(), true)
 })
 
 test('a reviewer\'s new questions are added at once, each under its own id, which the hidden tag of its poll can carry', async () => {

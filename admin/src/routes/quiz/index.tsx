@@ -82,7 +82,7 @@ function QuizTable() {
         <span className="whitespace-nowrap">
           <Link to="/quiz/$id" params={{ id }} className={ICON}><ActionIcon action="preview" /></Link>
           <Link to="/quiz/edit/$id" params={{ id }} className={ICON}><ActionIcon action="edit" /></Link>
-          {!archived && <button type="button" onClick={() => { setArchiving(id) }} className={ICON}><ActionIcon action="archive" /></button>}
+          <button type="button" onClick={() => { setArchiving(id) }} className={ICON}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></button>
         </span>
       )
     })
@@ -134,9 +134,9 @@ function QuizTable() {
         data={questions.filter(matches(search))}
         rowId={({ id }) => id}
         noun="questions"
-        detail={({ id, version, archived }) => archiving === id && !archived && (
+        detail={({ id, version, archived }) => archiving === id && (
           <div className="rounded-md bg-muted p-3">
-            <ArchiveQuestion id={id} version={version} onBack={() => { setArchiving(undefined) }} />
+            <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(undefined) }} />
           </div>
         )}
       />

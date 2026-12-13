@@ -41,7 +41,7 @@ const REFUSALS = {
 // Short, in the tag's alphabet [a-z0-9_]: it is hidden in the poll
 const newQuestionId = () => `q_${randomUUID().slice(0, 8)}`
 
-const afterOf = (change: QuizChange) => change.kind === 'archive' ? { archived: true } : change.question
+const afterOf = (change: QuizChange) => 'question' in change ? change.question : { archived: change.kind === 'archive' }
 
 /** Quiz edits from the panel: a reviewer's apply at once; anyone else's become requests a reviewer approves or rejects. */
 export const quizEdits = ({ store, record, notices, report }: EditsDeps) => {

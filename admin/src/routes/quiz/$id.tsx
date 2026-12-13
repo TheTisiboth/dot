@@ -43,9 +43,9 @@ function QuizQuestion() {
       </h1>
       <div className="flex gap-2">
         <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Edit</Link>
-        {!archived && (archiving
-          ? <ArchiveQuestion id={id} version={version} onBack={() => { setArchiving(false) }} />
-          : <button type="button" onClick={() => { setArchiving(true) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Archive</button>)}
+        {archiving
+          ? <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(false) }} />
+          : <button type="button" onClick={() => { setArchiving(true) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>{archived ? 'Unarchive' : 'Archive'}</button>}
       </div>
       <section aria-label="Poll" className="flex flex-col gap-2 rounded-md border border-border p-4">
         {question.image && <img src={question.image} alt="Sent before the poll" className="max-w-xs" />}

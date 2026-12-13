@@ -78,7 +78,7 @@ const toChange = ({ kind, questionId, payload, baseVersion }: RequestRow): QuizC
 }
 
 const questionText = async (database: Pick<Database, 'quizQuestion'>, change: QuizChange): Promise<string> => {
-  if (change.kind !== 'archive') return change.question.question
+  if ('question' in change) return change.question.question
   return (await database.quizQuestion.findUnique({ where: { id: change.id }, select: { question: true } }))?.question ?? change.id
 }
 
@@ -105,7 +105,7 @@ const applyIn = async (tx: Prisma.TransactionClient, change: QuizChange): Promis
   }
   if (!row) return { refused: 'missing' }
   if (row.version !== change.baseVersion) return { refused: 'stale' }
-  const fields = change.kind === 'archive' ? { archived: true } : toRow(change.question)
+  const fields = 'question' in change ? toRow(change.question) : { archived: change.kind === 'archive' }
   await tx.quizQuestion.update({ where: { id: row.id }, data: { ...fields, version: row.version + 1 } })
   return { before: toStored(row) }
 }
@@ -123,7 +123,7 @@ export const quizChanges = (database: Database): QuizChangeStore => ({
     data: {
       kind: change.kind,
       questionId: changedId(change),
-      ...(change.kind !== 'archive' && { payload: change.question as unknown as Prisma.InputJsonObject }),
+      ...('question' in change && { payload: change.question as unknown as Prisma.InputJsonObject }),
       baseVersion: change.kind === 'create' ? null : change.baseVersion,
       requesterId: telegramId,
       requesterName: name,

@@ -34,7 +34,7 @@ export const quizQuestionSchema = z.object({
 const quizChange = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('create'), question: quizQuestionSchema }),
   z.object({ kind: z.literal('update'), question: quizQuestionSchema.and(z.object({ id: z.string() })), baseVersion: z.number().int() }),
-  z.object({ kind: z.literal('archive'), id: z.string(), baseVersion: z.number().int() })
+  z.object({ kind: z.enum(['archive', 'unarchive']), id: z.string(), baseVersion: z.number().int() })
 ])
 
 // Read back as stored, unchecked: a row older than today's limits must still load
@@ -149,10 +149,10 @@ export const contract = {
   /** The change requests, newest first: all for a reviewer, anyone else's own for them. */
   quizRequests: oc.output(z.array(z.object({
     id: z.number(),
-    kind: z.enum(['create', 'update', 'archive']),
+    kind: z.enum(['create', 'update', 'archive', 'unarchive']),
     questionId: z.string(),
     question: z.string(),
-    /** The right option as it would be; null for an archive. */
+    /** The right option as it would be; null for an archive or unarchive. */
     answer: z.string().nullable(),
     requester: z.string(),
     status: z.enum(['pending', 'approved', 'rejected']),
