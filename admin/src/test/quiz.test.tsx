@@ -17,7 +17,7 @@ const shownQuestions = () => screen.getAllByRole('link').map(link => link.textCo
 test('the quiz table sorts by the column in the URL, and its header says so', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz?sort=asked&desc=true')
 
-  expect(await screen.findByRole('columnheader', { name: 'Times asked' })).toHaveAttribute('aria-sort', 'descending')
+  expect(await screen.findByRole('columnheader', { name: 'Asked' })).toHaveAttribute('aria-sort', 'descending')
   expect(screen.getByRole('columnheader', { name: 'Level' })).not.toHaveAttribute('aria-sort')
   expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION])
 })

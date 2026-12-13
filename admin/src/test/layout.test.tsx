@@ -25,7 +25,7 @@ test('the header shows the profile photo when Telegram shares one', async () => 
   const { container } = renderAt(clientWith(async () => ({ ...ADMIN, picture })))
 
   await screen.findByText(/Alex · admin/)
-  expect(container.querySelector('header img')).toHaveAttribute('src', picture)
+  expect(container.querySelector(`header img[src="${picture}"]`)).toBeInTheDocument()
 })
 
 test('someone in none of the chats is told so, with no page behind', async () => {
