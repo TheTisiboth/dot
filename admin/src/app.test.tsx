@@ -47,12 +47,16 @@ const ATTENDANCE: AttendanceYear = {
   ],
   summary: { held: 1, lowAttendance: 0, cancelled: 1, average: 9, byWeekday: [{ weekday: 3, trainings: 1, average: 9 }] }
 }
+const PICK_UP_QUESTION = 'Who picks up the disc?'
+const STALL_QUESTION = 'How fast is a stall count?'
+const SIGNAL_QUESTION = 'What does this signal mean?'
+const OLD_QUESTION = 'What did the old rule say?'
 const CATALOG: Catalog = {
   questions: [
-    { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: 'Who picks up the disc?', archived: false, version: 3, asked: 3, lastAskedAt: new Date(2027, 4, 5) },
-    { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: 'How fast is a stall count?', archived: false, version: 1, asked: 0, lastAskedAt: null },
-    { id: 'foul_signal', difficulty: 'medium', modes: ['outdoor', 'indoor'], signal: true, ref: null, question: 'What does this signal mean?', archived: false, version: 1, asked: 1, lastAskedAt: new Date(2027, 4, 1) },
-    { id: 'old_rule', difficulty: 'easy', modes: ['outdoor'], signal: false, ref: null, question: 'What did the old rule say?', archived: true, version: 2, asked: 4, lastAskedAt: new Date(2026, 4, 1) }
+    { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: PICK_UP_QUESTION, archived: false, version: 3, asked: 3, lastAskedAt: new Date(2027, 4, 5) },
+    { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: STALL_QUESTION, archived: false, version: 1, asked: 0, lastAskedAt: null },
+    { id: 'foul_signal', difficulty: 'medium', modes: ['outdoor', 'indoor'], signal: true, ref: null, question: SIGNAL_QUESTION, archived: false, version: 1, asked: 1, lastAskedAt: new Date(2027, 4, 1) },
+    { id: 'old_rule', difficulty: 'easy', modes: ['outdoor'], signal: false, ref: null, question: OLD_QUESTION, archived: true, version: 2, asked: 4, lastAskedAt: new Date(2026, 4, 1) }
   ],
   rounds: [{ mode: 'outdoor', round: 2, asked: 1, total: 3 }, { mode: 'indoor', round: 1, asked: 2, total: 2 }]
 }
@@ -65,7 +69,7 @@ const QUESTION: Question = {
   image: null, answerImage: null, askedAt: [new Date(2027, 4, 5, 18, 0)]
 }
 const DRAFT_QUESTION = {
-  id: 'pick_up', difficulty: 'easy' as const, modes: ['outdoor' as const], question: 'Who picks up the disc?', answer: RIGHT_OPTION, wrong: ['The marker'],
+  id: 'pick_up', difficulty: 'easy' as const, modes: ['outdoor' as const], question: PICK_UP_QUESTION, answer: RIGHT_OPTION, wrong: ['The marker'],
   source: { title: 'WFDF Rules', url: 'https://rules.wfdf.org' }, signal: false
 }
 const DRAFT: Draft = { ...DRAFT_QUESTION, archived: false, version: 3 }
@@ -240,27 +244,60 @@ test('a year with no record shows an empty state', async () => {
 test('the quiz table applies the filters in the URL, and shows each mode\'s round', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz?difficulty=hard')
 
-  expect(await screen.findByRole('link', { name: 'stall_count' })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: 'pick_up' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: STALL_QUESTION })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
   expect(screen.getByText(/Outdoor: round 2, 1 \/ 3 asked/)).toBeInTheDocument()
 })
 
-test('the quiz table sorts by the column in the URL', async () => {
+const shownQuestions = () => screen.getAllByRole('link').map(link => link.textContent).filter(text => CATALOG.questions.some(({ question }) => question === text))
+
+test('the quiz table sorts by the column in the URL, and its header says so', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz?sort=asked&desc=true')
 
-  const links = (await screen.findAllByRole('link')).map(link => link.textContent).filter(text => CATALOG.questions.some(({ id }) => id === text))
-  expect(links).toEqual(['pick_up', 'foul_signal', 'stall_count'])
+  expect(await screen.findByRole('columnheader', { name: 'Asked' })).toHaveAttribute('aria-sort', 'descending')
+  expect(screen.getByRole('columnheader', { name: 'Level' })).not.toHaveAttribute('aria-sort')
+  expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION])
+})
+
+test('a click on a header sorts by it, the next one the other way round', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz')
+  const header = async () => await screen.findByRole('columnheader', { name: 'Question' })
+
+  fireEvent.click(within(await header()).getByRole('button'))
+  await waitFor(async () => { expect(await header()).toHaveAttribute('aria-sort', 'ascending') })
+  expect(shownQuestions()).toEqual([STALL_QUESTION, SIGNAL_QUESTION, PICK_UP_QUESTION])
+
+  fireEvent.click(within(await header()).getByRole('button'))
+  await waitFor(async () => { expect(await header()).toHaveAttribute('aria-sort', 'descending') })
+  expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION])
+})
+
+test('a long table is paged, and a page or a sort the table does not have still shows rows', async () => {
+  const [question] = CATALOG.questions
+  const questions = Array.from({ length: 30 }, (_, index) => ({ ...question, id: `q_${index}`, question: `Question ${index}` }))
+  const quizQuestions = async () => ({ ...CATALOG, questions })
+  const { unmount } = renderAt(clientWith(async () => ADMIN, { quizQuestions }), '/quiz')
+
+  expect(await screen.findByText('1–25 of 30 questions')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  expect(await screen.findByText('26–30 of 30 questions')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
+  unmount()
+
+  renderAt(clientWith(async () => ADMIN, { quizQuestions }), '/quiz?page=9&sort=nope')
+  expect(await screen.findByText('26–30 of 30 questions')).toBeInTheDocument()
 })
 
 test('archived questions are listed only once asked for, with nothing to archive', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz')
 
-  expect(await screen.findByRole('link', { name: 'pick_up' })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: 'old_rule' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: PICK_UP_QUESTION })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: OLD_QUESTION })).not.toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'archived' } })
 
-  expect(await screen.findByRole('link', { name: 'old_rule' })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: 'pick_up' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: OLD_QUESTION })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/quiz/edit/old_rule')
   expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
 })

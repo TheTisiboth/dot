@@ -1,13 +1,15 @@
 import { ORPCError } from '@orpc/client'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
+import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDateTime } from '@/format'
 import { type Orpc } from '@/orpc'
 
 export const Route = createFileRoute('/trainings')({
+  validateSearch: tableSearch,
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.trainings.queryOptions()),
   component: Trainings
 })
@@ -74,51 +76,41 @@ function Announced({ announced }: { announced: Training['announced'] }) {
   return announced.link ? <a className="underline" href={announced.link}>{count}</a> : count
 }
 
+const ACTIONS: Record<Training['state'], Action[]> = { regular: ['cancel', 'move'], moved: ['cancel', 'move', 'undo'], cancelled: ['undo'] }
+const column = columnsOf<Training>()
+
 function Trainings() {
   const { orpc } = Route.useRouteContext()
   const { data: trainings } = useSuspenseQuery(orpc.trainings.queryOptions())
   const [open, setOpen] = useState<{ at: number; action: Action }>()
-  const actions = ({ state }: Training): Action[] => state === 'regular' ? ['cancel', 'move'] : state === 'moved' ? ['cancel', 'move', 'undo'] : ['undo']
+  const columns = column.columns([
+    column.accessor('startsAt', { header: 'Training', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
+    column.accessor(({ location }) => location.name, { id: 'place', header: 'Place', sortFn: 'text' }),
+    column.accessor(({ state }) => STATE_LABELS[state], { id: 'status', header: 'Status', sortFn: 'text' }),
+    column.display({ id: 'announcement', header: 'Announcement', cell: ({ row }) => <Announced announced={row.original.announced} /> }),
+    column.display({
+      id: 'actions',
+      header: 'Actions',
+      cell: ({ row: { original: { state, scheduledAt } } }) => (
+        <span className="whitespace-nowrap">
+          {ACTIONS[state].map(action => (
+            <button key={action} type="button" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }} className={buttonVariants({ variant: 'ghost', size: 'icon' })}>
+              <ActionIcon action={action} />
+            </button>
+          ))}
+        </span>
+      )
+    })
+  ])
   return (
-    <table className="w-full text-left text-sm">
-      <thead>
-        <tr className="border-b border-border">
-          <th className="py-2">Training</th>
-          <th>Place</th>
-          <th>Status</th>
-          <th>Announcement</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        {trainings.map(training => {
-          const at = training.scheduledAt.getTime()
-          return (
-            <Fragment key={at}>
-              <tr className="border-t border-border">
-                <td className="py-1">{formatDateTime(training.startsAt)}</td>
-                <td>{training.location.name}</td>
-                <td>{STATE_LABELS[training.state]}</td>
-                <td><Announced announced={training.announced} /></td>
-                <td className="whitespace-nowrap">
-                  {actions(training).map(action => (
-                    <button key={action} type="button" onClick={() => { setOpen({ at, action }) }} className={buttonVariants({ variant: 'ghost', size: 'icon' })}>
-                      <ActionIcon action={action} />
-                    </button>
-                  ))}
-                </td>
-              </tr>
-              {open?.at === at && (
-                <tr>
-                  <td colSpan={5} className="pb-2">
-                    <Change key={open.action} training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
-                  </td>
-                </tr>
-              )}
-            </Fragment>
-          )
-        })}
-      </tbody>
-    </table>
+    <DataTable
+      columns={columns}
+      data={trainings}
+      rowId={({ scheduledAt }) => scheduledAt.toISOString()}
+      noun="trainings"
+      detail={training => open?.at === training.scheduledAt.getTime() && (
+        <Change key={open.action} training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
+      )}
+    />
   )
 }
