@@ -33,7 +33,7 @@ src/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status and health
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
-│   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc), the contract `admin/` imports
+│   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc), one file of procedures per feature, the contract `admin/` imports
 │   └── http/            # Inbound: health server, which also serves the panel routes
 └── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports, shadow check
 admin/                   # Admin panel workspace: React SPA, built to admin/dist, served by the bot; imports only the API contract from src/

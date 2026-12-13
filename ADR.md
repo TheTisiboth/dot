@@ -375,7 +375,7 @@ which nothing outside the bot process can do. SQLite takes one writer.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.
 - The API alone protects: every procedure is declared for a permission (`apiFor` in
-  `src/adapters/api/router.ts`) and refuses anyone without it before reading their input. The
+  `src/adapters/api/procedures.ts`) and refuses anyone without it before reading their input. The
   panel gets its permissions from the API and asks them through `useCan` (`admin/src/auth.ts`),
   only to hide what would be refused.
 
