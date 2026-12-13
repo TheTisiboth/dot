@@ -3,51 +3,21 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
+import { type Filters, DIFFICULTIES, MODES, QuizFilters, matchesFilters, quizFilters } from '@/components/quizFilters'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { INPUT, Labelled } from '@/components/ui/labelled'
 import { formatDay } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]
-type Difficulty = Question['difficulty']
-type Mode = Question['modes'][number]
 
-const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
-const MODES: Mode[] = ['outdoor', 'indoor']
 const ICON = buttonVariants({ variant: 'ghost', size: 'icon' })
 
-/** The filters, in the URL like the table's sort and page. */
-interface Filters {
-  q?: string;
-  difficulty?: Difficulty;
-  mode?: Mode;
-  signal?: boolean;
-  /** The archived questions, in place of those in use. */
-  archived?: boolean;
-}
-
-const oneOf = <T,>(values: readonly T[], value: unknown): T | undefined => values.find(candidate => candidate === value)
-
 export const Route = createFileRoute('/quiz/')({
-  validateSearch: (search: Record<string, unknown>): Filters & ReturnType<typeof tableSearch> => ({
-    ...tableSearch(search),
-    q: typeof search.q === 'string' && search.q !== '' ? search.q : undefined,
-    difficulty: oneOf(DIFFICULTIES, search.difficulty),
-    mode: oneOf(MODES, search.mode),
-    signal: typeof search.signal === 'boolean' ? search.signal : undefined,
-    archived: search.archived === true ? true : undefined
-  }),
+  validateSearch: (search: Record<string, unknown>): Filters & ReturnType<typeof tableSearch> => ({ ...tableSearch(search), ...quizFilters(search) }),
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.quizQuestions.queryOptions()),
   component: QuizTable
 })
-
-const matches = ({ q = '', difficulty, mode, signal, archived = false }: Filters) => (question: Question): boolean =>
-  question.archived === archived
-  && `${question.id} ${question.question}`.toLowerCase().includes(q.toLowerCase())
-  && (difficulty === undefined || question.difficulty === difficulty)
-  && (mode === undefined || question.modes.includes(mode))
-  && (signal === undefined || question.signal === signal)
 
 const column = columnsOf<Question>()
 
@@ -90,39 +60,10 @@ function QuizTable() {
   return (
     <div className="flex flex-col gap-4">
       <Link to="/quiz/new" className={`${buttonVariants({ size: 'sm' })} self-start`}>New question</Link>
-      <div className="flex flex-wrap items-end gap-3 text-sm">
-        <Labelled label="Search">
-          <input type="search" value={search.q ?? ''} onChange={event => { refine({ q: event.target.value || undefined }) }} className={INPUT} />
-        </Labelled>
-        <Labelled label="Level">
-          <select value={search.difficulty ?? ''} onChange={event => { refine({ difficulty: oneOf(DIFFICULTIES, event.target.value) }) }} className={INPUT}>
-            <option value="">Any</option>
-            {DIFFICULTIES.map(level => <option key={level} value={level}>{level}</option>)}
-          </select>
-        </Labelled>
-        <Labelled label="Indoor / outdoor">
-          <select value={search.mode ?? ''} onChange={event => { refine({ mode: oneOf(MODES, event.target.value) }) }} className={INPUT}>
-            <option value="">Any</option>
-            {MODES.map(mode => <option key={mode} value={mode}>{mode}</option>)}
-          </select>
-        </Labelled>
-        <Labelled label="Type">
-          <select value={search.signal === undefined ? '' : String(search.signal)} onChange={event => { refine({ signal: event.target.value === '' ? undefined : event.target.value === 'true' }) }} className={INPUT}>
-            <option value="">Any</option>
-            <option value="false">Rules</option>
-            <option value="true">Hand signals</option>
-          </select>
-        </Labelled>
-        <Labelled label="Status">
-          <select value={search.archived ? 'archived' : 'inUse'} onChange={event => { refine({ archived: event.target.value === 'archived' ? true : undefined }) }} className={INPUT}>
-            <option value="inUse">In use</option>
-            <option value="archived">Archived</option>
-          </select>
-        </Labelled>
-      </div>
+      <QuizFilters filters={search} onChange={refine} />
       <DataTable
         columns={columns}
-        data={questions.filter(matches(search))}
+        data={questions.filter(matchesFilters(search))}
         rowId={({ id }) => id}
         noun="questions"
         detail={({ id, version, archived }) => archiving === id && (
