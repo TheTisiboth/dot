@@ -77,8 +77,9 @@ export type Routes = (req: IncomingMessage, res: ServerResponse, path: string) =
 /**
  * `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|reactions|mtproto|ollama>`:
  * 503 when that one is not ok. Any other path goes to `routes` first.
+ * No `host`: every address. Tests pass 127.0.0.1: on macOS another process there can hold the same port, and answers instead.
  */
-export const startHealthServer = (dependencies: HealthDependencies, port: number, timeoutMs: number, routes?: Routes): Server => {
+export const startHealthServer = (dependencies: HealthDependencies, port: number, timeoutMs: number, routes?: Routes, host?: string): Server => {
   const checks = dependencyChecks(dependencies, timeoutMs)
 
   const answer = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<void> => {
@@ -97,6 +98,6 @@ export const startHealthServer = (dependencies: HealthDependencies, port: number
       res.end()
     })
   })
-  server.listen(port, () => { log.bot(`${EMOJIS.ROBOT} Health server listening on port ${port}`) })
+  server.listen(port, host, () => { log.bot(`${EMOJIS.ROBOT} Health server listening on port ${port}`) })
   return server
 }

@@ -20,7 +20,7 @@ const serve = async () => {
   await writeFile(join(root, 'index.html'), '<div id="root"></div>')
   await writeFile(join(root, 'assets', 'index-abc.js'), 'console.log(1)')
   await writeFile(join(outside, 'secret.txt'), 'outside')
-  const server = startHealthServer(dependencies, 0, 50, staticFiles(root))
+  const server = startHealthServer(dependencies, 0, 50, staticFiles(root), '127.0.0.1')
   await once(server, 'listening')
   return { server, base: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }
 }
