@@ -18,7 +18,7 @@ export const submitOutcome = (result: Submitted | undefined, error: Error | null
     return issues?.map(({ message }) => message).join(', ') ?? error.message
   }
   if (!result) return undefined
-  return 'applied' in result ? 'Saved: the next quiz uses it.' : `Sent for review (request ${result.requested}).`
+  return 'applied' in result ? 'Saved: the quiz uses it from now on.' : `Sent for review (request ${result.requested}).`
 }
 
 /** Create a question, or edit the `stored` one, validated as the bot validates it; a user's goes to review. */
@@ -52,7 +52,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
       }}
     >
       <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={['easy', 'medium', 'hard']} />}</form.AppField>
-      <form.AppField name="modes">{field => <field.ChoicesField label="Modes" choices={['outdoor', 'indoor']} />}</form.AppField>
+      <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={['outdoor', 'indoor']} />}</form.AppField>
       <form.AppField name="question">{field => <field.TextAreaField label="Question" />}</form.AppField>
       <form.AppField name="answer">{field => <field.TextField label="Right option" />}</form.AppField>
       <form.AppField name="wrong" mode="array">
@@ -70,7 +70,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
         )}
       </form.AppField>
       <form.AppField name="explanation">{field => <field.TextAreaField label="Explanation" optional />}</form.AppField>
-      <form.AppField name="ref">{field => <field.TextField label="WFDF rule (e.g. 9.5.1)" optional />}</form.AppField>
+      <form.AppField name="ref">{field => <field.TextField label="WFDF rule number, e.g. 9.5.1" optional />}</form.AppField>
       <form.AppField name="source.title">{field => <field.TextField label="Source" />}</form.AppField>
       <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
       <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>

@@ -64,7 +64,7 @@ const FIELD_TEXTS: Record<string, (question: BankQuestion) => string[]> = {
   'Wrong options': ({ wrong }) => wrong,
   'Explanation': ({ explanation }) => given(explanation),
   'Level': ({ difficulty }) => [difficulty],
-  'Modes': ({ modes }) => modes,
+  'Indoor / outdoor': ({ modes }) => modes,
   'WFDF rule': ({ ref }) => given(ref),
   'Source': ({ source }) => [source.title],
   'Source link': ({ source }) => [source.url],

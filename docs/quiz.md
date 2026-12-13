@@ -22,7 +22,7 @@ never reads or posts in the rules chat, so the rotation is unchanged.
 Once the bank is in the database, it is edited from the admin panel's Quiz pages: new question, edit,
 archive, unarchive. The panel holds each question to the poll limits the bot posts within. The bot gives a new question
 its id (`q_` and 8 characters, shown in the table and on the question's page). A trainer's or an admin's changes apply at once. A user's become requests: the trainer chat is told of each (unless the messages
-to the trainers are off), and any trainer or admin reviews it on the panel's Requests page. Until it is reviewed, a
+to the trainers are off), and any trainer or admin reviews it on the panel's Quiz requests page. Until it is reviewed, a
 request lists the fields it changes, old and new; a new question lists them all. A rejection
 carries the reason the requester reads. The owner also gets a DM with Approve and Reject (they must have
 started the bot in private once; `/quiz_requests` there lists the waiting ones). A notice that fails is

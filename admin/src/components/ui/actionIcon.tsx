@@ -1,9 +1,9 @@
 import { Archive, ArchiveRestore, Ban, CalendarClock, Eye, Pencil, Undo2 } from 'lucide-react'
 
 const ACTIONS = {
-  cancel: { icon: Ban, label: 'Cancel' },
-  move: { icon: CalendarClock, label: 'Move' },
-  undo: { icon: Undo2, label: 'Undo' },
+  cancel: { icon: Ban, label: 'Cancel training' },
+  move: { icon: CalendarClock, label: 'Change time or place' },
+  undo: { icon: Undo2, label: 'Back to the schedule' },
   preview: { icon: Eye, label: 'Preview' },
   edit: { icon: Pencil, label: 'Edit' },
   archive: { icon: Archive, label: 'Archive' },

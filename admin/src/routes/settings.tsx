@@ -14,7 +14,7 @@ type Season = Exclude<TrainingTab, 'attendance'>
 const TABS = [...TRAINING_TABS, 'bot'] as const
 type Tab = typeof TABS[number]
 
-const TAB_LABELS: Record<Tab, string> = { attendance: 'Attendance checks', winter: 'Winter season', summer: 'Summer season', bot: 'Bot' }
+const TAB_LABELS: Record<Tab, string> = { attendance: 'Reminders', winter: 'Winter season', summer: 'Summer season', bot: 'Messages and quiz' }
 
 export const Route = createFileRoute('/settings')({
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({ tab: TABS.find(tab => tab === search.tab) }),
@@ -68,14 +68,14 @@ function BotSettings() {
   return (
     <form.AppForm>
       <form.SavedForm saved={save.isSuccess} refused={refusal(save.error)}>
-        <Group title="Features">
-          <form.AppField name="enableTrainerMessages">{field => <field.CheckboxField label="Messages to the trainers" />}</form.AppField>
-          <form.AppField name="llmEnabled">{field => <field.CheckboxField label="LLM-written messages" />}</form.AppField>
+        <Group title="Messages">
+          <form.AppField name="enableTrainerMessages">{field => <field.CheckboxField label="Write to the trainer chat" hint="Who can coach, too few players, quiz requests." />}</form.AppField>
+          <form.AppField name="llmEnabled">{field => <field.CheckboxField label="Let AI write the messages" hint="Off: the bot uses its fixed texts." />}</form.AppField>
         </Group>
         <Group title="Rules quiz">
-          <form.AppField name="rulesQuiz.enabled">{field => <field.CheckboxField label="Rules quiz" />}</form.AppField>
-          <form.AppField name="rulesQuiz.answerDelayMinutes">{field => <field.NumberField label="Answer, minutes after" />}</form.AppField>
-          <form.AppField name="rulesQuiz.signalsEveryOther">{field => <field.CheckboxField label="Signals question every other time" />}</form.AppField>
+          <form.AppField name="rulesQuiz.enabled">{field => <field.CheckboxField label="Ask a question the day before each training" />}</form.AppField>
+          <form.AppField name="rulesQuiz.answerDelayMinutes">{field => <field.NumberField label="Give the answer" unit="minutes after the question" />}</form.AppField>
+          <form.AppField name="rulesQuiz.signalsEveryOther">{field => <field.CheckboxField label="Every other question is a hand signal" />}</form.AppField>
         </Group>
       </form.SavedForm>
     </form.AppForm>
@@ -97,30 +97,26 @@ function TrainingSettings({ tab }: { tab: TrainingTab }) {
   const seasonFields = (season: Season) => (
     <>
       <Group title="Season">
-        <div className="flex gap-3">
-          <form.AppField name={`seasons.${season}.startDate.month`}>{field => <field.NumberField label="Starts, month" />}</form.AppField>
-          <form.AppField name={`seasons.${season}.startDate.day`}>{field => <field.NumberField label="Starts, day" />}</form.AppField>
-        </div>
-        <form.AppField name={`seasons.${season}.startDate`}>{field => <field.Errors />}</form.AppField>
+        <form.AppField name={`seasons.${season}.startDate`}>{field => <field.YearlyDateField label="Starts every year on" hint="The season runs until the other one starts." />}</form.AppField>
         <form.AppField name={`seasons.${season}.location.name`}>{field => <field.TextField label="Place" />}</form.AppField>
         <form.AppField name={`seasons.${season}.location.url`}>{field => <field.TextField label="Map link" optional />}</form.AppField>
-        <form.AppField name={`seasons.${season}.minAttendance`}>{field => <field.NumberField label="Players needed" />}</form.AppField>
-        <form.AppField name={`seasons.${season}.throwingMinutesBefore`}>{field => <field.NumberField label="Throwing, minutes before" />}</form.AppField>
-        <form.AppField name={`seasons.${season}.keyRequestEnabled`}>{field => <field.CheckboxField label="Ask who brings the key" />}</form.AppField>
+        <form.AppField name={`seasons.${season}.minAttendance`}>{field => <field.NumberField label="Players needed" hint="With fewer, the bot reminds the team, then alerts the trainers." />}</form.AppField>
+        <form.AppField name={`seasons.${season}.throwingMinutesBefore`}>{field => <field.NumberField label="Throwing starts" unit="minutes before the training" hint="0 for no throwing." />}</form.AppField>
+        <form.AppField name={`seasons.${season}.keyRequestEnabled`}>{field => <field.CheckboxField label="Ask who brings the hall key" />}</form.AppField>
       </Group>
-      <Group title="Practices">
+      <Group title="Weekly trainings">
         <form.AppField name={`seasons.${season}.practices`} mode="array">
           {practices => (
             <>
               {practices.state.value.map(({ day }, index) => (
                 <div key={day} className="flex items-end gap-3">
                   <form.AppField name={`seasons.${season}.practices[${index}].day`}>{field => <field.WeekdayField label="Day" />}</form.AppField>
-                  <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeField label="Start" />}</form.AppField>
+                  <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeField label="Start time" />}</form.AppField>
                   <button type="button" onClick={() => { practices.removeValue(index) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Remove</button>
                 </div>
               ))}
               <practices.Errors />
-              <button type="button" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Add a practice</button>
+              <button type="button" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Add a weekly training</button>
             </>
           )}
         </form.AppField>
@@ -133,9 +129,9 @@ function TrainingSettings({ tab }: { tab: TrainingTab }) {
       <form.SavedForm saved={save.isSuccess} refused={refusal(save.error)}>
         {tab === 'attendance'
           ? (
-              <Group title="Attendance checks">
-                <form.AppField name="attendance.reminderHoursBefore">{field => <field.NumberField label="Reminder, hours before" />}</form.AppField>
-                <form.AppField name="attendance.cancelHoursBefore">{field => <field.NumberField label="Cancellation, hours before" />}</form.AppField>
+              <Group title="Reminders">
+                <form.AppField name="attendance.reminderHoursBefore">{field => <field.NumberField label="Remind the team if players are missing" unit="hours before the training" />}</form.AppField>
+                <form.AppField name="attendance.cancelHoursBefore">{field => <field.NumberField label="Alert the trainers if players are still missing" unit="hours before the training" hint="It suggests cancelling. The bot never cancels by itself." />}</form.AppField>
               </Group>
             )
           : seasonFields(tab)}

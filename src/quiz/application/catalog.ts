@@ -1,8 +1,6 @@
 import { type ChatTarget } from '#shared/chat'
 import { buildAnswer } from '#quiz/domain/answer'
-import { roundProgress } from '#quiz/domain/picker'
 import { buildQuizPost } from '#quiz/domain/post'
-import { ALL_MODES } from '#quiz/data/modes'
 import { type QuizBank, type QuizStore } from '#quiz/ports'
 
 interface CatalogDeps {
@@ -15,21 +13,18 @@ interface CatalogDeps {
 // Options in the bank's order, the answer first: the poll shuffles them when it is posted
 const UNSHUFFLED = () => 0
 
-/** The bank as the panel lists it, archived questions too: each question with how often and when it was last asked, and where each mode's round stands. */
+/** The bank as the panel lists it, archived questions too: each question with how often and when it was last asked. */
 export const quizCatalog = ({ bank, store, chat }: CatalogDeps) => {
   const posts = async () => chat ? await store.posts(chat) : []
 
   return {
     async list() {
       const [questions, asked] = await Promise.all([bank.stored(), posts()])
-      const askedIds = asked.map(({ questionId }) => questionId)
-      const inUse = questions.filter(({ archived }) => !archived)
       return {
         questions: questions.map(({ id, difficulty, modes, signal, ref, question, archived, version }) => {
           const ofQuestion = asked.filter(post => post.questionId === id)
           return { id, difficulty, modes, signal, ref: ref ?? null, question, archived, version, asked: ofQuestion.length, lastAskedAt: ofQuestion[0]?.postedAt ?? null }
-        }),
-        rounds: ALL_MODES.map(mode => roundProgress(inUse, mode, askedIds))
+        })
       }
     },
 
