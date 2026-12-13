@@ -1,15 +1,15 @@
-import { type ApiClient } from '@/orpc'
+import { type ApiOutputs } from '@/orpc'
 
-export type Me = Awaited<ReturnType<ApiClient['me']>>
-type Overview = Awaited<ReturnType<ApiClient['overview']>>
-type Trainings = Awaited<ReturnType<ApiClient['trainings']>>
-export type TrainingSettings = Awaited<ReturnType<ApiClient['trainingSettings']>>
-type BotSettings = Awaited<ReturnType<ApiClient['botSettings']>>
-type AttendanceYear = Awaited<ReturnType<ApiClient['attendance']>>
-type Catalog = Awaited<ReturnType<ApiClient['quizQuestions']>>
-type Question = Awaited<ReturnType<ApiClient['quizQuestion']>>
-type Draft = Awaited<ReturnType<ApiClient['quizDraft']>>
-type Requests = Awaited<ReturnType<ApiClient['quizRequests']>>
+export type Me = ApiOutputs['me']
+type Overview = ApiOutputs['overview']
+type Trainings = ApiOutputs['trainings']
+export type TrainingSettings = ApiOutputs['trainingSettings']
+type BotSettings = ApiOutputs['botSettings']
+type AttendanceYear = ApiOutputs['attendance']
+type Catalog = ApiOutputs['quizQuestions']
+type Question = ApiOutputs['quizQuestion']
+type Draft = ApiOutputs['quizDraft']
+type Requests = ApiOutputs['quizRequests']
 
 export const PLAYER: Me = { telegramId: '3', name: 'Kim', role: 'user', permissions: ['usePanel'] }
 export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges'] }

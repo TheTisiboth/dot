@@ -1,35 +1,30 @@
-import { ORPCError } from '@orpc/client'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useRouteContext } from '@tanstack/react-router'
 import { quizQuestionSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
 import { buttonVariants } from '@/components/ui/button'
-import { type ApiClient } from '@/orpc'
+import { errorText } from '@/errors'
+import { type ApiClient, type ApiOutputs } from '@/orpc'
 
 type Change = Parameters<ApiClient['submitQuizChange']>[0]
 export type QuestionDraft = Extract<Change, { kind: 'create' }>['question']
-type Submitted = Awaited<ReturnType<ApiClient['submitQuizChange']>>
 
 /** What the server said of a submit: applied, waiting for a review, or why it refused. */
-export const submitOutcome = (result: Submitted | undefined, error: Error | null): string | undefined => {
-  if (error) {
-    const issues = error instanceof ORPCError ? (error.data as { issues?: { message: string }[] } | undefined)?.issues : undefined
-    return issues?.map(({ message }) => message).join(', ') ?? error.message
-  }
+export const submitOutcome = (result: ApiOutputs['submitQuizChange'] | undefined, error: Error | null): string | undefined => {
+  if (error) return errorText(error)
   if (!result) return undefined
   return 'applied' in result ? 'Saved: the quiz uses it from now on.' : `Sent for review (request ${result.requested}).`
 }
 
 /** Create a question, or edit the `stored` one, validated as the bot validates it; a user's goes to review. */
 export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?: { id: string; version: number } }) {
-  const { orpc, queryClient } = useRouteContext({ from: '__root__' })
+  const { orpc } = useRouteContext({ from: '__root__' })
   const navigate = useNavigate()
   const can = useCan()
   const saveLabel = stored ? 'Save' : 'Create'
   const submit = useMutation(orpc.submitQuizChange.mutationOptions({
     onSuccess: async result => {
-      await queryClient.invalidateQueries({ queryKey: orpc.key() })
       if ('requested' in result) await navigate({ to: '/requests' })
       else await navigate({ to: '/quiz/$id', params: { id: result.applied } })
     }

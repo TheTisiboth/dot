@@ -1,4 +1,3 @@
-import { ORPCError } from '@orpc/client'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -6,8 +5,9 @@ import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { buttonVariants } from '@/components/ui/button'
+import { errorText } from '@/errors'
 import { formatDateTime } from '@/format'
-import { type Orpc } from '@/orpc'
+import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/trainings')({
   validateSearch: tableSearch,
@@ -15,23 +15,17 @@ export const Route = createFileRoute('/trainings')({
   component: Trainings
 })
 
-type Training = Awaited<ReturnType<Orpc['trainings']['call']>>[number]
+type Training = ApiOutputs['trainings'][number]
 type Action = 'cancel' | 'move' | 'undo'
 
 const STATE_LABELS = { regular: 'As scheduled', moved: 'Time or place changed', cancelled: 'Cancelled' }
 const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or place of this training?', undo: 'Put this training back to the schedule?' }
 const INPUT = 'h-9 rounded-md border border-border px-2 text-sm'
 
-/** What the server refused, in its words: each invalid field, or why nothing changed. */
-const errorText = (error: Error): string => {
-  const issues = error instanceof ORPCError ? (error.data as { issues?: { message: string }[] } | undefined)?.issues : undefined
-  return issues?.map(({ message }) => message).join(', ') ?? error.message
-}
-
 const optional = (value: FormDataEntryValue | null) => typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 
 function Change({ training, action, onDone }: { training: Training; action: Action; onDone: () => void }) {
-  const { orpc, queryClient } = Route.useRouteContext()
+  const { orpc } = Route.useRouteContext()
   const { scheduledAt } = training
   const change = useMutation({
     mutationFn: async (form: FormData) => {
@@ -40,10 +34,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
       const name = optional(form.get('place'))
       return await orpc.moveTraining.call({ scheduledAt, time: optional(form.get('time')), location: name === undefined ? undefined : { name, url: optional(form.get('link')) } })
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: orpc.key() })
-      onDone()
-    }
+    onSuccess: onDone
   })
   return (
     <form action={change.mutate} className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">

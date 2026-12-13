@@ -1,11 +1,11 @@
-import { ORPCError } from '@orpc/client'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { buttonVariants } from '@/components/ui/button'
+import { errorText } from '@/errors'
 import { formatDateTime } from '@/format'
-import { type Orpc } from '@/orpc'
+import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/requests')({
   validateSearch: tableSearch,
@@ -13,22 +13,15 @@ export const Route = createFileRoute('/requests')({
   component: Requests
 })
 
-type Request = Awaited<ReturnType<Orpc['quizRequests']['call']>>[number]
+type Request = ApiOutputs['quizRequests'][number]
 
 const KIND_LABELS = { create: 'New', update: 'Edit', archive: 'Archive', unarchive: 'Unarchive' }
 const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' }
 
-const errorText = (error: Error): string => {
-  const issues = error instanceof ORPCError ? (error.data as { issues?: { message: string }[] } | undefined)?.issues : undefined
-  return issues?.map(({ message }) => message).join(', ') ?? error.message
-}
-
 /** A reviewer's Approve, unless it could only fail, and Reject with the reason the requester will read. */
 function Review({ id, stale }: { id: number; stale: boolean }) {
-  const { orpc, queryClient } = Route.useRouteContext()
-  const review = useMutation(orpc.reviewQuizRequest.mutationOptions({
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: orpc.key() }) }
-  }))
+  const { orpc } = Route.useRouteContext()
+  const review = useMutation(orpc.reviewQuizRequest.mutationOptions())
   return (
     <form
       action={form => { review.mutate({ id, decision: 'reject', reason: String(form.get('reason') ?? '') }) }}

@@ -5,12 +5,9 @@ import { buttonVariants } from '@/components/ui/button'
 
 /** Archive, never delete: the id stays in the quiz history; or unarchive. Asks for confirmation first. */
 export function ArchiveQuestion({ id, version, archived, onDone }: { id: string; version: number; archived: boolean; onDone: () => void }) {
-  const { orpc, queryClient } = useRouteContext({ from: '__root__' })
+  const { orpc } = useRouteContext({ from: '__root__' })
   const change = useMutation(orpc.submitQuizChange.mutationOptions({
-    onSuccess: async result => {
-      await queryClient.invalidateQueries({ queryKey: orpc.key() })
-      if ('applied' in result) onDone()
-    }
+    onSuccess: result => { if ('applied' in result) onDone() }
   }))
   const outcome = submitOutcome(change.data, change.error)
   if (outcome) return <p role={change.error ? 'alert' : 'status'}>{outcome}</p>
