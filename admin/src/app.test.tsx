@@ -62,20 +62,22 @@ const CATALOG: Catalog = {
 }
 const RIGHT_OPTION = 'Any offensive player'
 const RIGHT_LABEL = 'Right option'
+const WRONG_OPTION = 'The marker'
 const REJECTED_ROW = 'Rejected: Still asked'
 const QUESTION: Question = {
   id: 'pick_up', difficulty: 'easy', modes: ['outdoor'], signal: false, intro: null, poll: '🟢 Easy · 🌳 Outdoor\n\nWho picks up the disc?',
-  options: [RIGHT_OPTION, 'The marker'], correctOptionId: 0, answerHtml: `<b>Answer</b>\n<tg-spoiler>✅ ${RIGHT_OPTION}</tg-spoiler>`,
+  options: [RIGHT_OPTION, WRONG_OPTION], correctOptionId: 0, answerHtml: `<b>Answer</b>\n<tg-spoiler>✅ ${RIGHT_OPTION}</tg-spoiler>`,
   image: null, answerImage: null, askedAt: [new Date(2027, 4, 5, 18, 0)]
 }
 const DRAFT_QUESTION = {
-  id: 'pick_up', difficulty: 'easy' as const, modes: ['outdoor' as const], question: PICK_UP_QUESTION, answer: RIGHT_OPTION, wrong: ['The marker'],
+  id: 'pick_up', difficulty: 'easy' as const, modes: ['outdoor' as const], question: PICK_UP_QUESTION, answer: RIGHT_OPTION, wrong: [WRONG_OPTION],
   source: { title: 'WFDF Rules', url: 'https://rules.wfdf.org' }, signal: false
 }
 const DRAFT: Draft = { ...DRAFT_QUESTION, archived: false, version: 3 }
+const EFFECT = { stale: false, changes: [{ field: 'Wrong options', removed: [WRONG_OPTION], added: ['The thrower'] }] }
 const REQUESTS: Requests = [
-  { id: 7, kind: 'update', questionId: 'pick_up', question: PICK_UP_QUESTION, answer: RIGHT_OPTION, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
-  { id: 6, kind: 'archive', questionId: 'stall_count', question: STALL_QUESTION, answer: null, requester: 'Alex', status: 'rejected', reason: 'Still asked', createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
+  { id: 7, kind: 'update', questionId: 'pick_up', question: PICK_UP_QUESTION, answer: RIGHT_OPTION, effect: EFFECT, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
+  { id: 6, kind: 'archive', questionId: 'stall_count', question: STALL_QUESTION, answer: null, effect: null, requester: 'Alex', status: 'rejected', reason: 'Still asked', createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
 ]
 const TRAINING_SETTINGS: TrainingSettings = {
   attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
@@ -356,6 +358,21 @@ test('a trainer approves a waiting request from the requests page', async () => 
   await screen.findByRole('button', { name: 'Approve' })
   expect(reviews).toEqual([{ id: 7, decision: 'approve' }])
   expect(screen.getByText(REJECTED_ROW)).toBeInTheDocument()
+})
+
+test('a waiting request shows what it removes and adds, field by field', async () => {
+  renderAt(clientWith(async () => PLAYER), '/requests')
+
+  expect(await screen.findByText('Wrong options')).toBeInTheDocument()
+  expect(screen.getByText(WRONG_OPTION).tagName).toBe('DEL')
+  expect(screen.getByText('The thrower').tagName).toBe('INS')
+})
+
+test('a request on a question changed since says so', async () => {
+  const [waiting] = REQUESTS
+  renderAt(clientWith(async () => PLAYER, { quizRequests: async () => [{ ...waiting, effect: { stale: true, changes: [] } }] }), '/requests')
+
+  expect(await screen.findByText(/changed since/)).toBeInTheDocument()
 })
 
 test('a user sees their requests and the reasons, with nothing to review', async () => {

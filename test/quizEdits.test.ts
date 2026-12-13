@@ -14,6 +14,7 @@ import { type BankQuestion } from '#quiz/domain/question'
 import { parseQuizTag, quizTag } from '#quiz/domain/tag'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 import { escapeHtml } from '#shared/html'
+import { POLL_LIMITS } from '#shared/pollLimits'
 import { makeFakeBot } from './fakes/bot'
 import { migratedDatabase } from './helpers/database'
 import { testConfig } from './fixtures/config'
@@ -91,6 +92,59 @@ test('a request to archive names the question by its text and its id, as hand-si
   assert.deepEqual(notified.map(({ request }) => request.question), [FIRST.question, FIRST.question])
   assert.equal((await edits.requests(PLAYER))[0]?.question, FIRST.question)
   assert.ok(notified.every(({ request }) => [FIRST.question, FIRST.id].every(part => requestText(request).includes(escapeHtml(part)))))
+})
+
+test('reviewers of an edit see each field it changes, and only those, until it is reviewed', async () => {
+  const { edits, notified } = await build()
+  const [kept = '', dropped = ''] = FIRST.wrong
+  const question: BankQuestion = { ...FIRST, wrong: [...FIRST.wrong.filter(text => text !== dropped), 'Another option'], explanation: 'Clearer', signal: !FIRST.signal }
+
+  const result = await edits.submit({ kind: 'update', question, baseVersion: 1 }, PLAYER, new Date())
+  assert.ok('requested' in result)
+
+  const [pending] = await edits.requests(REVIEWER)
+  assert.equal(pending?.effect?.stale, false)
+  assert.deepEqual(pending.effect.changes.map(({ removed, added }) => ({ removed, added })), [
+    { removed: [dropped], added: ['Another option'] },
+    { removed: FIRST.explanation === undefined ? [] : [FIRST.explanation], added: ['Clearer'] },
+    { removed: [FIRST.signal ? 'yes' : 'no'], added: [FIRST.signal ? 'no' : 'yes'] }
+  ])
+  const [told] = notified.map(({ request }) => requestText(request))
+  assert.ok([dropped, 'Another option', 'Clearer'].every(text => told?.includes(escapeHtml(text))))
+  assert.equal(told?.includes(escapeHtml(kept)), false)
+
+  await edits.approve(result.requested, REVIEWER, new Date())
+  assert.equal((await edits.requests(REVIEWER))[0]?.effect, undefined)
+})
+
+test('reviewers of a new question see all of it', async () => {
+  const { edits } = await build()
+
+  await edits.submit({ kind: 'create', question: NEW_QUESTION }, PLAYER, new Date())
+
+  const added = (await edits.requests(REVIEWER))[0]?.effect?.changes.flatMap(change => change.added) ?? []
+  assert.ok([NEW_QUESTION.question, NEW_QUESTION.answer, ...NEW_QUESTION.wrong, NEW_QUESTION.source.url].every(text => added.includes(text)))
+})
+
+test('a request on a question changed since is shown as such, rather than as undoing that change', async () => {
+  const { edits } = await build()
+  await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, PLAYER, new Date())
+  await edits.submit({ kind: 'update', question: edited('Owner edit'), baseVersion: 1 }, REVIEWER, new Date())
+
+  assert.deepEqual((await edits.requests(REVIEWER))[0]?.effect, { stale: true, changes: [] })
+})
+
+test('the longest change still fits in a Telegram message', async () => {
+  const { edits, notified } = await build()
+  const long = '🥏'.repeat(POLL_LIMITS.message / 2)
+  const question = { ...NEW_QUESTION, question: long, explanation: long, wrong: Array.from({ length: 9 }, (_, i) => `${i}${'&'.repeat(99)}`), source: { title: long, url: `https://rules.wfdf.sport/${long}` } }
+
+  await edits.submit({ kind: 'create', question }, PLAYER, new Date())
+
+  const [told = ''] = notified.map(({ request }) => requestText(request))
+  assert.ok(told.length < POLL_LIMITS.message)
+  // Throws on half an emoji
+  assert.doesNotThrow(() => encodeURIComponent(told))
 })
 
 test('a notice that fails is reported, the others still go out, and the request waits all the same', async () => {

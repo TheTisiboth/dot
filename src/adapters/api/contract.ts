@@ -154,6 +154,8 @@ export const contract = {
     question: z.string(),
     /** The right option as it would be; null for an archive or unarchive. */
     answer: z.string().nullable(),
+    /** What approving it would change; null once reviewed. */
+    effect: z.object({ stale: z.boolean(), changes: z.array(z.object({ field: z.string(), removed: z.array(z.string()), added: z.array(z.string()) })) }).nullable(),
     requester: z.string(),
     status: z.enum(['pending', 'approved', 'rejected']),
     reason: z.string().nullable(),

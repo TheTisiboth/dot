@@ -7,11 +7,32 @@ const KIND_LABELS = { create: 'New question', update: 'Edit of', archive: 'Archi
 // Taps from Telegram carry no reason: the panel's Requests page asks for one
 const TELEGRAM_REJECTION = 'Rejected from Telegram'
 
-/** A request as its reviewers read it: what, who, and the question as it would be. */
-export const requestText = ({ id, change, question, requester }: QuizChangeRequest): string => {
+// Kept under a message's limit: the panel shows every change in full
+const TEXT_ROOM = 300
+const CHANGES_ROOM = 3000
+
+// By character: half an emoji would make Telegram refuse the message
+const shortened = (text: string): string => {
+  const characters = Array.from(text)
+  return escapeHtml(characters.length > TEXT_ROOM ? `${characters.slice(0, TEXT_ROOM).join('')}…` : text)
+}
+
+const effectLines = ({ change, effect }: QuizChangeRequest): string[] => {
+  if (!effect) return []
+  if (effect.stale) return ['⚠️ The question changed since this request: approving would only reject it.']
+  if (change.kind === 'update' && effect.changes.length === 0) return ['No difference with the question as it is now.']
+  const lines = effect.changes.flatMap(({ field, removed, added }) => [`<b>${field}</b>`, ...removed.map(text => `➖ ${shortened(text)}`), ...added.map(text => `➕ ${shortened(text)}`)])
+  const end = lines.findIndex((_, index) => lines.slice(0, index + 1).join('\n').length > CHANGES_ROOM)
+  return end === -1 ? lines : [...lines.slice(0, end), '… the rest is on the panel.']
+}
+
+/** A request as its reviewers read it: what, who, and what approving it would change. */
+export const requestText = (request: QuizChangeRequest): string => {
+  const { id, change, question, requester } = request
   const questionId = 'question' in change ? change.question.id : change.id
-  const answer = 'question' in change ? `\n✅ ${escapeHtml(change.question.answer)}` : ''
-  return `📝 <b>Quiz change request ${id}</b>\n${KIND_LABELS[change.kind]} <code>${escapeHtml(questionId)}</code>, by ${escapeHtml(requester.name)}\n\n${escapeHtml(question)}${answer}`
+  // A new question's text is among its changes
+  const named = change.kind === 'create' ? '' : shortened(question)
+  return `📝 <b>Quiz change request ${id}</b>\n${KIND_LABELS[change.kind]} <code>${escapeHtml(questionId)}</code>, by ${escapeHtml(requester.name)}${[named, effectLines(request).join('\n')].filter(Boolean).map(part => `\n\n${part}`).join('')}`
 }
 
 export const requestButtons = (id: number) => ({

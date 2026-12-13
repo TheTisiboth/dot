@@ -61,6 +61,25 @@ function ChangeText({ kind, questionId, question, answer }: Request) {
   )
 }
 
+const QUIET = 'text-muted-foreground'
+
+/** Under a waiting request's row, what approving it would change; nothing for an archive, which its row says whole. */
+const effectBelow = ({ kind, effect }: Request) => {
+  if (effect?.stale) return <p className={QUIET}>The question changed since this request: approving would only reject it.</p>
+  if (!effect?.changes.length) return kind === 'update' && effect && <p className={QUIET}>No difference with the question as it is now.</p>
+  return (
+    <dl className="flex flex-col gap-2 rounded-md bg-muted p-3 whitespace-pre-line">
+      {effect.changes.map(({ field, removed, added }) => (
+        <div key={field}>
+          <dt className={QUIET}>{field}</dt>
+          {removed.map(text => <dd key={text} className="text-red-700"><del>{text}</del></dd>)}
+          {added.map(text => <dd key={text} className="text-green-800"><ins className="no-underline">{text}</ins></dd>)}
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 const column = columnsOf<Request>()
 const columns = column.columns([
   column.accessor('createdAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.createdAt) }),
@@ -73,5 +92,5 @@ const columns = column.columns([
 function Requests() {
   const { orpc } = Route.useRouteContext()
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
-  return <DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" />
+  return <DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} />
 }
