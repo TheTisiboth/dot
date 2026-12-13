@@ -6,10 +6,9 @@ import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDay } from '@/format'
-import { type Orpc } from '@/orpc'
+import { type ApiOutputs } from '@/orpc'
 
-type Catalog = Awaited<ReturnType<Orpc['quizQuestions']['call']>>
-type Question = Catalog['questions'][number]
+type Question = ApiOutputs['quizQuestions']['questions'][number]
 type Difficulty = Question['difficulty']
 type Mode = Question['modes'][number]
 

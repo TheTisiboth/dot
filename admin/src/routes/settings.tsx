@@ -1,4 +1,3 @@
-import { ORPCError } from '@orpc/client'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
@@ -6,6 +5,7 @@ import { botSettingsSchema, trainingSettingsSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
 import { buttonVariants } from '@/components/ui/button'
+import { fieldErrorsText } from '@/errors'
 
 const TRAINING_TABS = ['attendance', 'winter', 'summer'] as const
 type TrainingTab = typeof TRAINING_TABS[number]
@@ -24,13 +24,6 @@ export const Route = createFileRoute('/settings')({
   },
   component: Settings
 })
-
-/** What the server refused, field by field, in the schema's words. */
-const refusal = (error: Error | null): string | undefined => {
-  if (!error) return undefined
-  const issues = error instanceof ORPCError ? (error.data as { issues?: { message: string; path?: (string | number)[] }[] } | undefined)?.issues : undefined
-  return issues?.map(({ message, path }) => `${path?.join('.') ?? ''}: ${message}`).join('; ') ?? error.message
-}
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -55,11 +48,9 @@ function Settings() {
 }
 
 function BotSettings() {
-  const { orpc, queryClient } = Route.useRouteContext()
+  const { orpc } = Route.useRouteContext()
   const { data: settings } = useSuspenseQuery(orpc.botSettings.queryOptions())
-  const save = useMutation(orpc.updateBotSettings.mutationOptions({
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: orpc.key() }) }
-  }))
+  const save = useMutation(orpc.updateBotSettings.mutationOptions())
   const form = useAppForm({
     defaultValues: settings,
     validators: { onChange: botSettingsSchema },
@@ -67,7 +58,7 @@ function BotSettings() {
   })
   return (
     <form.AppForm>
-      <form.SavedForm saved={save.isSuccess} refused={refusal(save.error)}>
+      <form.SavedForm saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
         <Group title="Messages">
           <form.AppField name="enableTrainerMessages">{field => <field.CheckboxField label="Write to the trainer chat" hint="Who can coach, too few players, quiz requests." />}</form.AppField>
           <form.AppField name="llmEnabled">{field => <field.CheckboxField label="Let AI write the messages" hint="Off: the bot uses its fixed texts." />}</form.AppField>
@@ -83,11 +74,9 @@ function BotSettings() {
 }
 
 function TrainingSettings({ tab }: { tab: TrainingTab }) {
-  const { orpc, queryClient } = Route.useRouteContext()
+  const { orpc } = Route.useRouteContext()
   const { data: settings } = useSuspenseQuery(orpc.trainingSettings.queryOptions())
-  const save = useMutation(orpc.updateTrainingSettings.mutationOptions({
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: orpc.key() }) }
-  }))
+  const save = useMutation(orpc.updateTrainingSettings.mutationOptions())
   const form = useAppForm({
     defaultValues: settings,
     validators: { onChange: trainingSettingsSchema },
@@ -126,7 +115,7 @@ function TrainingSettings({ tab }: { tab: TrainingTab }) {
 
   return (
     <form.AppForm>
-      <form.SavedForm saved={save.isSuccess} refused={refusal(save.error)}>
+      <form.SavedForm saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
         {tab === 'attendance'
           ? (
               <Group title="Reminders">

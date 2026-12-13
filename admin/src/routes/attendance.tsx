@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatDay, weekdayName } from '@/format'
-import { type Orpc } from '@/orpc'
+import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/attendance')({
   validateSearch: (search: Record<string, unknown>): { year?: number } => ({ year: Number.isInteger(search.year) ? search.year as number : undefined }),
@@ -11,7 +11,7 @@ export const Route = createFileRoute('/attendance')({
   component: Attendance
 })
 
-type Outcome = Awaited<ReturnType<Orpc['attendance']['call']>>['records'][number]['outcome']
+type Outcome = ApiOutputs['attendance']['records'][number]['outcome']
 
 const OUTCOME_COLORS: Record<Outcome, string> = { held: 'var(--chart-held)', lowAttendance: 'var(--chart-low)', cancelled: 'var(--muted-foreground)' }
 const OUTCOME_LABELS: Record<Outcome, string> = { held: 'Enough players', lowAttendance: 'Too few players', cancelled: 'Cancelled' }

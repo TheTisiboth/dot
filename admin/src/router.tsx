@@ -1,11 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type RouterHistory, createRouter } from '@tanstack/react-router'
 import { PageError } from './components/errorPage'
 import { type Orpc } from './orpc'
 import { routeTree } from './routeTree.gen'
 
 export const createAppRouter = (orpc: Orpc, history?: RouterHistory) => {
-  const queryClient = new QueryClient()
+  const queryClient: QueryClient = new QueryClient({
+    // A write can change what any page shows: all is read again before the mutation's own onSuccess runs
+    mutationCache: new MutationCache({ onSuccess: () => queryClient.invalidateQueries({ queryKey: orpc.key() }) })
+  })
   return createRouter({
     routeTree,
     history,

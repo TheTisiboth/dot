@@ -1,8 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useRouteContext } from '@tanstack/react-router'
-import { type ApiClient } from '@/orpc'
+import { type ApiOutputs } from '@/orpc'
 
-type Permission = Awaited<ReturnType<ApiClient['me']>>['permissions'][number]
+type Permission = ApiOutputs['me']['permissions'][number]
 
 /** Who is signed in. */
 export const useMe = () => {

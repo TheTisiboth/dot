@@ -3,14 +3,14 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { PlayersIn } from '@/components/playersIn'
 import { formatDateTime } from '@/format'
-import { type Orpc } from '@/orpc'
+import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/')({
   loader: ({ context: { orpc, queryClient } }) => Promise.all([queryClient.ensureQueryData(orpc.overview.queryOptions()), queryClient.ensureQueryData(orpc.quizRequests.queryOptions())]),
   component: Overview
 })
 
-type OverviewData = Awaited<ReturnType<Orpc['overview']['call']>>
+type OverviewData = ApiOutputs['overview']
 type Check = OverviewData['checks']['attendanceReminder']
 
 const STATE_LABELS = { regular: 'As scheduled', moved: 'Time or place changed', cancelled: 'Cancelled' }
