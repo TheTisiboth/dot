@@ -1,6 +1,7 @@
 import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { quizBank, seedQuizQuestions } from '#adapters/db/quizBank'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { quizCatalog } from '#quiz/application/catalog'
 import { roundProgress } from '#quiz/domain/picker'
@@ -33,6 +34,17 @@ test('each question counts its asks in the quiz history, with the last time it w
   assert.deepEqual(first?.lastAskedAt, at(2027, 5, 5, 18, 0))
   assert.equal(third?.asked, 0)
   assert.equal(third?.lastAskedAt, null)
+})
+
+test('an archived question is listed as such, and left out of the rounds', async () => {
+  const database = await migratedDatabase()
+  await seedQuizQuestions(database, [FIRST, SECOND])
+  await database.quizQuestion.update({ where: { id: FIRST.id }, data: { archived: true } })
+
+  const { questions, rounds } = await quizCatalog({ bank: quizBank(database), store: quizPosts(database), chat: CHAT }).list()
+
+  assert.deepEqual(new Map(questions.map(({ id, archived }) => [id, archived])), new Map([[FIRST.id, true], [SECOND.id, false]]))
+  assert.equal(rounds.find(({ mode }) => mode === SECOND.modes[0])?.total, 1)
 })
 
 test('a round ends once every question of the mode was asked; the next one counts from zero', () => {

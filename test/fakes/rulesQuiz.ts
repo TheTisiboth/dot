@@ -38,6 +38,7 @@ export const makeFakeQuizPublisher = () => {
 /** The bank from the fixture, as the seed leaves the database: its second implementation. */
 export const makeFakeQuizBank = (questions: BankQuestion[] = QUIZ_QUESTIONS): QuizBank => ({
   all: async () => questions,
+  stored: async () => questions.map(question => ({ ...question, archived: false, version: 1 })),
   find: async id => questions.find(question => question.id === id)
 })
 

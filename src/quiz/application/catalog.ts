@@ -6,7 +6,7 @@ import { ALL_MODES } from '#quiz/data/modes'
 import { type QuizBank, type QuizStore } from '#quiz/ports'
 
 interface CatalogDeps {
-  bank: Pick<QuizBank, 'all' | 'find'>;
+  bank: Pick<QuizBank, 'stored' | 'find'>;
   store: Pick<QuizStore, 'posts'>;
   /** The rules chat: without one, nothing was asked. */
   chat: ChatTarget | undefined;
@@ -15,20 +15,21 @@ interface CatalogDeps {
 // Options in the bank's order, the answer first: the poll shuffles them when it is posted
 const UNSHUFFLED = () => 0
 
-/** The bank as the panel lists it: each question with how often and when it was last asked, and where each mode's round stands. */
+/** The bank as the panel lists it, archived questions too: each question with how often and when it was last asked, and where each mode's round stands. */
 export const quizCatalog = ({ bank, store, chat }: CatalogDeps) => {
   const posts = async () => chat ? await store.posts(chat) : []
 
   return {
     async list() {
-      const [questions, asked] = await Promise.all([bank.all(), posts()])
+      const [questions, asked] = await Promise.all([bank.stored(), posts()])
       const askedIds = asked.map(({ questionId }) => questionId)
+      const inUse = questions.filter(({ archived }) => !archived)
       return {
-        questions: questions.map(({ id, difficulty, modes, signal, ref, question }) => {
+        questions: questions.map(({ id, difficulty, modes, signal, ref, question, archived, version }) => {
           const ofQuestion = asked.filter(post => post.questionId === id)
-          return { id, difficulty, modes, signal, ref: ref ?? null, question, asked: ofQuestion.length, lastAskedAt: ofQuestion[0]?.postedAt ?? null }
+          return { id, difficulty, modes, signal, ref: ref ?? null, question, archived, version, asked: ofQuestion.length, lastAskedAt: ofQuestion[0]?.postedAt ?? null }
         }),
-        rounds: ALL_MODES.map(mode => roundProgress(questions, mode, askedIds))
+        rounds: ALL_MODES.map(mode => roundProgress(inUse, mode, askedIds))
       }
     },
 

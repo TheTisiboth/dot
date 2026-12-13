@@ -20,6 +20,9 @@ import {
   tableFeatures,
   useTable
 } from '@tanstack/react-table'
+import { Fragment, useState } from 'react'
+import { ArchiveQuestion } from '@/components/archiveQuestion'
+import { ActionIcon } from '@/components/ui/actionIcon'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDay } from '@/format'
 import { type Orpc } from '@/orpc'
@@ -33,6 +36,7 @@ const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
 const MODES: Mode[] = ['outdoor', 'indoor']
 const SORTABLE = ['id', 'difficulty', 'asked', 'lastAskedAt'] as const
 const PAGE_SIZE = 25
+const ICON = buttonVariants({ variant: 'ghost', size: 'icon' })
 const INPUT = 'h-9 rounded-md border border-border px-2 text-sm'
 
 /** The table's state, all in the URL so a refresh or a shared link keeps it. */
@@ -41,6 +45,8 @@ interface QuizSearch {
   difficulty?: Difficulty;
   mode?: Mode;
   signal?: boolean;
+  /** The archived questions, in place of those in use. */
+  archived?: boolean;
   sort?: typeof SORTABLE[number];
   desc?: boolean;
   page?: number;
@@ -54,6 +60,7 @@ export const Route = createFileRoute('/quiz/')({
     difficulty: oneOf(DIFFICULTIES, search.difficulty),
     mode: oneOf(MODES, search.mode),
     signal: typeof search.signal === 'boolean' ? search.signal : undefined,
+    archived: search.archived === true ? true : undefined,
     sort: oneOf(SORTABLE, search.sort),
     desc: search.desc === true ? true : undefined,
     page: Number.isInteger(search.page) && (search.page as number) > 0 ? search.page as number : undefined
@@ -81,7 +88,8 @@ const columns = helper.columns([
   helper.accessor('modes', { header: 'Modes', filterFn: 'arrIncludes', enableSorting: false, enableGlobalFilter: false }),
   helper.accessor('signal', { header: 'Signal', filterFn: 'equals', enableSorting: false, enableGlobalFilter: false }),
   helper.accessor('asked', { header: 'Asked', sortFn: 'basic', enableGlobalFilter: false }),
-  helper.accessor(({ lastAskedAt }) => lastAskedAt ?? undefined, { id: 'lastAskedAt', header: 'Last asked', sortFn: 'datetime', sortUndefined: 'last', enableGlobalFilter: false })
+  helper.accessor(({ lastAskedAt }) => lastAskedAt ?? undefined, { id: 'lastAskedAt', header: 'Last asked', sortFn: 'datetime', sortUndefined: 'last', enableGlobalFilter: false }),
+  helper.display({ id: 'actions', header: 'Actions' })
 ])
 
 function QuizTable() {
@@ -89,6 +97,7 @@ function QuizTable() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const { data: { questions, rounds } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
+  const [archiving, setArchiving] = useState<string>()
 
   const sorting: SortingState = search.sort ? [{ id: search.sort, desc: search.desc === true }] : []
   const columnFilters: ColumnFiltersState = [
@@ -99,7 +108,7 @@ function QuizTable() {
   const table = useTable({
     features,
     columns,
-    data: questions,
+    data: questions.filter(({ archived }) => archived === (search.archived ?? false)),
     globalFilterFn: 'includesString',
     autoResetPageIndex: false,
     state: { globalFilter: search.q ?? '', columnFilters, sorting, pagination: { pageIndex: (search.page ?? 1) - 1, pageSize: PAGE_SIZE } },
@@ -146,8 +155,15 @@ function QuizTable() {
             <option value="false">Rules</option>
           </select>
         </label>
+        <label className="flex flex-col gap-1">
+          Status
+          <select value={search.archived ? 'archived' : 'inUse'} onChange={event => { refine({ archived: event.target.value === 'archived' ? true : undefined }) }} className={INPUT}>
+            <option value="inUse">In use</option>
+            <option value="archived">Archived</option>
+          </select>
+        </label>
       </div>
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-left text-sm [&_tr>*:not(:last-child)]:pr-3">
         <thead>
           {table.getHeaderGroups().map(group => (
             <tr key={group.id} className="border-b border-border">
@@ -163,15 +179,31 @@ function QuizTable() {
         </thead>
         <tbody>
           {table.getRowModel().rows.map(({ original: question }) => (
-            <tr key={question.id} className="border-b border-border align-top">
-              <td className="py-2"><Link to="/quiz/$id" params={{ id: question.id }} className="underline">{question.id}</Link></td>
-              <td className="max-w-md truncate">{question.question}</td>
-              <td>{question.difficulty}</td>
-              <td>{question.modes.join(', ')}</td>
-              <td>{question.signal ? 'yes' : ''}</td>
-              <td>{question.asked}</td>
-              <td>{question.lastAskedAt ? formatDay(question.lastAskedAt) : 'never'}</td>
-            </tr>
+            <Fragment key={question.id}>
+              <tr className="border-t border-border">
+                <td className="py-1"><Link to="/quiz/$id" params={{ id: question.id }} className="underline">{question.id}</Link></td>
+                <td className="max-w-sm truncate">{question.question}</td>
+                <td>{question.difficulty}</td>
+                <td>{question.modes.join(', ')}</td>
+                <td>{question.signal ? 'yes' : ''}</td>
+                <td>{question.asked}</td>
+                <td>{question.lastAskedAt ? formatDay(question.lastAskedAt) : 'never'}</td>
+                <td className="whitespace-nowrap">
+                  <Link to="/quiz/$id" params={{ id: question.id }} className={ICON}><ActionIcon action="preview" /></Link>
+                  <Link to="/quiz/edit/$id" params={{ id: question.id }} className={ICON}><ActionIcon action="edit" /></Link>
+                  {!question.archived && <button type="button" onClick={() => { setArchiving(question.id) }} className={ICON}><ActionIcon action="archive" /></button>}
+                </td>
+              </tr>
+              {archiving === question.id && !question.archived && (
+                <tr>
+                  <td colSpan={columns.length} className="pb-2">
+                    <div className="rounded-md bg-muted p-3">
+                      <ArchiveQuestion id={question.id} version={question.version} onBack={() => { setArchiving(undefined) }} />
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           ))}
         </tbody>
       </table>
