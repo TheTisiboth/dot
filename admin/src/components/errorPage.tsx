@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { type ErrorComponentProps, Link } from '@tanstack/react-router'
+import { type ErrorComponentProps, Link, useLocation } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { buttonVariants } from '@/components/ui/button'
 
@@ -9,11 +9,12 @@ function Centered({ children }: { children: ReactNode }) {
 
 /** Instead of the whole panel: signed out, in none of the chats, or broken. */
 export function RootError({ error }: ErrorComponentProps) {
+  const { href } = useLocation()
   if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') {
     return (
       <Centered>
         <h1 className="text-2xl font-semibold">dot admin</h1>
-        <a href="/auth/login" className={buttonVariants()}>Log in with Telegram</a>
+        <a href={`/auth/login?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
       </Centered>
     )
   }

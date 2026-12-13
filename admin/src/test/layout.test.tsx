@@ -4,10 +4,13 @@ import { expect, test } from 'vitest'
 import { ADMIN, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
 
-test('signed out, the panel offers the Telegram login', async () => {
-  renderAt(clientWith(async () => { throw new ORPCError('UNAUTHORIZED') }))
+test('signed out, the panel offers the Telegram login, which comes back to the page that was opened', async () => {
+  renderAt(clientWith(async () => { throw new ORPCError('UNAUTHORIZED') }), '/quiz?difficulty=hard')
 
-  expect(await screen.findByRole('link', { name: /log in with telegram/i })).toHaveAttribute('href', '/auth/login')
+  const link = await screen.findByRole('link', { name: /log in with telegram/i })
+  const { pathname, searchParams } = new URL(link.getAttribute('href') ?? '', 'https://panel.example')
+  expect(pathname).toBe('/auth/login')
+  expect(searchParams.get('to')).toBe('/quiz?difficulty=hard')
 })
 
 test('signed in, the layout shows the admin and their role, and a logout', async () => {
