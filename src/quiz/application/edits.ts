@@ -1,4 +1,5 @@
-import { type Editor, type QuizChange, type QuizChangeRequest, changedId } from '#quiz/domain/edits'
+import { randomUUID } from 'node:crypto'
+import { type Editor, type QuizChange, type QuizChangeRequest, type SubmittedChange, changedId } from '#quiz/domain/edits'
 import { type QuizChangeStore } from '#quiz/ports'
 import { log } from '#shared/logger'
 
@@ -27,7 +28,8 @@ interface RequestNotice {
   send: (request: QuizChangeRequest) => Promise<unknown>;
 }
 
-type SubmitResult = { applied: true } | { requested: number } | { refused: string }
+/** The question's id once applied, the request's while it waits. */
+type SubmitResult = { applied: string } | { requested: number } | { refused: string }
 
 const REFUSALS = {
   stale: 'the question changed since it was opened',
@@ -35,6 +37,9 @@ const REFUSALS = {
   missing: 'there is no such question',
   closed: 'the request is no longer pending'
 }
+
+// Short, in the tag's alphabet [a-z0-9_]: it is hidden in the poll
+const newQuestionId = () => `q_${randomUUID().slice(0, 8)}`
 
 const afterOf = (change: QuizChange) => change.kind === 'archive' ? { archived: true } : change.question
 
@@ -55,9 +60,9 @@ export const quizEdits = ({ store, record, notices, report }: EditsDeps) => {
   }
 
   return {
-    async submit(change: QuizChange, editor: Editor, now: Date): Promise<SubmitResult> {
+    async submit(submitted: SubmittedChange, editor: Editor, now: Date): Promise<SubmitResult> {
+      const change: QuizChange = submitted.kind === 'create' ? { kind: 'create', question: { ...submitted.question, id: newQuestionId() } } : submitted
       if (!editor.reviewer) {
-        if (change.kind === 'create' && await store.stored(change.question.id)) return { refused: REFUSALS.taken }
         const request = await store.request(change, editor, now)
         await Promise.all(notices.map(notice => notify(request, notice)))
         return { requested: request.id }
@@ -65,7 +70,7 @@ export const quizEdits = ({ store, record, notices, report }: EditsDeps) => {
       const applied = await store.apply(change)
       if ('refused' in applied) return { refused: REFUSALS[applied.refused] }
       await audit('quizChange', editor, change, applied.before ?? null, now)
-      return { applied: true }
+      return { applied: changedId(change) }
     },
 
     async approve(id: number, reviewer: Editor, now: Date): Promise<{ approved: true } | { refused: string }> {

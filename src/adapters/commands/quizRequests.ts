@@ -8,10 +8,10 @@ const KIND_LABELS = { create: 'New question', update: 'Edit of', archive: 'Archi
 const TELEGRAM_REJECTION = 'Rejected from Telegram'
 
 /** A request as its reviewers read it: what, who, and the question as it would be. */
-export const requestText = ({ id, change, requester }: QuizChangeRequest): string => {
-  const what = change.kind === 'archive' ? change.id : change.question.id
-  const question = change.kind === 'archive' ? '' : `\n\n${escapeHtml(change.question.question)}\n✅ ${escapeHtml(change.question.answer)}`
-  return `📝 <b>Quiz change request ${id}</b>\n${KIND_LABELS[change.kind]} <code>${escapeHtml(what)}</code>, by ${escapeHtml(requester.name)}${question}`
+export const requestText = ({ id, change, question, requester }: QuizChangeRequest): string => {
+  const questionId = change.kind === 'archive' ? change.id : change.question.id
+  const answer = change.kind === 'archive' ? '' : `\n✅ ${escapeHtml(change.question.answer)}`
+  return `📝 <b>Quiz change request ${id}</b>\n${KIND_LABELS[change.kind]} <code>${escapeHtml(questionId)}</code>, by ${escapeHtml(requester.name)}\n\n${escapeHtml(question)}${answer}`
 }
 
 export const requestButtons = (id: number) => ({

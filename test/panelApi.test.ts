@@ -261,5 +261,5 @@ test('a trainer\'s own quiz change applies at once', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { router } = await build()
 
-  assert.deepEqual(await call(router.submitQuizChange, ARCHIVE, as('trainer')), { applied: true })
+  assert.deepEqual(await call(router.submitQuizChange, ARCHIVE, as('trainer')), { applied: ARCHIVE.id })
 })

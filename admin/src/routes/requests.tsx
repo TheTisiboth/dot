@@ -2,11 +2,13 @@ import { ORPCError } from '@orpc/client'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
+import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDateTime } from '@/format'
 import { type Orpc } from '@/orpc'
 
 export const Route = createFileRoute('/requests')({
+  validateSearch: tableSearch,
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.quizRequests.queryOptions()),
   component: Requests
 })
@@ -40,36 +42,36 @@ function Review({ id }: { id: number }) {
   )
 }
 
+const statusText = ({ status, reason }: Request): string => reason ? `${STATUS_LABELS[status]}: ${reason}` : STATUS_LABELS[status]
+
+function WaitingReview({ id, status }: Request) {
+  const can = useCan()
+  return status === 'pending' && can('reviewQuizChanges') && <Review id={id} />
+}
+
+function ChangeText({ kind, questionId, question, answer }: Request) {
+  return (
+    <div className="max-w-md">
+      {`${KIND_LABELS[kind]} `}
+      <code className="text-xs text-muted-foreground">{questionId}</code>
+      {' '}
+      {kind === 'create' ? question : <Link to="/quiz/$id" params={{ id: questionId }} className="hover:underline">{question}</Link>}
+      {answer && <p className="text-muted-foreground">{`✅ ${answer}`}</p>}
+    </div>
+  )
+}
+
+const column = columnsOf<Request>()
+const columns = column.columns([
+  column.accessor('createdAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.createdAt) }),
+  column.accessor('requester', { header: 'By', sortFn: 'text' }),
+  column.display({ id: 'change', header: 'Change', cell: ({ row }) => <ChangeText {...row.original} /> }),
+  column.accessor(statusText, { id: 'status', header: 'Status', sortFn: 'text' }),
+  column.display({ id: 'review', header: () => <span className="sr-only">Review</span>, cell: ({ row }) => <WaitingReview {...row.original} /> })
+])
+
 function Requests() {
   const { orpc } = Route.useRouteContext()
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
-  const can = useCan()
-  if (requests.length === 0) return <p className="text-sm text-muted-foreground">No quiz change request yet.</p>
-  const row = ({ id, kind, questionId, question, requester, status, reason, createdAt }: Request) => (
-    <tr key={id} className="border-b border-border align-top [&>td]:py-2">
-      <td>{formatDateTime(createdAt)}</td>
-      <td>{requester}</td>
-      <td>
-        {`${KIND_LABELS[kind]} `}
-        {kind === 'create' ? <code>{questionId}</code> : <Link to="/quiz/$id" params={{ id: questionId }} className="underline">{questionId}</Link>}
-        {question && <p className="max-w-md text-muted-foreground">{`${question.question} ✅ ${question.answer}`}</p>}
-      </td>
-      <td>{reason ? `${STATUS_LABELS[status]}: ${reason}` : STATUS_LABELS[status]}</td>
-      <td>{status === 'pending' && can('reviewQuizChanges') && <Review id={id} />}</td>
-    </tr>
-  )
-  return (
-    <table className="w-full text-left text-sm">
-      <thead>
-        <tr className="border-b border-border">
-          <th className="py-2">When</th>
-          <th>By</th>
-          <th>Change</th>
-          <th>Status</th>
-          <th><span className="sr-only">Review</span></th>
-        </tr>
-      </thead>
-      <tbody>{requests.map(row)}</tbody>
-    </table>
-  )
+  return <DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" />
 }

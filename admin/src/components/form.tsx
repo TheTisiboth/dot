@@ -33,12 +33,12 @@ function NumberField({ label }: { label: string }) {
 }
 
 /** Text; blank means none when `optional`. */
-function TextField({ label, optional = false, disabled = false }: { label: string; optional?: boolean; disabled?: boolean }) {
+function TextField({ label, optional = false }: { label: string; optional?: boolean }) {
   const field = useFieldContext<string | undefined>()
   return (
     <label className={LABEL}>
       {label}
-      <input name={field.name} disabled={disabled} value={field.state.value ?? ''} onChange={event => { field.handleChange(optional && event.target.value === '' ? undefined : event.target.value) }} onBlur={field.handleBlur} className={INPUT} />
+      <input name={field.name} value={field.state.value ?? ''} onChange={event => { field.handleChange(optional && event.target.value === '' ? undefined : event.target.value) }} onBlur={field.handleBlur} className={INPUT} />
       <Errors />
     </label>
   )

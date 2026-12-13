@@ -164,8 +164,8 @@ export const apiRouter = (deps: ApiDeps) => {
       return result
     }),
 
-    quizRequests: panelApi.quizRequests.handler(async ({ context: { user } }) => (await deps.quizEdits.requests(editor(user))).map(({ id, change, requester, status, reason, createdAt, reviewedAt }) => ({
-      id, kind: change.kind, questionId: change.kind === 'archive' ? change.id : change.question.id, question: change.kind === 'archive' ? null : change.question,
+    quizRequests: panelApi.quizRequests.handler(async ({ context: { user } }) => (await deps.quizEdits.requests(editor(user))).map(({ id, change, question, requester, status, reason, createdAt, reviewedAt }) => ({
+      id, kind: change.kind, questionId: change.kind === 'archive' ? change.id : change.question.id, question, answer: change.kind === 'archive' ? null : change.question.answer,
       requester: requester.name, status, reason: reason ?? null, createdAt, reviewedAt: reviewedAt ?? null
     }))),
 
