@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { ADMIN, BOT_SETTINGS, BOT_TAB, TRAINER, TRAINING_SETTINGS, type TrainingSettings } from './fixtures'
@@ -116,4 +117,23 @@ test('a map link left blank is saved as none', async () => {
 
   expect(await screen.findByRole('status')).toBeInTheDocument()
   expect(calls.map(({ seasons }) => seasons.winter.location.url)).toEqual([undefined])
+})
+
+test('a save the server refuses names each field it refuses', async () => {
+  const issues = [{ path: ['attendance', 'reminderHoursBefore'], message: 'must be more than 0' }, { path: ['seasons', 'winter', 'minAttendance'], message: 'must be at least 1' }]
+  renderAt(clientWith(async () => TRAINER, { updateTrainingSettings: async () => { throw new ORPCError('BAD_REQUEST', { data: { issues } }) } }), '/settings')
+
+  fireEvent.change(await screen.findByLabelText(/remind the team/i), { target: { value: '4' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('attendance.reminderHoursBefore: must be more than 0; seasons.winter.minAttendance: must be at least 1')
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('a save refused without details shows its message', async () => {
+  renderAt(clientWith(async () => ADMIN, { updateBotSettings: async () => { throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the quiz has no chat' }) } }), '/settings?tab=bot')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Nothing changed: the quiz has no chat')
 })
