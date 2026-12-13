@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { type ErrorComponentProps, Link, createFileRoute } from '@tanstack/react-router'
 import { formatDateTime } from '@/format'
 
@@ -50,7 +50,7 @@ function QuizQuestion() {
         <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Edit</Link>
         {archiving
           ? <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(false) }} />
-          : <button type="button" onClick={() => { setArchiving(true) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>{archived ? 'Unarchive' : 'Archive'}</button>}
+          : <Button variant="ghost" size="sm" onClick={() => { setArchiving(true) }}>{archived ? 'Unarchive' : 'Archive'}</Button>}
       </div>
       <section aria-label="Poll" className="flex flex-col gap-2 rounded-md border border-border p-4">
         {question.image && <img src={question.image} alt="Sent before the poll" className="max-w-xs" />}

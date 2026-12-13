@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useRouteContext } from '@tanstack/react-router'
 import { submitOutcome } from '@/components/questionForm'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 
 /** Archive, never delete: the id stays in the quiz history; or unarchive. Asks for confirmation first. */
 export function ArchiveQuestion({ id, version, archived, onDone }: { id: string; version: number; archived: boolean; onDone: () => void }) {
@@ -14,8 +14,8 @@ export function ArchiveQuestion({ id, version, archived, onDone }: { id: string;
   return (
     <span className="flex items-center gap-2">
       {archived ? 'The quiz can pick it again.' : 'The quiz will no longer pick it.'}
-      <button type="button" disabled={change.isPending} onClick={() => { change.mutate({ kind: archived ? 'unarchive' : 'archive', id, baseVersion: version }) }} className={buttonVariants({ size: 'sm' })}>Confirm</button>
-      <button type="button" onClick={onDone} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Back</button>
+      <Button size="sm" disabled={change.isPending} onClick={() => { change.mutate({ kind: archived ? 'unarchive' : 'archive', id, baseVersion: version }) }}>Confirm</Button>
+      <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
     </span>
   )
 }

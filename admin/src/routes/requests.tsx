@@ -2,7 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { errorText } from '@/errors'
 import { formatDateTime } from '@/format'
 import { type ApiOutputs } from '@/orpc'
@@ -27,9 +27,9 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
       action={form => { review.mutate({ id, decision: 'reject', reason: String(form.get('reason') ?? '') }) }}
       className="flex flex-wrap items-center gap-2"
     >
-      {!stale && <button type="button" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }} className={buttonVariants({ size: 'sm' })}>Approve</button>}
+      {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
       <input name="reason" aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border px-2 text-sm" />
-      <button type="submit" disabled={review.isPending} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Reject</button>
+      <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
       {review.error && <p role="alert" className="w-full text-red-700">{errorText(review.error)}</p>}
     </form>
   )

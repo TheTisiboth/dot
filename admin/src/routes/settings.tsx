@@ -4,7 +4,7 @@ import { type ReactNode } from 'react'
 import { botSettingsSchema, trainingSettingsSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { fieldErrorsText } from '@/errors'
 
 const TRAINING_TABS = ['attendance', 'winter', 'summer'] as const
@@ -101,11 +101,11 @@ function TrainingSettings({ tab }: { tab: TrainingTab }) {
                 <div key={day} className="flex items-end gap-3">
                   <form.AppField name={`seasons.${season}.practices[${index}].day`}>{field => <field.WeekdayField label="Day" />}</form.AppField>
                   <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeField label="Start time" />}</form.AppField>
-                  <button type="button" onClick={() => { practices.removeValue(index) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Remove</button>
+                  <Button variant="ghost" size="sm" onClick={() => { practices.removeValue(index) }}>Remove</Button>
                 </div>
               ))}
               <practices.Errors />
-              <button type="button" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Add a weekly training</button>
+              <Button variant="ghost" size="sm" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }}>Add a weekly training</Button>
             </>
           )}
         </form.AppField>

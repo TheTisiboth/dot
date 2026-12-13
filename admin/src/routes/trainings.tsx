@@ -4,9 +4,10 @@ import { useState } from 'react'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { INPUT, Labelled } from '@/components/ui/labelled'
 import { errorText } from '@/errors'
-import { formatDateTime } from '@/format'
+import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/trainings')({
@@ -18,9 +19,7 @@ export const Route = createFileRoute('/trainings')({
 type Training = ApiOutputs['trainings'][number]
 type Action = 'cancel' | 'move' | 'undo'
 
-const STATE_LABELS = { regular: 'As scheduled', moved: 'Time or place changed', cancelled: 'Cancelled' }
 const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or place of this training?', undo: 'Put this training back to the schedule?' }
-const INPUT = 'h-9 rounded-md border border-border px-2 text-sm'
 
 const optional = (value: FormDataEntryValue | null) => typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 
@@ -41,23 +40,20 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
       <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
       {action === 'move' && (
         <>
-          <label className="flex flex-col gap-1">
-            New start time, same day
+          <Labelled label="New start time, same day">
             <input name="time" type="time" className={INPUT} />
-          </label>
-          <label className="flex flex-col gap-1">
-            New place
+          </Labelled>
+          <Labelled label="New place">
             <input name="place" className={INPUT} />
-          </label>
-          <label className="flex flex-col gap-1">
-            Map link of the new place (optional)
+          </Labelled>
+          <Labelled label="Map link of the new place (optional)">
             <input name="link" type="url" className={INPUT} />
-          </label>
+          </Labelled>
           <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
         </>
       )}
-      <button type="submit" disabled={change.isPending} className={buttonVariants({ size: 'sm' })}>Confirm</button>
-      <button type="button" onClick={onDone} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Back</button>
+      <Button type="submit" size="sm" disabled={change.isPending}>Confirm</Button>
+      <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
       {change.error && <p role="alert" className="w-full text-red-700">{errorText(change.error)}</p>}
     </form>
   )
@@ -79,7 +75,7 @@ function Trainings() {
   const columns = column.columns([
     column.accessor('startsAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
     column.accessor(({ location }) => location.name, { id: 'place', header: 'Place', sortFn: 'text' }),
-    column.accessor(({ state }) => STATE_LABELS[state], { id: 'status', header: 'Status', sortFn: 'text' }),
+    column.accessor(({ state }) => TRAINING_STATE_LABELS[state], { id: 'status', header: 'Status', sortFn: 'text' }),
     column.display({ id: 'announcement', header: 'Announcement', cell: ({ row }) => <Announced announced={row.original.announced} /> }),
     column.display({
       id: 'actions',
@@ -87,9 +83,9 @@ function Trainings() {
       cell: ({ row: { original: { state, scheduledAt } } }) => (
         <span className="whitespace-nowrap">
           {ACTIONS[state].map(action => (
-            <button key={action} type="button" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }} className={buttonVariants({ variant: 'ghost', size: 'icon' })}>
+            <Button key={action} variant="ghost" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}>
               <ActionIcon action={action} />
-            </button>
+            </Button>
           ))}
         </span>
       )

@@ -17,7 +17,7 @@ import {
 } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 
 const PAGE_SIZE = 25
 const SORT_ICONS = { asc: ArrowUp, desc: ArrowDown }
@@ -89,10 +89,10 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
                     <th key={header.id} aria-sort={sorted ? ARIA_SORT[sorted] : undefined} className="h-10 font-medium whitespace-nowrap">
                       {header.column.getCanSort()
                         ? (
-                            <button type="button" onClick={header.column.getToggleSortingHandler()} className={`${buttonVariants({ variant: 'ghost', size: 'sm' })} -ml-3`}>
+                            <Button variant="ghost" size="sm" onClick={header.column.getToggleSortingHandler()} className="-ml-3">
                               <table.FlexRender header={header} />
                               <SortIcon aria-hidden className={sorted ? 'size-4' : 'size-4 text-muted-foreground/50'} />
-                            </button>
+                            </Button>
                           )
                         : <table.FlexRender header={header} />}
                     </th>
@@ -120,9 +120,9 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
       {pages > 1 && (
         <nav aria-label="Pages" className="flex items-center justify-end gap-2">
           <span className="mr-auto text-muted-foreground">{`${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, data.length)} of ${data.length} ${noun}`}</span>
-          <button type="button" aria-label="Previous page" disabled={page === 1} onClick={() => { show({ page: page - 1 }) }} className={buttonVariants({ variant: 'ghost', size: 'icon' })}><ChevronLeft aria-hidden className="size-4" /></button>
+          <Button variant="ghost" size="icon" aria-label="Previous page" disabled={page === 1} onClick={() => { show({ page: page - 1 }) }}><ChevronLeft aria-hidden className="size-4" /></Button>
           <span>{`Page ${page} of ${pages}`}</span>
-          <button type="button" aria-label="Next page" disabled={page === pages} onClick={() => { show({ page: page + 1 }) }} className={buttonVariants({ variant: 'ghost', size: 'icon' })}><ChevronRight aria-hidden className="size-4" /></button>
+          <Button variant="ghost" size="icon" aria-label="Next page" disabled={page === pages} onClick={() => { show({ page: page + 1 }) }}><ChevronRight aria-hidden className="size-4" /></Button>
         </nav>
       )}
     </div>
