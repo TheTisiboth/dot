@@ -126,7 +126,7 @@ test('a failed bot username lookup is retried on the next search', async () => {
   assert.equal(attempts, 2)
 })
 
-test('the archive reads every announcement with its 👍, and every cancellation notice, from the whole chat', async () => {
+test('the archive reads every announcement with its 👍 from the whole chat', async () => {
   const older = { ...trainingPost, id: 2, at: beforeTraining(8 * 24 * HOUR_MS), thumbsUp: 7 }
   const keyRequest = { id: 3, at: beforeTraining(24 * HOUR_MS), text: `${MARKERS.KEY} Who brings the key? ${EMOJIS.THUMBS_UP} ${EMOJIS.CRYING}`, fromBot: true }
   const reply = { id: 4, at: beforeTraining(3 * HOUR_MS), text: `Reminder ${EMOJIS.THUMBS_UP}`, fromBot: true, replyTo: POST_ID }
@@ -134,8 +134,4 @@ test('the archive reads every announcement with its 👍, and every cancellation
   const { archive } = readerOver([older, keyRequest, reply, ...chatter(5, beforeTraining(20 * HOUR_MS)), latest])
 
   assert.deepEqual(await archive.getAnnouncements(TEAM), [{ sentAt: latest.at, thumbsUp: 9 }, { sentAt: older.at, thumbsUp: 7 }])
-
-  const cancellation = { id: 1, at: beforeTraining(HOUR_MS), text: `${CANCELLATION_SIGNATURE} …`, fromBot: true }
-  const { archive: trainers } = readerOver([cancellation, { id: 2, at: beforeTraining(2 * HOUR_MS), text: 'Who trains?', fromBot: true }])
-  assert.deepEqual(await trainers.getCancellationNotices(TRAINERS), [cancellation.at])
 })

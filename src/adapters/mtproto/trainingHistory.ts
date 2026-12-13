@@ -63,10 +63,5 @@ export const attendanceArchive = (history: History): AttendanceArchive => ({
   async getAnnouncements(chat) {
     const messages = await history.searchBotMessages(chat)
     return messages.filter(isAnnouncement(chat)).map(message => ({ sentAt: sentAt(message), thumbsUp: reactionCount(message, EMOJIS.THUMBS_UP) }))
-  },
-
-  async getCancellationNotices(chat) {
-    const messages = await history.searchBotMessages(chat)
-    return messages.filter(message => message.message?.includes(CANCELLATION_SIGNATURE)).map(sentAt)
   }
 })

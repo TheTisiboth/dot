@@ -14,16 +14,16 @@ export interface AttendanceRecord {
   outcome: AttendanceOutcome;
 }
 
-/** What the chats or the stored posts tell of a training once it started. */
-export interface AttendanceFacts { thumbsUp: number; cancellationSent: boolean }
+// The final 👍, not the cancellation notice: players join after it went out, or leave after it did not
+const outcomeOf = (thumbsUp: number, needed: number): AttendanceOutcome => thumbsUp < needed ? 'lowAttendance' : 'held'
 
-export const attendanceRecord = (training: Training, { thumbsUp, cancellationSent }: AttendanceFacts): AttendanceRecord => ({
+export const attendanceRecord = (training: Training, thumbsUp: number): AttendanceRecord => ({
   trainingAt: training.scheduledAt,
   season: training.season,
   location: training.location.name,
   thumbsUp,
   needed: training.minAttendance,
-  outcome: training.cancelled ? 'cancelled' : cancellationSent ? 'lowAttendance' : 'held'
+  outcome: training.cancelled ? 'cancelled' : outcomeOf(thumbsUp, training.minAttendance)
 })
 
 /** A year of attendance at a glance: how the trainings went, the average 👍 of those not cancelled, per weekday too. */
@@ -60,22 +60,20 @@ const MINUTE_MS = 60_000
 /**
  * The attendance of the trainings announced in the chat's past, read with today's schedule. The
  * training is the practice the day after the post (scheduled posts go out 24h before); on a day
- * without one, the post time + 24h. Low attendance: a cancellation notice in the 24h before it.
- * Newest first, so a re-sent announcement wins over the one it replaced.
+ * without one, the post time + 24h. Newest first, so a re-sent announcement wins over the one it replaced.
  */
 export const archivedAttendance = (
-  calendar: Pick<TrainingCalendar, 'trainingOn' | 'seasonConfigOn'>, announcements: ArchivedAnnouncement[], cancellationNotices: Date[], now: Date
+  calendar: Pick<TrainingCalendar, 'trainingOn' | 'seasonConfigOn'>, announcements: ArchivedAnnouncement[], startedBy: Date
 ): AttendanceRecord[] => {
   const records = new Map<number, AttendanceRecord>()
   for (const { sentAt, thumbsUp } of announcements) {
     const dayAfter = new Date(Math.round((sentAt.getTime() + DAY_MS) / MINUTE_MS) * MINUTE_MS)
     const trainingAt = calendar.trainingOn(dayAfter)?.scheduledAt ?? dayAfter
-    if (trainingAt > now || records.has(trainingAt.getTime())) continue
+    if (trainingAt > startedBy || records.has(trainingAt.getTime())) continue
 
-    const cancellationSent = cancellationNotices.some(notice => notice <= trainingAt && trainingAt.getTime() - notice.getTime() < DAY_MS)
     const { season, location, minAttendance } = calendar.seasonConfigOn(trainingAt)
     records.set(trainingAt.getTime(), {
-      trainingAt, season, location: location.name, thumbsUp, needed: minAttendance, outcome: cancellationSent ? 'lowAttendance' : 'held'
+      trainingAt, season, location: location.name, thumbsUp, needed: minAttendance, outcome: outcomeOf(thumbsUp, minAttendance)
     })
   }
   return [...records.values()]

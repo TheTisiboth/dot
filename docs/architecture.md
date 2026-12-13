@@ -225,7 +225,7 @@ node_training_overrides -->|"re-arms checks"| node_attendance_checks
 node_training_overrides -.->|"replies on announcement"| node_telegram_sender
 node_command_bundle -->|"includes overrides"| node_override_commands
 node_override_commands -->|"cancels, moves, undoes"| node_training_overrides
-node_scheduler -->|"records at each practice time and at start"| node_attendance_history
+node_scheduler -->|"records each hour and at start"| node_attendance_history
 node_attendance_history -->|"reads stored posts, writes rows"| node_attendance_rows
 node_attendance_history -.->|"imports the chats while empty"| node_training_history
 node_attendance_rows -->|"queries"| node_database

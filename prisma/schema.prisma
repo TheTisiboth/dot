@@ -147,7 +147,7 @@ model TrainingOverride {
 
 enum AttendanceOutcome {
   held
-  /// The trainers got the cancellation notice: too few players
+  /// Fewer 👍 than the players it needed
   lowAttendance
   /// An admin cancelled it
   cancelled
@@ -159,7 +159,7 @@ model TrainingAttendance {
   trainingAt DateTime          @id
   season     Season
   location   String
-  /// The 👍 on its announcement once it started
+  /// The 👍 on its announcement 3h after it started
   thumbsUp   Int
   /// The players it needed
   needed     Int

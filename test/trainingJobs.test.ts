@@ -20,7 +20,7 @@ import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
-import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
+import { at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { calendarOf, calendarWith, cancelled, movedTo, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
@@ -539,8 +539,8 @@ test('with the database as history, a restart after each check sends nothing twi
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
 })
 
-test('attendance is recorded at startup before the purge, then at each practice time', async () => {
-  startAt(beforeTraining(MINUTE_MS))
+test('attendance is recorded at startup before the purge, then every hour', async () => {
+  startAt(at(2027, 6, 9, 21, 59))
   const { start, recordings, purges } = build()
   start()
   await advance(0)
@@ -549,7 +549,7 @@ test('attendance is recorded at startup before the purge, then at each practice 
 
   await advance(MINUTE_MS)
   assert.equal(recordings.length, 2)
-  assert.deepEqual(recordings[1], SUMMER_TRAINING.at)
+  assert.deepEqual(recordings[1], at(2027, 6, 9, 22, 0))
 })
 
 test('the training purge runs at startup, then each Monday at 04:30', async () => {
