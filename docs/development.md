@@ -35,8 +35,9 @@ npm run panel:demo           # the built panel on http://localhost:3005, with a 
 printed in the terminal instead. Telegram commands need the real bot (`npm run dev`).
 
 The login needs the panel variables in `.env` (see [configuration](configuration.md)), with the Vite address
-in `PANEL_URL` and `<PANEL_URL>/auth/callback` in the bot's Allowed URLs at BotFather. A production build
-(`npm run build`) is served by the bot itself from `admin/dist`.
+in `PANEL_URL` and `<PANEL_URL>/auth/callback` in the bot's Allowed URLs at BotFather. Name this machine
+`dot.localtest.me` there, not `localhost`: Telegram refuses `localhost` in a button, so a flag's link would fail.
+A production build (`npm run build`) is served by the bot itself from `admin/dist`.
 
 ## Glossary
 
