@@ -7,15 +7,11 @@ import { auditLog } from '#adapters/db/auditLog'
 import { quizChanges } from '#adapters/db/quizChanges'
 import { quizEdits } from '#quiz/application/edits'
 import { teamSettings } from '#adapters/db/teamSettings'
-import { llmWriter } from '#adapters/ollama/llmWriter'
 import { startSchedule } from '#adapters/scheduler/schedule'
-import { timer } from '#adapters/scheduler/timer'
 import { senderFor } from '#adapters/telegram/sender'
 import { type BotSettings, CANCEL_AFTER_REMINDER, type TeamSettings } from '#config/teamSettings'
 import { updateSettings } from '#panel/application/settings'
-import { AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
-import { trainingMessages } from '#training/application/messages'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
@@ -28,6 +24,7 @@ import { migratedDatabase } from './helpers/database'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
 import { testConfig } from './fixtures/config'
+import { attendanceMonitor, templateMessages } from './attendanceMonitor'
 
 const config = testConfig()
 const TEAM_CHAT = config.telegram.teamChat.chatId
@@ -49,9 +46,9 @@ const build = async ({ withRulesChat = true } = {}) => {
   await store.load(config.team)
   const overrideStore = makeFakeOverrideStore()
   const calendar = trainingCalendar(store.current, overrideStore.all)
-  const messages = trainingMessages(llmWriter(config.ollama, null, () => true))
+  const messages = templateMessages(config)
   const posts = makeFakeTrainingStore()
-  const attendance = new AttendanceMonitor(config, store.current, calendar, messages, makeFakeTrainingHistory({ postId: undefined }), senderFor(bot.api), timer, posts)
+  const attendance = attendanceMonitor({ config, api: bot.api, settings: store.current, calendar, messages, history: makeFakeTrainingHistory({ postId: undefined }), store: posts })
   const schedule = startSchedule({
     config, calendar, announcer: announcer({ config, settings: store.current, messages, attendance, messenger: senderFor(bot.api), store: posts }), attendance,
     rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}

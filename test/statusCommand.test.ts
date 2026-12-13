@@ -7,15 +7,12 @@ import { routeCommands } from '#adapters/commands/registry'
 import { trainingStatus } from '#training/application/status'
 import { healthCommand, statusCommand } from '#adapters/commands/status'
 import { type Check } from '#adapters/http/server'
-import { AttendanceMonitor } from '#training/application/attendance'
-import { llmWriter } from '#adapters/ollama/llmWriter'
-import { trainingMessages } from '#training/application/messages'
 import { RulesQuizService } from '#quiz/application/service'
 import { answerTimeFor } from '#quiz/domain/answer'
 import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDate } from '#shared/formatters'
 import { makeFakeBot } from './fakes/bot'
-import { type ChatHistory, makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
+import { type ChatHistory, makeFakeTrainingHistory } from './fakes/trainingHistory'
 import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
@@ -23,6 +20,7 @@ import { calendarWith, cancelled, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
 import { type NextTraining } from '#quiz/ports'
+import { attendanceMonitor } from './attendanceMonitor'
 
 // A supergroup id, so the announcement gets a t.me link
 const TEAM_CHAT_ID = '-1001234'
@@ -41,8 +39,8 @@ const build = ({ env = {}, history: chat = {}, override }: { env?: Record<string
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
-  const attendance = new AttendanceMonitor(config, () => config.team, calendar, trainingMessages(llmWriter(config.ollama, null, () => true)), countedHistory, senderFor(bot.api), timer, makeFakeTrainingStore())
-  const rulesQuiz = new RulesQuizService(config.rulesChat, () => config.team, makeFakeQuizPublisher(), nextTraining, { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, makeFakeQuizBank(), makeFakeQuizStore())
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: countedHistory })
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher: makeFakeQuizPublisher(), nextTraining, history: { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, bank: makeFakeQuizBank(), store: makeFakeQuizStore() })
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
   routeCommands(bot, [statusCommand({ config, settings: () => config.team, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 

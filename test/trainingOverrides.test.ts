@@ -1,9 +1,6 @@
 import './helpers/testEnv'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
-import { llmWriter } from '#adapters/ollama/llmWriter'
-import { trainingMessages } from '#training/application/messages'
-import { AttendanceMonitor } from '#training/application/attendance'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingOverrides as overrideRows } from '#adapters/db/trainingOverrides'
 import { sentPosts } from '#adapters/db/sentPosts'
@@ -11,17 +8,17 @@ import { overrideCommands, parseMove } from '#adapters/commands/overrides'
 import { publicCommands } from '#adapters/commands/public'
 import { routeCommands } from '#adapters/commands/registry'
 import { senderFor } from '#adapters/telegram/sender'
-import { timer } from '#adapters/scheduler/timer'
 import { type OverrideStore } from '#training/ports'
 import { CHANGE_NOTICE_SIGNATURE } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
-import { TRAINING_POST_ID, makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
+import { TRAINING_POST_ID, makeFakeOverrideStore, makeFakeTrainingHistory } from './fakes/trainingHistory'
 import { migratedDatabase } from './helpers/database'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { testConfig } from './fixtures/config'
 import { trainingCalendar } from '#training/domain/calendar'
+import { attendanceMonitor, templateMessages } from './attendanceMonitor'
 
 const config = testConfig()
 const TEAM_CHAT = config.telegram.teamChat.chatId
@@ -34,9 +31,9 @@ const NEXT_TRAINING = at(2027, 6, 13, 19, 0)
 const build = ({ store = makeFakeOverrideStore(), announced = true }: { store?: OverrideStore; announced?: boolean } = {}) => {
   const bot = makeFakeBot()
   const calendar = trainingCalendar(() => config.team, store.all)
-  const messages = trainingMessages(llmWriter(config.ollama, null, () => true))
+  const messages = templateMessages(config)
   const history = makeFakeTrainingHistory({ postId: announced ? TRAINING_POST_ID : undefined })
-  const attendance = new AttendanceMonitor(config, () => config.team, calendar, messages, history, senderFor(bot.api), timer, makeFakeTrainingStore())
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, messages, history })
   const overrides = trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) })
   routeCommands(bot, [
     ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),

@@ -28,17 +28,22 @@ interface CheckSteps {
   send: (count: AttendanceCount, now: Date) => Promise<void>;
 }
 
+export interface AttendanceDeps {
+  config: Pick<BotConfig, 'telegram'>;
+  settings: Settings;
+  calendar: TrainingCalendar;
+  messages: TrainingMessages;
+  history: TrainingHistory;
+  messenger: Messenger;
+  timer: Timer;
+  store: Pick<TrainingStore, 'recordSent'>;
+}
+
 /** The attendance reminder and the cancellation notice, read off the announcement's 👍 count. */
 export class AttendanceMonitor {
-  private readonly config: Pick<BotConfig, 'telegram'>
-  private readonly settings: Settings
-  private readonly calendar: TrainingCalendar
-  private readonly messages: TrainingMessages
-  private readonly history: TrainingHistory
+  private readonly deps: AttendanceDeps
   private readonly toTeam: ChatPoster
   private readonly toTrainers: ChatPoster
-  private readonly timer: Timer
-  private readonly store: Pick<TrainingStore, 'recordSent'>
 
   // Keyed by the training's regular start: consecutive days can have two trainings announced at once, and an override keeps the key
   private readonly posts = new Map<number, number>()
@@ -47,35 +52,29 @@ export class AttendanceMonitor {
 
   private readonly steps: Record<CheckName, CheckSteps> = {
     attendanceReminder: {
-      sentAlready: ({ announcementId }) => this.history.hasAttendanceReminder(this.config.telegram.teamChat, announcementId),
+      sentAlready: ({ announcementId }) => this.deps.history.hasAttendanceReminder(this.deps.config.telegram.teamChat, announcementId),
       send: async ({ training, announcementId, count, threshold }, now) => {
-        const { html, template } = await this.messages.attendanceReminder(training, { count, threshold })
+        const { html, template } = await this.deps.messages.attendanceReminder(training, { count, threshold })
         const messageId = await this.toTeam.text(html, { replyTo: announcementId, fallback: template })
         log.scheduler(`📣 Attendance reminder sent to team (${count}/${threshold})`)
-        await recordSent(this.store, this.config.telegram.teamChat, { trainingAt: training.scheduledAt, post: 'attendanceReminder', messageId, sentAt: now })
+        await recordSent(this.deps.store, this.deps.config.telegram.teamChat, { trainingAt: training.scheduledAt, post: 'attendanceReminder', messageId, sentAt: now })
       }
     },
     cancellationNotice: {
       sentAlready: ({ training }) =>
-        this.history.hasCancellationNotice(this.config.telegram.trainerChat, hoursBefore(training.startsAt, this.settings().attendance.cancelHoursBefore + 1)),
+        this.deps.history.hasCancellationNotice(this.deps.config.telegram.trainerChat, hoursBefore(training.startsAt, this.deps.settings().attendance.cancelHoursBefore + 1)),
       send: async ({ training, count, threshold }, now) => {
-        const messageId = await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.settings().attendance.cancelHoursBefore))
+        const messageId = await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.deps.settings().attendance.cancelHoursBefore))
         log.scheduler(`❌ Cancellation notice sent to trainers (${count}/${threshold})`)
-        await recordSent(this.store, this.config.telegram.trainerChat, { trainingAt: training.scheduledAt, post: 'cancellationNotice', messageId, sentAt: now })
+        await recordSent(this.deps.store, this.deps.config.telegram.trainerChat, { trainingAt: training.scheduledAt, post: 'cancellationNotice', messageId, sentAt: now })
       }
     }
   }
 
-  constructor(config: Pick<BotConfig, 'telegram'>, settings: Settings, calendar: TrainingCalendar, messages: TrainingMessages, history: TrainingHistory, messenger: Messenger, timer: Timer, store: Pick<TrainingStore, 'recordSent'>) {
-    this.config = config
-    this.settings = settings
-    this.calendar = calendar
-    this.messages = messages
-    this.history = history
-    this.toTeam = messenger(config.telegram.teamChat)
-    this.toTrainers = messenger(config.telegram.trainerChat)
-    this.timer = timer
-    this.store = store
+  constructor(deps: AttendanceDeps) {
+    this.deps = deps
+    this.toTeam = deps.messenger(deps.config.telegram.teamChat)
+    this.toTrainers = deps.messenger(deps.config.telegram.trainerChat)
   }
 
   /** The announcement just posted: its 👍 reactions are the attendance count. */
@@ -91,7 +90,7 @@ export class AttendanceMonitor {
    */
   async retrack(training: Training, now: Date): Promise<number | undefined> {
     const key = training.scheduledAt.getTime()
-    const announcementId = this.posts.get(key) ?? await this.history.findAnnouncement(this.config.telegram.teamChat, training.scheduledAt)
+    const announcementId = this.posts.get(key) ?? await this.deps.history.findAnnouncement(this.deps.config.telegram.teamChat, training.scheduledAt)
     if (announcementId !== undefined) this.posts.set(key, announcementId)
     // Checks armed at startup for a training not announced yet would otherwise fire with its old start
     if (announcementId !== undefined || this.timers.has(key)) this.arm(training, now)
@@ -101,7 +100,7 @@ export class AttendanceMonitor {
   /** On startup and after a settings save: drops every pending check, then arms the next training's from the current settings. */
   armNextChecks(now: Date): void {
     this.stop()
-    this.arm(this.calendar.nextTraining(now), now)
+    this.arm(this.deps.calendar.nextTraining(now), now)
   }
 
   private forgetStarted(now: Date): void {
@@ -119,7 +118,7 @@ export class AttendanceMonitor {
     this.timers.get(key)?.forEach(cancel => { cancel() })
     this.timers.delete(key)
 
-    const plan = planChecks(training, this.settings().attendance, now)
+    const plan = planChecks(training, this.deps.settings().attendance, now)
     if (training.cancelled) {
       log.scheduler('⏭️  Attendance checks skipped - training cancelled')
       this.statuses.set(key, plan)
@@ -138,7 +137,7 @@ export class AttendanceMonitor {
       }
 
       log.scheduler(`⏰ ${label} armed for ${status.at <= now ? 'now (catch-up)' : formatDateTimeLocale(status.at)}`)
-      return [this.timer(status.at, firedAt => {
+      return [this.deps.timer(status.at, firedAt => {
         statuses[name] = { state: 'fired', at: firedAt }
         void this.runCheck(name, training, firedAt)
       })]
@@ -165,13 +164,13 @@ export class AttendanceMonitor {
   /** Whether `training` has an announcement to count: not cancelled, nor still waiting for its announcement. */
   isCountable(training: Training, now: Date): boolean {
     const announcementToCome = this.announcementOf(training) === undefined
-      && this.calendar.nextAnnouncement(now).training.scheduledAt.getTime() === training.scheduledAt.getTime()
+      && this.deps.calendar.nextAnnouncement(now).training.scheduledAt.getTime() === training.scheduledAt.getTime()
     return !training.cancelled && !announcementToCome
   }
 
   /** The next training's count, for the /attendance admin command. */
   async countNext(now: Date): Promise<AttendanceCount | undefined> {
-    return await this.readAttendance(this.calendar.nextTraining(now))
+    return await this.readAttendance(this.deps.calendar.nextTraining(now))
   }
 
   /** The next training's count for a command reply; never throws. Pass `readable` false when MTProto is down: a read would hold the reply for its connect timeout. */
@@ -191,16 +190,16 @@ export class AttendanceMonitor {
    */
   private async readAttendance(training: Training): Promise<AttendanceCount | undefined> {
     const trainingAt = training.scheduledAt
-    const { teamChat } = this.config.telegram
+    const { teamChat } = this.deps.config.telegram
 
-    const announcementId = this.posts.get(trainingAt.getTime()) ?? await this.history.findAnnouncement(teamChat, trainingAt)
+    const announcementId = this.posts.get(trainingAt.getTime()) ?? await this.deps.history.findAnnouncement(teamChat, trainingAt)
     if (announcementId === undefined) {
       log.warn('Attendance', 'Training post not found - skipping check')
       return undefined
     }
     this.posts.set(trainingAt.getTime(), announcementId)
 
-    const count = await this.history.getThumbsUpCount(teamChat, announcementId)
+    const count = await this.deps.history.getThumbsUpCount(teamChat, announcementId)
     const threshold = training.minAttendance
 
     log.scheduler(`👍 Attendance: ${count}/${threshold} for training at ${formatDateTimeLocale(training.startsAt)}`)
@@ -215,7 +214,7 @@ export class AttendanceMonitor {
       const count = await this.readAttendance(training)
       if (!count) return
 
-      const reason = checkSkipReason(name, training, count, this.settings().enableTrainerMessages)
+      const reason = checkSkipReason(name, training, count, this.deps.settings().enableTrainerMessages)
       if (reason) {
         log.scheduler(`⏭️  ${label} skipped - ${reason}`)
         return
