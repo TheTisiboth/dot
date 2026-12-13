@@ -1,0 +1,12 @@
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
+import { render } from '@testing-library/react'
+import { type ApiClient, orpcFor } from '@/orpc'
+import { createAppRouter } from '@/router'
+import { ATTENDANCE, BOT_SETTINGS, CATALOG, DRAFT, type Me, OVERVIEW, QUESTION, REQUESTS, TRAININGS, TRAINING_SETTINGS } from './fixtures'
+
+// The library boundary: the stand-in implements only the procedures the pages call
+export const clientWith = (me: () => Promise<Me>, procedures: Partial<Record<keyof ApiClient, unknown>> = {}) =>
+  ({ me, overview: async () => OVERVIEW, trainings: async () => TRAININGS, trainingSettings: async () => TRAINING_SETTINGS, botSettings: async () => BOT_SETTINGS, updateTrainingSettings: async () => TRAINING_SETTINGS, updateBotSettings: async () => BOT_SETTINGS, attendance: async () => ATTENDANCE, quizQuestions: async () => CATALOG, quizQuestion: async () => QUESTION, quizDraft: async () => DRAFT, quizRequests: async () => REQUESTS, submitQuizChange: async () => ({ applied: true }), ...procedures }) as unknown as ApiClient
+
+export const renderAt = (client: ApiClient, path = '/') =>
+  render(<RouterProvider router={createAppRouter(orpcFor(client), createMemoryHistory({ initialEntries: [path] }))} />)

@@ -1,0 +1,81 @@
+import { type ApiClient } from '@/orpc'
+
+export type Me = Awaited<ReturnType<ApiClient['me']>>
+type Overview = Awaited<ReturnType<ApiClient['overview']>>
+type Trainings = Awaited<ReturnType<ApiClient['trainings']>>
+export type TrainingSettings = Awaited<ReturnType<ApiClient['trainingSettings']>>
+type BotSettings = Awaited<ReturnType<ApiClient['botSettings']>>
+type AttendanceYear = Awaited<ReturnType<ApiClient['attendance']>>
+type Catalog = Awaited<ReturnType<ApiClient['quizQuestions']>>
+type Question = Awaited<ReturnType<ApiClient['quizQuestion']>>
+type Draft = Awaited<ReturnType<ApiClient['quizDraft']>>
+type Requests = Awaited<ReturnType<ApiClient['quizRequests']>>
+
+export const PLAYER: Me = { telegramId: '3', name: 'Kim', role: 'user', permissions: ['usePanel'] }
+export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges'] }
+export const ADMIN: Me = { telegramId: '2', name: 'Alex', role: 'admin', permissions: [...TRAINER.permissions, 'editBotSettings', 'seeBotHealth'] }
+export const PLACE = { name: 'Beach Courts' }
+export const POST_LINK = 'https://t.me/c/1234/42'
+export const TRAININGS_PAGE = '/trainings'
+export const MISSING_PLAYERS = '5 players in, 3 more needed (of 8)'
+export const BOT_TAB = 'Messages and quiz'
+export const REQUESTS_PAGE = 'Quiz requests'
+export const QUESTION_PAGE = '/quiz/pick_up'
+export const OVERVIEW: Overview = {
+  training: { scheduledAt: new Date(2027, 5, 9, 19, 0), startsAt: new Date(2027, 5, 9, 19, 30), location: PLACE, season: 'summer', state: 'moved' },
+  announcement: { state: 'posted', link: POST_LINK },
+  count: { count: 5, threshold: 8 },
+  checks: { attendanceReminder: { state: 'armed', at: new Date(2027, 5, 9, 16, 30) } },
+  quiz: { enabled: true, mode: 'outdoor', answerDue: null },
+  bot: { health: { telegram: { status: 'ok' }, mtproto: { status: 'down', error: 'disconnected' } }, version: '9.9.9', startedAt: new Date(2027, 5, 1) }
+}
+export const NEXT = new Date(2027, 5, 9, 19, 0)
+const SEASON = { startDate: { month: 4, day: 1 }, location: PLACE, practices: [{ day: 3, time: { hour: 19, minute: 30 } }], minAttendance: 8, keyRequestEnabled: false, throwingMinutesBefore: 15 }
+export const ATTENDANCE: AttendanceYear = {
+  years: [2026, 2027],
+  records: [
+    { trainingAt: new Date(2026, 5, 3, 19, 30), season: 'summer', location: PLACE.name, thumbsUp: 9, needed: 8, outcome: 'held' },
+    { trainingAt: new Date(2026, 5, 7, 19, 0), season: 'summer', location: PLACE.name, thumbsUp: 0, needed: 8, outcome: 'cancelled' }
+  ],
+  summary: { held: 1, lowAttendance: 0, cancelled: 1, average: 9, byWeekday: [{ weekday: 3, trainings: 1, average: 9 }] }
+}
+export const PICK_UP_QUESTION = 'Who picks up the disc?'
+export const STALL_QUESTION = 'How fast is a stall count?'
+export const SIGNAL_QUESTION = 'What does this signal mean?'
+export const OLD_QUESTION = 'What did the old rule say?'
+export const CATALOG: Catalog = {
+  questions: [
+    { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: PICK_UP_QUESTION, archived: false, version: 3, asked: 3, lastAskedAt: new Date(2027, 4, 5) },
+    { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: STALL_QUESTION, archived: false, version: 1, asked: 0, lastAskedAt: null },
+    { id: 'foul_signal', difficulty: 'medium', modes: ['outdoor', 'indoor'], signal: true, ref: null, question: SIGNAL_QUESTION, archived: false, version: 1, asked: 1, lastAskedAt: new Date(2027, 4, 1) },
+    { id: 'old_rule', difficulty: 'easy', modes: ['outdoor'], signal: false, ref: null, question: OLD_QUESTION, archived: true, version: 2, asked: 4, lastAskedAt: new Date(2026, 4, 1) }
+  ]
+}
+export const RIGHT_OPTION = 'Any offensive player'
+export const RIGHT_LABEL = 'Right option'
+export const WRONG_OPTION = 'The marker'
+export const REJECTED_ROW = 'Rejected: Still asked'
+export const QUESTION: Question = {
+  id: 'pick_up', difficulty: 'easy', modes: ['outdoor'], signal: false, intro: null, poll: '🟢 Easy · 🌳 Outdoor\n\nWho picks up the disc?',
+  options: [RIGHT_OPTION, WRONG_OPTION], correctOptionId: 0, answerHtml: `<b>Answer</b>\n<tg-spoiler>✅ ${RIGHT_OPTION}</tg-spoiler>`,
+  image: null, answerImage: null, askedAt: [new Date(2027, 4, 5, 18, 0)]
+}
+export const DRAFT_QUESTION = {
+  id: 'pick_up', difficulty: 'easy' as const, modes: ['outdoor' as const], question: PICK_UP_QUESTION, answer: RIGHT_OPTION, wrong: [WRONG_OPTION],
+  source: { title: 'WFDF Rules', url: 'https://rules.wfdf.org' }, signal: false
+}
+export const DRAFT: Draft = { ...DRAFT_QUESTION, archived: false, version: 3 }
+const EFFECT = { stale: false, changes: [{ field: 'Wrong options', removed: [WRONG_OPTION], added: ['The thrower'] }] }
+export const REQUESTS: Requests = [
+  { id: 7, kind: 'update', questionId: 'pick_up', question: PICK_UP_QUESTION, answer: RIGHT_OPTION, effect: EFFECT, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
+  { id: 6, kind: 'archive', questionId: 'stall_count', question: STALL_QUESTION, answer: null, effect: null, requester: 'Alex', status: 'rejected', reason: 'Still asked', createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
+]
+export const TRAINING_SETTINGS: TrainingSettings = {
+  attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
+  seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON }
+}
+export const BOT_SETTINGS: BotSettings = { enableTrainerMessages: true, llmEnabled: false, rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false } }
+export const TRAININGS: Trainings = [
+  { scheduledAt: NEXT, startsAt: NEXT, location: PLACE, season: 'summer', state: 'regular', announced: { link: POST_LINK, count: 5, threshold: 8 } },
+  { scheduledAt: new Date(2027, 5, 13, 19, 0), startsAt: new Date(2027, 5, 13, 19, 0), location: PLACE, season: 'summer', state: 'cancelled', announced: null }
+]
