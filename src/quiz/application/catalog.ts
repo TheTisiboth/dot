@@ -1,11 +1,12 @@
 import { type ChatTarget } from '#shared/chat'
 import { buildAnswer } from '#quiz/domain/answer'
 import { buildQuizPost } from '#quiz/domain/post'
-import { type QuizBank, type QuizStore } from '#quiz/ports'
+import { type QuizBank, type QuizFlagStore, type QuizStore } from '#quiz/ports'
 
 interface CatalogDeps {
   bank: Pick<QuizBank, 'stored' | 'find'>;
   store: Pick<QuizStore, 'posts'>;
+  flags: Pick<QuizFlagStore, 'flags'>;
   /** The rules chat: without one, nothing was asked. */
   chat: ChatTarget | undefined;
 }
@@ -13,22 +14,22 @@ interface CatalogDeps {
 // Options in the bank's order, the answer first: the poll shuffles them when it is posted
 const UNSHUFFLED = () => 0
 
-/** The bank as the panel lists it, archived questions too: each question with how often and when it was last asked. */
-export const quizCatalog = ({ bank, store, chat }: CatalogDeps) => {
+/** The bank as the panel lists it, archived questions too: each question with how often and when it was last asked, and how many people flagged it. */
+export const quizCatalog = ({ bank, store, flags, chat }: CatalogDeps) => {
   const posts = async () => chat ? await store.posts(chat) : []
 
   return {
     async list() {
-      const [questions, asked] = await Promise.all([bank.stored(), posts()])
+      const [questions, asked, flagged] = await Promise.all([bank.stored(), posts(), flags.flags()])
       return {
         questions: questions.map(({ id, difficulty, modes, signal, ref, question, archived, version }) => {
           const ofQuestion = asked.filter(post => post.questionId === id)
-          return { id, difficulty, modes, signal, ref: ref ?? null, question, archived, version, asked: ofQuestion.length, lastAskedAt: ofQuestion[0]?.postedAt ?? null }
+          return { id, difficulty, modes, signal, ref: ref ?? null, question, archived, version, asked: ofQuestion.length, lastAskedAt: ofQuestion[0]?.postedAt ?? null, flags: flagged.filter(({ questionId }) => questionId === id).length }
         })
       }
     },
 
-    /** One question as the bot posts it, the poll and its answer, with when it was asked; undefined if the bank has no such id. */
+    /** One question as the bot posts it, the poll and its answer, with when it was asked and its flags; undefined if the bank has no such id. */
     async question(id: string) {
       const question = await bank.find(id)
       if (!question) return undefined
@@ -38,7 +39,8 @@ export const quizCatalog = ({ bank, store, chat }: CatalogDeps) => {
         intro: intro ?? null, poll, options, correctOptionId,
         answerHtml: buildAnswer(question, question.source),
         image: question.image ?? null, answerImage: question.answerImage ?? null,
-        askedAt: (await posts()).filter(post => post.questionId === id).map(({ postedAt }) => postedAt)
+        askedAt: (await posts()).filter(post => post.questionId === id).map(({ postedAt }) => postedAt),
+        flags: (await flags.flags()).filter(({ questionId }) => questionId === id).map(({ reason, flaggedAt }) => ({ reason, flaggedAt }))
       }
     }
   }

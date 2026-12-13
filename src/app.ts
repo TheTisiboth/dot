@@ -34,6 +34,7 @@ import { recordReaction } from './training/application/reactions'
 import { type Database, pingDatabase } from './adapters/db/database'
 import { quizBank } from './adapters/db/quizBank'
 import { quizChanges } from './adapters/db/quizChanges'
+import { quizFlags } from './adapters/db/quizFlags'
 import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
 import { teamSettings } from './adapters/db/teamSettings'
@@ -42,6 +43,7 @@ import { trainingOverrides } from './training/application/overrides'
 import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
+import { flagButtons, quizFlagButtons } from './adapters/commands/quizFlags'
 import { requestNotices } from './adapters/commands/quizRequests'
 import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
@@ -97,11 +99,12 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const history = new History(bot.api, mtproto)
   const { teamChat, trainerChat, adminChatId } = config.telegram
   const messenger = senderFor(bot.api)
-  const publisher = quizPublisher(messenger)
+  const publisher = quizPublisher(messenger, flagButtons)
   const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
   const bank = quizBank(database)
   const chatQuizzes = quizHistory(history)
   const storedQuizzes = quizPosts(database)
+  const flags = quizFlags(database)
   const storedPosts = sentPosts(database)
   const attendanceRecords = attendanceHistory(database)
   const audit = auditLog(database)
@@ -141,7 +144,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides, audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords),
-    quizCatalog: quizCatalog({ bank, store: storedQuizzes, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
+    quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const assets = staticFiles(ASSETS_DIR)
@@ -152,7 +155,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
     dependencies: probeDependencies, startedAt, version
   })
-  routeCommands(bot, commands, adminChatId, messenger)
+  routeCommands(bot, commands, adminChatId, messenger, [quizFlagButtons({ bank, store: flags, panelUrl: config.panel?.url })])
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
 
   /** Flags a chat the history is read in that the account cannot see. */

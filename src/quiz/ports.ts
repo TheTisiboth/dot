@@ -1,5 +1,6 @@
 import { type ChatTarget } from '#shared/chat'
 import { type BankQuestion, type QuizMode } from '#quiz/domain/question'
+import { type QuizFlag } from '#quiz/domain/flag'
 import { type Editor, type QuizChange, type QuizChangeRequest, type StoredQuestion } from '#quiz/domain/edits'
 
 /** Rows of buttons under a message; a tap sends its callback data back to the bot. */
@@ -15,7 +16,7 @@ interface ChatPoster {
   /** A local image; the caption is HTML. */
   photo: (path: string, options?: { caption?: string; spoiler?: boolean; replyTo?: number; buttons?: Buttons }) => Promise<number>;
   /** Anonymous quiz-type poll: each voter sees the right option as soon as they vote. */
-  poll: (question: string, options: string[], quiz: { correctOptionId: number; replyTo?: number }) => Promise<number>;
+  poll: (question: string, options: string[], quiz: { correctOptionId: number; replyTo?: number; buttons?: Buttons }) => Promise<number>;
 }
 
 export type Messenger = (chat: ChatTarget) => ChatPoster
@@ -78,7 +79,7 @@ export type Applied = { before: StoredQuestion | undefined } | { refused: 'stale
 /** The bank's writes and the change requests, in the database. */
 export interface QuizChangeStore {
   stored: (id: string) => Promise<StoredQuestion | undefined>;
-  /** Writes `change` if the question is still at its base version (a create: if the id is free), bumping the version. */
+  /** Writes `change` if the question is still at its base version (a create: if the id is free), bumping the version and deleting the question's flags. */
   apply: (change: QuizChange) => Promise<Applied>;
   request: (change: QuizChange, requester: Editor, at: Date) => Promise<QuizChangeRequest>;
   /** Newest first. */
@@ -87,6 +88,14 @@ export interface QuizChangeStore {
   approve: (id: number, reviewer: Editor, at: Date) => Promise<Applied & { request?: QuizChangeRequest }>;
   /** Closes a pending request unapplied; false if it is not pending. */
   reject: (id: number, reviewer: Editor, reason: string, at: Date) => Promise<boolean>;
+}
+
+/** The players' flags, each kept until its question changes. */
+export interface QuizFlagStore {
+  /** One per person and question: flagging again replaces the reason. */
+  record: (flag: QuizFlag, telegramId: string) => Promise<void>;
+  /** Every flag, newest first. */
+  flags: () => Promise<QuizFlag[]>;
 }
 
 /** What the quiz needs to know of the next training. */

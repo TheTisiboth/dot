@@ -45,6 +45,7 @@ function QuizTable() {
       id: 'lastAskedAt', header: 'Last asked', sortFn: 'datetime', sortUndefined: 'last',
       cell: ({ row: { original: { lastAskedAt } } }) => lastAskedAt ? formatDay(lastAskedAt) : 'never'
     }),
+    column.accessor('flags', { header: 'Flags', sortFn: 'basic' }),
     column.display({
       id: 'actions',
       header: 'Actions',

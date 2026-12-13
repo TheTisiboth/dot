@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, CATALOG, DRAFT, OLD_QUESTION, PICK_UP_QUESTION, PLAYER, QUESTION_PAGE, RIGHT_OPTION, SIGNAL_QUESTION, STALL_QUESTION } from './fixtures'
+import { ADMIN, CATALOG, DRAFT, OLD_QUESTION, PICK_UP_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, RIGHT_OPTION, SIGNAL_QUESTION, STALL_QUESTION } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 test('the quiz table applies the filters in the URL', async () => {
@@ -102,6 +102,21 @@ test('a question shows its poll with the right option, the bot\'s answer and its
   expect(screen.getByText('Asked once')).toBeInTheDocument()
 })
 
+test('a flagged question says how many people flagged it and why; one nobody flagged says nothing', async () => {
+  const { unmount } = renderAt(clientWith(async () => PLAYER, {
+    quizQuestion: async () => ({ ...QUESTION, flags: [{ reason: 'unclear', flaggedAt: new Date(2027, 4, 7) }, { reason: 'typo', flaggedAt: new Date(2027, 4, 6) }] })
+  }), QUESTION_PAGE)
+
+  const flags = await screen.findByRole('region', { name: 'Flags' })
+  expect(flags).toHaveTextContent(/2 people/)
+  expect(within(flags).getAllByRole('listitem').map(item => item.textContent?.split(',')[0])).toEqual(['Unclear', 'Typo'])
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER), QUESTION_PAGE)
+  await screen.findByRole('region', { name: 'Poll' })
+  expect(screen.queryByRole('region', { name: 'Flags' })).not.toBeInTheDocument()
+})
+
 test('an unknown question id says so inside the layout', async () => {
   renderAt(clientWith(async () => ADMIN, { quizQuestion: async () => { throw new ORPCError('NOT_FOUND') } }), '/quiz/nope')
 
@@ -125,6 +140,8 @@ test('each filter narrows the questions, and "Any" lifts it', async () => {
   await pick('Type', 'true', [SIGNAL_QUESTION])
   await pick('Type', 'false', [PICK_UP_QUESTION, STALL_QUESTION])
   await pick('Type', '', all)
+  await pick('Flags', 'flagged', [STALL_QUESTION])
+  await pick('Flags', '', all)
   await pick('Search', 'STALL', [STALL_QUESTION])
 })
 

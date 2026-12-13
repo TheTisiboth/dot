@@ -17,13 +17,16 @@ interface CommandMenu {
 type Middleware = (ctx: { msg: Message & { text: string }; me: { username: string } }, next: () => Promise<void>) => Promise<unknown>
 type TapHandler = (ctx: { callbackQuery: { id: string; data: string; message: Message; from: { id: number; is_bot: false; first_name: string } } }) => Promise<unknown>
 
+/** What one person alone sees: a new message answering a tap, or a change to one they already have. */
+interface Whisper { to: 'tap' | number; text: string; markup: unknown }
+
 export const BOT_USERNAME = 'dot_bot'
 
 /** Where a command is typed: a group, optionally a forum topic in it, or a private chat. */
 interface CommandOrigin { chatId: number; topicId?: number; private?: boolean }
 
-/** The message whose button is tapped. */
-interface TapOrigin extends CommandOrigin { messageId: number }
+/** The message whose button is tapped; `ephemeralId` when only the person tapping sees it. */
+interface TapOrigin extends CommandOrigin { messageId: number; ephemeralId?: number; userId?: number }
 
 /** A Bot API stand-in recording what is sent where. Sends to `failingChat` throw, as a Telegram outage would; set it to undefined to recover. `rejectNextParse` makes the next send fail as unparsable HTML. */
 export const makeFakeBot = ({ failingChat }: { failingChat?: string } = {}) => {
@@ -54,6 +57,7 @@ export const makeFakeBot = ({ failingChat }: { failingChat?: string } = {}) => {
     menus: [] as CommandMenu[],
     acknowledged: [] as string[],
     buttonEdits: [] as Array<{ chatId: string; messageId: number; markup: unknown }>,
+    whispers: [] as Whisper[],
 
     sentTo: (chatId: string | number) => fake.sent.filter(message => message.chatId === String(chatId)),
 
@@ -82,6 +86,14 @@ export const makeFakeBot = ({ failingChat }: { failingChat?: string } = {}) => {
       editMessageReplyMarkup: async (chatId: string | number, messageId: number, { reply_markup }: { reply_markup: unknown }) => {
         fake.buttonEdits.push({ chatId: String(chatId), messageId, markup: reply_markup })
         return true
+      },
+      sendMessageEphemeralForCallback: async (_tapId: string, text: string, { reply_markup }: { reply_markup?: unknown } = {}) => {
+        fake.whispers.push({ to: 'tap', text, markup: reply_markup })
+        return { message_id: 0 }
+      },
+      editEphemeralMessageText: async (_chatId: string | number, _userId: number, ephemeralId: number, text: string, { reply_markup }: { reply_markup?: unknown } = {}) => {
+        fake.whispers.push({ to: ephemeralId, text, markup: reply_markup })
+        return true
       }
     },
 
@@ -89,15 +101,16 @@ export const makeFakeBot = ({ failingChat }: { failingChat?: string } = {}) => {
 
     /** Taps a button carrying `data` on a message the bot sent. */
     tap: async (data: string, origin: TapOrigin) => {
-      const { topicId, messageId } = origin
+      const { topicId, messageId, ephemeralId, userId = 1 } = origin
       const message = {
         message_id: messageId,
         date: 1,
         chat: chatOf(origin),
         message_thread_id: topicId,
-        is_topic_message: topicId !== undefined
+        is_topic_message: topicId !== undefined,
+        ephemeral_message_id: ephemeralId
       } satisfies Message
-      const from = { id: 1, is_bot: false, first_name: 'Player' } as const
+      const from = { id: userId, is_bot: false, first_name: 'Player' } as const
       for (const handler of tapHandlers) await handler({ callbackQuery: { id: `tap-${nextMessageId++}`, data, message, from } })
     },
 

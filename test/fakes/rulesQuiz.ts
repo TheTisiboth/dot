@@ -2,7 +2,8 @@ import { QUIZ_QUESTIONS, findQuizQuestion } from '#quiz/data'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
 import { type BankQuestion } from '#quiz/domain/question'
-import { type QuizBank, type QuizStore } from '#quiz/ports'
+import { type QuizFlag } from '#quiz/domain/flag'
+import { type QuizBank, type QuizFlagStore, type QuizStore } from '#quiz/ports'
 
 interface QuizTarget { chatId: string; threadId?: number }
 
@@ -41,6 +42,15 @@ export const makeFakeQuizBank = (questions: BankQuestion[] = QUIZ_QUESTIONS): Qu
   stored: async () => questions.map(question => ({ ...question, archived: false, version: 1 })),
   find: async id => questions.find(question => question.id === id)
 })
+
+/** One flag per person and question, like the table. */
+export const makeFakeQuizFlags = (): QuizFlagStore => {
+  const rows = new Map<string, QuizFlag>()
+  return {
+    record: async (flag, telegramId) => { rows.set(`${flag.questionId} ${telegramId}`, flag) },
+    flags: async () => [...rows.values()].sort((a, b) => b.flaggedAt.getTime() - a.flaggedAt.getTime())
+  }
+}
 
 /** Records what the quiz writes to the database, in order. */
 export const makeFakeQuizStore = () => {

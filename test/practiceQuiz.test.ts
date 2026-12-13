@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { type Command, publishCommandMenus, routeCommands } from '#adapters/commands/registry'
 import { PRACTICE_INTERVAL_MS, practiceCommand, quizCommands } from '#adapters/commands/quiz'
 import { publicCommands } from '#adapters/commands/public'
+import { flagButtons } from '#adapters/commands/quizFlags'
 import { quizPublisher } from '#quiz/application/publisher'
 import { RulesQuizService } from '#quiz/application/service'
 import { type QuizHistory } from '#quiz/ports'
@@ -43,7 +44,7 @@ const nextTraining: NextTraining = { mode: () => 'outdoor' }
 const build = ({ random }: { random?: () => number } = {}) => {
   const bot = makeFakeBot()
   const calendar = calendarOf(config)
-  const publisher = quizPublisher(senderFor(bot.api))
+  const publisher = quizPublisher(senderFor(bot.api), flagButtons)
   const { reads, history } = recordingHistory()
   const bank = makeFakeQuizBank()
   const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher, nextTraining, history, timer, bank, store: makeFakeQuizStore() })

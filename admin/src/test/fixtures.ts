@@ -45,10 +45,10 @@ export const SIGNAL_QUESTION = 'What does this signal mean?'
 export const OLD_QUESTION = 'What did the old rule say?'
 export const CATALOG: Catalog = {
   questions: [
-    { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: PICK_UP_QUESTION, archived: false, version: 3, asked: 3, lastAskedAt: new Date(2027, 4, 5) },
-    { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: STALL_QUESTION, archived: false, version: 1, asked: 0, lastAskedAt: null },
-    { id: 'foul_signal', difficulty: 'medium', modes: ['outdoor', 'indoor'], signal: true, ref: null, question: SIGNAL_QUESTION, archived: false, version: 1, asked: 1, lastAskedAt: new Date(2027, 4, 1) },
-    { id: 'old_rule', difficulty: 'easy', modes: ['outdoor'], signal: false, ref: null, question: OLD_QUESTION, archived: true, version: 2, asked: 4, lastAskedAt: new Date(2026, 4, 1) }
+    { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: PICK_UP_QUESTION, archived: false, version: 3, asked: 3, lastAskedAt: new Date(2027, 4, 5), flags: 0 },
+    { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: STALL_QUESTION, archived: false, version: 1, asked: 0, lastAskedAt: null, flags: 2 },
+    { id: 'foul_signal', difficulty: 'medium', modes: ['outdoor', 'indoor'], signal: true, ref: null, question: SIGNAL_QUESTION, archived: false, version: 1, asked: 1, lastAskedAt: new Date(2027, 4, 1), flags: 0 },
+    { id: 'old_rule', difficulty: 'easy', modes: ['outdoor'], signal: false, ref: null, question: OLD_QUESTION, archived: true, version: 2, asked: 4, lastAskedAt: new Date(2026, 4, 1), flags: 1 }
   ]
 }
 export const RIGHT_OPTION = 'Any offensive player'
@@ -58,7 +58,7 @@ export const REJECTED_ROW = 'Rejected: Still asked'
 export const QUESTION: Question = {
   id: 'pick_up', difficulty: 'easy', modes: ['outdoor'], signal: false, intro: null, poll: '🟢 Easy · 🌳 Outdoor\n\nWho picks up the disc?',
   options: [RIGHT_OPTION, WRONG_OPTION], correctOptionId: 0, answerHtml: `<b>Answer</b>\n<tg-spoiler>✅ ${RIGHT_OPTION}</tg-spoiler>`,
-  image: null, answerImage: null, askedAt: [new Date(2027, 4, 5, 18, 0)]
+  image: null, answerImage: null, askedAt: [new Date(2027, 4, 5, 18, 0)], flags: []
 }
 export const DRAFT_QUESTION = {
   id: 'pick_up', difficulty: 'easy' as const, modes: ['outdoor' as const], question: PICK_UP_QUESTION, answer: RIGHT_OPTION, wrong: [WRONG_OPTION],

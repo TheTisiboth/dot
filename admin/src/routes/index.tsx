@@ -2,11 +2,16 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { PlayersIn } from '@/components/playersIn'
+import { matchesFilters } from '@/components/quizFilters'
 import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/')({
-  loader: ({ context: { orpc, queryClient } }) => Promise.all([queryClient.ensureQueryData(orpc.overview.queryOptions()), queryClient.ensureQueryData(orpc.quizRequests.queryOptions())]),
+  loader: ({ context: { orpc, queryClient } }) => Promise.all([
+    queryClient.ensureQueryData(orpc.overview.queryOptions()),
+    queryClient.ensureQueryData(orpc.quizRequests.queryOptions()),
+    queryClient.ensureQueryData(orpc.quizQuestions.queryOptions())
+  ]),
   component: Overview
 })
 
@@ -14,8 +19,12 @@ type OverviewData = ApiOutputs['overview']
 type Check = OverviewData['checks']['attendanceReminder']
 
 const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', reactions: 'Team chat 👍 (the bot must be admin there)', mtproto: 'Team chat history (MTProto)', ollama: 'AI-written messages (Ollama)' }
+// What the link opens, so its count is the list's
+const FLAGGED = { flagged: true }
 const POSTED = 'Posted in the team chat'
 const HEALTH_LABELS = { ok: 'working', down: 'not working', disabled: 'off' }
+
+const counted = (count: number, noun: string): string => `${count === 0 ? 'No' : count} ${noun}${count === 1 ? '' : 's'}`
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -49,7 +58,9 @@ function Overview() {
   const { orpc } = Route.useRouteContext()
   const { data: { training, announcement, count, checks, quiz, bot } } = useSuspenseQuery(orpc.overview.queryOptions())
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
+  const { data: { questions } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
   const waiting = requests.filter(({ status }) => status === 'pending').length
+  const flagged = questions.filter(matchesFilters(FLAGGED)).length
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Card title="Next training">
@@ -73,8 +84,9 @@ function Overview() {
           </p>
         )}
       </Card>
-      <Card title="Quiz requests">
-        <Link to="/requests" className="underline">{waiting === 0 ? 'None waiting' : `${waiting} waiting for a review`}</Link>
+      <Card title="Quiz review">
+        <Link to="/requests" className="underline">{`${counted(waiting, 'change')} waiting for a review`}</Link>
+        <Link to="/quiz" search={FLAGGED} className="underline">{counted(flagged, 'flagged question')}</Link>
       </Card>
       {bot && (
         <Card title="Bot health">

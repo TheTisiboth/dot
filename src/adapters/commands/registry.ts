@@ -1,5 +1,5 @@
 import type { Api, Bot } from 'grammy'
-import type { InlineKeyboardMarkup, MaybeInaccessibleMessage, User } from 'grammy/types'
+import type { CallbackQuery, InlineKeyboardMarkup, MaybeInaccessibleMessage, User } from 'grammy/types'
 import { EMOJIS } from '#shared/emojis'
 import { log } from '#shared/logger'
 import { type ChatTarget } from '#shared/chat'
@@ -32,6 +32,22 @@ export interface ButtonContext extends Omit<CommandContext, 'args' | 'commands'>
   setButtons: (buttons: InlineKeyboardMarkup) => Promise<unknown>;
 }
 
+interface PostButtonContext {
+  /** The button's callback data after `<name>:`. */
+  data: string;
+  /** The Telegram id of the person who tapped. */
+  userId: string;
+  /** Answers in HTML that only they see, wherever the button is; the answer to a tap on such an answer replaces it. */
+  whisper: (html: string, buttons?: InlineKeyboardMarkup) => Promise<unknown>;
+}
+
+/** Buttons under a post of the bot, for anyone in its chat: no command, so neither in the menus nor in /help. */
+export interface PostButtons {
+  name: string;
+  /** Taps on buttons whose callback data starts with `<name>:`. A failure is told to the person who tapped only. */
+  onButton: (ctx: PostButtonContext) => Promise<unknown>;
+}
+
 /** One declaration per command: routing, admin guard, logging, error reply and menus all come from it. */
 export interface Command {
   name: string;
@@ -56,8 +72,16 @@ export const parseCommand = (text: string, botUsername: string): { name: string;
   return { name: name.toLowerCase(), args: args.trim() }
 }
 
-/** Sends each command to its handler, and each button tap to its command; any other message goes on to the next middleware. */
-export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatId: string, replyIn: ReplyIn): void => {
+/** Telegram's ephemeral messages: it keeps none of them, and takes the first answer within 15 s of the tap. */
+const whisperer = (api: Api, { id, from, message }: CallbackQuery): PostButtonContext['whisper'] => async (html, buttons) => {
+  const options = { parse_mode: 'HTML', ...(buttons && { reply_markup: buttons }) } as const
+  return message?.ephemeral_message_id === undefined
+    ? await api.sendMessageEphemeralForCallback(id, html, options)
+    : await api.editEphemeralMessageText(message.chat.id, from.id, message.ephemeral_message_id, html, options)
+}
+
+/** Sends each command to its handler, and each button tap to its command or post; any other message goes on to the next middleware. */
+export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatId: string, replyIn: ReplyIn, postButtons: readonly PostButtons[] = []): void => {
   bot.on('message:text', async (ctx, next) => {
     const parsed = parseCommand(ctx.msg.text, ctx.me.username ?? '')
     const command = parsed && commands.find(({ name }) => name === parsed.name)
@@ -74,11 +98,25 @@ export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatI
     // Acknowledged first, whatever follows: else the button keeps spinning, through a minutes-long LLM call too
     await bot.api.answerCallbackQuery(id).catch((error: unknown) => { log.error('Acknowledging a button tap', error) })
 
+    if (!message) return
     const [name = '', ...rest] = data.split(':')
     const buttonData = rest.join(':')
+    const ofPost = postButtons.find(buttons => buttons.name === name)
+    if (ofPost) {
+      const whisper = whisperer(bot.api, ctx.callbackQuery)
+      log.command(`${name} button ${buttonData}`, message.chat.id, from.username || from.id, message.message_thread_id)
+      try {
+        await ofPost.onButton({ data: buttonData, userId: String(from.id), whisper })
+      } catch (error) {
+        log.error(`${name} button ${buttonData}`, error)
+        await whisper(`${EMOJIS.CROSS_MARK} Sorry, that failed. Please try again later.`)
+      }
+      return
+    }
+
     const command = commands.find(command => command.name === name)
     const onButton = command?.onButton
-    if (!command || !onButton || !message) return
+    if (!command || !onButton) return
 
     const setButtons = (buttons: InlineKeyboardMarkup) => bot.api.editMessageReplyMarkup(message.chat.id, message.message_id, { reply_markup: buttons })
     await guarded(replyIn, command, message, from, adminChatId, `/${name} button ${buttonData}`, (chat, reply) =>

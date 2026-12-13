@@ -3,6 +3,7 @@ import { Bot, type Transformer } from 'grammy'
 import { buildApp } from '#app'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { seedQuizQuestions } from '#adapters/db/quizBank'
+import { quizFlags } from '#adapters/db/quizFlags'
 import { sessions } from '#adapters/db/sessions'
 import { SESSION_TTL_MS } from '#panel/domain/access'
 import { QUIZ_QUESTIONS } from '#quiz/data'
@@ -59,6 +60,10 @@ bot.api.config.use(async (_prev, method, payload, signal) => ({ ok: true, result
 
 const database = await migratedDatabase()
 await seedQuizQuestions(database, QUIZ_QUESTIONS)
+for (const [index, reason] of (['wrongAnswer', 'unclear', 'typo'] as const).entries()) {
+  // Two people on the first question, one on the next
+  await quizFlags(database).record({ questionId: QUIZ_QUESTIONS[Math.max(0, index - 1)].id, reason, flaggedAt: new Date(Date.now() - index * DAY_MS) }, PEOPLE[index].telegramId)
+}
 const SAMPLE_THUMBS_UP = [12, 9, 6, 14, 3, 10, 8, 11]
 await attendanceHistory(database).record(SAMPLE_THUMBS_UP.map((thumbsUp, weeksAgo) => ({
   trainingAt: new Date(Date.now() - (weeksAgo + 1) * 7 * DAY_MS), season: 'winter', location: 'Hall', thumbsUp, needed: 8,
