@@ -56,7 +56,7 @@ function QuizTable() {
   const { orpc } = Route.useRouteContext()
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const { data: { questions, rounds } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
+  const { data: { questions } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
   const [archiving, setArchiving] = useState<string>()
 
   const refine = (change: Filters) => { void navigate({ search: previous => ({ ...previous, ...change, page: undefined }), replace: true }) }
@@ -68,9 +68,9 @@ function QuizTable() {
       cell: ({ row: { original: { id, question } } }) => <Link to="/quiz/$id" params={{ id }} className="line-clamp-2 min-w-64 hover:underline">{question}</Link>
     }),
     column.accessor(({ difficulty }) => DIFFICULTIES.indexOf(difficulty), { id: 'difficulty', header: 'Level', sortFn: 'basic', cell: ({ row }) => row.original.difficulty }),
-    column.accessor(({ modes }) => modes.join(', '), { id: 'modes', header: 'Modes', sortFn: 'text' }),
-    column.accessor(({ signal }) => signal ? 'yes' : '', { id: 'signal', header: 'Signal', sortFn: 'text' }),
-    column.accessor('asked', { header: 'Asked', sortFn: 'basic' }),
+    column.accessor(({ modes }) => modes.length === MODES.length ? 'both' : modes.join(', '), { id: 'modes', header: 'Indoor / outdoor', sortFn: 'text' }),
+    column.accessor(({ signal }) => signal ? 'Hand signal' : 'Rules', { id: 'signal', header: 'Type', sortFn: 'text' }),
+    column.accessor('asked', { header: 'Times asked', sortFn: 'basic' }),
     column.accessor(({ lastAskedAt }) => lastAskedAt ?? undefined, {
       id: 'lastAskedAt', header: 'Last asked', sortFn: 'datetime', sortUndefined: 'last',
       cell: ({ row: { original: { lastAskedAt } } }) => lastAskedAt ? formatDay(lastAskedAt) : 'never'
@@ -91,9 +91,6 @@ function QuizTable() {
   return (
     <div className="flex flex-col gap-4">
       <Link to="/quiz/new" className={`${buttonVariants({ size: 'sm' })} self-start`}>New question</Link>
-      <ul className="flex gap-6 text-sm">
-        {rounds.map(({ mode, round, asked, total }) => <li key={mode}>{`${mode === 'outdoor' ? 'Outdoor' : 'Indoor'}: round ${round}, ${asked} / ${total} asked`}</li>)}
-      </ul>
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="flex flex-col gap-1">
           Search
@@ -107,18 +104,18 @@ function QuizTable() {
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          Mode
+          Indoor / outdoor
           <select value={search.mode ?? ''} onChange={event => { refine({ mode: oneOf(MODES, event.target.value) }) }} className={INPUT}>
             <option value="">Any</option>
             {MODES.map(mode => <option key={mode} value={mode}>{mode}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          Signal
+          Type
           <select value={search.signal === undefined ? '' : String(search.signal)} onChange={event => { refine({ signal: event.target.value === '' ? undefined : event.target.value === 'true' }) }} className={INPUT}>
             <option value="">Any</option>
-            <option value="true">Hand signals</option>
             <option value="false">Rules</option>
+            <option value="true">Hand signals</option>
           </select>
         </label>
         <label className="flex flex-col gap-1">

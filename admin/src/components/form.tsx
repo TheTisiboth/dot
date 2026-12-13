@@ -1,6 +1,7 @@
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form'
-import { type ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
 import { buttonVariants } from '@/components/ui/button'
+import { type MonthDay, YearlyDatePicker } from '@/components/ui/yearlyDatePicker'
 
 // The form fields of the panel, bound to TanStack Form: each reads and writes its field, and shows its errors
 
@@ -21,12 +22,21 @@ function Errors() {
   return messages.length > 0 && <p role="alert" className="text-sm text-red-700">{messages.join(', ')}</p>
 }
 
-function NumberField({ label }: { label: string }) {
+function Hint({ children }: { children: string | undefined }) {
+  return children && <span className="text-muted-foreground">{children}</span>
+}
+
+/** A number, with the `unit` it counts right after it. */
+function NumberField({ label, unit, hint }: { label: string; unit?: string; hint?: string }) {
   const field = useFieldContext<number>()
   return (
     <label className={LABEL}>
       {label}
-      <input type="number" name={field.name} value={Number.isNaN(field.state.value) ? '' : field.state.value} onChange={event => { field.handleChange(event.target.valueAsNumber) }} onBlur={field.handleBlur} className={INPUT} />
+      <span className="flex items-center gap-2">
+        <input type="number" name={field.name} value={Number.isNaN(field.state.value) ? '' : field.state.value} onChange={event => { field.handleChange(event.target.valueAsNumber) }} onBlur={field.handleBlur} className={`${INPUT} w-20`} />
+        {unit}
+      </span>
+      <Hint>{hint}</Hint>
       <Errors />
     </label>
   )
@@ -37,7 +47,7 @@ function TextField({ label, optional = false }: { label: string; optional?: bool
   const field = useFieldContext<string | undefined>()
   return (
     <label className={LABEL}>
-      {label}
+      {optional ? `${label} (optional)` : label}
       <input name={field.name} value={field.state.value ?? ''} onChange={event => { field.handleChange(optional && event.target.value === '' ? undefined : event.target.value) }} onBlur={field.handleBlur} className={INPUT} />
       <Errors />
     </label>
@@ -49,7 +59,7 @@ function TextAreaField({ label, optional = false }: { label: string; optional?: 
   const field = useFieldContext<string | undefined>()
   return (
     <label className={LABEL}>
-      {label}
+      {optional ? `${label} (optional)` : label}
       <textarea name={field.name} rows={3} value={field.state.value ?? ''} onChange={event => { field.handleChange(optional && event.target.value === '' ? undefined : event.target.value) }} onBlur={field.handleBlur} className="rounded-md border border-border p-2 text-sm" />
       <Errors />
     </label>
@@ -86,12 +96,15 @@ function ChoicesField({ label, choices }: { label: string; choices: readonly str
   )
 }
 
-function CheckboxField({ label }: { label: string }) {
+function CheckboxField({ label, hint }: { label: string; hint?: string }) {
   const field = useFieldContext<boolean>()
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" name={field.name} checked={field.state.value} onChange={event => { field.handleChange(event.target.checked) }} onBlur={field.handleBlur} />
-      {label}
+    <label className="flex items-start gap-2 text-sm">
+      <input type="checkbox" name={field.name} checked={field.state.value} onChange={event => { field.handleChange(event.target.checked) }} onBlur={field.handleBlur} className="mt-1" />
+      <span className="flex flex-col">
+        {label}
+        <Hint>{hint}</Hint>
+      </span>
     </label>
   )
 }
@@ -111,6 +124,19 @@ function TimeField({ label }: { label: string }) {
         className={INPUT}
       />
     </label>
+  )
+}
+
+function YearlyDateField({ label, hint }: { label: string; hint?: string }) {
+  const field = useFieldContext<MonthDay>()
+  const labelId = useId()
+  return (
+    <div className={LABEL}>
+      <span id={labelId}>{label}</span>
+      <YearlyDatePicker labelledBy={labelId} value={field.state.value} onPick={field.handleChange} />
+      <Hint>{hint}</Hint>
+      <Errors />
+    </div>
   )
 }
 
@@ -142,7 +168,7 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
         {([canSubmit, isSubmitting]) => (
           <div className="flex items-center gap-3">
             <button type="submit" disabled={!canSubmit || isSubmitting} className={buttonVariants()}>Save</button>
-            {saved && <p role="status" className="text-sm">Saved, in effect now</p>}
+            {saved && <p role="status" className="text-sm">Saved. The bot uses it from now on.</p>}
           </div>
         )}
       </form.Subscribe>
@@ -154,6 +180,6 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { Errors, NumberField, TextField, TextAreaField, SelectField, ChoicesField, CheckboxField, TimeField, WeekdayField },
+  fieldComponents: { Errors, NumberField, TextField, TextAreaField, SelectField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
   formComponents: { SavedForm }
 })

@@ -4,7 +4,7 @@ import { escapeHtml } from '#shared/html'
 import { type Command } from './registry'
 
 const KIND_LABELS = { create: 'New question', update: 'Edit of', archive: 'Archive of', unarchive: 'Unarchive of' }
-// Taps from Telegram carry no reason: the panel's Requests page asks for one
+// Taps from Telegram carry no reason: the panel's Quiz requests page asks for one
 const TELEGRAM_REJECTION = 'Rejected from Telegram'
 
 // Kept under a message's limit: the panel shows every change in full
@@ -19,7 +19,7 @@ const shortened = (text: string): string => {
 
 const effectLines = ({ change, effect }: QuizChangeRequest): string[] => {
   if (!effect) return []
-  if (effect.stale) return ['⚠️ The question changed since this request: approving would only reject it.']
+  if (effect.stale) return ['⚠️ This question was edited after the request was made, so it can\'t be approved. Reject it and ask for a new one.']
   if (change.kind === 'update' && effect.changes.length === 0) return ['No difference with the question as it is now.']
   const lines = effect.changes.flatMap(({ field, removed, added }) => [`<b>${field}</b>`, ...removed.map(text => `➖ ${shortened(text)}`), ...added.map(text => `➕ ${shortened(text)}`)])
   const end = lines.findIndex((_, index) => lines.slice(0, index + 1).join('\n').length > CHANGES_ROOM)

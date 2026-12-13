@@ -23,15 +23,15 @@ function Layout() {
   const { name, picture, role } = useMe()
   const can = useCan()
   return (
-    <div className="mx-auto max-w-5xl p-6">
-      <header className="mb-8 flex items-center gap-6 border-b border-border pb-4">
+    <div className="mx-auto max-w-6xl p-6">
+      <header className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-border pb-4">
         <span className="font-semibold">dot</span>
-        <nav className="flex gap-4 text-sm">
+        <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           <Link to="/" activeProps={ACTIVE} activeOptions={{ exact: true }}>Overview</Link>
           {can('manageTrainings') && <Link to="/trainings" activeProps={ACTIVE}>Trainings</Link>}
           <Link to="/attendance" activeProps={ACTIVE}>Attendance</Link>
           <Link to="/quiz" activeProps={ACTIVE}>Quiz</Link>
-          <Link to="/requests" activeProps={ACTIVE}>Requests</Link>
+          <Link to="/requests" activeProps={ACTIVE}>Quiz requests</Link>
           {can('editTrainingSettings') && <Link to="/settings" activeProps={ACTIVE}>Settings</Link>}
         </nav>
         <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">

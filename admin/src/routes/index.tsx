@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
+import { PlayersIn } from '@/components/playersIn'
 import { formatDateTime } from '@/format'
 import { type Orpc } from '@/orpc'
 
@@ -12,9 +13,10 @@ export const Route = createFileRoute('/')({
 type OverviewData = Awaited<ReturnType<Orpc['overview']['call']>>
 type Check = OverviewData['checks']['attendanceReminder']
 
-const STATE_LABELS = { regular: 'As scheduled', moved: 'Moved', cancelled: 'Cancelled' }
-const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', reactions: 'Reactions (bot admin of the team chat)', mtproto: 'MTProto', ollama: 'LLM' }
-const HEALTH_LABELS = { ok: 'ok', down: 'down', disabled: 'off' }
+const STATE_LABELS = { regular: 'As scheduled', moved: 'Time or place changed', cancelled: 'Cancelled' }
+const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', reactions: 'Team chat 👍 (the bot must be admin there)', mtproto: 'Team chat history (MTProto)', ollama: 'AI-written messages (Ollama)' }
+const POSTED = 'Posted in the team chat'
+const HEALTH_LABELS = { ok: 'working', down: 'not working', disabled: 'off' }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -25,19 +27,20 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-const checkText = (check: Check): string => {
-  if (!check) return 'armed once the announcement is posted'
+const checkText = (check: Check, condition: string): string => {
+  if (!check) return 'planned once the announcement is posted'
   switch (check.state) {
-    case 'armed': return `armed for ${formatDateTime(check.at)}`
-    case 'fired': return `ran ${formatDateTime(check.at)}`
-    case 'skipped': return `skipped: ${check.reason}`
+    case 'armed': return `${formatDateTime(check.at)}, ${condition}`
+    // Not "sent": with enough players, nothing is
+    case 'fired': return `players counted ${formatDateTime(check.at)}`
+    case 'skipped': return `not sent, ${check.reason}`
   }
 }
 
 function Announcement({ announcement }: { announcement: OverviewData['announcement'] }) {
   switch (announcement.state) {
-    case 'posted': return announcement.link ? <a className="underline" href={announcement.link}>Posted</a> : <p>Posted</p>
-    case 'due': return <p>{`Due ${formatDateTime(announcement.at)}`}</p>
+    case 'posted': return announcement.link ? <a className="underline" href={announcement.link}>{POSTED}</a> : <p>{POSTED}</p>
+    case 'due': return <p>{`Goes out ${formatDateTime(announcement.at)}`}</p>
     case 'missing': return <p>Not found in the team chat</p>
     case 'unreadable': return <p>Can't tell: the team chat can't be read</p>
   }
@@ -57,19 +60,25 @@ function Overview() {
       </Card>
       <Card title="Announcement">
         <Announcement announcement={announcement} />
-        <p>{count ? `Players in: ${count.count} / ${count.threshold}` : 'Players in: nothing to count yet'}</p>
-        <p>{`Attendance reminder: ${checkText(checks.attendanceReminder)}`}</p>
-        <p>{`Cancellation notice: ${checkText(checks.cancellationNotice)}`}</p>
+        {count && <PlayersIn count={count.count} needed={count.threshold} />}
+        <p>{`Reminder to the team: ${checkText(checks.attendanceReminder, 'if players are missing')}`}</p>
+        <p>{`Alert to the trainers: ${checkText(checks.cancellationNotice, 'if players are still missing')}`}</p>
       </Card>
       <Card title="Rules quiz">
-        <p>{quiz.enabled ? `On, ${quiz.mode} questions` : 'Off'}</p>
-        {quiz.enabled && <p>{quiz.answerDue ? `Answer to ${quiz.answerDue.questionId} due ${formatDateTime(quiz.answerDue.at)}` : 'No answer pending'}</p>}
+        <p>{quiz.enabled ? `An ${quiz.mode} question goes out the day before each training` : 'Off'}</p>
+        {quiz.enabled && quiz.answerDue && (
+          <p>
+            {'Answer to '}
+            <Link to="/quiz/$id" params={{ id: quiz.answerDue.questionId }} className="underline">the last question</Link>
+            {` goes out ${formatDateTime(quiz.answerDue.at)}`}
+          </p>
+        )}
       </Card>
-      <Card title="Quiz change requests">
+      <Card title="Quiz requests">
         <Link to="/requests" className="underline">{waiting === 0 ? 'None waiting' : `${waiting} waiting for a review`}</Link>
       </Card>
       {bot && (
-        <Card title="Health">
+        <Card title="Bot health">
           <ul>
             {Object.entries(bot.health).map(([name, { status, error }]) => (
               <li key={name} title={error} className={status === 'down' ? 'text-red-700' : undefined}>
@@ -77,7 +86,7 @@ function Overview() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-muted-foreground">{`dot ${bot.version}, up since ${formatDateTime(bot.startedAt)}`}</p>
+          <p className="mt-2 text-muted-foreground">{`Version ${bot.version}, running since ${formatDateTime(bot.startedAt)}`}</p>
         </Card>
       )}
     </div>

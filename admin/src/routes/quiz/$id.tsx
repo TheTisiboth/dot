@@ -27,6 +27,11 @@ function QuestionError({ error }: ErrorComponentProps) {
   )
 }
 
+const timesAsked = (times: number): string => {
+  if (times === 0) return 'Never asked'
+  return times === 1 ? 'Asked once' : `Asked ${times} times`
+}
+
 function QuizQuestion() {
   const { orpc } = Route.useRouteContext()
   const { id } = Route.useParams()
@@ -66,7 +71,7 @@ function QuizQuestion() {
         {question.answerImage && <img src={question.answerImage} alt="Sent with the answer" className="max-w-xs" />}
       </section>
       <section aria-label="History">
-        <h2 className="font-semibold">{`Asked ${question.askedAt.length} times`}</h2>
+        <h2 className="font-semibold">{timesAsked(question.askedAt.length)}</h2>
         <ul>{question.askedAt.map(at => <li key={at.getTime()}>{formatDateTime(at)}</li>)}</ul>
       </section>
     </div>

@@ -23,8 +23,8 @@ const errorText = (error: Error): string => {
   return issues?.map(({ message }) => message).join(', ') ?? error.message
 }
 
-/** A reviewer's Approve, and Reject with the reason the requester will read. */
-function Review({ id }: { id: number }) {
+/** A reviewer's Approve, unless it could only fail, and Reject with the reason the requester will read. */
+function Review({ id, stale }: { id: number; stale: boolean }) {
   const { orpc, queryClient } = Route.useRouteContext()
   const review = useMutation(orpc.reviewQuizRequest.mutationOptions({
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: orpc.key() }) }
@@ -34,8 +34,8 @@ function Review({ id }: { id: number }) {
       action={form => { review.mutate({ id, decision: 'reject', reason: String(form.get('reason') ?? '') }) }}
       className="flex flex-wrap items-center gap-2"
     >
-      <button type="button" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }} className={buttonVariants({ size: 'sm' })}>Approve</button>
-      <input name="reason" aria-label="Reason" placeholder="Reason" className="h-8 rounded-md border border-border px-2 text-sm" />
+      {!stale && <button type="button" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }} className={buttonVariants({ size: 'sm' })}>Approve</button>}
+      <input name="reason" aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border px-2 text-sm" />
       <button type="submit" disabled={review.isPending} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Reject</button>
       {review.error && <p role="alert" className="w-full text-red-700">{errorText(review.error)}</p>}
     </form>
@@ -44,9 +44,9 @@ function Review({ id }: { id: number }) {
 
 const statusText = ({ status, reason }: Request): string => reason ? `${STATUS_LABELS[status]}: ${reason}` : STATUS_LABELS[status]
 
-function WaitingReview({ id, status }: Request) {
+function WaitingReview({ id, status, effect }: Request) {
   const can = useCan()
-  return status === 'pending' && can('reviewQuizChanges') && <Review id={id} />
+  return status === 'pending' && can('reviewQuizChanges') && <Review id={id} stale={effect?.stale === true} />
 }
 
 function ChangeText({ kind, questionId, question, answer }: Request) {
@@ -65,7 +65,7 @@ const QUIET = 'text-muted-foreground'
 
 /** Under a waiting request's row, what approving it would change; nothing for an archive, which its row says whole. */
 const effectBelow = ({ kind, effect }: Request) => {
-  if (effect?.stale) return <p className={QUIET}>The question changed since this request: approving would only reject it.</p>
+  if (effect?.stale) return <p className={QUIET}>This question was edited after the request was made, so it can't be approved. Reject it and ask for a new one.</p>
   if (!effect?.changes.length) return kind === 'update' && effect && <p className={QUIET}>No difference with the question as it is now.</p>
   return (
     <dl className="flex flex-col gap-2 rounded-md bg-muted p-3 whitespace-pre-line">

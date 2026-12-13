@@ -3,6 +3,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
+import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDateTime } from '@/format'
@@ -17,8 +18,8 @@ export const Route = createFileRoute('/trainings')({
 type Training = Awaited<ReturnType<Orpc['trainings']['call']>>[number]
 type Action = 'cancel' | 'move' | 'undo'
 
-const STATE_LABELS = { regular: 'As scheduled', moved: 'Moved', cancelled: 'Cancelled' }
-const QUESTIONS = { cancel: 'Cancel this training?', move: 'Move this training?', undo: 'Restore the regular training?' }
+const STATE_LABELS = { regular: 'As scheduled', moved: 'Time or place changed', cancelled: 'Cancelled' }
+const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or place of this training?', undo: 'Put this training back to the schedule?' }
 const INPUT = 'h-9 rounded-md border border-border px-2 text-sm'
 
 /** What the server refused, in its words: each invalid field, or why nothing changed. */
@@ -46,11 +47,11 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
   })
   return (
     <form action={change.mutate} className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
-      <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. The team is told if it is announced.`}</p>
+      <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
       {action === 'move' && (
         <>
           <label className="flex flex-col gap-1">
-            New start
+            New start time, same day
             <input name="time" type="time" className={INPUT} />
           </label>
           <label className="flex flex-col gap-1">
@@ -58,9 +59,10 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
             <input name="place" className={INPUT} />
           </label>
           <label className="flex flex-col gap-1">
-            Map link
+            Map link of the new place (optional)
             <input name="link" type="url" className={INPUT} />
           </label>
+          <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
         </>
       )}
       <button type="submit" disabled={change.isPending} className={buttonVariants({ size: 'sm' })}>Confirm</button>
@@ -72,7 +74,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
 
 function Announced({ announced }: { announced: Training['announced'] }) {
   if (!announced) return null
-  const count = announced.count === undefined ? 'posted' : `${announced.count} / ${announced.threshold} in`
+  const count = announced.count === undefined ? 'Posted' : playersText(announced.count, announced.threshold)
   return announced.link ? <a className="underline" href={announced.link}>{count}</a> : count
 }
 
@@ -84,7 +86,7 @@ function Trainings() {
   const { data: trainings } = useSuspenseQuery(orpc.trainings.queryOptions())
   const [open, setOpen] = useState<{ at: number; action: Action }>()
   const columns = column.columns([
-    column.accessor('startsAt', { header: 'Training', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
+    column.accessor('startsAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
     column.accessor(({ location }) => location.name, { id: 'place', header: 'Place', sortFn: 'text' }),
     column.accessor(({ state }) => STATE_LABELS[state], { id: 'status', header: 'Status', sortFn: 'text' }),
     column.display({ id: 'announcement', header: 'Announcement', cell: ({ row }) => <Announced announced={row.original.announced} /> }),

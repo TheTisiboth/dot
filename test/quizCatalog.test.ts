@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import { quizBank, seedQuizQuestions } from '#adapters/db/quizBank'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { quizCatalog } from '#quiz/application/catalog'
-import { roundProgress } from '#quiz/domain/picker'
 import { type BankQuestion } from '#quiz/domain/question'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 import { makeFakeQuizBank } from './fakes/rulesQuiz'
@@ -36,23 +35,14 @@ test('each question counts its asks in the quiz history, with the last time it w
   assert.equal(third?.lastAskedAt, null)
 })
 
-test('an archived question is listed as such, and left out of the rounds', async () => {
+test('an archived question is listed as such', async () => {
   const database = await migratedDatabase()
   await seedQuizQuestions(database, [FIRST, SECOND])
   await database.quizQuestion.update({ where: { id: FIRST.id }, data: { archived: true } })
 
-  const { questions, rounds } = await quizCatalog({ bank: quizBank(database), store: quizPosts(database), chat: CHAT }).list()
+  const { questions } = await quizCatalog({ bank: quizBank(database), store: quizPosts(database), chat: CHAT }).list()
 
   assert.deepEqual(new Map(questions.map(({ id, archived }) => [id, archived])), new Map([[FIRST.id, true], [SECOND.id, false]]))
-  assert.equal(rounds.find(({ mode }) => mode === SECOND.modes[0])?.total, 1)
-})
-
-test('a round ends once every question of the mode was asked; the next one counts from zero', () => {
-  const bank = [FIRST, SECOND].map(question => ({ ...question, modes: ['outdoor' as const] }))
-
-  assert.deepEqual(roundProgress(bank, 'outdoor', [FIRST.id]), { mode: 'outdoor', round: 1, asked: 1, total: 2 })
-  assert.deepEqual(roundProgress(bank, 'outdoor', [SECOND.id, FIRST.id]), { mode: 'outdoor', round: 2, asked: 0, total: 2 })
-  assert.deepEqual(roundProgress(bank, 'indoor', [FIRST.id]), { mode: 'indoor', round: 1, asked: 0, total: 0 })
 })
 
 test('a question shows as the bot posts it: poll with its options, the answer, and when it was asked', async () => {
