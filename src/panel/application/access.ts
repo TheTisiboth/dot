@@ -36,7 +36,7 @@ export const panelAccess = ({ provider, sessions, isChatMember, roleChats, owner
       const session = sessionId === undefined ? undefined : await sessions.find(sessionId)
       if (!session || session.expiresAt <= now) return { refused: 'unauthenticated' }
       const role = await roleFor(session.telegramId)
-      return role ? { user: { telegramId: session.telegramId, name: session.name, role } } : { refused: 'forbidden' }
+      return role ? { user: { telegramId: session.telegramId, name: session.name, picture: session.picture, role } } : { refused: 'forbidden' }
     },
 
     signOut: (sessionId: string): Promise<void> => sessions.delete(sessionId)

@@ -10,6 +10,8 @@ export interface LoginCheck {
 interface TelegramIdentity {
   telegramId: string;
   name: string;
+  /** Their Telegram profile photo's URL, when Telegram shares one. */
+  picture?: string;
 }
 
 /** Log in with Telegram (OpenID Connect, code flow with PKCE). */

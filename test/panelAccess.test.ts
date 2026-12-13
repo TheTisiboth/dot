@@ -19,6 +19,7 @@ const ADMIN = '2'
 const STRANGER = '3'
 const TRAINER = '4'
 const PLAYER = '5'
+const PICTURE = 'https://cdn.example/admin.jpg'
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
 
@@ -28,7 +29,7 @@ const provider: IdentityProvider = {
   finish: async (callbackUrl, { state }) => {
     if (callbackUrl.searchParams.get('state') !== state) throw new Error('state mismatch')
     const telegramId = callbackUrl.searchParams.get('code') ?? ''
-    return { telegramId, name: `User ${telegramId}` }
+    return { telegramId, name: `User ${telegramId}`, ...(telegramId === ADMIN && { picture: PICTURE }) }
   }
 }
 
@@ -73,15 +74,18 @@ const start = async () => {
 
 afterEach(() => { mock.restoreAll(); mock.timers.reset() })
 
-test('a login sets a session cookie, and me answers who it is, with the role', async () => {
+test('a login sets a session cookie, and me answers who it is, with the role, and the photo when Telegram shares one', async () => {
   mock.method(console, 'log', () => {})
   const { server, me, sessionOf } = await start()
   try {
     const admin = await me(await sessionOf(ADMIN))
     assert.equal(admin.status, 200)
     const { permissions, ...who } = ((await admin.json()) as { json: { permissions: string[] } }).json
-    assert.deepEqual(who, { telegramId: ADMIN, name: `User ${ADMIN}`, role: 'admin' })
+    assert.deepEqual(who, { telegramId: ADMIN, name: `User ${ADMIN}`, picture: PICTURE, role: 'admin' })
     assert.ok(permissions.includes('editBotSettings'))
+
+    const player = await (await me(await sessionOf(PLAYER))).json() as { json: object }
+    assert.equal('picture' in player.json, false)
   } finally { server.close() }
 })
 

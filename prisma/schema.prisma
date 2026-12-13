@@ -172,6 +172,8 @@ model Session {
   id         String   @id
   telegramId String
   name       String
+  /// The Telegram profile photo's URL at login, when Telegram shares one
+  picture    String?
   expiresAt  DateTime
 }
 
