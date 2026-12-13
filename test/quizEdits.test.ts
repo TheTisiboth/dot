@@ -83,14 +83,14 @@ test('a user\'s new question joins the bank once approved, under an id the serve
   assert.equal(added.length, 1)
 })
 
-test('a request to archive names the question by its text, to the reviewers and on the panel', async () => {
+test('a request to archive names the question by its text and its id, as hand-signal questions share one text', async () => {
   const { edits, notified } = await build()
 
   await edits.submit({ kind: 'archive', id: FIRST.id, baseVersion: 1 }, PLAYER, new Date())
 
   assert.deepEqual(notified.map(({ request }) => request.question), [FIRST.question, FIRST.question])
   assert.equal((await edits.requests(PLAYER))[0]?.question, FIRST.question)
-  assert.ok(notified.every(({ request }) => requestText(request).includes(escapeHtml(FIRST.question))))
+  assert.ok(notified.every(({ request }) => [FIRST.question, FIRST.id].every(part => requestText(request).includes(escapeHtml(part)))))
 })
 
 test('a notice that fails is reported, the others still go out, and the request waits all the same', async () => {

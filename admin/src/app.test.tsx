@@ -245,6 +245,7 @@ test('the quiz table applies the filters in the URL, and shows each mode\'s roun
   renderAt(clientWith(async () => ADMIN), '/quiz?difficulty=hard')
 
   expect(await screen.findByRole('link', { name: STALL_QUESTION })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: 'stall_count' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
   expect(screen.getByText(/Outdoor: round 2, 1 \/ 3 asked/)).toBeInTheDocument()
 })

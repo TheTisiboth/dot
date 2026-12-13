@@ -52,7 +52,9 @@ function WaitingReview({ id, status }: Request) {
 function ChangeText({ kind, questionId, question, answer }: Request) {
   return (
     <div className="max-w-md">
-      {`${KIND_LABELS[kind]}: `}
+      {`${KIND_LABELS[kind]} `}
+      <code className="text-xs text-muted-foreground">{questionId}</code>
+      {' '}
       {kind === 'create' ? question : <Link to="/quiz/$id" params={{ id: questionId }} className="hover:underline">{question}</Link>}
       {answer && <p className="text-muted-foreground">{`✅ ${answer}`}</p>}
     </div>

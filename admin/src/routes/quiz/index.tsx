@@ -61,6 +61,7 @@ function QuizTable() {
 
   const refine = (change: Filters) => { void navigate({ search: previous => ({ ...previous, ...change, page: undefined }), replace: true }) }
   const columns = column.columns([
+    column.accessor('id', { header: 'Id', sortFn: 'alphanumeric', cell: ({ row }) => <code className="text-xs text-muted-foreground">{row.original.id}</code> }),
     column.accessor('question', {
       header: 'Question',
       sortFn: 'text',
