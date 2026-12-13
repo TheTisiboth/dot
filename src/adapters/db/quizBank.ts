@@ -24,6 +24,8 @@ const toQuestion = (row: Row): BankQuestion => ({
   signal: row.signal
 })
 
+const toStored = (row: Row): StoredQuestion => ({ ...toQuestion(row), archived: row.archived, version: row.version })
+
 const toRow = (question: BankQuestion): Prisma.QuizQuestionCreateInput => ({
   id: question.id,
   difficulty: question.difficulty,
@@ -43,6 +45,7 @@ const toRow = (question: BankQuestion): Prisma.QuizQuestionCreateInput => ({
 /** The question bank, read from the database: its source of truth. */
 export const quizBank = (database: Database): QuizBank => ({
   all: async () => (await database.quizQuestion.findMany({ where: { archived: false }, orderBy: { id: 'asc' } })).map(toQuestion),
+  stored: async () => (await database.quizQuestion.findMany({ orderBy: { id: 'asc' } })).map(toStored),
   find: async id => {
     const row = await database.quizQuestion.findUnique({ where: { id } })
     return row ? toQuestion(row) : undefined
@@ -58,8 +61,6 @@ export const seedQuizQuestions = async (database: Database, questions: BankQuest
     if (await transaction.quizQuestion.count() > 0) return 0
     return (await transaction.quizQuestion.createMany({ data: questions.map(toRow) })).count
   })
-
-const toStored = (row: Row): StoredQuestion => ({ ...toQuestion(row), archived: row.archived, version: row.version })
 
 // Why an approval did not apply: the request is then rejected with it
 const NOT_APPLIED: Record<'stale' | 'taken' | 'missing', string> = {

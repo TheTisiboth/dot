@@ -46,8 +46,8 @@ function Requests() {
   const can = useCan()
   if (requests.length === 0) return <p className="text-sm text-muted-foreground">No quiz change request yet.</p>
   const row = ({ id, kind, questionId, question, requester, status, reason, createdAt }: Request) => (
-    <tr key={id} className="border-b border-border align-top">
-      <td className="py-2">{formatDateTime(createdAt)}</td>
+    <tr key={id} className="border-b border-border align-top [&>td]:py-2">
+      <td>{formatDateTime(createdAt)}</td>
       <td>{requester}</td>
       <td>
         {`${KIND_LABELS[kind]} `}

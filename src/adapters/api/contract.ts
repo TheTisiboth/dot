@@ -126,9 +126,9 @@ export const contract = {
     }).optional()
   }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
   undoOverride: oc.input(trainingAt).output(changed),
-  /** The question bank with how often each was asked, and each mode's round. */
+  /** The question bank, archived questions too, with how often each was asked, and each mode's round. */
   quizQuestions: oc.output(z.object({
-    questions: z.array(z.object({ id: z.string(), difficulty, modes, signal: z.boolean(), ref: z.string().nullable(), question: z.string(), asked: z.number(), lastAskedAt: z.date().nullable() })),
+    questions: z.array(z.object({ id: z.string(), difficulty, modes, signal: z.boolean(), ref: z.string().nullable(), question: z.string(), archived: z.boolean(), version: z.number(), asked: z.number(), lastAskedAt: z.date().nullable() })),
     rounds: z.array(z.object({ mode: z.enum(['outdoor', 'indoor']), round: z.number(), asked: z.number(), total: z.number() }))
   })),
   /** One question as the bot posts it; NOT_FOUND for an id the bank lacks. */

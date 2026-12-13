@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { type ApiClient, orpcFor } from './orpc'
 import { createAppRouter } from './router'
@@ -49,9 +49,10 @@ const ATTENDANCE: AttendanceYear = {
 }
 const CATALOG: Catalog = {
   questions: [
-    { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: 'Who picks up the disc?', asked: 3, lastAskedAt: new Date(2027, 4, 5) },
-    { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: 'How fast is a stall count?', asked: 0, lastAskedAt: null },
-    { id: 'foul_signal', difficulty: 'medium', modes: ['outdoor', 'indoor'], signal: true, ref: null, question: 'What does this signal mean?', asked: 1, lastAskedAt: new Date(2027, 4, 1) }
+    { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: 'Who picks up the disc?', archived: false, version: 3, asked: 3, lastAskedAt: new Date(2027, 4, 5) },
+    { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: 'How fast is a stall count?', archived: false, version: 1, asked: 0, lastAskedAt: null },
+    { id: 'foul_signal', difficulty: 'medium', modes: ['outdoor', 'indoor'], signal: true, ref: null, question: 'What does this signal mean?', archived: false, version: 1, asked: 1, lastAskedAt: new Date(2027, 4, 1) },
+    { id: 'old_rule', difficulty: 'easy', modes: ['outdoor'], signal: false, ref: null, question: 'What did the old rule say?', archived: true, version: 2, asked: 4, lastAskedAt: new Date(2026, 4, 1) }
   ],
   rounds: [{ mode: 'outdoor', round: 2, asked: 1, total: 3 }, { mode: 'indoor', round: 1, asked: 2, total: 2 }]
 }
@@ -159,7 +160,7 @@ test('a cancel asks for confirmation first, then calls the API once with the tra
   expect(calls).toHaveLength(0)
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
 
-  await screen.findAllByRole('button', { name: 'Cancel' })
+  await waitFor(() => { expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument() })
   expect(calls).toEqual([{ scheduledAt: NEXT }])
 })
 
@@ -241,6 +242,31 @@ test('the quiz table sorts by the column in the URL', async () => {
 
   const links = (await screen.findAllByRole('link')).map(link => link.textContent).filter(text => CATALOG.questions.some(({ id }) => id === text))
   expect(links).toEqual(['pick_up', 'foul_signal', 'stall_count'])
+})
+
+test('archived questions are listed only once asked for, with nothing to archive', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz')
+
+  expect(await screen.findByRole('link', { name: 'pick_up' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'old_rule' })).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'archived' } })
+
+  expect(await screen.findByRole('link', { name: 'old_rule' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'pick_up' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/quiz/edit/old_rule')
+  expect(screen.queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+})
+
+test('archiving from the quiz table asks first, then sends the version the table shows', async () => {
+  const changes: unknown[] = []
+  renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), '/quiz?q=pick_up')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
+  expect(changes).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent(/request 8/)
+  expect(changes).toEqual([{ kind: 'archive', id: 'pick_up', baseVersion: 3 }])
 })
 
 test('a question shows its poll with the right option, the bot\'s answer and its history', async () => {

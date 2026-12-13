@@ -66,6 +66,8 @@ export interface QuizStore {
 export interface QuizBank {
   /** The questions the quiz picks from: archived ones left out. */
   all: () => Promise<BankQuestion[]>;
+  /** Every question, archived ones too. */
+  stored: () => Promise<StoredQuestion[]>;
   /** Any question, archived too: posted ones keep their answer. */
   find: (id: string) => Promise<BankQuestion | undefined>;
 }

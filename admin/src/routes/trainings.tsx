@@ -1,7 +1,8 @@
 import { ORPCError } from '@orpc/client'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
+import { ActionIcon } from '@/components/ui/actionIcon'
 import { buttonVariants } from '@/components/ui/button'
 import { formatDateTime } from '@/format'
 import { type Orpc } from '@/orpc'
@@ -42,7 +43,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
     }
   })
   return (
-    <form action={change.mutate} className="flex flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
+    <form action={change.mutate} className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
       <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. The team is told if it is announced.`}</p>
       {action === 'move' && (
         <>
@@ -86,28 +87,35 @@ function Trainings() {
           <th>Place</th>
           <th>Status</th>
           <th>Announcement</th>
-          <th><span className="sr-only">Actions</span></th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {trainings.map(training => {
           const at = training.scheduledAt.getTime()
           return (
-            <tr key={at} className="border-b border-border align-top">
-              <td className="py-2">{formatDateTime(training.startsAt)}</td>
-              <td>{training.location.name}</td>
-              <td>{STATE_LABELS[training.state]}</td>
-              <td><Announced announced={training.announced} /></td>
-              <td className="py-1">
-                {open?.at === at
-                  ? <Change training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
-                  : actions(training).map(action => (
-                      <button key={action} type="button" onClick={() => { setOpen({ at, action }) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-                        {action === 'cancel' ? 'Cancel' : action === 'move' ? 'Move' : 'Undo'}
-                      </button>
-                    ))}
-              </td>
-            </tr>
+            <Fragment key={at}>
+              <tr className="border-t border-border">
+                <td className="py-1">{formatDateTime(training.startsAt)}</td>
+                <td>{training.location.name}</td>
+                <td>{STATE_LABELS[training.state]}</td>
+                <td><Announced announced={training.announced} /></td>
+                <td className="whitespace-nowrap">
+                  {actions(training).map(action => (
+                    <button key={action} type="button" onClick={() => { setOpen({ at, action }) }} className={buttonVariants({ variant: 'ghost', size: 'icon' })}>
+                      <ActionIcon action={action} />
+                    </button>
+                  ))}
+                </td>
+              </tr>
+              {open?.at === at && (
+                <tr>
+                  <td colSpan={5} className="pb-2">
+                    <Change key={open.action} training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
           )
         })}
       </tbody>
