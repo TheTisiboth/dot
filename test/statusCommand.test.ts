@@ -123,6 +123,28 @@ test('with MTProto down, /status says so without reading the history, and still 
   assert.ok(reply.includes(question.id))
 })
 
+test('an announcement that should be out but is not in the team chat is flagged, with nothing said to be due', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { status } = build({ history: { postId: undefined } })
+
+  const reply = await status()
+
+  assert.ok(reply.includes(EMOJIS.WARNING))
+  assert.equal(reply.includes('t.me'), false)
+  assert.equal(reply.includes(formatDate(beforeTraining(24 * HOUR_MS))), false, 'no date for an announcement already due')
+})
+
+test('with MTProto down and no announcement known, /status does not claim it is missing', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { status, dependencies } = build({ history: { postId: undefined } })
+  dependencies.mtproto = { status: 'down' }
+
+  const reply = await status()
+
+  assert.equal(reply.includes(EMOJIS.WARNING), false)
+  assert.equal(reply.includes('t.me'), false)
+})
+
 test('/status from another chat is ignored silently', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { bot } = build()

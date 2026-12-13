@@ -1,7 +1,7 @@
 import { can, permissionsOf } from '#panel/application/permissions'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type NextTraining } from '#quiz/ports'
-import { type TrainingStatus } from '#training/application/status'
+import { type AnnouncementStatus } from '#training/application/status'
 import type { Settings } from '#config/env'
 import { type ChatTarget, messageUrl } from '#shared/chat'
 import { apiFor } from './procedures'
@@ -23,11 +23,8 @@ export interface ApiDeps extends TrainingDeps, QuizDeps, SettingsDeps {
 
 const panelApi = apiFor('usePanel')
 
-const announcementOf = ({ training, nextAnnouncement, announcementId, count }: TrainingStatus, chat: ChatTarget) => {
-  if (announcementId !== undefined) return { state: 'posted' as const, link: messageUrl(chat, announcementId) }
-  if (nextAnnouncement.training.scheduledAt.getTime() === training.scheduledAt.getTime()) return { state: 'due' as const, at: nextAnnouncement.announcesAt }
-  return { state: count === 'unreadable' ? 'unreadable' as const : 'missing' as const }
-}
+const shownAnnouncement = (announcement: AnnouncementStatus, chat: ChatTarget) =>
+  announcement.state === 'posted' ? { state: announcement.state, link: messageUrl(chat, announcement.id) } : announcement
 
 /** The procedures: each calls use cases, nothing else (DOT-014). One left out does not compile. */
 export const apiRouter = (deps: ApiDeps) => {
@@ -37,11 +34,10 @@ export const apiRouter = (deps: ApiDeps) => {
     me: panelApi.me.handler(({ context: { user } }) => ({ ...user, permissions: permissionsOf(user) })),
 
     overview: panelApi.overview.handler(async ({ context: { user } }) => {
-      const current = await status(historyReadable(), new Date())
-      const { training, count, checks } = current
+      const { training, announcement, count, checks } = await status(historyReadable(), new Date())
       return {
         training: shownTraining(training, stateOf),
-        announcement: announcementOf(current, config.telegram.teamChat),
+        announcement: shownAnnouncement(announcement, config.telegram.teamChat),
         count: typeof count === 'object' ? { count: count.count, threshold: count.threshold } : null,
         checks,
         quiz: { enabled: settings().rulesQuiz.enabled, mode: nextTraining.mode(), answerDue: rulesQuiz.answerDue() ?? null },

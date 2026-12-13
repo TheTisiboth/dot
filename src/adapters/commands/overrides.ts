@@ -3,7 +3,7 @@ import { type OverrideResult, type TrainingOverrides } from '#training/applicati
 import { type TrainingLocation, parseLocation } from '#config/env'
 import { locationSchema } from '#config/teamSettings'
 import { EMOJIS } from '#shared/emojis'
-import { formatClock, formatDay } from '#shared/formatters'
+import { formatClock, formatDay, formatDayTime } from '#shared/formatters'
 import { locationLink } from '#shared/html'
 import { atTime } from '#shared/time'
 import { type Command } from './registry'
@@ -37,13 +37,11 @@ export const parseMove = (args: string): MoveRequest => {
   return { day, ...(hour && { time: { hour: Number(hour), minute: Number(minute) } }), ...(location && { location: location.data }) }
 }
 
-const when = (date: Date): string => `${formatDay(date)} at ${formatClock(date)}`
-
 const outcome = (result: OverrideResult, done: string): string => {
   if ('refused' in result) return `${EMOJIS.CROSS_MARK} Nothing changed: ${result.refused}.`
   const { training, teamTold } = result
   const told = teamTold ? 'The team was told on the announcement.' : 'Not announced yet: the announcement will say so.'
-  const state = training.cancelled ? 'cancelled' : `${when(training.startsAt)} at ${locationLink(training.location)}`
+  const state = training.cancelled ? 'cancelled' : `${formatDayTime(training.startsAt)} at ${locationLink(training.location)}`
   return `${EMOJIS.CHECK_MARK} ${done}: ${formatDay(training.scheduledAt)}, now ${state}.\n${told}`
 }
 
@@ -60,7 +58,7 @@ export const overrideCommands = ({ calendar, overrides }: OverrideCommandsDeps):
     run: async ({ reply }) => {
       const trainings = overrides.upcoming(new Date()).filter(({ cancelled }) => !cancelled)
       await reply.text(`${EMOJIS.CALENDAR} Which training should be cancelled?`, {
-        buttons: { inline_keyboard: trainings.map(training => trainingButton('cancel', when(training.startsAt), training)) }
+        buttons: { inline_keyboard: trainings.map(training => trainingButton('cancel', formatDayTime(training.startsAt), training)) }
       })
     },
     onButton: async ({ data, reply, setButtons }) => {

@@ -45,11 +45,11 @@ export const trainingProcedures = ({ config, status, stateOf, trainingsAhead, ov
   return {
     trainings: trainingsApi.trainings.handler(async () => {
       const now = new Date()
-      const next = await status(historyReadable(), now)
+      const { training: next, announcement, count } = await status(historyReadable(), now)
       return trainingsAhead(now, WEEKS_AHEAD).map(training => {
-        const isNext = training.scheduledAt.getTime() === next.training.scheduledAt.getTime()
-        const announced = isNext && next.announcementId !== undefined
-          ? { link: messageUrl(config.telegram.teamChat, next.announcementId), count: typeof next.count === 'object' ? next.count.count : undefined, threshold: training.minAttendance }
+        const isNext = training.scheduledAt.getTime() === next.scheduledAt.getTime()
+        const announced = isNext && announcement.state === 'posted'
+          ? { link: messageUrl(config.telegram.teamChat, announcement.id), count: typeof count === 'object' ? count.count : undefined, threshold: training.minAttendance }
           : null
         return { ...shown(training), announced }
       })

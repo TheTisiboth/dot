@@ -1,6 +1,6 @@
 import { type Training } from '#training/domain/calendar'
 import { type LiveCount } from '#training/application/attendance'
-import { type TrainingStatus, type TrainingStatusReader } from '#training/application/status'
+import { type AnnouncementStatus, type TrainingStatus, type TrainingStatusReader } from '#training/application/status'
 import { POST_NAMES } from '#training/application/messages'
 import { type CheckStatus } from '#training/domain/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
@@ -8,7 +8,7 @@ import { type QuizMode } from '#quiz/domain/question'
 import { type NextTraining } from '#quiz/ports'
 import type { BotConfig, Settings, TeamSettings } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
-import { capitalize, formatClock, formatDay } from '#shared/formatters'
+import { capitalize, formatDayTime } from '#shared/formatters'
 import { escapeHtml, locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
 import { type Command } from './registry'
@@ -39,8 +39,6 @@ const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', databas
 const DEPENDENCY_STATES: Record<Check['status'], string> = { ok: `${EMOJIS.CHECK_MARK} ok`, down: `${EMOJIS.CROSS_MARK} down`, disabled: 'off' }
 const MINUTES_PER_DAY = 24 * 60
 
-const when = (date: Date): string => `${formatDay(date)} at ${formatClock(date)}`
-
 const uptime = (startedAt: Date, now: Date): string => {
   const minutes = Math.floor((now.getTime() - startedAt.getTime()) / 60_000)
   return `${Math.floor(minutes / MINUTES_PER_DAY)}d ${Math.floor((minutes % MINUTES_PER_DAY) / 60)}h ${minutes % 60}m`
@@ -49,21 +47,24 @@ const uptime = (startedAt: Date, now: Date): string => {
 const checkLine = (status: CheckStatus | undefined): string => {
   if (!status) return 'armed once the announcement is posted'
   switch (status.state) {
-    case 'armed': return `armed for ${when(status.at)}`
-    case 'fired': return `ran ${when(status.at)}`
+    case 'armed': return `armed for ${formatDayTime(status.at)}`
+    case 'fired': return `ran ${formatDayTime(status.at)}`
     case 'skipped': return `skipped: ${status.reason}`
   }
 }
 
 const trainingSection = ({ startsAt, location, season }: Training, state: TrainingStatus['state']): string =>
   `${EMOJIS.RUNNER} <b>Next training</b>
-${when(startsAt)}, ${locationLink(location)}
+${formatDayTime(startsAt)}, ${locationLink(location)}
 ${capitalize(season)} season${state === 'cancelled' ? ` · ${EMOJIS.CROSS_MARK} <b>Cancelled</b>` : ''}${state === 'moved' ? ' · moved' : ''}`
 
-const announcementLine = ({ training, nextAnnouncement, announcementId, count }: Snapshot, chat: ChatTarget): string => {
-  if (announcementId !== undefined) return `Posted: ${messageLink(chat, announcementId)}`
-  if (nextAnnouncement.training.startsAt.getTime() === training.startsAt.getTime()) return `Due ${when(nextAnnouncement.announcesAt)}`
-  return count === 'unreadable' ? 'Can\'t tell: the team chat can\'t be read' : `${EMOJIS.WARNING} Not found in the team chat`
+const announcementLine = (announcement: AnnouncementStatus, chat: ChatTarget): string => {
+  switch (announcement.state) {
+    case 'posted': return `Posted: ${messageLink(chat, announcement.id)}`
+    case 'due': return `Due ${formatDayTime(announcement.at)}`
+    case 'missing': return `${EMOJIS.WARNING} Not found in the team chat`
+    case 'unreadable': return 'Can\'t tell: the team chat can\'t be read'
+  }
 }
 
 const countLine = (count: LiveCount): string => {
@@ -74,7 +75,7 @@ const countLine = (count: LiveCount): string => {
 
 const quizSection = (config: TeamSettings['rulesQuiz'], mode: QuizMode, answerDue: Snapshot['answerDue']): string => {
   if (!config.enabled) return '<b>Rules quiz</b>: off'
-  const answer = answerDue ? `Answer to <code>${answerDue.questionId}</code> due ${when(answerDue.at)}` : 'No answer pending'
+  const answer = answerDue ? `Answer to <code>${answerDue.questionId}</code> due ${formatDayTime(answerDue.at)}` : 'No answer pending'
   return `<b>Rules quiz</b>: on, ${mode} questions\n${answer}`
 }
 
@@ -87,7 +88,7 @@ const statusText = (snapshot: Snapshot, { config, settings, startedAt, version }
 ${trainingSection(snapshot.training, snapshot.state)}
 
 ${EMOJIS.MEGAPHONE} <b>Announcement</b>
-${announcementLine(snapshot, config.telegram.teamChat)}
+${announcementLine(snapshot.announcement, config.telegram.teamChat)}
 ${countLine(snapshot.count)}
 ${POST_NAMES.attendanceReminder}: ${checkLine(snapshot.checks.attendanceReminder)}
 ${POST_NAMES.cancellationNotice}: ${checkLine(snapshot.checks.cancellationNotice)}
