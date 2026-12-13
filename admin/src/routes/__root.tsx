@@ -20,7 +20,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 })
 
 function Layout() {
-  const { name, role } = useMe()
+  const { name, picture, role } = useMe()
   const can = useCan()
   return (
     <div className="mx-auto max-w-5xl p-6">
@@ -34,7 +34,10 @@ function Layout() {
           <Link to="/requests" activeProps={ACTIVE}>Requests</Link>
           {can('editTrainingSettings') && <Link to="/settings" activeProps={ACTIVE}>Settings</Link>}
         </nav>
-        <span className="ml-auto text-sm text-muted-foreground">{`${name} · ${role}`}</span>
+        <span className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+          {picture && <img src={picture} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full bg-muted object-cover" />}
+          {`${name} · ${role}`}
+        </span>
         <a href="/auth/logout" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Log out</a>
       </header>
       <main>

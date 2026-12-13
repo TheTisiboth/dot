@@ -111,7 +111,7 @@ const overview = z.object({
 // Which permission each procedure needs is the router's
 export const contract = {
   /** Who is signed in, and what they may do. The panel hides the rest; the API is what refuses it. */
-  me: oc.output(z.object({ telegramId: z.string(), name: z.string(), role, permissions: z.array(permission) })),
+  me: oc.output(z.object({ telegramId: z.string(), name: z.string(), picture: z.string().optional(), role, permissions: z.array(permission) })),
   /** What `/status` says, now. */
   overview: oc.output(overview),
   /** The trainings of the next 8 weeks. */

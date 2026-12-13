@@ -9,6 +9,8 @@ export type Role = typeof ROLES[number]
 export interface PanelUser {
   telegramId: string;
   name: string;
+  /** Their Telegram profile photo's URL, when Telegram shares one. */
+  picture?: string;
   /** The highest they hold. What it lets them do: `application/permissions.ts`. */
   role: Role;
 }

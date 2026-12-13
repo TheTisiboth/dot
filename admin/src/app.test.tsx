@@ -95,6 +95,14 @@ test('signed in, the layout shows the admin and their role, and a logout', async
   expect(screen.getByRole('link', { name: /log out/i })).toHaveAttribute('href', '/auth/logout')
 })
 
+test('the header shows the profile photo when Telegram shares one', async () => {
+  const picture = 'https://cdn.example/alex.jpg'
+  const { container } = renderAt(clientWith(async () => ({ ...ADMIN, picture })))
+
+  await screen.findByText(/Alex · admin/)
+  expect(container.querySelector('header img')).toHaveAttribute('src', picture)
+})
+
 test('someone in none of the chats is told so, with no page behind', async () => {
   renderAt(clientWith(async () => { throw new ORPCError('FORBIDDEN') }))
 

@@ -16,7 +16,8 @@ export const sessions = (database: Database): SessionStore => ({
   },
 
   async find(id) {
-    return await database.session.findUnique({ where: { id }, select: { telegramId: true, name: true, expiresAt: true } }) ?? undefined
+    const row = await database.session.findUnique({ where: { id }, select: { telegramId: true, name: true, picture: true, expiresAt: true } })
+    return row ? { ...row, picture: row.picture ?? undefined } : undefined
   },
 
   async delete(id) {

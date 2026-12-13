@@ -7,7 +7,7 @@ const TELEGRAM_ISSUER = new URL('https://oauth.telegram.org')
 const OIDC_TIMEOUT_S = 5
 
 // Telegram has no userinfo endpoint: the user is in the ID token. `sub` is not the Telegram id, `id` is
-const claimsSchema = z.object({ id: z.union([z.number(), z.string()]).transform(String), name: z.string().optional(), given_name: z.string().optional() })
+const claimsSchema = z.object({ id: z.union([z.number(), z.string()]).transform(String), name: z.string().optional(), given_name: z.string().optional(), picture: z.string().optional() })
 
 // Telegram compares the Basic credentials as sent; the library's form-encoding turns - and _ in the secret into %2D and %5F
 export const telegramBasic = (clientSecret: string): oidc.ClientAuth => (_server, client, _body, headers) => {
@@ -41,8 +41,8 @@ export const telegramLogin = ({ clientId, clientSecret, redirectUri }: TelegramL
 
     async finish(callbackUrl, { state, codeVerifier }) {
       const tokens = await oidc.authorizationCodeGrant(await discovered(), callbackUrl, { pkceCodeVerifier: codeVerifier, expectedState: state, idTokenExpected: true })
-      const { id, name, given_name: givenName } = claimsSchema.parse(tokens.claims())
-      return { telegramId: id, name: name ?? givenName ?? id }
+      const { id, name, given_name: givenName, picture } = claimsSchema.parse(tokens.claims())
+      return { telegramId: id, name: name ?? givenName ?? id, picture }
     }
   }
 }
