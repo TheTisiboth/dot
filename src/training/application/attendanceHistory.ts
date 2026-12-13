@@ -2,7 +2,11 @@ import { type TrainingCalendar } from '#training/domain/calendar'
 import { archivedAttendance, attendanceRecord, attendanceSummary } from '#training/domain/attendanceHistory'
 import type { BotConfig } from '#config/env'
 import { log } from '#shared/logger'
+import { hoursBefore } from '#shared/time'
 import { type AttendanceArchive, type AttendanceStore, type OverrideStore } from '#training/ports'
+
+// After the start, so a 👍 given late still counts
+const RECORD_DELAY_HOURS = 3
 
 interface AttendanceHistoryDeps {
   config: Pick<BotConfig, 'telegram'>;
@@ -13,28 +17,29 @@ interface AttendanceHistoryDeps {
 }
 
 /**
- * Records each training's attendance once it started, from its stored posts, before the purge
+ * Records each training's attendance 3h after its start, from its stored posts, before the purge
  * deletes them; a training cancelled by an admin too, announced or not. While the history is
  * empty, the chats are read back first, so it reaches back to the bot's first announcement.
  * Never throws: what a failed run left, the next one records.
  */
 export const recordAttendance = ({ config, calendar, overrides, store, archive }: AttendanceHistoryDeps) => async (now: Date): Promise<void> => {
-  const { teamChat, trainerChat } = config.telegram
+  const { teamChat } = config.telegram
+  const startedBy = hoursBefore(now, RECORD_DELAY_HOURS)
   try {
     if (await store.isEmpty()) {
-      const imported = archivedAttendance(calendar, await archive.getAnnouncements(teamChat), await archive.getCancellationNotices(trainerChat), now)
+      const imported = archivedAttendance(calendar, await archive.getAnnouncements(teamChat), startedBy)
       log.bot(`Attendance history imported from the chats: ${await store.record(imported)} trainings`)
     }
 
-    const announced = await store.unrecorded(teamChat, trainerChat, now)
+    const announced = await store.unrecorded(teamChat, startedBy)
     const cancelledUnannounced = overrides.all()
-      .filter(({ cancelled, trainingAt }) => cancelled && trainingAt <= now && !announced.some(facts => facts.trainingAt.getTime() === trainingAt.getTime()))
-      .map(({ trainingAt }) => ({ trainingAt, thumbsUp: 0, cancellationSent: false }))
+      .filter(({ cancelled, trainingAt }) => cancelled && trainingAt <= startedBy && !announced.some(training => training.trainingAt.getTime() === trainingAt.getTime()))
+      .map(({ trainingAt }) => ({ trainingAt, thumbsUp: 0 }))
 
-    const records = [...announced, ...cancelledUnannounced].flatMap(({ trainingAt, ...facts }) => {
+    const records = [...announced, ...cancelledUnannounced].flatMap(({ trainingAt, thumbsUp }) => {
       const training = calendar.trainingStartingAt(trainingAt)
-      // shortcut: a training moved later is recorded at the next run after its new start, its 👍 read then
-      return training && training.startsAt <= now ? [attendanceRecord(training, facts)] : []
+      // shortcut: a training moved later is recorded at the next run 3h after its new start, its 👍 read then
+      return training && training.startsAt <= startedBy ? [attendanceRecord(training, thumbsUp)] : []
     })
     const written = await store.record(records)
     if (written > 0) log.scheduler(`📊 Attendance recorded: ${written} trainings`)

@@ -45,13 +45,13 @@ is off. A failed run is logged; the next one deletes what it left.
 
 ## Attendance history
 
-Each training gets one `TrainingAttendance` row once it started (👍 count, players needed, held / low
-attendance / cancelled by an admin), at its practice time, or at the next start if the bot was down; the
-purge never deletes it. The startup run records before purging. While the table is empty (first deploy),
-the run first reads the whole team and trainer chats through MTProto, back to the bot's first
-announcement: `Attendance history imported from the chats: N trainings`. Old trainings are read with
-today's schedule and today's minimum players. A failed import is logged and records nothing; the next
-practice time or start retries it.
+Each training gets one `TrainingAttendance` row 3h after it started, so a late 👍 counts (👍 count,
+players needed, outcome: low attendance when the 👍 are below the players needed, cancelled when an admin
+cancelled it, else held). A run each hour and at startup writes them; the purge never deletes them. The
+startup run records before purging. While the table is empty (first deploy), the run first reads the whole
+team chat through MTProto, back to the bot's first announcement: `Attendance history imported from the
+chats: N trainings`. Old trainings are read with today's schedule and today's minimum players. A failed
+import is logged and records nothing; the next run retries it.
 
 ## Panel audit log
 

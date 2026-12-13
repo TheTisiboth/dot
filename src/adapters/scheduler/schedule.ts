@@ -27,12 +27,14 @@ interface ScheduleDeps {
   messenger: Messenger;
   /** The training rows' purge; never throws. */
   purgeTrainings: (now: Date) => Promise<void>;
-  /** Records the attendance of the trainings that started; never throws. */
+  /** Records the attendance of the trainings started long enough ago; never throws. */
   recordAttendance: (now: Date) => Promise<void>;
 }
 
 // Monday 04:30 in TZ: nothing else runs then
 const PURGE_CRON = '30 4 * * 1'
+// Not the practice times: a training is recorded a while after its start, which an admin can move
+const ATTENDANCE_CRON = '0 * * * *'
 
 /** The running schedule: `practiceTimesChanged` registers the crons anew after a settings save. */
 export interface Schedule {
@@ -100,18 +102,17 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
         log.scheduler(`⏭️  No training tomorrow (${formatDateLocale(tomorrow)}) at ${time} - skipping`)
       }
       logNextAnnouncement()
-      // A practice time is also when today's training at that time starts
-      await recordAttendance(new Date())
     })
   })
 
   let tasks = practiceTasks()
   const purge = cron.schedule(PURGE_CRON, async () => { await purgeTrainings(new Date()) })
+  const recording = cron.schedule(ATTENDANCE_CRON, async () => { await recordAttendance(new Date()) })
 
   // Re-arm on startup: a restart must not silently drop an attendance check or a quiz answer
   attendance.armNextChecks(new Date())
   void rulesQuiz.armAnswer(new Date())
-  // Also at startup: a weekly run missed while the bot was down, a training start missed
+  // Also at startup: a run missed while the bot was down
   void recordAttendance(new Date()).then(() => purgeTrainings(new Date()))
   logNextAnnouncement()
 
@@ -123,7 +124,7 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
     },
     stop: async () => {
       clearTimeout(retryTimer)
-      await Promise.all([...tasks, purge].map(task => task.destroy()))
+      await Promise.all([...tasks, purge, recording].map(task => task.destroy()))
     }
   }
 }
