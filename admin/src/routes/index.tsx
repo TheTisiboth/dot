@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { PlayersIn } from '@/components/playersIn'
-import { formatDateTime } from '@/format'
+import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/')({
@@ -13,7 +13,6 @@ export const Route = createFileRoute('/')({
 type OverviewData = ApiOutputs['overview']
 type Check = OverviewData['checks']['attendanceReminder']
 
-const STATE_LABELS = { regular: 'As scheduled', moved: 'Time or place changed', cancelled: 'Cancelled' }
 const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', reactions: 'Team chat 👍 (the bot must be admin there)', mtproto: 'Team chat history (MTProto)', ollama: 'AI-written messages (Ollama)' }
 const POSTED = 'Posted in the team chat'
 const HEALTH_LABELS = { ok: 'working', down: 'not working', disabled: 'off' }
@@ -56,7 +55,7 @@ function Overview() {
       <Card title="Next training">
         <p className="text-base font-medium">{formatDateTime(training.startsAt)}</p>
         <p>{training.location.url ? <a className="underline" href={training.location.url}>{training.location.name}</a> : training.location.name}</p>
-        <p>{`${training.season === 'winter' ? 'Winter' : 'Summer'} season · ${STATE_LABELS[training.state]}`}</p>
+        <p>{`${training.season === 'winter' ? 'Winter' : 'Summer'} season · ${TRAINING_STATE_LABELS[training.state]}`}</p>
       </Card>
       <Card title="Announcement">
         <Announcement announcement={announcement} />

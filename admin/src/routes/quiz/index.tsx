@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { ActionIcon } from '@/components/ui/actionIcon'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { INPUT, Labelled } from '@/components/ui/labelled'
 import { formatDay } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
@@ -15,7 +16,6 @@ type Mode = Question['modes'][number]
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard']
 const MODES: Mode[] = ['outdoor', 'indoor']
 const ICON = buttonVariants({ variant: 'ghost', size: 'icon' })
-const INPUT = 'h-9 rounded-md border border-border px-2 text-sm'
 
 /** The filters, in the URL like the table's sort and page. */
 interface Filters {
@@ -81,7 +81,7 @@ function QuizTable() {
         <span className="whitespace-nowrap">
           <Link to="/quiz/$id" params={{ id }} className={ICON}><ActionIcon action="preview" /></Link>
           <Link to="/quiz/edit/$id" params={{ id }} className={ICON}><ActionIcon action="edit" /></Link>
-          <button type="button" onClick={() => { setArchiving(id) }} className={ICON}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></button>
+          <Button variant="ghost" size="icon" onClick={() => { setArchiving(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>
         </span>
       )
     })
@@ -91,39 +91,34 @@ function QuizTable() {
     <div className="flex flex-col gap-4">
       <Link to="/quiz/new" className={`${buttonVariants({ size: 'sm' })} self-start`}>New question</Link>
       <div className="flex flex-wrap items-end gap-3 text-sm">
-        <label className="flex flex-col gap-1">
-          Search
+        <Labelled label="Search">
           <input type="search" value={search.q ?? ''} onChange={event => { refine({ q: event.target.value || undefined }) }} className={INPUT} />
-        </label>
-        <label className="flex flex-col gap-1">
-          Level
+        </Labelled>
+        <Labelled label="Level">
           <select value={search.difficulty ?? ''} onChange={event => { refine({ difficulty: oneOf(DIFFICULTIES, event.target.value) }) }} className={INPUT}>
             <option value="">Any</option>
             {DIFFICULTIES.map(level => <option key={level} value={level}>{level}</option>)}
           </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          Indoor / outdoor
+        </Labelled>
+        <Labelled label="Indoor / outdoor">
           <select value={search.mode ?? ''} onChange={event => { refine({ mode: oneOf(MODES, event.target.value) }) }} className={INPUT}>
             <option value="">Any</option>
             {MODES.map(mode => <option key={mode} value={mode}>{mode}</option>)}
           </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          Type
+        </Labelled>
+        <Labelled label="Type">
           <select value={search.signal === undefined ? '' : String(search.signal)} onChange={event => { refine({ signal: event.target.value === '' ? undefined : event.target.value === 'true' }) }} className={INPUT}>
             <option value="">Any</option>
             <option value="false">Rules</option>
             <option value="true">Hand signals</option>
           </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          Status
+        </Labelled>
+        <Labelled label="Status">
           <select value={search.archived ? 'archived' : 'inUse'} onChange={event => { refine({ archived: event.target.value === 'archived' ? true : undefined }) }} className={INPUT}>
             <option value="inUse">In use</option>
             <option value="archived">Archived</option>
           </select>
-        </label>
+        </Labelled>
       </div>
       <DataTable
         columns={columns}

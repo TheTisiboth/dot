@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatDay, weekdayName } from '@/format'
+import { WEEKDAYS, formatDay } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/attendance')({
@@ -57,7 +57,7 @@ function Attendance() {
               {summary.average !== null && (
                 <ul className="flex flex-col gap-1 text-sm">
                   <li className="font-medium">{`${summary.average.toFixed(1)} players on average`}</li>
-                  {summary.byWeekday.map(({ weekday, trainings, average }) => <li key={weekday}>{`${weekdayName(weekday)}: ${average.toFixed(1)} players on average (${trainings} ${trainings === 1 ? 'training' : 'trainings'})`}</li>)}
+                  {summary.byWeekday.map(({ weekday, trainings, average }) => <li key={weekday}>{`${WEEKDAYS[weekday]}: ${average.toFixed(1)} players on average (${trainings} ${trainings === 1 ? 'training' : 'trainings'})`}</li>)}
                 </ul>
               )}
               <p className="text-sm text-muted-foreground">Players are the 👍 on each announcement. Averages leave out cancelled trainings.</p>

@@ -3,7 +3,7 @@ import { useNavigate, useRouteContext } from '@tanstack/react-router'
 import { quizQuestionSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
-import { buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { errorText } from '@/errors'
 import { type ApiClient, type ApiOutputs } from '@/orpc'
 
@@ -39,41 +39,34 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
   const outcome = submitOutcome(submit.data, submit.error)
 
   return (
-    <form
-      className="flex max-w-xl flex-col gap-3"
-      onSubmit={event => {
-        event.preventDefault()
-        // Refused by the server: the mutation's error, shown below, says why
-        form.handleSubmit().catch(() => undefined)
-      }}
-    >
-      <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={['easy', 'medium', 'hard']} />}</form.AppField>
-      <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={['outdoor', 'indoor']} />}</form.AppField>
-      <form.AppField name="question">{field => <field.TextAreaField label="Question" />}</form.AppField>
-      <form.AppField name="answer">{field => <field.TextField label="Right option" />}</form.AppField>
-      <form.AppField name="wrong" mode="array">
-        {options => (
-          <div className="flex flex-col gap-2">
-            {options.state.value.map((_, index) => (
-              <div key={`wrong-${String(index)}`} className="flex items-end gap-2">
-                <form.AppField name={`wrong[${index}]`}>{field => <field.TextField label={`Wrong option ${index + 1}`} />}</form.AppField>
-                <button type="button" onClick={() => { options.removeValue(index) }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Remove</button>
-              </div>
-            ))}
-            <options.Errors />
-            <button type="button" onClick={() => { options.pushValue('') }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Add a wrong option</button>
-          </div>
-        )}
-      </form.AppField>
-      <form.AppField name="explanation">{field => <field.TextAreaField label="Explanation" optional />}</form.AppField>
-      <form.AppField name="ref">{field => <field.TextField label="WFDF rule number, e.g. 9.5.1" optional />}</form.AppField>
-      <form.AppField name="source.title">{field => <field.TextField label="Source" />}</form.AppField>
-      <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
-      <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
-      <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
-        {([canSubmit, isSubmitting]) => <button type="submit" disabled={!canSubmit || isSubmitting} className={buttonVariants()}>{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</button>}
-      </form.Subscribe>
-      {outcome && <p role={submit.error ? 'alert' : 'status'} className={submit.error ? 'text-sm text-red-700' : 'text-sm'}>{outcome}</p>}
-    </form>
+    <form.AppForm>
+      <form.Form className="gap-3">
+        <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={['easy', 'medium', 'hard']} />}</form.AppField>
+        <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={['outdoor', 'indoor']} />}</form.AppField>
+        <form.AppField name="question">{field => <field.TextField label="Question" multiline />}</form.AppField>
+        <form.AppField name="answer">{field => <field.TextField label="Right option" />}</form.AppField>
+        <form.AppField name="wrong" mode="array">
+          {options => (
+            <div className="flex flex-col gap-2">
+              {options.state.value.map((_, index) => (
+                <div key={`wrong-${String(index)}`} className="flex items-end gap-2">
+                  <form.AppField name={`wrong[${index}]`}>{field => <field.TextField label={`Wrong option ${index + 1}`} />}</form.AppField>
+                  <Button variant="ghost" size="sm" onClick={() => { options.removeValue(index) }}>Remove</Button>
+                </div>
+              ))}
+              <options.Errors />
+              <Button variant="ghost" size="sm" onClick={() => { options.pushValue('') }}>Add a wrong option</Button>
+            </div>
+          )}
+        </form.AppField>
+        <form.AppField name="explanation">{field => <field.TextField label="Explanation" optional multiline />}</form.AppField>
+        <form.AppField name="ref">{field => <field.TextField label="WFDF rule number, e.g. 9.5.1" optional />}</form.AppField>
+        <form.AppField name="source.title">{field => <field.TextField label="Source" />}</form.AppField>
+        <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
+        <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
+        <form.SubmitButton>{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</form.SubmitButton>
+        {outcome && <p role={submit.error ? 'alert' : 'status'} className={submit.error ? 'text-sm text-red-700' : 'text-sm'}>{outcome}</p>}
+      </form.Form>
+    </form.AppForm>
   )
 }
