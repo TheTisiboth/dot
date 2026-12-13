@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { type ErrorComponentProps, Link, useLocation } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
+import dogSpeaking from '@/assets/dogSpeaking.png'
 import { buttonVariants } from '@/components/ui/button'
 
 function Centered({ children }: { children: ReactNode }) {
@@ -13,6 +14,7 @@ export function RootError({ error }: ErrorComponentProps) {
   if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') {
     return (
       <Centered>
+        <img src={dogSpeaking} alt="Hundflachwerfen" className="w-72" />
         <h1 className="text-2xl font-semibold">dot admin</h1>
         <a href={`/auth/login?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
       </Centered>
