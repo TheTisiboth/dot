@@ -53,13 +53,13 @@ function QuizQuestion() {
           : <Button variant="ghost" size="sm" onClick={() => { setArchiving(true) }}>{archived ? 'Unarchive' : 'Archive'}</Button>}
       </div>
       {question.flags.length > 0 && (
-        <section aria-label="Flags" className="rounded-md border border-border p-4">
+        <section aria-label="Flags" className="rounded-md border border-border bg-card p-4">
           <h2 className="font-semibold">{question.flags.length === 1 ? '🚩 Flagged by 1 person' : `🚩 Flagged by ${question.flags.length} people`}</h2>
           <ul>{question.flags.map(({ reason, flaggedAt }) => <li key={`${reason} ${flaggedAt.getTime()}`}>{`${FLAG_REASON_LABELS[reason]}, ${formatDateTime(flaggedAt)}`}</li>)}</ul>
           <p className="text-muted-foreground">Flags clear once the question is edited or archived.</p>
         </section>
       )}
-      <section aria-label="Poll" className="flex flex-col gap-2 rounded-md border border-border p-4">
+      <section aria-label="Poll" className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
         {question.image && <img src={question.image} alt="Sent before the poll" className="max-w-xs" />}
         {question.intro && <p className="whitespace-pre-line">{question.intro}</p>}
         <p className="whitespace-pre-line font-medium">{question.poll}</p>
@@ -72,7 +72,7 @@ function QuizQuestion() {
         </ol>
         <p className="text-muted-foreground">The options are shuffled when the poll is posted.</p>
       </section>
-      <section aria-label="Answer" className="flex flex-col gap-2 rounded-md border border-border p-4">
+      <section aria-label="Answer" className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
         {/* The bot's own reply: Telegram HTML it escaped itself, shown as the team sees it */}
         <div className="whitespace-pre-line" dangerouslySetInnerHTML={{ __html: question.answerHtml }} />
         {question.answerImage && <img src={question.answerImage} alt="Sent with the answer" className="max-w-xs" />}

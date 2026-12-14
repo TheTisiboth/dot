@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Bar, CartesianGrid, Cell, ComposedChart, Curve, type CurveProps, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea } from 'recharts'
+import { buttonVariants } from '@/components/ui/button'
 import { WEEKDAYS, formatDay } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
@@ -31,8 +32,8 @@ function Attendance() {
   const points = records.map(record => ({ ...record, day: formatDay(record.trainingAt) }))
   return (
     <div className="flex flex-col gap-4">
-      <nav className="flex gap-4 text-sm">
-        {tabs.map(tab => <Link key={tab} to="/attendance" search={{ year: tab }} className={tab === year ? 'font-medium underline' : undefined}>{String(tab)}</Link>)}
+      <nav className="flex gap-1">
+        {tabs.map(tab => <Link key={tab} to="/attendance" search={{ year: tab }} className={buttonVariants({ variant: tab === year ? 'default' : 'ghost', size: 'sm' })}>{String(tab)}</Link>)}
       </nav>
       {records.length === 0
         ? <p className="text-sm text-muted-foreground">{`No training recorded in ${year}.`}</p>
@@ -47,7 +48,7 @@ function Attendance() {
                 ))}
                 <li>- - - Players needed</li>
               </ul>
-              <div className="h-80" role="img" aria-label={`Players per training in ${year}, against the players needed`}>
+              <div className="h-80 rounded-md border border-border bg-card pt-4 pr-4" role="img" aria-label={`Players per training in ${year}, against the players needed`}>
                 <ResponsiveContainer>
                   <ComposedChart data={points}>
                     <CartesianGrid vertical={false} stroke="var(--border)" />

@@ -113,7 +113,7 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
                 </Fragment>
               )
             })}
-            {data.length === 0 && <tr><td colSpan={columns.length} className="py-6 text-center text-muted-foreground">{`No ${noun}.`}</td></tr>}
+            {data.length === 0 && <tr><td colSpan={columns.length} className="py-6 text-center text-muted-foreground">{`No ${noun}. Nothing to fetch here.`}</td></tr>}
           </tbody>
         </table>
       </div>

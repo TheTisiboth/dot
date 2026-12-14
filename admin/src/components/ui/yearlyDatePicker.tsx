@@ -57,7 +57,7 @@ export function YearlyDatePicker({ value, onPick, labelledBy }: { value: MonthDa
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger aria-describedby={labelledBy} className="flex h-9 w-44 items-center justify-between rounded-md border border-border px-2 text-sm">
+      <PopoverTrigger aria-describedby={labelledBy} className="flex h-9 w-44 items-center justify-between rounded-md border border-border bg-card px-2 text-sm">
         {dayName(dateOf(value))}
         <CalendarIcon aria-hidden className="size-4 text-muted-foreground" />
       </PopoverTrigger>

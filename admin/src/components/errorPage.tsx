@@ -5,7 +5,11 @@ import dogSpeaking from '@/assets/dogSpeaking.png'
 import { buttonVariants } from '@/components/ui/button'
 
 function Centered({ children }: { children: ReactNode }) {
-  return <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>
+  return (
+    <div className="flex flex-1 items-center justify-center p-6">
+      <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl bg-background p-8 text-center shadow-xl motion-safe:animate-rise">{children}</div>
+    </div>
+  )
 }
 
 /** Instead of the whole panel: signed out, in none of the chats, or broken. */
@@ -14,8 +18,10 @@ export function RootError({ error }: ErrorComponentProps) {
   if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') {
     return (
       <Centered>
-        <img src={dogSpeaking} alt="Hundflachwerfen" className="w-72" />
+        {/* Off-centre for the dog, not its speech bubble, to stand over the button */}
+        <img src={dogSpeaking} alt="Hundflachwerfen" className="mr-[24%] w-[76%]" />
         <h1 className="text-2xl font-semibold">dot admin</h1>
+        <p lang="de" className="text-balance">Alles für den Dackel, alles für den Club</p>
         <a href={`/auth/login?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
       </Centered>
     )
@@ -24,6 +30,7 @@ export function RootError({ error }: ErrorComponentProps) {
     return (
       <Centered>
         <p>Only members of the team chat can use the panel.</p>
+        <p>Sit, stay, and ask a teammate to add you.</p>
         <a href="/auth/logout" className={buttonVariants({ variant: 'ghost' })}>Log out</a>
       </Centered>
     )
@@ -37,7 +44,8 @@ export function PageError(props: ErrorComponentProps) {
   return (
     <div className="flex flex-col items-start gap-4">
       <h1 className="text-xl font-semibold">You do not have access to this page</h1>
-      <Link to="/" className={buttonVariants({ variant: 'ghost' })}>Back to the overview</Link>
+      <p>It is kept on a short leash.</p>
+      <Link to="/" className={buttonVariants()}>Back to the overview</Link>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
 import { BotSettings } from '@/components/settings/botSettings'
 import { TRAINING_TABS, TrainingSettings } from '@/components/settings/trainingSettings'
+import { buttonVariants } from '@/components/ui/button'
 
 const TABS = [...TRAINING_TABS, 'bot'] as const
 type Tab = typeof TABS[number]
@@ -22,8 +23,8 @@ function Settings() {
   const can = useCan()
   return (
     <div className="flex flex-col gap-4">
-      <nav className="flex gap-4 text-sm">
-        {(can('editBotSettings') ? TABS : TRAINING_TABS).map(name => <Link key={name} to="/settings" search={{ tab: name }} className={name === tab ? 'font-medium underline' : undefined}>{TAB_LABELS[name]}</Link>)}
+      <nav className="flex flex-wrap gap-1">
+        {(can('editBotSettings') ? TABS : TRAINING_TABS).map(name => <Link key={name} to="/settings" search={{ tab: name }} className={buttonVariants({ variant: name === tab ? 'default' : 'ghost', size: 'sm' })}>{TAB_LABELS[name]}</Link>)}
       </nav>
       {tab === 'bot' ? <BotSettings /> : <TrainingSettings tab={tab} />}
     </div>
