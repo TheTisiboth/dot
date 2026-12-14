@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { ADMIN, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
@@ -63,4 +63,21 @@ test('an unknown deep link shows the not found page inside the layout', async ()
 
   expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
   expect(screen.getByText(/Alex · admin/)).toBeInTheDocument()
+})
+
+test('the dog of the scene catches the disc, throws it back after a pause, then it comes again', async () => {
+  const { container } = renderAt(clientWith(async () => ADMIN))
+  await screen.findByText(/Alex · admin/)
+  const disc = container.querySelector<HTMLElement>('img[class*="animate-fly"]') ?? expect.fail('no disc')
+  const flight = () => ({ out: disc.className.includes('fly-out'), pause: parseFloat(disc.style.animationDelay) })
+
+  // jsdom has no AnimationEvent, so React listens to the prefixed name there
+  const land = () => fireEvent(disc, new Event('webkitAnimationEnd', { bubbles: true }))
+
+  expect(flight().out).toBe(false)
+  land()
+  expect(flight().out).toBe(true)
+  expect(flight().pause).toBeGreaterThanOrEqual(10)
+  land()
+  expect(flight().out).toBe(false)
 })

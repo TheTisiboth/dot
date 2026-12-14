@@ -28,7 +28,7 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
       className="flex flex-wrap items-center gap-2"
     >
       {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
-      <input name="reason" aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border px-2 text-sm" />
+      <input name="reason" aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border bg-card px-2 text-sm" />
       <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
       {review.error && <p role="alert" className="w-full text-red-700">{errorText(review.error)}</p>}
     </form>

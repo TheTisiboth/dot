@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { CalendarDays, CircleQuestionMark, ClipboardCheck, HeartPulse, type LucideIcon, Megaphone } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { PlayersIn } from '@/components/playersIn'
 import { matchesFilters } from '@/components/quizFilters'
@@ -26,10 +27,13 @@ const HEALTH_LABELS = { ok: 'working', down: 'not working', disabled: 'off' }
 
 const counted = (count: number, noun: string): string => `${count === 0 ? 'No' : count} ${noun}${count === 1 ? '' : 's'}`
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, icon: Icon, color, children }: { title: string; icon: LucideIcon; color: string; children: ReactNode }) {
   return (
-    <section className="rounded-md border border-border p-4">
-      <h2 className="mb-2 font-semibold">{title}</h2>
+    <section className="grow basis-80 rounded-md border border-border bg-card p-4">
+      <h2 className="mb-3 flex items-center gap-2 font-semibold">
+        <span className={`flex size-9 items-center justify-center rounded-full ${color}`}><Icon aria-hidden className="size-5" /></span>
+        {title}
+      </h2>
       <div className="flex flex-col gap-1 text-sm">{children}</div>
     </section>
   )
@@ -62,19 +66,19 @@ function Overview() {
   const waiting = requests.filter(({ status }) => status === 'pending').length
   const flagged = questions.filter(matchesFilters(FLAGGED)).length
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Card title="Next training">
-        <p className="text-base font-medium">{formatDateTime(training.startsAt)}</p>
+    <div className="flex flex-wrap gap-4">
+      <Card title="Next training" icon={CalendarDays} color="bg-tram">
+        <p className="text-xl font-bold">{formatDateTime(training.startsAt)}</p>
         <p>{training.location.url ? <a className="underline" href={training.location.url}>{training.location.name}</a> : training.location.name}</p>
         <p>{`${training.season === 'winter' ? 'Winter' : 'Summer'} season · ${TRAINING_STATE_LABELS[training.state]}`}</p>
       </Card>
-      <Card title="Announcement">
+      <Card title="Announcement" icon={Megaphone} color="bg-[#f08a3c]">
         <Announcement announcement={announcement} />
         {count && <PlayersIn count={count.count} needed={count.threshold} />}
         <p>{`Reminder to the team: ${checkText(checks.attendanceReminder, 'if players are missing')}`}</p>
         <p>{`Alert to the trainers: ${checkText(checks.cancellationNotice, 'if players are still missing')}`}</p>
       </Card>
-      <Card title="Rules quiz">
+      <Card title="Rules quiz" icon={CircleQuestionMark} color="bg-[#8cbf5a]">
         <p>{quiz.enabled ? `An ${quiz.mode} question goes out the day before each training` : 'Off'}</p>
         {quiz.enabled && quiz.answerDue && (
           <p>
@@ -84,12 +88,12 @@ function Overview() {
           </p>
         )}
       </Card>
-      <Card title="Quiz review">
+      <Card title="Quiz review" icon={ClipboardCheck} color="bg-[#f4a6bd]">
         <Link to="/requests" className="underline">{`${counted(waiting, 'change')} waiting for a review`}</Link>
         {flagging && <Link to="/quiz" search={FLAGGED} className="underline">{counted(flagged, 'flagged question')}</Link>}
       </Card>
       {bot && (
-        <Card title="Bot health">
+        <Card title="Bot health" icon={HeartPulse} color="bg-[#7fc4cc]">
           <ul>
             {Object.entries(bot.health).map(([name, { status, error }]) => (
               <li key={name} title={error} className={status === 'down' ? 'text-red-700' : undefined}>

@@ -8,7 +8,9 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        ghost: 'hover:bg-muted'
+        ghost: 'hover:bg-muted',
+        /** On the green of the page; the link to the open page is the tram's yellow. */
+        menu: 'hover:bg-white/15 data-[status=active]:bg-tram data-[status=active]:text-foreground'
       },
       size: { default: 'h-9 px-4 py-2', sm: 'h-8 px-3', icon: 'group relative size-8' }
     },

@@ -51,7 +51,7 @@ function TextField({ label, optional = false, multiline = false }: { label: stri
   return (
     <Labelled label={optional ? `${label} (optional)` : label}>
       {multiline
-        ? <textarea {...control} rows={3} className="rounded-md border border-border p-2 text-sm" />
+        ? <textarea {...control} rows={3} className="rounded-md border border-border bg-card p-2 text-sm" />
         : <input {...control} className={INPUT} />}
       <Errors />
     </Labelled>
@@ -175,7 +175,7 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
       {children}
       <div className="flex items-center gap-3">
         <SubmitButton>Save</SubmitButton>
-        {saved && <p role="status" className="text-sm">Saved. The bot uses it from now on.</p>}
+        {saved && <p role="status" className="text-sm">Saved, good human! The bot uses it from now on.</p>}
       </div>
       {refused !== undefined && <p role="alert" className="text-sm text-red-700">{refused}</p>}
     </Form>
