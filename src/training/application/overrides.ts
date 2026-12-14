@@ -1,18 +1,21 @@
-import { type Training, type TrainingCalendar } from '#training/domain/calendar'
+import { type Training, type TrainingCalendar, trainingCalendar } from '#training/domain/calendar'
 import { type TrainingOverride } from '#training/domain/overrides'
 import { type TrainingLocation } from '#config/env'
 import * as templates from '#training/domain/templates'
-import type { BotConfig } from '#config/env'
+import type { BotConfig, TeamSettings } from '#config/env'
 import { log } from '#shared/logger'
-import { formatDateTimeLocale } from '#shared/formatters'
+import { formatDateTimeLocale, formatDayTime } from '#shared/formatters'
 import { type Messenger, type OverrideStore } from '#training/ports'
 import { type AttendanceMonitor } from './attendance'
 
 // The /cancel menu: the next trainings an admin may cancel
 const CANCELLABLE_COUNT = 4
 
-/** The training as it was and as it now stands, and whether the team was told on its announcement; or why nothing changed. */
-export type OverrideResult = { before: Training; training: Training; teamTold: boolean } | { refused: string }
+/** Whether the team was told of a change on the announcement; `failed`: it went out, but the notice did not. */
+type TeamTold = 'told' | 'notAnnounced' | 'failed'
+
+/** The training as it was and as it now stands, and whether the team was told; or why nothing changed. */
+export type OverrideResult = { before: Training; training: Training; teamTold: TeamTold } | { refused: string }
 
 interface OverrideDeps {
   config: Pick<BotConfig, 'telegram'>;
@@ -28,12 +31,25 @@ export type TrainingOverrides = ReturnType<typeof trainingOverrides>
 export const trainingOverrides = ({ config, calendar, store, attendance, messenger }: OverrideDeps) => {
   const toTeam = messenger(config.telegram.teamChat)
 
+  /** Re-arms the checks of `training`, and replies on its announcement if it went out. Never throws: the change is stored already. */
+  const follow = async (training: Training, now: Date): Promise<TeamTold> => {
+    try {
+      const announcementId = await attendance.retrack(training, now)
+      if (announcementId === undefined) return 'notAnnounced'
+      await toTeam.text(templates.changeNotice(training), { replyTo: announcementId })
+      return 'told'
+    } catch (error) {
+      log.error('Telling the team of a changed training', error)
+      return 'failed'
+    }
+  }
+
   /** Stores `change` (none: the regular training back), re-arms its checks, and replies on its announcement if it went out. */
   const apply = async (scheduledAt: Date, change: TrainingOverride | undefined, now: Date): Promise<OverrideResult> => {
     const before = calendar.trainingStartingAt(scheduledAt)
     if (!before) return { refused: 'there is no training then' }
-    if (scheduledAt <= now || before.startsAt <= now) return { refused: 'that training already started' }
-    if (change?.startsAt && change.startsAt <= now) return { refused: 'the new start is already past' }
+    if (before.startsAt <= now) return { refused: 'that training already started' }
+    if (!change?.cancelled && (change?.startsAt ?? scheduledAt) <= now) return { refused: `the ${change?.startsAt ? 'new' : 'regular'} start is already past` }
 
     if (change) await store.save(change)
     else await store.remove(scheduledAt)
@@ -42,10 +58,7 @@ export const trainingOverrides = ({ config, calendar, store, attendance, messeng
     if (!training) return { refused: 'there is no training then' }
     log.scheduler(`✏️  Training of ${formatDateTimeLocale(scheduledAt)} ${change ? (change.cancelled ? 'cancelled' : 'moved') : 'restored'}`)
 
-    const announcementId = await attendance.retrack(training, now)
-    if (announcementId === undefined) return { before, training, teamTold: false }
-    await toTeam.text(templates.changeNotice(training), { replyTo: announcementId })
-    return { before, training, teamTold: true }
+    return { before, training, teamTold: await follow(training, now) }
   }
 
   return {
@@ -54,15 +67,37 @@ export const trainingOverrides = ({ config, calendar, store, attendance, messeng
 
     /** The overrides of trainings still ahead, soonest first. */
     active: (now: Date): TrainingOverride[] => store.all()
-      .filter(({ trainingAt }) => trainingAt > now)
+      .filter(({ trainingAt, startsAt = trainingAt }) => startsAt > now)
       .sort((a, b) => a.trainingAt.getTime() - b.trainingAt.getTime()),
 
     cancel: (scheduledAt: Date, now: Date): Promise<OverrideResult> => apply(scheduledAt, { trainingAt: scheduledAt, cancelled: true }, now),
 
-    /** A new start (the same day) and/or place; what is left out stays regular. */
-    move: (scheduledAt: Date, { startsAt, location }: { startsAt?: Date; location?: TrainingLocation }, now: Date): Promise<OverrideResult> =>
-      apply(scheduledAt, { trainingAt: scheduledAt, cancelled: false, ...(startsAt && { startsAt }), ...(location && { location }) }, now),
+    /** A new start (the same day) and/or place; what is left out stays as it is, an earlier move included. */
+    move: (scheduledAt: Date, { startsAt, location }: { startsAt?: Date; location?: TrainingLocation }, now: Date): Promise<OverrideResult> => {
+      const moved = store.all().find(({ trainingAt }) => trainingAt.getTime() === scheduledAt.getTime())
+      return apply(scheduledAt, { ...moved, trainingAt: scheduledAt, cancelled: false, ...(startsAt && { startsAt }), ...(location && { location }) }, now)
+    },
 
     undo: (scheduledAt: Date, now: Date): Promise<OverrideResult> => apply(scheduledAt, undefined, now)
   }
 }
+
+/**
+ * Why a save of the settings `next` must wait, if it must: a training ahead the team or an admin counts on would
+ * vanish (its change and its 👍 are kept under its regular start), or an announced one change place with no word to the team.
+ */
+export const settingsConflict = ({ calendar, store, attendance }: Pick<OverrideDeps, 'calendar' | 'store'> & { attendance: Pick<AttendanceMonitor, 'isAnnounced'> }) =>
+  async (next: TeamSettings, now: Date): Promise<string | undefined> => {
+    const nextCalendar = trainingCalendar(() => next, store.all)
+    const affected = store.all()
+      .flatMap(({ trainingAt }) => calendar.trainingStartingAt(trainingAt) ?? [])
+      .filter(({ scheduledAt, startsAt }) => startsAt > now && !nextCalendar.trainingStartingAt(scheduledAt))
+    // Announced a day ahead, one practice a day: never more than two
+    for (const training of calendar.upcoming(now, 2)) {
+      const altered = nextCalendar.trainingStartingAt(training.scheduledAt)?.location.name !== training.location.name
+      if (altered && await attendance.isAnnounced(training)) affected.push(training)
+    }
+    if (affected.length === 0) return undefined
+    const days = [...new Set(affected.map(({ startsAt }) => formatDayTime(startsAt)))].join('; ')
+    return `these settings would drop or alter a training already announced or changed (${days}). Save once it is over, or undo its change first`
+  }

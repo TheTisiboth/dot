@@ -564,3 +564,33 @@ test('the training purge runs at startup, then each Monday at 04:30', async () =
   assert.equal(purges.length, 2)
   assert.equal(purges[1].getDay(), 1)
 })
+
+test('with practices on consecutive days, a restart between both announcements and the first training keeps the checks of each', async () => {
+  // Wed 19:30 and Thu 19:30: 30 min before the first, a later practice time has already announced the second
+  startAt(at(2027, 6, 9, 19, 0))
+  const botConfig = testConfig({ SUMMER_PRACTICE_DAYS: '3:19:30,4:18:30' })
+  const calendar = calendarOf(botConfig)
+  const attendance = attendanceMonitor({ config: botConfig, api: makeFakeBot().api, calendar })
+
+  attendance.armNextChecks(new Date())
+
+  const [first, second, third] = calendar.upcoming(new Date(), 3).map(training => attendance.checksOf(training).attendanceReminder?.state)
+  assert.equal(first, 'armed')
+  assert.equal(second, 'armed')
+  assert.equal(third, undefined)
+})
+
+test('a check compares both stores; a reply and the panel read only the one the bot relies on', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const reads: string[] = []
+  const reader = (name: string) => ({ ...makeFakeTrainingHistory(), getThumbsUpCount: async () => { reads.push(name); return 0 } })
+  const attendance = attendanceMonitor({ config, api: makeFakeBot().api, history: reader('compared'), liveHistory: reader('live') })
+
+  await attendance.liveCount(true, new Date())
+  await attendance.countNext(new Date())
+  assert.deepEqual(reads, ['live', 'live'])
+
+  attendance.armNextChecks(new Date())
+  await advance(17 * HOUR_MS)
+  assert.deepEqual(reads, ['live', 'live', 'compared'])
+})

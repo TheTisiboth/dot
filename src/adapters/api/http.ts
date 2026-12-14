@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { ORPCError, onError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/node'
 import { type PanelAccess } from '#panel/application/access'
 import { type LoginCheck } from '#panel/ports'
@@ -11,10 +12,14 @@ const GUEST_COOKIE = 'dot_guest'
 // Long enough to tap through Telegram's consent screen
 const LOGIN_TTL_S = 10 * 60
 
+const OWN_COOKIES = [SESSION_COOKIE, LOGIN_COOKIE, GUEST_COOKIE]
+
+/** The panel's own cookies: another app's on the same domain may not even decode. */
 const cookiesOf = (req: IncomingMessage): Map<string, string> => new Map(
   (req.headers.cookie ?? '').split(';').flatMap(pair => {
     const at = pair.indexOf('=')
-    return at > 0 ? [[pair.slice(0, at).trim(), decodeURIComponent(pair.slice(at + 1).trim())] as const] : []
+    const name = pair.slice(0, at).trim()
+    return OWN_COOKIES.includes(name) ? [[name, decodeURIComponent(pair.slice(at + 1).trim())] as const] : []
   })
 )
 
@@ -52,7 +57,10 @@ const page = (res: ServerResponse, code: number, text: string) => {
  * Resolves to false for any other path.
  */
 export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) => {
-  const rpc = new RPCHandler(apiRouter(deps))
+  const rpc = new RPCHandler(apiRouter(deps), {
+    // Refusals are the caller's to read; anything else would only be a 500 nobody hears of
+    interceptors: [onError(error => { if (!(error instanceof ORPCError)) log.error('Panel API', error) })]
+  })
 
   return async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
     switch (path) {

@@ -89,6 +89,27 @@ test('an override changes its training only: start and place moved the same day,
   assert.equal(after.cancelled, false)
 })
 
+test('the next trainings follow their actual start: moved later, one is still ahead past its regular start; moved earlier, it is over before', () => {
+  const wednesday = at(2027, 6, 9, 19, 30)
+  const sunday = at(2027, 6, 13, 19, 0)
+  const later = calendarOf(config, [movedTo({ hour: 21, minute: 0 })({ scheduledAt: wednesday })])
+  const earlier = calendarOf(config, [movedTo({ hour: 17, minute: 0 })({ scheduledAt: wednesday })])
+  const starts = (calendar: typeof later, now: Date) => calendar.upcoming(now, 2).map(({ scheduledAt }) => scheduledAt)
+
+  assert.deepEqual(starts(later, at(2027, 6, 9, 20, 0)), [wednesday, sunday])
+  assert.deepEqual(starts(later, at(2027, 6, 9, 21, 0)), [sunday, at(2027, 6, 16, 19, 30)])
+  assert.deepEqual(starts(earlier, at(2027, 6, 9, 16, 0)), [wednesday, sunday])
+  assert.deepEqual(starts(earlier, at(2027, 6, 9, 18, 0)), [sunday, at(2027, 6, 16, 19, 30)])
+  assert.deepEqual(later.nextTraining(at(2027, 6, 9, 20, 0)).startsAt, at(2027, 6, 9, 21, 0))
+})
+
+test('on consecutive days, the next announcement can be that of the day after, earlier in its day', () => {
+  // Wed 19:30, then Thu 18:00, announced Wed 18:00
+  const calendar = calendarOf(testConfig({ SUMMER_PRACTICE_DAYS: '3:19:30,4:18:00' }))
+
+  assert.deepEqual(calendar.nextAnnouncement(at(2027, 6, 9, 17)).announcesAt, at(2027, 6, 9, 18, 0))
+})
+
 test('the training of a day is found by its date, none on a day without practice', () => {
   assert.deepEqual(seasons.trainingOn(at(2027, 6, 9))?.scheduledAt, at(2027, 6, 9, 19, 30))
   assert.equal(seasons.trainingOn(at(2027, 6, 10)), undefined)

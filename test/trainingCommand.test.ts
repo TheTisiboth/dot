@@ -26,7 +26,7 @@ const BEFORE_ANNOUNCEMENT = beforeTraining(30 * HOUR_MS)
 const AFTER_ANNOUNCEMENT = beforeTraining(20 * HOUR_MS)
 const WEEKDAY = getDayName(SUMMER_TRAINING.at.getDay())
 
-const build = ({ env = {}, mtprotoUp = true, read, override }: { env?: Record<string, string>; mtprotoUp?: boolean; read?: () => Promise<number>; override?: (training: Training) => TrainingOverride } = {}) => {
+const build = ({ env = {}, historyReadable = true, read, override }: { env?: Record<string, string>; historyReadable?: boolean; read?: () => Promise<number>; override?: (training: Training) => TrainingOverride } = {}) => {
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
   const calendar = calendarWith(config, override)
@@ -34,7 +34,7 @@ const build = ({ env = {}, mtprotoUp = true, read, override }: { env?: Record<st
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: countedHistory })
-  routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => mtprotoUp }), config.telegram.adminChatId, senderFor(bot.api))
+  routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable: () => historyReadable }), config.telegram.adminChatId, senderFor(bot.api))
 
   const training = async (): Promise<string> => {
     await bot.command('/training', PLAYER)
@@ -122,7 +122,7 @@ test('an announcement this process posted early is counted before the usual anno
 
 test('with MTProto down, /training still replies, without a count and without reading the history', async () => {
   startAt(AFTER_ANNOUNCEMENT)
-  const { training, historyReads } = build({ mtprotoUp: false })
+  const { training, historyReads } = build({ historyReadable: false })
 
   const reply = await training()
 

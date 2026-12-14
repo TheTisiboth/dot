@@ -10,6 +10,14 @@ export const TRAINING_TABS = ['attendance', 'winter', 'summer'] as const
 export type TrainingTab = typeof TRAINING_TABS[number]
 type Season = Exclude<TrainingTab, 'attendance'>
 
+export const TRAINING_TAB_LABELS: Record<TrainingTab, string> = { attendance: 'Reminders', winter: 'Winter season', summer: 'Summer season' }
+
+/** The other tabs with an invalid field, which keep Save off with nothing to see on this one. */
+const invalidTabs = (errors: readonly unknown[], tab: TrainingTab): string[] => {
+  const paths = errors.flatMap(error => Object.keys(error ?? {}))
+  return TRAINING_TABS.filter(other => other !== tab && paths.some(path => path.split('.').includes(other))).map(other => TRAINING_TAB_LABELS[other])
+}
+
 /** One tab of the training settings; Save sends them all. */
 export function TrainingSettings({ tab }: { tab: TrainingTab }) {
   const { orpc } = useRouteContext({ from: '__root__' })
@@ -18,6 +26,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
   const form = useAppForm({
     defaultValues: settings,
     validators: { onChange: trainingSettingsSchema },
+    listeners: { onChange: () => { save.reset() } },
     onSubmit: async ({ value }) => { await save.mutateAsync(value) }
   })
 
@@ -35,8 +44,8 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
         <form.AppField name={`seasons.${season}.practices`} mode="array">
           {practices => (
             <>
-              {practices.state.value.map(({ day }, index) => (
-                <div key={day} className="flex flex-wrap items-end gap-3">
+              {practices.state.value.map((_, index) => (
+                <div key={`practice-${String(index)}`} className="flex flex-wrap items-end gap-3">
                   <form.AppField name={`seasons.${season}.practices[${index}].day`}>{field => <field.WeekdayField label="Day" />}</form.AppField>
                   <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeField label="Start time" />}</form.AppField>
                   <Button variant="ghost" size="sm" onClick={() => { practices.removeValue(index) }}>Remove</Button>
@@ -62,6 +71,9 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
               </Group>
             )
           : seasonFields(tab)}
+        <form.Subscribe selector={({ errors }) => invalidTabs(errors, tab).join(', ')}>
+          {tabs => tabs && <p role="alert" className="text-sm text-red-700">{`Nothing can be saved yet, fix this tab first: ${tabs}`}</p>}
+        </form.Subscribe>
       </form.SavedForm>
     </form.AppForm>
   )

@@ -68,7 +68,7 @@ export const quizEdits = ({ store, record, notices, report }: EditsDeps) => {
         return { requested: request.id }
       }
       const applied = await store.apply(change)
-      if ('refused' in applied) return { refused: REFUSALS[applied.refused] }
+      if ('refused' in applied) return { refused: applied.refused === 'stale' ? `${REFUSALS.stale}: reload the page to edit it as it is now` : REFUSALS[applied.refused] }
       await audit('quizChange', editor, change, applied.before ?? null, now)
       return { applied: changedId(change) }
     },

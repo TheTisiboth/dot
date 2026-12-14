@@ -1,10 +1,13 @@
 import { type MtprotoClient } from '#adapters/mtproto/client'
 
-/** A GramJS client stand-in with an empty history; `disconnect` can be made to hang. */
-export const fakeMtproto = ({ disconnect = async () => {} }: { disconnect?: () => Promise<void> } = {}) => {
+/** A GramJS client stand-in with an empty history; `disconnect` can be made to hang, and an `unreachable` one never connects. */
+export const fakeMtproto = ({ disconnect = async () => {}, unreachable = false }: { disconnect?: () => Promise<void>; unreachable?: boolean } = {}) => {
   const client = {
     connected: false,
-    connect: async () => { client.connected = true },
+    connect: async () => {
+      if (unreachable) throw new Error('MTProto unreachable')
+      client.connected = true
+    },
     disconnect,
     getDialogs: async () => [],
     getInputEntity: async () => ({}),

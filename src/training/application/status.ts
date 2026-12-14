@@ -21,7 +21,8 @@ const PRACTICES_PER_WEEK_MAX = 7
 
 /** Whether an admin changed `training`: cancelled, or moved in time or place. */
 export const trainingState = (calendar: TrainingCalendar) => (training: Training): TrainingState => {
-  const moved = training.startsAt.getTime() !== training.scheduledAt.getTime() || training.location.name !== calendar.seasonConfigOn(training.scheduledAt).location.name
+  const { name, url } = calendar.seasonConfigOn(training.scheduledAt).location
+  const moved = training.startsAt.getTime() !== training.scheduledAt.getTime() || training.location.name !== name || training.location.url !== url
   return training.cancelled ? 'cancelled' : moved ? 'moved' : 'regular'
 }
 

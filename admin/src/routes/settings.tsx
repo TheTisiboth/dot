@@ -1,13 +1,13 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
 import { BotSettings } from '@/components/settings/botSettings'
-import { TRAINING_TABS, TrainingSettings } from '@/components/settings/trainingSettings'
+import { TRAINING_TABS, TRAINING_TAB_LABELS, TrainingSettings } from '@/components/settings/trainingSettings'
 import { buttonVariants } from '@/components/ui/button'
 
 const TABS = [...TRAINING_TABS, 'bot'] as const
 type Tab = typeof TABS[number]
 
-const TAB_LABELS: Record<Tab, string> = { attendance: 'Reminders', winter: 'Winter season', summer: 'Summer season', bot: 'Messages and quiz' }
+const TAB_LABELS: Record<Tab, string> = { ...TRAINING_TAB_LABELS, bot: 'Messages and quiz' }
 
 export const Route = createFileRoute('/settings')({
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({ tab: TABS.find(tab => tab === search.tab) }),

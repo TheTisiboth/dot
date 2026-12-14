@@ -6,6 +6,7 @@ import { recordAttendance } from '#training/application/attendanceHistory'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { type AttendanceArchive } from '#training/ports'
+import { type TrainingCalendar } from '#training/domain/calendar'
 import { type TrainingOverride } from '#training/domain/overrides'
 import { migratedDatabase } from './helpers/database'
 import { HOUR_MS, MINUTE_MS } from './helpers/clock'
@@ -22,11 +23,11 @@ const RECORDED_AT = new Date(TRAINING.getTime() + 3 * HOUR_MS)
 
 const emptyArchive: AttendanceArchive = { getAnnouncements: async () => [] }
 
-const build = async ({ archive = emptyArchive, overrides = [] }: { archive?: AttendanceArchive; overrides?: TrainingOverride[] } = {}) => {
+const build = async ({ archive = emptyArchive, overrides = [], calendar = calendarOf(config, overrides) }: { archive?: AttendanceArchive; overrides?: TrainingOverride[]; calendar?: TrainingCalendar } = {}) => {
   const database = await migratedDatabase()
   const posts = sentPosts(database)
   const history = attendanceHistory(database)
-  const record = recordAttendance({ config, calendar: calendarOf(config, overrides), overrides: { all: () => overrides }, store: history, archive })
+  const record = recordAttendance({ config, calendar, overrides: { all: () => overrides }, store: history, archive })
   const rows = () => database.trainingAttendance.findMany({ orderBy: { trainingAt: 'asc' } })
   /** The announcement of `trainingAt`, with `thumbsUp` players reacting. */
   const announce = async (trainingAt: Date, thumbsUp: number, messageId = 10) => {
@@ -156,4 +157,13 @@ test('the weekdays of a summary come most attended first, whatever the order of 
   const { byWeekday } = attendanceSummary([record(at(2027, 6, 13), 9), record(at(2027, 6, 14), 12), record(at(2027, 6, 16), 15)])
 
   assert.deepEqual(byWeekday.map(({ weekday, average }) => [weekday, average]), [[3, 15], [1, 12], [0, 9]])
+})
+
+test('a training is still recorded when the weekly schedule changed right after it', async () => {
+  const { record, rows, announce } = await build({ calendar: calendarOf(testConfig({ SUMMER_PRACTICE_DAYS: '1:18:00' })) })
+  await announce(TRAINING, NEEDED)
+
+  await record(RECORDED_AT)
+
+  assert.deepEqual((await rows()).map(({ trainingAt, season }) => [trainingAt, season]), [[TRAINING, 'summer']])
 })

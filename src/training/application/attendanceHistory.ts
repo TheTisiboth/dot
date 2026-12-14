@@ -37,9 +37,9 @@ export const recordAttendance = ({ config, calendar, overrides, store, archive }
       .map(({ trainingAt }) => ({ trainingAt, thumbsUp: 0 }))
 
     const records = [...announced, ...cancelledUnannounced].flatMap(({ trainingAt, thumbsUp }) => {
-      const training = calendar.trainingStartingAt(trainingAt)
+      const training = calendar.pastTrainingAt(trainingAt)
       // shortcut: a training moved later is recorded at the next run 3h after its new start, its 👍 read then
-      return training && training.startsAt <= startedBy ? [attendanceRecord(training, thumbsUp)] : []
+      return training.startsAt <= startedBy ? [attendanceRecord(training, thumbsUp)] : []
     })
     const written = await store.record(records)
     if (written > 0) log.scheduler(`📊 Attendance recorded: ${written} trainings`)

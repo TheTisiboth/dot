@@ -29,7 +29,7 @@ const adminHelp = (): string => {
   return commandList(allCommands({
     config, settings: () => config.team, calendar, messages, overrides: trainingOverrides({ config, calendar, store: makeFakeOverrideStore(), attendance, messenger: senderFor(bot.api) }), announcer: announcer({ config, settings: () => config.team, messages, attendance, messenger: senderFor(bot.api), store: makeFakeTrainingStore() }), attendance, rulesQuiz, publisher,
     nextTraining: { mode: () => 'indoor' }, bank: makeFakeQuizBank(),
-    llmEnabled: () => false, mtprotoUp: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
+    llmEnabled: () => false, historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
   }))
 }
 

@@ -110,7 +110,7 @@ export const statusCommand = ({ config, settings, status, rulesQuiz, nextTrainin
     const now = new Date()
     const checks = await dependencies()
     const snapshot: Snapshot = {
-      ...await status(checks.mtproto?.status === 'ok', now),
+      ...await status(config.database.primary || checks.mtproto?.status === 'ok', now),
       quizMode: nextTraining.mode(),
       answerDue: rulesQuiz.answerDue(),
       dependencies: checks

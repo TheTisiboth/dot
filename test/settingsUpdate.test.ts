@@ -12,13 +12,13 @@ import { senderFor } from '#adapters/telegram/sender'
 import { type BotSettings, CANCEL_AFTER_REMINDER, type TeamSettings } from '#config/teamSettings'
 import { updateSettings } from '#panel/application/settings'
 import { announcer } from '#training/application/announcer'
-import { trainingOverrides } from '#training/application/overrides'
+import { settingsConflict, trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
 import { isKeyRequest } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
+import { TRAINING_POST_ID, makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { migratedDatabase } from './helpers/database'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
@@ -39,7 +39,7 @@ const later = (settings: TeamSettings): TeamSettings => {
   return { ...settings, attendance: { ...settings.attendance, reminderHoursBefore: settings.attendance.reminderHoursBefore + 1 }, seasons: { ...settings.seasons, summer: { ...summer, practices } } }
 }
 
-const build = async ({ withRulesChat = true } = {}) => {
+const build = async ({ withRulesChat = true, announced = false } = {}) => {
   const bot = makeFakeBot()
   const database = await migratedDatabase()
   const store = teamSettings(database)
@@ -48,12 +48,15 @@ const build = async ({ withRulesChat = true } = {}) => {
   const calendar = trainingCalendar(store.current, overrideStore.all)
   const messages = templateMessages(config)
   const posts = makeFakeTrainingStore()
-  const attendance = attendanceMonitor({ config, api: bot.api, settings: store.current, calendar, messages, history: makeFakeTrainingHistory({ postId: undefined }), store: posts })
+  const attendance = attendanceMonitor({ config, api: bot.api, settings: store.current, calendar, messages, history: makeFakeTrainingHistory({ postId: announced ? TRAINING_POST_ID : undefined }), store: posts })
   const schedule = startSchedule({
     config, calendar, announcer: announcer({ config, settings: store.current, messages, attendance, messenger: senderFor(bot.api), store: posts }), attendance,
     rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}
   })
-  const save = updateSettings({ store, audit: auditLog(database), rearm: async now => { await schedule.practiceTimesChanged(); attendance.armNextChecks(now) }, rulesChat: withRulesChat ? config.rulesChat : undefined })
+  const save = updateSettings({
+    store, audit: auditLog(database), conflict: settingsConflict({ calendar, store: overrideStore, attendance }),
+    rearm: async now => { await schedule.practiceTimesChanged(); attendance.armNextChecks(now) }, rulesChat: withRulesChat ? config.rulesChat : undefined
+  })
   const router = apiRouter({
     config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
@@ -138,5 +141,39 @@ test('a trainer\'s save leaves the bot settings as they are, even when it carrie
   assert.equal(store.current().llmEnabled, before.llmEnabled)
   assert.deepEqual(store.current().rulesQuiz, before.rulesQuiz)
   assert.equal(store.current().attendance.reminderHoursBefore, before.attendance.reminderHoursBefore + 1)
+  await schedule.stop()
+})
+
+const refused = (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST'
+
+test('a save that would drop an announced training, or change its place, is refused; any other still saves', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, store, schedule } = await build({ announced: true })
+  const before = store.current()
+  const { summer } = before.seasons
+  const elsewhere = { ...before, seasons: { ...before.seasons, summer: { ...summer, location: { name: 'Beach' } } } }
+
+  await assert.rejects(call(router.updateTrainingSettings, later(before), as('trainer')), refused)
+  await assert.rejects(call(router.updateTrainingSettings, elsewhere, as('trainer')), refused)
+  assert.deepEqual(store.current(), before)
+
+  const fewer = { ...before, seasons: { ...before.seasons, summer: { ...summer, minAttendance: summer.minAttendance - 1 } } }
+  await call(router.updateTrainingSettings, fewer, as('trainer'))
+  assert.deepEqual(store.current(), fewer)
+  await schedule.stop()
+})
+
+test('a save that would bring a cancelled training back as a regular one is refused until the cancel is undone', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, store, schedule } = await build()
+  const before = store.current()
+  await call(router.cancelTraining, { scheduledAt: SUMMER_TRAINING.at }, as('trainer'))
+
+  await assert.rejects(call(router.updateTrainingSettings, later(before), as('trainer')), refused)
+  assert.deepEqual(store.current(), before)
+
+  await call(router.undoOverride, { scheduledAt: SUMMER_TRAINING.at }, as('trainer'))
+  await call(router.updateTrainingSettings, later(before), as('trainer'))
+  assert.deepEqual(store.current(), later(before))
   await schedule.stop()
 })

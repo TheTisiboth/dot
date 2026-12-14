@@ -49,7 +49,7 @@ const build = ({ failingChat, env, llm = null, override }: { failingChat?: strin
   const attendance = attendanceMonitor({ config: botConfig, api: bot.api, calendar, messages, history: makeFakeTrainingHistory({ thumbsUp: ATTENDING }), store })
   const trainingAnnouncer = announcer({ config: botConfig, settings: () => botConfig.team, messages, attendance, messenger: senderFor(bot.api), store })
   const commands: Command[] = [
-    ...publicCommands({ teamChat: botConfig.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
+    ...publicCommands({ teamChat: botConfig.telegram.teamChat, calendar, attendance, historyReadable: () => true }),
     ...trainingCommands({ settings: () => botConfig.team, calendar, messages, announcer: trainingAnnouncer, rulesQuiz: quiz, attendance, llmEnabled: writer.enabled }),
     ...quizCommands(quiz, publisher)
   ]
@@ -322,7 +322,7 @@ test('a command added to the list appears in /help', async () => {
   const toy: Command = { name: 'toy', description: 'Play', usage: '<n>', run: async () => {} }
   const calendar = calendarOf(config)
   const attendance = attendanceMonitor({ config, api: bot.api, calendar })
-  routeCommands(bot, [...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }), toy], config.telegram.adminChatId, senderFor(bot.api))
+  routeCommands(bot, [...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable: () => true }), toy], config.telegram.adminChatId, senderFor(bot.api))
 
   await bot.command('/help', PLAYER)
 

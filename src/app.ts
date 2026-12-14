@@ -39,7 +39,7 @@ import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
 import { teamSettings } from './adapters/db/teamSettings'
 import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrides'
-import { trainingOverrides } from './training/application/overrides'
+import { settingsConflict, trainingOverrides } from './training/application/overrides'
 import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
@@ -111,7 +111,13 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const audit = auditLog(database)
   const check = shadowCheck(config, messenger)
   const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings, publisher, nextTraining, history: comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, store: storedQuizzes })
-  const attendance = new AttendanceMonitor({ config, settings, calendar, messages, history: comparedTrainingHistory(config, trainingHistory(history), storedPosts, check), messenger, timer, store: storedPosts })
+  const chatTrainings = trainingHistory(history)
+  const attendance = new AttendanceMonitor({
+    config, settings, calendar, messages, messenger, timer, store: storedPosts,
+    history: comparedTrainingHistory(config, chatTrainings, storedPosts, check),
+    liveHistory: config.database.primary ? storedPosts : chatTrainings
+  })
+  const historyReadable = () => config.database.primary || mtproto.isConnected()
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
   const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceRecords, archive: attendanceArchive(history) })
@@ -130,6 +136,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const saveSettings = updateSettings({
     store: settingsStore,
     audit,
+    conflict: settingsConflict({ calendar, store: overrideStore, attendance }),
     rearm: async now => {
       await schedule?.practiceTimesChanged()
       attendance.armNextChecks(now)
@@ -146,7 +153,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides, audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords),
-    quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable: () => mtproto.isConnected(), dependencies: probeDependencies, startedAt, version
+    quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const assets = staticFiles(ASSETS_DIR)
@@ -154,7 +161,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
-    llmEnabled: llm.enabled, mtprotoUp: () => mtproto.isConnected(),
+    llmEnabled: llm.enabled, historyReadable,
     dependencies: probeDependencies, startedAt, version
   })
   routeCommands(bot, commands, adminChatId, messenger, flags && [quizFlagButtons({ bank, store: flags, panelUrl: config.panel?.url })])
@@ -194,8 +201,9 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
       log.error('Connecting MTProto reader - attendance checks will not run until it recovers', error)
     }
     // Before the answer is re-armed, which reads it with DATABASE_PRIMARY
-    if (rulesChat) {
-      await importQuizHistory(rulesChat, chatQuizzes, storedQuizzes).catch((error: unknown) => {
+    if (config.rulesChat) {
+      // With the quiz off too: the panel can turn it on, and the rotation must not start over then
+      await importQuizHistory(config.rulesChat, chatQuizzes, storedQuizzes).catch((error: unknown) => {
         log.error('Importing the quiz history - retried at the next start, while the database holds none', error)
       })
     }
