@@ -24,7 +24,7 @@ function Layout() {
   const { name, picture, role } = useMe()
   const can = useCan()
   return (
-    <div className="mx-auto max-w-6xl p-6">
+    <div className="mx-auto w-full max-w-6xl p-6">
       <header className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-border pb-4">
         <span className="flex items-center gap-2 font-semibold">
           <img src={dog} alt="" className="size-10" />
