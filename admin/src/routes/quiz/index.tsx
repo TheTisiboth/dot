@@ -2,7 +2,6 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { DIFFICULTIES, MODES } from '#contract'
-import { useCan } from '@/auth'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { type Filters, QuizFilters, matchesFilters, quizFilters } from '@/components/quizFilters'
@@ -29,7 +28,6 @@ function QuizTable() {
   const navigate = useNavigate({ from: Route.fullPath })
   const { data: { questions, flagging } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
   const [archiving, setArchiving] = useState<string>()
-  const can = useCan()
   // A link saved while flagging was on must not empty the table, with no filter to lift
   const filters = flagging || search.status !== 'flagged' ? search : { ...search, status: undefined }
 
@@ -57,7 +55,7 @@ function QuizTable() {
         <span className="whitespace-nowrap">
           <Link to="/quiz/$id" params={{ id }} className={ICON}><ActionIcon action="preview" /></Link>
           <Link to="/quiz/edit/$id" params={{ id }} className={ICON}><ActionIcon action="edit" /></Link>
-          {can('suggestQuizChanges') && <Button variant="ghost" size="icon" onClick={() => { setArchiving(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>}
+          <Button variant="ghost" size="icon" onClick={() => { setArchiving(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>
         </span>
       )
     })

@@ -97,12 +97,14 @@ Allowed URLs. In Dokploy, route the panel's domain (https) to the bot container'
 Who may do what comes from the chats, the highest role winning; leaving a chat ends its role within
 5 minutes.
 
-| | Guest: guest link | User: team chat | Trainer: trainer chat | Admin: admin chat, or `OWNER_TELEGRAM_ID` |
-|---|---|---|---|---|
-| Overview, attendance, quiz questions | reads, without links to the team chat | yes | yes | yes, with the health |
-| Quiz changes | reads all requests, without names and reasons | proposes, sees their own requests | applies, reviews all requests | same |
-| Trainings, training settings | reads | no | yes | yes |
-| Bot settings | reads | no | no | yes |
+| | User: team chat | Trainer: trainer chat | Admin: admin chat, or `OWNER_TELEGRAM_ID` |
+|---|---|---|---|
+| Overview, attendance, quiz questions | yes | yes | yes, with the health |
+| Quiz changes | proposes, sees their own requests | applies, reviews all requests | same |
+| Trainings, training settings | no | yes | yes |
+| Bot settings | no | no | yes |
+
+A [guest](#guest-link) sees what a trainer sees, and saves nothing.
 
 The trainer chat has to be a group of its own: membership is per group, so as a topic of the team
 chat it would make everyone a trainer. `npm run panel:demo` shows each role
@@ -111,8 +113,8 @@ chat it would make everyone a trainer. `npm run panel:demo` shows each role
 ### Guest link
 
 To show the panel to someone outside the team, without a Telegram login: set `PANEL_GUEST_KEY` to the output of
-`openssl rand -hex 32`, redeploy, and send them `<PANEL_URL>/auth/guest?key=<the key>`. They can look around, but
-change nothing.
+`openssl rand -hex 32`, redeploy, and send them `<PANEL_URL>/auth/guest?key=<the key>`. They see what a
+trainer sees, the names of who asked for quiz changes included, and can try every edit, but saving is refused.
 
 Whoever has the link gets in, so treat it as a password. It opens the panel for 7 days in that browser, then it has to
 be opened again. A new key ends the access of every guest at once, an empty one closes the link. A team member who

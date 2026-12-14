@@ -1,7 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { useCan } from '@/auth'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
@@ -73,27 +72,24 @@ function Trainings() {
   const { orpc } = Route.useRouteContext()
   const { data: trainings } = useSuspenseQuery(orpc.trainings.queryOptions())
   const [open, setOpen] = useState<{ at: number; action: Action }>()
-  const can = useCan()
   const columns = column.columns([
     column.accessor('startsAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
     column.accessor(({ location }) => location.name, { id: 'place', header: 'Place', sortFn: 'text' }),
     column.accessor(({ state }) => TRAINING_STATE_LABELS[state], { id: 'status', header: 'Status', sortFn: 'text' }),
     column.display({ id: 'announcement', header: 'Announcement', cell: ({ row }) => <Announced announced={row.original.announced} /> }),
-    ...(can('manageTrainings')
-      ? [column.display({
-          id: 'actions',
-          header: 'Actions',
-          cell: ({ row: { original: { state, scheduledAt } } }) => (
-            <span className="whitespace-nowrap">
-              {ACTIONS[state].map(action => (
-                <Button key={action} variant="ghost" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}>
-                  <ActionIcon action={action} />
-                </Button>
-              ))}
-            </span>
-          )
-        })]
-      : [])
+    column.display({
+      id: 'actions',
+      header: 'Actions',
+      cell: ({ row: { original: { state, scheduledAt } } }) => (
+        <span className="whitespace-nowrap">
+          {ACTIONS[state].map(action => (
+            <Button key={action} variant="ghost" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}>
+              <ActionIcon action={action} />
+            </Button>
+          ))}
+        </span>
+      )
+    })
   ])
   return (
     <DataTable

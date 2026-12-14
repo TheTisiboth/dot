@@ -2,11 +2,10 @@ import { type updateSettings } from '#panel/application/settings'
 import { type PanelUser } from '#panel/domain/access'
 import { type SettingsStore } from '#panel/ports'
 import type { TeamSettings } from '#config/env'
-import { apiFor, refusal } from './procedures'
+import { apiFor, readApiFor, refusal } from './procedures'
 
-const trainingReadApi = apiFor('seeTrainingSettings')
+const trainingReadApi = readApiFor('editTrainingSettings')
 const trainingApi = apiFor('editTrainingSettings')
-const botReadApi = apiFor('seeBotSettings')
 const botApi = apiFor('editBotSettings')
 
 export interface SettingsDeps {
@@ -29,7 +28,7 @@ export const settingsProcedures = ({ settingsStore, updateSettings }: SettingsDe
 
     updateTrainingSettings: trainingApi.updateTrainingSettings.handler(async ({ input, context: { user } }) => trainingHalf(await saved(input, user))),
 
-    botSettings: botReadApi.botSettings.handler(() => botHalf(settingsStore.current())),
+    botSettings: botApi.botSettings.handler(() => botHalf(settingsStore.current())),
 
     updateBotSettings: botApi.updateBotSettings.handler(async ({ input, context: { user } }) => botHalf(await saved(input, user)))
   }

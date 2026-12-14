@@ -84,10 +84,10 @@ export const quizEdits = ({ store, record, notices, report }: EditsDeps) => {
       return await store.reject(id, reviewer, reason, now) ? { rejected: true } : { refused: REFUSALS.closed }
     },
 
-    /** The requests, newest first: all, or only those one person made. */
-    async requests(from: 'all' | { telegramId: string }): Promise<QuizChangeRequest[]> {
+    /** The requests `viewer` may see, newest first: a reviewer all, anyone else their own. */
+    async requests(viewer: Editor): Promise<QuizChangeRequest[]> {
       const requests = await store.requests()
-      return from === 'all' ? requests : requests.filter(({ requester }) => requester.telegramId === from.telegramId)
+      return viewer.reviewer ? requests : requests.filter(({ requester }) => requester.telegramId === viewer.telegramId)
     },
 
     stored: store.stored

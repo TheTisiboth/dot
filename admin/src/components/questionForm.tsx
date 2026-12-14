@@ -64,7 +64,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
         <form.AppField name="source.title">{field => <field.TextField label="Source" />}</form.AppField>
         <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
         <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
-        <form.SubmitButton needs="suggestQuizChanges">{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</form.SubmitButton>
+        <form.SubmitButton>{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</form.SubmitButton>
         {outcome && <p role={submit.error ? 'alert' : 'status'} className={submit.error ? 'text-sm text-red-700' : 'text-sm'}>{outcome}</p>}
       </form.Form>
     </form.AppForm>

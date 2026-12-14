@@ -67,7 +67,7 @@ test('a user\'s edit changes nothing until a reviewer approves it; trainers and 
 
   assert.deepEqual(await edits.approve(result.requested, REVIEWER, new Date()), { approved: true })
   assert.equal((await bank.find(FIRST.id))?.answer, 'Proposed')
-  assert.equal((await edits.requests('all'))[0]?.status, 'approved')
+  assert.equal((await edits.requests(REVIEWER))[0]?.status, 'approved')
   assert.equal((await audited()).length, 1)
   assert.ok('refused' in await edits.approve(result.requested, REVIEWER, new Date()))
 })
@@ -103,7 +103,7 @@ test('reviewers of an edit see each field it changes, and only those, until it i
   const result = await edits.submit({ kind: 'update', question, baseVersion: 1 }, PLAYER, new Date())
   assert.ok('requested' in result)
 
-  const [pending] = await edits.requests('all')
+  const [pending] = await edits.requests(REVIEWER)
   assert.equal(pending?.effect?.stale, false)
   assert.deepEqual(pending.effect.changes.map(({ removed, added }) => ({ removed, added })), [
     { removed: [dropped], added: ['Another option'] },
@@ -115,7 +115,7 @@ test('reviewers of an edit see each field it changes, and only those, until it i
   assert.equal(told?.includes(escapeHtml(kept)), false)
 
   await edits.approve(result.requested, REVIEWER, new Date())
-  assert.equal((await edits.requests('all'))[0]?.effect, undefined)
+  assert.equal((await edits.requests(REVIEWER))[0]?.effect, undefined)
 })
 
 test('reviewers of a new question see all of it', async () => {
@@ -123,7 +123,7 @@ test('reviewers of a new question see all of it', async () => {
 
   await edits.submit({ kind: 'create', question: NEW_QUESTION }, PLAYER, new Date())
 
-  const added = (await edits.requests('all'))[0]?.effect?.changes.flatMap(change => change.added) ?? []
+  const added = (await edits.requests(REVIEWER))[0]?.effect?.changes.flatMap(change => change.added) ?? []
   assert.ok([NEW_QUESTION.question, NEW_QUESTION.answer, ...NEW_QUESTION.wrong, NEW_QUESTION.source.url].every(text => added.includes(text)))
 })
 
@@ -132,7 +132,7 @@ test('a request on a question changed since is shown as such, rather than as und
   await edits.submit({ kind: 'update', question: edited('Proposed'), baseVersion: 1 }, PLAYER, new Date())
   await edits.submit({ kind: 'update', question: edited('Owner edit'), baseVersion: 1 }, REVIEWER, new Date())
 
-  assert.deepEqual((await edits.requests('all'))[0]?.effect, { stale: true, changes: [] })
+  assert.deepEqual((await edits.requests(REVIEWER))[0]?.effect, { stale: true, changes: [] })
 })
 
 test('the longest change still fits in a Telegram message', async () => {
@@ -157,7 +157,7 @@ test('a notice that fails is reported, the others still go out, and the request 
   assert.deepEqual(notified.map(({ to }) => to), ['owner'])
   assert.equal(reports.length, 1)
   assert.ok(reports[0]?.includes('trainers'))
-  assert.equal((await edits.requests('all'))[0]?.status, 'pending')
+  assert.equal((await edits.requests(REVIEWER))[0]?.status, 'pending')
 })
 
 test('a rejected request leaves the question as it was, and its requester sees the reason', async () => {
@@ -183,7 +183,7 @@ test('a request made on a version edited since is refused at approval, and rejec
   assert.ok('refused' in await edits.approve(request.requested, REVIEWER, new Date()))
 
   assert.equal((await bank.find(FIRST.id))?.answer, 'Owner edit')
-  const [stale] = await edits.requests('all')
+  const [stale] = await edits.requests(REVIEWER)
   assert.equal(stale?.status, 'rejected')
   assert.ok(stale?.reason)
 })

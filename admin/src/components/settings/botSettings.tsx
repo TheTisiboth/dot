@@ -16,7 +16,7 @@ export function BotSettings() {
   })
   return (
     <form.AppForm>
-      <form.SavedForm needs="editBotSettings" saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
+      <form.SavedForm saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
         <Group title="Messages">
           <form.AppField name="enableTrainerMessages">{field => <field.CheckboxField label="Write to the trainer chat" hint="Who can coach, too few players, quiz requests." />}</form.AppField>
           <form.AppField name="llmEnabled">{field => <field.CheckboxField label="Let AI write the messages" hint="Off: the bot uses its fixed texts." />}</form.AppField>
