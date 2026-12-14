@@ -118,3 +118,20 @@ test('petting the logo makes the dog bark, and only the fifth time brings the Da
   expect(dackels()).toBe(1)
   expect(bark()).toMatch(/dackel/i)
 })
+
+test('the dog of the logo finishes its jump after the mouse left, also when petted meanwhile', async () => {
+  const { container } = renderAt(clientWith(async () => ADMIN))
+  const logo = await screen.findByRole('button', { name: /pet the dog/i })
+  const jumping = () => logo.querySelector('[class*="animate-jump"]')
+  const ends = (element: Element) => fireEvent(element, new Event('webkitAnimationEnd', { bubbles: true }))
+
+  fireEvent.mouseEnter(logo)
+  fireEvent.click(logo)
+  fireEvent.mouseLeave(logo)
+  ends(container.querySelector('header img[class*="animate-flip"]') ?? expect.fail('not petted'))
+  ends(jumping() ?? expect.fail('no jump'))
+  expect(jumping()).toBeNull()
+
+  fireEvent.mouseEnter(logo)
+  expect(jumping()).not.toBeNull()
+})
