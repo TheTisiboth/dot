@@ -1,9 +1,9 @@
 import { type QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext } from '@tanstack/react-router'
 import dackel from '@/assets/dackel.png'
-import dog from '@/assets/dog.png'
 import { useCan, useMe } from '@/auth'
 import { RootError } from '@/components/errorPage'
+import { Logo } from '@/components/logo'
 import { buttonVariants } from '@/components/ui/button'
 import { type Orpc } from '@/orpc'
 
@@ -27,10 +27,7 @@ function Layout() {
   return (
     <div className="mx-auto w-full max-w-[75rem] p-3 sm:p-6">
       <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground sm:mb-6 lg:gap-x-6">
-        <span className="flex items-center gap-2 text-xl font-bold">
-          <img src={dog} alt="" className="size-10 sm:size-14" />
-          dot
-        </span>
+        <Logo />
         <nav className="order-last flex w-full flex-wrap gap-1 lg:order-none lg:-mx-3 lg:w-auto">
           <Link to="/" className={MENU} activeOptions={{ exact: true }}>Overview</Link>
           {can('manageTrainings') && <Link to="/trainings" className={MENU}>Trainings</Link>}
@@ -55,7 +52,7 @@ function Layout() {
 function NotFound() {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
-      <img src={dackel} alt="Alles für den Dackel, alles für den Club" lang="de" className="w-80 max-w-full" />
+      <img src={dackel} alt="Alles für den Dackel, alles für den Club" lang="de" className="w-80 max-w-full motion-safe:transition-[scale] motion-safe:duration-700 motion-safe:sm:hover:scale-x-150" />
       <h1 className="text-xl font-semibold">Page not found</h1>
       <p>The Dackel must have buried it.</p>
       <Link to="/" className={buttonVariants()}>Back to the overview</Link>

@@ -7,7 +7,7 @@ import { buttonVariants } from '@/components/ui/button'
 function Centered({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-1 items-center justify-center p-6">
-      <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl bg-background p-8 text-center shadow-xl motion-safe:animate-rise">{children}</div>
+      <div className="group flex w-full max-w-md flex-col items-center gap-4 rounded-2xl bg-background p-8 text-center shadow-xl motion-safe:animate-rise">{children}</div>
     </div>
   )
 }
@@ -19,7 +19,7 @@ export function RootError({ error }: ErrorComponentProps) {
     return (
       <Centered>
         {/* Off-centre for the dog, not its speech bubble, to stand over the button */}
-        <img src={dogSpeaking} alt="Hundflachwerfen" className="mr-[24%] w-[76%]" />
+        <img src={dogSpeaking} alt="Hundflachwerfen" className="mr-[24%] w-[76%] origin-bottom motion-safe:group-has-[a:hover]:animate-jump" />
         <h1 className="text-2xl font-semibold">dot admin</h1>
         <p lang="de" className="text-balance">Alles für den Dackel, alles für den Club</p>
         <a href={`/auth/login?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
