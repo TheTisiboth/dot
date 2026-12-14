@@ -7,8 +7,11 @@ import { routeTree } from './routeTree.gen'
 
 export const createAppRouter = (orpc: Orpc, history?: RouterHistory) => {
   const queryClient: QueryClient = new QueryClient({
-    // A write can change what any page shows: all is read again before the mutation's own onSuccess runs
-    mutationCache: new MutationCache({ onSuccess: () => queryClient.invalidateQueries({ queryKey: orpc.key() }) })
+    // A write can change what any page shows, a refused one was made on old data: all is read again before the mutation's own callbacks run
+    mutationCache: new MutationCache({
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: orpc.key() }),
+      onError: () => queryClient.invalidateQueries({ queryKey: orpc.key() })
+    })
   })
   return createRouter({
     routeTree,

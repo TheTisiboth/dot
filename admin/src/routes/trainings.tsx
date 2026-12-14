@@ -31,12 +31,28 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
       if (action === 'cancel') return await orpc.cancelTraining.call({ scheduledAt })
       if (action === 'undo') return await orpc.undoOverride.call({ scheduledAt })
       const name = optional(form.get('place'))
-      return await orpc.moveTraining.call({ scheduledAt, time: optional(form.get('time')), location: name === undefined ? undefined : { name, url: optional(form.get('link')) } })
+      const url = optional(form.get('link'))
+      // A link alone is sent too, for the API to ask for the place's name
+      return await orpc.moveTraining.call({ scheduledAt, time: optional(form.get('time')), location: name === undefined && url === undefined ? undefined : { name: name ?? '', url } })
     },
-    onSuccess: onDone
+    onSuccess: ({ teamTold }) => { if (teamTold !== 'failed') onDone() }
   })
+  if (change.data?.teamTold === 'failed') {
+    return (
+      <div className="flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm">
+        <p role="alert" className="text-red-700">Saved, but the bot could not tell the team: write to them in the team chat.</p>
+        <Button variant="ghost" size="sm" onClick={onDone}>Close</Button>
+      </div>
+    )
+  }
   return (
-    <form action={change.mutate} className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
+    <form
+      onSubmit={event => {
+        event.preventDefault()
+        change.mutate(new FormData(event.currentTarget))
+      }}
+      className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm"
+    >
       <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
       {action === 'move' && (
         <>

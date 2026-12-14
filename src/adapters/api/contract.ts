@@ -20,6 +20,7 @@ const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings'
 
 // Room left in the message for the level, modes and hidden id before the question
 const HEADER_ROOM = 300
+const SOURCE_TITLE_MAX = 100
 const NOT_BLANK = 'must not be blank'
 const option = z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.option, `at most ${POLL_LIMITS.option} characters, a poll option's limit`)
 // The photos the bot may send: the hand-signal images it ships, never another file
@@ -36,9 +37,13 @@ export const quizQuestionSchema = z.object({
   explanation: z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.message - HEADER_ROOM, `at most ${POLL_LIMITS.message - HEADER_ROOM} characters`).optional(),
   image: assetImage.optional(),
   answerImage: assetImage.optional(),
-  source: z.object({ title: z.string().trim().min(1, NOT_BLANK), url: z.string().refine(url => URL.canParse(url), 'must be a URL') }),
+  source: z.object({ title: z.string().trim().min(1, NOT_BLANK).max(SOURCE_TITLE_MAX, `at most ${SOURCE_TITLE_MAX} characters`), url: z.string().refine(url => URL.canParse(url), 'must be a URL') }),
   signal: z.boolean()
 }).refine(({ answer, wrong }) => new Set([answer, ...wrong]).size === wrong.length + 1, { path: ['wrong'], message: 'the options must all differ' })
+  // The answer is then the photo's caption, the right option and the source included
+  .refine(({ answerImage, explanation = '' }) => answerImage === undefined || explanation.length <= POLL_LIMITS.caption - HEADER_ROOM, {
+    path: ['explanation'], message: `at most ${POLL_LIMITS.caption - HEADER_ROOM} characters when the answer comes with a photo`
+  })
 
 const quizChange = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('create'), question: quizQuestionSchema }),
@@ -74,7 +79,8 @@ const training = z.object({
 /** The announcement's link and 👍 so far, once it is posted and the bot knows of it. */
 const announced = z.object({ link: z.string().optional(), count: z.number().optional(), threshold: z.number() }).nullable()
 
-const changed = z.object({ training, teamTold: z.boolean() })
+/** `failed`: the change is saved, but the message to the team did not go out. */
+const changed = z.object({ training, teamTold: z.enum(['told', 'notAnnounced', 'failed']) })
 
 const trainingAt = z.object({ scheduledAt: z.date() })
 
@@ -100,7 +106,7 @@ const overview = z.object({
     z.object({ state: z.literal('missing') }),
     z.object({ state: z.literal('unreadable') })
   ]),
-  /** The 👍 so far against the players needed, once the announcement is out and the chat readable. */
+  /** The 👍 so far against the players needed, once the announcement is out and the history readable; none for a cancelled training. */
   count: z.object({ count: z.number(), threshold: z.number() }).nullable(),
   checks: z.object({ attendanceReminder: check.optional(), cancellationNotice: check.optional() }),
   quiz: z.object({ enabled: z.boolean(), mode, answerDue: z.object({ questionId: z.string(), at: z.date() }).nullable() }),
@@ -121,7 +127,7 @@ export const contract = {
   /** The trainings of the next 8 weeks. */
   trainings: oc.output(z.array(training.extend({ announced }))),
   cancelTraining: oc.input(trainingAt).output(changed),
-  /** A new start the same day and/or a new place; what is left out stays as scheduled. */
+  /** A new start the same day and/or a new place; what is left out stays as it is. */
   moveTraining: oc.input(trainingAt.extend({
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM').optional(),
     location: z.object({

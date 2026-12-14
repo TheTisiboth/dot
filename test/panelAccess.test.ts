@@ -285,3 +285,24 @@ test('the health check needs no session, and an unknown API path is 404 once sig
     assert.equal(unknown.status, 404)
   } finally { server.close() }
 })
+
+test('another app\'s cookie on the same domain, even one that does not decode, changes nothing', async () => {
+  mock.method(console, 'log', () => {})
+  const { server, sessionOf, roleOf } = await start()
+  try {
+    assert.equal(await roleOf(`other=%E0%A4%A; ${await sessionOf(TRAINER)}`), 'trainer')
+  } finally { server.close() }
+})
+
+test('a call that breaks is a 500 and is logged; a refused one is not', async () => {
+  mock.method(console, 'log', () => {})
+  const errors = mock.method(console, 'error', () => {})
+  const { server, sessionOf, post } = await start()
+  try {
+    const trainer = await sessionOf(TRAINER)
+    assert.equal((await post('botSettings', trainer)).status, 403)
+    assert.equal(errors.mock.callCount(), 0)
+    assert.equal((await post('overview', trainer)).status, 500)
+    assert.ok(errors.mock.callCount() > 0)
+  } finally { server.close() }
+})

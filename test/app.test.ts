@@ -4,10 +4,11 @@ import assert from 'node:assert/strict'
 import { Bot, type Transformer } from 'grammy'
 import { SHUTDOWN_DEADLINE_MS, buildApp } from '#app'
 import { fakeMtproto } from './fakes/mtproto'
-import { testConfig } from './fixtures/config'
+import { calendarOf, testConfig } from './fixtures/config'
 import { settle } from './helpers/clock'
 import { migratedDatabase } from './helpers/database'
 import { openDatabase } from '#adapters/db/database'
+import { sentPosts } from '#adapters/db/sentPosts'
 import { seedQuizQuestions } from '#adapters/db/quizBank'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 
@@ -127,6 +128,33 @@ test('questions can be flagged only with the database primary: else no button un
 
     await app.stop()
   }
+})
+
+test('with the database primary, /training counts the players from it while MTProto is down', async () => {
+  mock.method(console, 'log', () => {})
+  // Every day, 11 to 12h from now: the next training is announced, its checks still hours away
+  const practices = [0, 1, 2, 3, 4, 5, 6].map(day => `${day}:${(new Date().getHours() + 12) % 24}:00`).join()
+  const config = testConfig({ DATABASE_PRIMARY: 'true', SUMMER_PRACTICE_DAYS: practices, WINTER_PRACTICE_DAYS: practices })
+  const { teamChat } = config.telegram
+  const { scheduledAt } = calendarOf(config).nextTraining(new Date())
+  const database = await migratedDatabase()
+  await sentPosts(database).recordSent(teamChat, { trainingAt: scheduledAt, post: 'announcement', messageId: 5, sentAt: new Date() })
+  for (const actor of ['a', 'b', 'c']) await sentPosts(database).recordReaction(teamChat, { messageId: 5, actor, thumbsUp: true })
+  const bot = offlineBot()
+  const replies: string[] = []
+  bot.api.config.use(async (prev, method, payload, signal) => {
+    if (method === 'sendMessage' && 'text' in payload) replies.push(String(payload.text))
+    return await prev(method, payload, signal)
+  })
+  const app = buildApp(config, { bot, mtproto: fakeMtproto({ unreachable: true }), ollama: null, database }, 0, '0.0.0')
+  await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
+
+  const from = { id: 11, is_bot: false, first_name: 'Kim' }
+  await bot.handleUpdate({ update_id: 1, message: { message_id: 1, date: 0, chat: { id: from.id, type: 'private', first_name: 'Kim' }, from, text: '/training' } })
+  await until(() => replies.length > 0)
+
+  assert.match(replies[0], /<b>3<\/b>/)
+  await app.stop()
 })
 
 test('a database the bot cannot open stops the start, before polling begins', async () => {

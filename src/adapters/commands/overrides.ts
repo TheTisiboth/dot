@@ -37,10 +37,16 @@ export const parseMove = (args: string): MoveRequest => {
   return { day, ...(hour && { time: { hour: Number(hour), minute: Number(minute) } }), ...(location && { location: location.data }) }
 }
 
+const TEAM_TOLD = {
+  told: 'The team was told on the announcement.',
+  notAnnounced: 'Not announced yet: the announcement will say so.',
+  failed: `${EMOJIS.WARNING} The team could NOT be told: write to them.`
+}
+
 const outcome = (result: OverrideResult, done: string): string => {
   if ('refused' in result) return `${EMOJIS.CROSS_MARK} Nothing changed: ${result.refused}.`
   const { training, teamTold } = result
-  const told = teamTold ? 'The team was told on the announcement.' : 'Not announced yet: the announcement will say so.'
+  const told = TEAM_TOLD[teamTold]
   const state = training.cancelled ? 'cancelled' : `${formatDayTime(training.startsAt)} at ${locationLink(training.location)}`
   return `${EMOJIS.CHECK_MARK} ${done}: ${formatDay(training.scheduledAt)}, now ${state}.\n${told}`
 }

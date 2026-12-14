@@ -50,7 +50,7 @@ export const trainingProcedures = ({ config, status, stateOf, trainingsAhead, ov
       return trainingsAhead(now, WEEKS_AHEAD).map(training => {
         const isNext = training.scheduledAt.getTime() === next.scheduledAt.getTime()
         const announced = isNext && announcement.state === 'posted'
-          ? { link: messageUrl(config.telegram.teamChat, announcement.id), count: typeof count === 'object' ? count.count : undefined, threshold: training.minAttendance }
+          ? { link: messageUrl(config.telegram.teamChat, announcement.id), count: typeof count === 'object' && !training.cancelled ? count.count : undefined, threshold: training.minAttendance }
           : null
         return { ...shown(training), announced }
       })

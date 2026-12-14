@@ -1,10 +1,12 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { expect, test } from 'vitest'
-import { ADMIN, DRAFT_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, REJECTED_ROW, RIGHT_LABEL, RIGHT_OPTION, TRAINER } from './fixtures'
+import { afterEach, expect, test, vi } from 'vitest'
+import { ADMIN, DRAFT, DRAFT_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, REJECTED_ROW, RIGHT_LABEL, RIGHT_OPTION, TRAINER } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const EDIT_PAGE = '/quiz/edit/pick_up'
+
+afterEach(() => { vi.useRealTimers() })
 
 test('a user\'s edit is sent with the version it was made on, and goes to review', async () => {
   const changes: unknown[] = []
@@ -98,4 +100,25 @@ test('a question the server refuses stays in the form, with why', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('must not be blank, the options must all differ')
   expect(screen.getByLabelText(RIGHT_LABEL)).toHaveValue(RIGHT_OPTION)
+})
+
+test('an edit keeps the version it was opened on, though the question is read again while it is made', async () => {
+  let version = 3
+  const changes: Array<{ baseVersion: number }> = []
+  renderAt(clientWith(async () => TRAINER, {
+    quizDraft: async () => ({ ...DRAFT, version }),
+    submitQuizChange: async (input: typeof changes[number]) => { changes.push(input); throw new ORPCError('BAD_REQUEST', { message: 'the question changed' }) }
+  }), EDIT_PAGE)
+
+  fireEvent.change(await screen.findByLabelText(RIGHT_LABEL), { target: { value: 'Mine' } })
+  version = 4
+  // The browser tab shown again a minute later: a live query would be read again here
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 })
+  fireEvent(document, new Event('visibilitychange', { bubbles: true }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('the question changed')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => { expect(changes.map(({ baseVersion }) => baseVersion)).toEqual([3, 3]) })
+  expect(screen.getByLabelText(RIGHT_LABEL)).toHaveValue('Mine')
 })

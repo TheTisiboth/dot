@@ -12,6 +12,7 @@ export function BotSettings() {
   const form = useAppForm({
     defaultValues: settings,
     validators: { onChange: botSettingsSchema },
+    listeners: { onChange: () => { save.reset() } },
     onSubmit: async ({ value }) => { await save.mutateAsync(value) }
   })
   return (

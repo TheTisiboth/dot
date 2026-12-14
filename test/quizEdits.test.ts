@@ -250,6 +250,10 @@ test('the panel holds a question to the poll limits and to the shipped images', 
   assert.equal(quizQuestionSchema.safeParse({ ...valid, wrong: Array.from({ length: 10 }, (_, i) => `Option ${i}`) }).success, false)
   assert.equal(quizQuestionSchema.safeParse({ ...valid, wrong: [valid.answer] }).success, false)
   assert.equal(quizQuestionSchema.safeParse({ ...valid, image: '../.env' }).success, false)
+  // A photo's caption holds less than a message
+  const long = { ...valid, explanation: 'x'.repeat(1000) }
+  assert.ok(quizQuestionSchema.safeParse(long).success)
+  assert.equal(quizQuestionSchema.safeParse({ ...long, answerImage: 'assets/signals/foul.png' }).success, false)
 })
 
 test('the owner approves from the DM buttons; a tap from anyone else changes nothing', async () => {

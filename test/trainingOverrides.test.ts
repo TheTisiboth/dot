@@ -28,15 +28,15 @@ const TRAINING = SUMMER_TRAINING.at
 // The Sunday practice after it
 const NEXT_TRAINING = at(2027, 6, 13, 19, 0)
 
-const build = ({ store = makeFakeOverrideStore(), announced = true }: { store?: OverrideStore; announced?: boolean } = {}) => {
-  const bot = makeFakeBot()
+const build = ({ store = makeFakeOverrideStore(), announced = true, failingChat }: { store?: OverrideStore; announced?: boolean; failingChat?: string } = {}) => {
+  const bot = makeFakeBot({ failingChat })
   const calendar = trainingCalendar(() => config.team, store.all)
   const messages = templateMessages(config)
   const history = makeFakeTrainingHistory({ postId: announced ? TRAINING_POST_ID : undefined })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, messages, history })
   const overrides = trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) })
   routeCommands(bot, [
-    ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp: () => true }),
+    ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable: () => true }),
     ...overrideCommands({ calendar, overrides })
   ], config.telegram.adminChatId, senderFor(bot.api))
   const lastReply = (chat: { chatId: number }) => bot.sentTo(chat.chatId).at(-1)?.text ?? ''
@@ -52,7 +52,7 @@ test('cancelling before the announcement stores it and tells no one; only that t
 
   const result = await overrides.cancel(TRAINING, new Date())
 
-  assert.ok('training' in result && !result.teamTold)
+  assert.ok('training' in result && result.teamTold === 'notAnnounced')
   assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelled, true)
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.cancelled, false)
   assert.deepEqual(teamNotices(), [])
@@ -200,4 +200,45 @@ test('a /move date is read as a local day and its time as that day\'s wall clock
   assert.ok('day' in request)
   assert.deepEqual(request.day, at(2027, 6, 9, 0, 0))
   assert.deepEqual(request.time, { hour: 7, minute: 5 })
+})
+
+test('a second move keeps what the first changed: the place, then the time', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { bot, calendar } = build({ announced: false })
+
+  await bot.command('/move 2027-06-09 - Beach', ADMIN)
+  await bot.command('/move 2027-06-09 20:15', ADMIN)
+  assert.equal(calendar.trainingStartingAt(TRAINING)?.location.name, 'Beach')
+  assert.deepEqual(calendar.trainingStartingAt(TRAINING)?.startsAt, at(2027, 6, 9, 20, 15))
+
+  await bot.command('/move 2027-06-09 - Gym', ADMIN)
+  assert.equal(calendar.trainingStartingAt(TRAINING)?.location.name, 'Gym')
+  assert.deepEqual(calendar.trainingStartingAt(TRAINING)?.startsAt, at(2027, 6, 9, 20, 15))
+})
+
+test('when the team cannot be told, the change stands, its checks follow, and the reply says the team does not know', async () => {
+  startAt(beforeTraining(4 * HOUR_MS))
+  const { bot, attendance, calendar, lastReply } = build({ failingChat: TEAM_CHAT })
+  attendance.armNextChecks(new Date())
+
+  await bot.command('/move 2027-06-09 20:15', ADMIN)
+
+  const training = calendar.trainingStartingAt(TRAINING)
+  assert.deepEqual(training?.startsAt, at(2027, 6, 9, 20, 15))
+  const reminder = training && attendance.checksOf(training).attendanceReminder
+  assert.deepEqual(reminder, { state: 'armed', at: at(2027, 6, 9, 17, 15) })
+  assert.ok(lastReply(ADMIN).includes(EMOJIS.CHECK_MARK))
+  assert.ok(lastReply(ADMIN).includes(EMOJIS.WARNING))
+})
+
+test('a training moved later can still be cancelled past its regular start, but not put back to it', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { overrides, calendar } = build({ announced: false })
+  await overrides.move(TRAINING, { startsAt: at(2027, 6, 9, 21, 30) }, new Date())
+  const pastRegularStart = at(2027, 6, 9, 20, 0)
+
+  assert.equal(overrides.active(pastRegularStart).length, 1)
+  assert.ok('refused' in await overrides.undo(TRAINING, pastRegularStart))
+  assert.ok('training' in await overrides.cancel(TRAINING, pastRegularStart))
+  assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelled, true)
 })

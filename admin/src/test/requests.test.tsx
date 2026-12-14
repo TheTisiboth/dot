@@ -4,6 +4,9 @@ import { expect, test } from 'vitest'
 import { PLAYER, REJECTED_ROW, REQUESTS, TRAINER, WRONG_OPTION } from './fixtures'
 import { clientWith, renderAt } from './render'
 
+const REASON_LABEL = 'Why you reject it'
+const REASON = 'Wrong rule'
+
 test('a trainer approves a waiting request from the requests page', async () => {
   const reviews: unknown[] = []
   renderAt(clientWith(async () => TRAINER, { reviewQuizRequest: async (input: unknown) => { reviews.push(input); return { status: 'approved' } } }), '/requests')
@@ -57,11 +60,12 @@ test('a rejection sends the reason typed, and a refused one says why', async () 
   const refusal = new ORPCError('BAD_REQUEST', { message: 'Input validation failed', data: { issues: [{ message: 'say why, the requester sees it' }] } })
   renderAt(clientWith(async () => TRAINER, { reviewQuizRequest: async (input: unknown) => { reviews.push(input); throw refusal } }), '/requests')
 
-  fireEvent.change(await screen.findByLabelText('Why you reject it'), { target: { value: 'Wrong rule' } })
+  fireEvent.change(await screen.findByLabelText(REASON_LABEL), { target: { value: REASON } })
   fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('say why, the requester sees it')
-  expect(reviews).toEqual([{ id: 7, decision: 'reject', reason: 'Wrong rule' }])
+  expect(screen.getByLabelText(REASON_LABEL)).toHaveValue(REASON)
+  expect(reviews).toEqual([{ id: 7, decision: 'reject', reason: REASON }])
 })
 
 test('a refusal without details shows its message', async () => {
@@ -70,4 +74,20 @@ test('a refusal without details shows its message', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Nothing changed: the request is no longer pending')
+})
+
+test('an approval refused because the question changed meanwhile shows the request as it now is', async () => {
+  let requests = REQUESTS.slice(0, 1)
+  renderAt(clientWith(async () => TRAINER, {
+    quizRequests: async () => requests,
+    reviewQuizRequest: async () => {
+      requests = requests.map(request => ({ ...request, status: 'rejected', reason: 'Edited meanwhile', effect: null }))
+      throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the question changed since' })
+    }
+  }), '/requests')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+
+  expect(await screen.findByRole('cell', { name: 'Rejected: Edited meanwhile' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
 })

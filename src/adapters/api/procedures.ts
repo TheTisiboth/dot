@@ -7,7 +7,7 @@ import { contract } from './contract'
 export const readApiFor = (permission: Permission) => implement(contract)
   .$context<{ authentication: Authentication }>()
   .use(({ context: { authentication }, next }) => {
-    if ('refused' in authentication) throw new ORPCError(authentication.refused === 'unauthenticated' ? 'UNAUTHORIZED' : 'FORBIDDEN')
+    if ('refused' in authentication) throw authentication.refused === 'unauthenticated' ? new ORPCError('UNAUTHORIZED', { message: 'Your login has expired: reload the page and log in again' }) : new ORPCError('FORBIDDEN')
     if (!can(authentication.user, permission)) throw new ORPCError('FORBIDDEN')
     return next({ context: { user: authentication.user } })
   })

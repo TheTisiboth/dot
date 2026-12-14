@@ -24,7 +24,10 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
   const review = useMutation(orpc.reviewQuizRequest.mutationOptions())
   return (
     <form
-      action={form => { review.mutate({ id, decision: 'reject', reason: String(form.get('reason') ?? '') }) }}
+      onSubmit={event => {
+        event.preventDefault()
+        review.mutate({ id, decision: 'reject', reason: String(new FormData(event.currentTarget).get('reason') ?? '') })
+      }}
       className="flex flex-wrap items-center gap-2"
     >
       {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}

@@ -35,8 +35,8 @@ const TRAINING = SUMMER_TRAINING.at
 type Health = Record<string, { status: 'ok' | 'disabled' | 'down'; error?: string }>
 const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }, mtproto: { status: 'ok' } }
 
-const build = async ({ health = HEALTHY, announced = true }: { health?: Health; announced?: boolean } = {}) => {
-  const bot = makeFakeBot()
+const build = async ({ health = HEALTHY, announced = true, failingChat }: { health?: Health; announced?: boolean; failingChat?: string } = {}) => {
+  const bot = makeFakeBot({ failingChat })
   const database = await migratedDatabase()
   await seedQuizQuestions(database, QUIZ_QUESTIONS)
   const store = makeFakeOverrideStore()
@@ -123,12 +123,26 @@ test('a cancel from the panel tells the team on the announcement and is audited 
   const result = await call(router.cancelTraining, { scheduledAt: TRAINING }, context)
 
   assert.equal(result.training.state, 'cancelled')
-  assert.ok(result.teamTold)
+  assert.equal(result.teamTold, 'told')
+  // Nobody is missing at a training that is off
+  assert.equal((await call(router.overview, undefined, context)).count, null)
+  assert.equal((await call(router.trainings, undefined, context))[0]?.announced?.count, undefined)
   assert.equal(teamNotices().length, 1)
   const [entry] = await audited()
   assert.equal(entry?.action, 'cancelTraining')
   assert.equal(entry?.telegramId, USER.telegramId)
   assert.ok(entry && JSON.stringify(entry.before).includes('regular') && JSON.stringify(entry.after).includes('cancelled'))
+})
+
+test('a cancel the team could not be told of is saved and audited, and says so', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, context, audited } = await build({ failingChat: config.telegram.teamChat.chatId })
+
+  const result = await call(router.cancelTraining, { scheduledAt: TRAINING }, context)
+
+  assert.equal(result.training.state, 'cancelled')
+  assert.equal(result.teamTold, 'failed')
+  assert.equal((await audited()).length, 1)
 })
 
 test('a move changes the start the same day, and undo restores the regular training; each audited', async () => {

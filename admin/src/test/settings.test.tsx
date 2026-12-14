@@ -1,8 +1,11 @@
 import { ORPCError } from '@orpc/client'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { ADMIN, BOT_SETTINGS, BOT_TAB, TRAINER, TRAINING_SETTINGS, type TrainingSettings } from './fixtures'
 import { clientWith, renderAt } from './render'
+
+const ADD_TRAINING = 'Add a weekly training'
+const WINTER_TAB = 'Winter season'
 
 test('an invalid setting is refused in the form, with the schema message, before any call', async () => {
   const calls: unknown[] = []
@@ -57,7 +60,7 @@ test('a blank number is refused in plain words', async () => {
 test('an admin has the bot\'s settings in their own tab; a trainer has no such tab', async () => {
   const calls: unknown[] = []
   const { unmount } = renderAt(clientWith(async () => TRAINER), '/settings')
-  await screen.findByRole('link', { name: 'Winter season' })
+  await screen.findByRole('link', { name: WINTER_TAB })
   expect(screen.queryByRole('link', { name: BOT_TAB })).not.toBeInTheDocument()
   unmount()
 
@@ -97,7 +100,7 @@ test('a weekly training is on one of the seven weekdays, Sunday being day 0, and
   expect(day).toHaveDisplayValue('Wednesday')
   fireEvent.change(day, { target: { value: '5' } })
   fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '20:05' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add a weekly training' }))
+  fireEvent.click(screen.getByRole('button', { name: ADD_TRAINING }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('status')).toBeInTheDocument()
@@ -136,4 +139,45 @@ test('a save refused without details shows its message', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Nothing changed: the quiz has no chat')
+})
+
+test('two weekly trainings on the same day are refused, and the rows stay those that would be saved', async () => {
+  renderAt(clientWith(async () => TRAINER), WINTER_SETTINGS)
+  const days = () => screen.getAllByLabelText('Day').map(day => (day as HTMLSelectElement).value)
+  const pick = (row: number, day: string) => { fireEvent.change(screen.getAllByLabelText('Day')[row] as HTMLElement, { target: { value: day } }) }
+
+  fireEvent.click(await screen.findByRole('button', { name: ADD_TRAINING }))
+  fireEvent.click(screen.getByRole('button', { name: ADD_TRAINING }))
+  expect(days()).toEqual(['3', '0', '0'])
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+  pick(0, '0')
+  pick(0, '5')
+  pick(1, '1')
+  expect(days()).toEqual(['5', '1', '0'])
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+
+  fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1] as HTMLElement)
+  expect(days()).toEqual(['5', '0'])
+})
+
+test('an invalid setting on another tab is named, as it keeps Save off', async () => {
+  renderAt(clientWith(async () => TRAINER), WINTER_SETTINGS)
+
+  fireEvent.change(await screen.findByLabelText(/players needed/i), { target: { value: '' } })
+  expect(screen.getByRole('alert')).not.toHaveTextContent(WINTER_TAB)
+  fireEvent.click(screen.getByRole('link', { name: 'Reminders' }))
+
+  await waitFor(() => { expect(screen.getByRole('alert')).toHaveTextContent(WINTER_TAB) })
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
+test('a change after a save is not shown as saved', async () => {
+  renderAt(clientWith(async () => TRAINER), '/settings')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+  expect(await screen.findByRole('status')).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText(/remind the team/i), { target: { value: '4' } })
+
+  await waitFor(() => { expect(screen.queryByRole('status')).not.toBeInTheDocument() })
 })

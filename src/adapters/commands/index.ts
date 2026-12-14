@@ -32,15 +32,15 @@ interface CommandDeps {
   /** With the admin panel only: the owner reviews quiz changes from Telegram too. */
   quizReview?: { edits: QuizEdits; ownerTelegramId: string };
   llmEnabled: () => boolean;
-  mtprotoUp: () => boolean;
+  historyReadable: () => boolean;
   dependencies: Dependencies;
   startedAt: Date;
   version: string;
 }
 
 /** Every command the bot has, in the order /help lists them: the one place that says which exist. */
-export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank, quizReview, llmEnabled, mtprotoUp, dependencies, startedAt, version }: CommandDeps): Command[] => [
-  ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, mtprotoUp }),
+export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank, quizReview, llmEnabled, historyReadable, dependencies, startedAt, version }: CommandDeps): Command[] => [
+  ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable }),
   practiceCommand({ publisher, nextTraining, bank }),
   ...trainingCommands({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
   ...overrideCommands({ calendar, overrides }),

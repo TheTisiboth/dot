@@ -89,6 +89,24 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
     throw new Error(`No practice within ${SEARCH_DAYS} days after ${after.toISOString()}`)
   }
 
+  const trainingOn = (day: Date): Training | undefined => {
+    const seasonConfig = seasonConfigOn(day)
+    const practice = seasonConfig.practices.find(({ day: weekday }) => weekday === day.getDay())
+    return practice && toTraining({ at: atTime(day, practice.time), seasonConfig })
+  }
+
+  const upcoming = (after: Date, count: number): Training[] => {
+    // An override moves a training within its day: today's can be ahead past its regular start, or over before it
+    const today = trainingOn(after)
+    const trainings = today && today.startsAt > after ? [today] : []
+    for (let at = today && today.scheduledAt > after ? today.scheduledAt : after; trainings.length < count;) {
+      const practice = nextPractice(at)
+      trainings.push(toTraining(practice))
+      at = practice.at
+    }
+    return trainings
+  }
+
   return {
     seasonOn,
     seasonConfigOn,
@@ -100,6 +118,9 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
       return isPractice ? toTraining({ at, seasonConfig }) : undefined
     },
 
+    /** The training that was at `at`, even when the weekly schedule changed since: the rest is read from the season of that date. */
+    pastTrainingAt: (at: Date): Training => toTraining({ at, seasonConfig: seasonConfigOn(at) }),
+
     /** Practice times of every season, so a season switch never lands on a time with no check registered. */
     practiceTimes: (): TimeOfDay[] => {
       const { winter, summer } = settings().seasons
@@ -107,31 +128,18 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
       return [...new Map(practices.map(({ time }) => [formatTime(time), time])).values()]
     },
 
-    /** The next training after `after`: which one is picked by its configured time, which an override does not move. */
-    nextTraining: (after: Date): Training => toTraining(nextPractice(after)),
+    /** The next training to start after `after`, overrides applied. */
+    nextTraining: (after: Date): Training => upcoming(after, 1)[0],
 
     /** The training on `day`'s calendar date, if its season has a practice that weekday. */
-    trainingOn: (day: Date): Training | undefined => {
-      const seasonConfig = seasonConfigOn(day)
-      const practice = seasonConfig.practices.find(({ day: weekday }) => weekday === day.getDay())
-      return practice && toTraining({ at: atTime(day, practice.time), seasonConfig })
-    },
+    trainingOn,
 
-    /** The next `count` trainings after `after`, by configured time. */
-    upcoming: (after: Date, count: number): Training[] => {
-      const trainings: Training[] = []
-      for (let at = after; trainings.length < count;) {
-        const practice = nextPractice(at)
-        trainings.push(toTraining(practice))
-        at = practice.at
-      }
-      return trainings
-    },
+    /** The next `count` trainings to start after `after`, overrides applied. */
+    upcoming,
 
     /** The next training whose announcement is still ahead. The cron fires at the practice's configured time, which an override does not move. */
     nextAnnouncement: (now: Date): { announcesAt: Date; training: Training } => {
-      let practice = nextPractice(now)
-      if (addDays(practice.at, -1) <= now) practice = nextPractice(addDays(practice.at, 1))
+      const practice = nextPractice(addDays(now, 1))
       return { announcesAt: addDays(practice.at, -1), training: toTraining(practice) }
     },
 
