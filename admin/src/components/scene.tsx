@@ -42,12 +42,13 @@ export function Scene() {
   const stop = useLocation({ select: ({ pathname }) => TRAM_STOPS.indexOf(pathname.split('/')[1] ?? '') })
   return (
     <div aria-hidden className="pointer-events-none">
-      <div className="fixed inset-0 -z-10 overflow-hidden">
+      {/* Fixed only where the margins beside the page can hold it: narrower, it waits at the end of the page, never behind the content */}
+      <div className="absolute inset-x-0 bottom-0 -z-10 h-64 overflow-x-clip xl:fixed">
         <img src={gate} alt="" className="absolute bottom-12 left-3 w-28" />
         <img src={waterTower} alt="" className="absolute right-4 bottom-12 h-40" />
         <div className="absolute inset-x-0 bottom-12 h-14 bg-size-[auto_100%] bg-repeat-x" style={{ backgroundImage: `url("${hedge}")` }} />
         <DogAndDisc />
-        <img src={kite} alt="" className="absolute right-3 bottom-64 w-14 origin-bottom-right motion-safe:animate-sway" />
+        <img src={kite} alt="" className="absolute right-24 bottom-30 w-12 origin-bottom-right xl:right-3 xl:bottom-64 xl:w-14 motion-safe:animate-sway" />
       </div>
       <div
         className="fixed inset-x-0 bottom-0 z-10 h-14 bg-size-[auto_100%] bg-repeat-x ease-in-out motion-safe:transition-[background-position] motion-safe:duration-1500"

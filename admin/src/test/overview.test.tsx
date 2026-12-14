@@ -41,7 +41,7 @@ test('the overview counts the flagged questions in use and links to exactly thos
 
   expect(await screen.findByRole('link', { name: STALL_QUESTION })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Flags')).toHaveValue('flagged')
+  expect(screen.getByLabelText('Status')).toHaveValue('flagged')
 })
 
 test('with flagging off, the overview keeps the changes to review and says nothing of flags', async () => {

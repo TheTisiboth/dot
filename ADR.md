@@ -429,3 +429,32 @@ silenced with `eslint-disable` (DOT-009).
 **Enforced by:** lint (`eslint-plugin-react-you-might-not-need-an-effect`,
 `eslint-plugin-react-hooks` with the Compiler rules, `@tanstack/eslint-plugin-query`,
 `@tanstack/eslint-plugin-router`), review.
+
+---
+
+## DOT-016: A user-visible change bumps the version
+
+**Status:** Accepted
+
+**Context:** the version stayed at 1.3.0 for more than 200 commits, the admin panel included, so `/status`
+said nothing about what was running. The bump was a commit pushed to `main` after the merge: easy to
+forget, and refused since `main` only takes pull requests.
+
+**Decision:** a pull request that changes what players, trainers or admins see or do bumps the version
+itself, with `npm run release -- patch|minor|major`:
+- `patch`: a fix, a wording, a look;
+- `minor`: something new to use;
+- `major`: people have to relearn something, or the deployment needs a hand (a setting renamed, data
+  to move).
+
+Several in one pull request: one bump, the highest. No bump for a refactor, tests, docs, CI or a
+dependency update. Once merged, `main` is tagged `vX.Y.Z`.
+
+**Why:** the bump is reviewed and merged with the change it names, with no second step to remember.
+Rejected: a bump on every merge (the number no longer says whether something changed), and a release
+tool reading commit messages (a dependency and a convention to keep, for one line).
+
+**Consequence:** two open pull requests that bump conflict on the version: the second one merged bumps
+again from `main`.
+
+**Enforced by:** review.

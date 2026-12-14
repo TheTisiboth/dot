@@ -21,7 +21,7 @@ type Check = OverviewData['checks']['attendanceReminder']
 
 const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', reactions: 'Team chat 👍 (the bot must be admin there)', mtproto: 'Team chat history (MTProto)', ollama: 'AI-written messages (Ollama)' }
 // What the link opens, so its count is the list's
-const FLAGGED = { flagged: true }
+const FLAGGED = { status: 'flagged' } as const
 const POSTED = 'Posted in the team chat'
 const HEALTH_LABELS = { ok: 'working', down: 'not working', disabled: 'off' }
 

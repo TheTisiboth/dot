@@ -110,5 +110,7 @@ chat it would make everyone a trainer. `npm run panel:demo` shows each role
 
 ## Release
 
-On `main`, after a user-visible change ships: `npm run release -- patch|minor|major` (bumps,
-commits, tags `vX.Y.Z`), then `git push --follow-tags`. `/status` shows the version.
+In the pull request of a user-visible change: `npm run release -- patch|minor|major` sets the version,
+to commit with the change ([ADR DOT-016](../ADR.md#dot-016-a-user-visible-change-bumps-the-version)).
+Once merged, tag `main`: `git fetch && git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
+`/status` shows the version.

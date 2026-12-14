@@ -77,16 +77,16 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
 
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left [&_tr>*]:px-2 [&_tr>*:last-child]:pr-4">
-          <thead>
+      <div className="relative overflow-x-auto">
+        <table className="w-full text-left max-sm:block sm:[&_tr>*]:px-2 sm:[&_tr>*:last-child]:pr-4">
+          <thead className="max-sm:block">
             {table.getHeaderGroups().map(group => (
-              <tr key={group.id} className="border-b border-border">
+              <tr key={group.id} className="border-b border-border max-sm:flex max-sm:flex-wrap max-sm:pl-3">
                 {group.headers.map(header => {
                   const sorted = header.column.getIsSorted()
                   const SortIcon = sorted ? SORT_ICONS[sorted] : ChevronsUpDown
                   return (
-                    <th key={header.id} aria-sort={sorted ? ARIA_SORT[sorted] : undefined} className="h-10 font-medium whitespace-nowrap">
+                    <th key={header.id} aria-sort={sorted ? ARIA_SORT[sorted] : undefined} className={`h-10 font-medium whitespace-nowrap ${header.column.getCanSort() ? '' : 'max-sm:hidden'}`}>
                       {header.column.getCanSort()
                         ? (
                             <Button variant="ghost" size="sm" onClick={header.column.getToggleSortingHandler()} className="-ml-3">
@@ -101,19 +101,23 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody className="max-sm:block">
             {table.getRowModel().rows.map(row => {
               const below = detail?.(row.original)
               return (
                 <Fragment key={row.id}>
-                  <tr className="border-t border-border hover:bg-muted/50">
-                    {row.getAllCells().map(cell => <td key={cell.id} className="py-1.5"><table.FlexRender cell={cell} /></td>)}
+                  <tr className="border-t border-border hover:bg-muted/50 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4 max-sm:gap-y-1 max-sm:py-3">
+                    {row.getAllCells().map(cell => (
+                      <td key={cell.id} data-label={cell.column.getCanSort() ? cell.column.columnDef.header : undefined} className="max-sm:empty:hidden max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)_'_'] sm:py-1.5">
+                        <table.FlexRender cell={cell} />
+                      </td>
+                    ))}
                   </tr>
-                  {below && <tr><td colSpan={row.getAllCells().length} className="pb-2">{below}</td></tr>}
+                  {below && <tr className="max-sm:block"><td colSpan={row.getAllCells().length} className="pb-2 max-sm:block">{below}</td></tr>}
                 </Fragment>
               )
             })}
-            {data.length === 0 && <tr><td colSpan={columns.length} className="py-6 text-center text-muted-foreground">{`No ${noun}. Nothing to fetch here.`}</td></tr>}
+            {data.length === 0 && <tr className="max-sm:block"><td colSpan={columns.length} className="py-6 text-center max-sm:block text-muted-foreground">{`No ${noun}. Nothing to fetch here.`}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -49,7 +49,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
           {options => (
             <div className="flex flex-col gap-2">
               {options.state.value.map((_, index) => (
-                <div key={`wrong-${String(index)}`} className="flex items-end gap-2">
+                <div key={`wrong-${String(index)}`} className="flex items-end gap-2 max-sm:*:first:min-w-0 max-sm:*:first:grow">
                   <form.AppField name={`wrong[${index}]`}>{field => <field.TextField label={`Wrong option ${index + 1}`} />}</form.AppField>
                   <Button variant="ghost" size="sm" onClick={() => { options.removeValue(index) }}>Remove</Button>
                 </div>
