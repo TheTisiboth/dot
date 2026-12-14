@@ -29,9 +29,9 @@ const counted = (count: number, noun: string): string => `${count === 0 ? 'No' :
 
 function Card({ title, icon: Icon, color, children }: { title: string; icon: LucideIcon; color: string; children: ReactNode }) {
   return (
-    <section className="grow basis-80 rounded-md border border-border bg-card p-4">
+    <section className="group grow basis-80 rounded-md border border-border bg-card p-4">
       <h2 className="mb-3 flex items-center gap-2 font-semibold">
-        <span className={`flex size-9 items-center justify-center rounded-full ${color}`}><Icon aria-hidden className="size-5" /></span>
+        <span className={`flex size-9 items-center justify-center rounded-full motion-safe:group-hover:animate-jump ${color}`}><Icon aria-hidden className="size-5" /></span>
         {title}
       </h2>
       <div className="flex flex-col gap-1 text-sm">{children}</div>

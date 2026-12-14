@@ -81,3 +81,40 @@ test('the dog of the scene catches the disc, throws it back after a pause, then 
   land()
   expect(flight().out).toBe(false)
 })
+
+test('a tap on the dog of the scene throws the disc at once, and is left out while it flies', async () => {
+  const { container } = renderAt(clientWith(async () => ADMIN))
+  await screen.findByText(/Alex · admin/)
+  const find = (selector: string) => container.querySelector<HTMLElement>(selector) ?? expect.fail(`no ${selector}`)
+  const disc = () => find('img[class*="animate-fly"]')
+  const tap = () => fireEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]'))
+
+  fireEvent(disc(), new Event('webkitAnimationStart', { bubbles: true }))
+  const flying = disc()
+  tap()
+  expect(disc()).toBe(flying)
+
+  fireEvent(disc(), new Event('webkitAnimationEnd', { bubbles: true }))
+  expect(parseFloat(disc().style.animationDelay)).toBeGreaterThanOrEqual(10)
+  tap()
+  expect(disc().className).toContain('fly-out')
+  expect(parseFloat(disc().style.animationDelay)).toBeLessThan(1)
+})
+
+test('petting the logo makes the dog bark, and only the fifth time brings the Dackel', async () => {
+  const { container } = renderAt(clientWith(async () => ADMIN))
+  const logo = await screen.findByRole('button', { name: /pet the dog/i })
+  const bark = () => container.querySelector('[aria-live]')?.textContent
+  const dackels = () => container.querySelectorAll('img[class*="animate-walk"]').length
+
+  const barks = [1, 2, 3, 4].map(() => {
+    fireEvent.click(logo)
+    return bark()
+  })
+  expect(new Set(barks).size).toBe(4)
+  expect(dackels()).toBe(0)
+
+  fireEvent.click(logo)
+  expect(dackels()).toBe(1)
+  expect(bark()).toMatch(/dackel/i)
+})
