@@ -25,13 +25,13 @@ function Layout() {
   const { name, picture, role } = useMe()
   const can = useCan()
   return (
-    <div className="mx-auto w-full max-w-[75rem] p-6">
-      <header className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 text-primary-foreground">
+    <div className="mx-auto w-full max-w-[75rem] p-3 sm:p-6">
+      <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground sm:mb-6 lg:gap-x-6">
         <span className="flex items-center gap-2 text-xl font-bold">
-          <img src={dog} alt="" className="size-14" />
+          <img src={dog} alt="" className="size-10 sm:size-14" />
           dot
         </span>
-        <nav className="-mx-3 flex flex-wrap gap-1">
+        <nav className="order-last flex w-full flex-wrap gap-1 lg:order-none lg:-mx-3 lg:w-auto">
           <Link to="/" className={MENU} activeOptions={{ exact: true }}>Overview</Link>
           {can('manageTrainings') && <Link to="/trainings" className={MENU}>Trainings</Link>}
           <Link to="/attendance" className={MENU}>Attendance</Link>
@@ -39,9 +39,9 @@ function Layout() {
           <Link to="/requests" className={MENU}>Quiz requests</Link>
           {can('editTrainingSettings') && <Link to="/settings" className={MENU}>Settings</Link>}
         </nav>
-        <span className="ml-auto flex items-center gap-2 text-sm">
+        <span className="flex min-w-0 flex-1 items-center justify-end gap-2 text-sm">
           {picture && <img src={picture} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full bg-muted object-cover" />}
-          {`${name} · ${role}`}
+          <span className="truncate">{`${name} · ${role}`}</span>
         </span>
         <a href="/auth/logout" className={MENU}>Log out</a>
       </header>

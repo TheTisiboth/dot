@@ -51,7 +51,7 @@ function TextField({ label, optional = false, multiline = false }: { label: stri
   return (
     <Labelled label={optional ? `${label} (optional)` : label}>
       {multiline
-        ? <textarea {...control} rows={3} className="rounded-md border border-border bg-card p-2 text-sm" />
+        ? <textarea {...control} rows={3} className="rounded-md border border-border bg-card p-2 text-base sm:text-sm" />
         : <input {...control} className={INPUT} />}
       <Errors />
     </Labelled>

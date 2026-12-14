@@ -12,7 +12,7 @@ export function ArchiveQuestion({ id, version, archived, onDone }: { id: string;
   const outcome = submitOutcome(change.data, change.error)
   if (outcome) return <p role={change.error ? 'alert' : 'status'}>{outcome}</p>
   return (
-    <span className="flex items-center gap-2">
+    <span className="flex flex-wrap items-center gap-2">
       {archived ? 'The quiz can pick it again.' : 'The quiz will no longer pick it.'}
       <Button size="sm" disabled={change.isPending} onClick={() => { change.mutate({ kind: archived ? 'unarchive' : 'archive', id, baseVersion: version }) }}>Confirm</Button>
       <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
