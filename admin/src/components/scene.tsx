@@ -35,7 +35,7 @@ function DogAndDisc() {
         key={`disc ${taps}`}
         src={disc}
         alt=""
-        className={`absolute bottom-36 left-24 w-12 ${caught ? 'motion-safe:animate-fly-out' : 'motion-safe:animate-fly-in'}`}
+        className={`absolute bottom-36 left-24 w-16 ${caught ? 'motion-safe:animate-fly-out' : 'motion-safe:animate-fly-in'}`}
         style={{ animationDelay: `${pause}s` }}
         onAnimationStart={() => { setFlight({ caught, pause, flying: true, taps }) }}
         onAnimationEnd={() => { setFlight({ caught: !caught, pause: pauseSeconds(), flying: false, taps }) }}

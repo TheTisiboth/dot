@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { type ErrorComponentProps, Link, useLocation } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
-import dogSpeaking from '@/assets/dogSpeaking.png'
+import clubDisc from '@/assets/clubDisc.svg'
 import { buttonVariants } from '@/components/ui/button'
 
 function Centered({ children }: { children: ReactNode }) {
@@ -18,8 +18,7 @@ export function RootError({ error }: ErrorComponentProps) {
   if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') {
     return (
       <Centered>
-        {/* Off-centre for the dog, not its speech bubble, to stand over the button */}
-        <img src={dogSpeaking} alt="Hundflachwerfen" className="mr-[24%] w-[76%] origin-bottom motion-safe:group-has-[a:hover]:animate-jump" />
+        <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" className="w-[76%] motion-safe:group-has-[a:hover]:animate-flip" />
         <h1 className="text-2xl font-semibold">dot admin</h1>
         <p lang="de" className="text-balance">Alles für den Dackel, alles für den Club</p>
         <a href={`/auth/login?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
