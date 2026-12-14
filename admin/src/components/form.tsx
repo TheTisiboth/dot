@@ -147,7 +147,7 @@ function Form({ className, children }: { className: string; children: ReactNode 
   const form = useFormContext()
   return (
     <form
-      className={`flex max-w-xl flex-col ${className}`}
+      className={`flex flex-col ${className}`}
       onSubmit={event => {
         event.preventDefault()
         // Refused by the server: the mutation's error, shown by the page, says why
