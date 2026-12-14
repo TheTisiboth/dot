@@ -1,3 +1,4 @@
+import { can } from '#panel/application/permissions'
 import { type PanelUser } from '#panel/domain/access'
 import { type AuditLog } from '#panel/ports'
 import { type attendanceYear } from '#training/application/attendanceHistory'
@@ -13,6 +14,7 @@ import { apiFor, refusal } from './procedures'
 const WEEKS_AHEAD = 8
 
 const panelApi = apiFor('usePanel')
+const readApi = apiFor('seeTrainings')
 const trainingsApi = apiFor('manageTrainings')
 
 export interface TrainingDeps {
@@ -43,13 +45,13 @@ export const trainingProcedures = ({ config, status, stateOf, trainingsAhead, ov
   }
 
   return {
-    trainings: trainingsApi.trainings.handler(async () => {
+    trainings: readApi.trainings.handler(async ({ context: { user } }) => {
       const now = new Date()
       const { training: next, announcement, count } = await status(historyReadable(), now)
       return trainingsAhead(now, WEEKS_AHEAD).map(training => {
         const isNext = training.scheduledAt.getTime() === next.scheduledAt.getTime()
         const announced = isNext && announcement.state === 'posted'
-          ? { link: messageUrl(config.telegram.teamChat, announcement.id), count: typeof count === 'object' ? count.count : undefined, threshold: training.minAttendance }
+          ? { link: can(user, 'seeTeam') ? messageUrl(config.telegram.teamChat, announcement.id) : undefined, count: typeof count === 'object' ? count.count : undefined, threshold: training.minAttendance }
           : null
         return { ...shown(training), announced }
       })

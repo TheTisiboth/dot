@@ -23,8 +23,8 @@ export interface ApiDeps extends TrainingDeps, QuizDeps, SettingsDeps {
 
 const panelApi = apiFor('usePanel')
 
-const shownAnnouncement = (announcement: AnnouncementStatus, chat: ChatTarget) =>
-  announcement.state === 'posted' ? { state: announcement.state, link: messageUrl(chat, announcement.id) } : announcement
+const shownAnnouncement = (announcement: AnnouncementStatus, chat: ChatTarget, linked: boolean) =>
+  announcement.state === 'posted' ? { state: announcement.state, link: linked ? messageUrl(chat, announcement.id) : undefined } : announcement
 
 /** The procedures: each calls use cases, nothing else (DOT-014). One left out does not compile. */
 export const apiRouter = (deps: ApiDeps) => {
@@ -37,7 +37,7 @@ export const apiRouter = (deps: ApiDeps) => {
       const { training, announcement, count, checks } = await status(historyReadable(), new Date())
       return {
         training: shownTraining(training, stateOf),
-        announcement: shownAnnouncement(announcement, config.telegram.teamChat),
+        announcement: shownAnnouncement(announcement, config.telegram.teamChat, can(user, 'seeTeam')),
         count: typeof count === 'object' ? { count: count.count, threshold: count.threshold } : null,
         checks,
         quiz: { enabled: settings().rulesQuiz.enabled, mode: nextTraining.mode(), answerDue: rulesQuiz.answerDue() ?? null },

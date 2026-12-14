@@ -50,6 +50,7 @@ and changing the variable changes nothing.
 | `PANEL_OIDC_CLIENT_ID` | | BotFather, the bot, Login Widget: Client ID. Allowed URLs there: `<PANEL_URL>/auth/callback` |
 | `PANEL_OIDC_CLIENT_SECRET` | | BotFather, Login Widget: Client Secret |
 | `OWNER_TELEGRAM_ID` | | The owner's Telegram user id: an admin even outside the admin chat, told of quiz change requests in private |
+| `PANEL_GUEST_KEY` | | Secret, 32 characters or more (`openssl rand -hex 32`): opens the [guest link](setup.md#guest-link). No guests without it |
 | **LLM** | | |
 | `OLLAMA_ENABLED` | `false` (Docker: `true`) | LLM-written posts |
 | `OLLAMA_HOST` | `http://localhost:11434` | Local runs only; Docker uses the `ollama` service |

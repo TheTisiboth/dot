@@ -1,5 +1,6 @@
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form'
 import { type ReactNode, useId } from 'react'
+import { type Permission, useCan } from '@/auth'
 import { Button } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
 import { type MonthDay, YearlyDatePicker } from '@/components/ui/yearlyDatePicker'
@@ -158,23 +159,27 @@ function Form({ className, children }: { className: string; children: ReactNode 
   )
 }
 
-/** Off while a field is invalid, or the form is being sent. */
-function SubmitButton({ children }: { children: string }) {
+/** Off while a field is invalid, the form is being sent, or for someone without the permission it `needs`: Enter in a field sends nothing then either. */
+function SubmitButton({ needs, children }: { needs: Permission; children: string }) {
   const form = useFormContext()
+  const allowed = useCan()(needs)
   return (
-    <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
-      {([canSubmit, isSubmitting]) => <Button type="submit" disabled={!canSubmit || isSubmitting}>{children}</Button>}
-    </form.Subscribe>
+    <>
+      <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
+        {([canSubmit, isSubmitting]) => <Button type="submit" disabled={!allowed || !canSubmit || isSubmitting}>{children}</Button>}
+      </form.Subscribe>
+      {!allowed && <p className="text-sm text-muted-foreground">Sniff around all you like: only the team can save.</p>}
+    </>
   )
 }
 
-/** A form saved as a whole: its fields, then Save and what came of it. */
-function SavedForm({ saved, refused, children }: { saved: boolean; refused: string | undefined; children: ReactNode }) {
+/** A form saved as a whole: its fields, then Save, for who has the permission it `needs`, and what came of it. */
+function SavedForm({ needs, saved, refused, children }: { needs: Permission; saved: boolean; refused: string | undefined; children: ReactNode }) {
   return (
     <Form className="gap-4">
       {children}
       <div className="flex items-center gap-3">
-        <SubmitButton>Save</SubmitButton>
+        <SubmitButton needs={needs}>Save</SubmitButton>
         {saved && <p role="status" className="text-sm">Saved, good human! The bot uses it from now on.</p>}
       </div>
       {refused !== undefined && <p role="alert" className="text-sm text-red-700">{refused}</p>}

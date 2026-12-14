@@ -10,7 +10,7 @@ import { quizChanges } from '#adapters/db/quizChanges'
 import { quizEdits } from '#quiz/application/edits'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 import { type Authentication } from '#panel/application/access'
-import { ROLES, type Role } from '#panel/domain/access'
+import { type PanelUser, ROLES, type Role } from '#panel/domain/access'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { attendanceYear } from '#training/application/attendanceHistory'
 import { senderFor } from '#adapters/telegram/sender'
@@ -30,7 +30,7 @@ const config = testConfig({ TEAM_CHAT_ID: '-1001234' })
 const ATTENDING = 5
 const USER = { telegramId: '2', name: 'Alex' }
 interface Caller { context: { authentication: Authentication } }
-const as = (role: Role, telegramId = USER.telegramId): Caller => ({ context: { authentication: { user: { ...USER, telegramId, role } } } })
+const as = (role: PanelUser['role'], telegramId = USER.telegramId): Caller => ({ context: { authentication: { user: { ...USER, telegramId, role } } } })
 const TRAINING = SUMMER_TRAINING.at
 type Health = Record<string, { status: 'ok' | 'disabled' | 'down'; error?: string }>
 const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }, mtproto: { status: 'ok' } }
@@ -185,24 +185,24 @@ test('an id the bank lacks is NOT_FOUND', async () => {
 const [QUESTION] = QUIZ_QUESTIONS
 const ARCHIVE = { kind: 'archive' as const, id: QUESTION?.id ?? '', baseVersion: 1 }
 
-// The lowest role each procedure answers, with an input it takes: a procedure missing here does not compile
-const ACCESS: Record<keyof typeof contract, { needs: Role; input?: unknown }> = {
-  me: { needs: 'user' },
-  overview: { needs: 'user' },
-  attendance: { needs: 'user', input: { year: 2027 } },
-  quizQuestions: { needs: 'user' },
-  quizQuestion: { needs: 'user', input: { id: 'nope' } },
-  quizDraft: { needs: 'user', input: { id: 'nope' } },
+// The lowest role each procedure answers, whether a guest may call it too, and an input it takes: a procedure missing here does not compile
+const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?: unknown }> = {
+  me: { needs: 'user', guest: true },
+  overview: { needs: 'user', guest: true },
+  attendance: { needs: 'user', guest: true, input: { year: 2027 } },
+  quizQuestions: { needs: 'user', guest: true },
+  quizQuestion: { needs: 'user', guest: true, input: { id: 'nope' } },
+  quizDraft: { needs: 'user', guest: true, input: { id: 'nope' } },
   submitQuizChange: { needs: 'user', input: ARCHIVE },
-  quizRequests: { needs: 'user' },
+  quizRequests: { needs: 'user', guest: true },
   reviewQuizRequest: { needs: 'trainer', input: { id: 1, decision: 'approve' } },
-  trainings: { needs: 'trainer' },
+  trainings: { needs: 'trainer', guest: true },
   cancelTraining: { needs: 'trainer', input: { scheduledAt: TRAINING } },
   moveTraining: { needs: 'trainer', input: { scheduledAt: TRAINING, time: '20:15' } },
   undoOverride: { needs: 'trainer', input: { scheduledAt: TRAINING } },
-  trainingSettings: { needs: 'trainer' },
+  trainingSettings: { needs: 'trainer', guest: true },
   updateTrainingSettings: { needs: 'trainer', input: config.team },
-  botSettings: { needs: 'admin' },
+  botSettings: { needs: 'admin', guest: true },
   updateBotSettings: { needs: 'admin', input: config.team }
 }
 const ALLOWED: Record<Role, Role[]> = { user: ['user', 'trainer', 'admin'], trainer: ['trainer', 'admin'], admin: ['admin'] }
@@ -212,7 +212,7 @@ test('each procedure answers the roles it is for, refuses the others, and anyone
   startAt(beforeTraining(20 * HOUR_MS))
   const { router } = await build()
 
-  for (const [name, { needs, input }] of Object.entries(ACCESS)) {
+  for (const [name, { needs, guest = false, input }] of Object.entries(ACCESS)) {
     // The library boundary: each procedure has its own input type
     const outcomeFor = async (caller: Caller) =>
       await call(router[name as keyof typeof contract] as never, input as never, caller).then(() => 'answered', (error: ORPCError<string, unknown>) => error.code)
@@ -221,6 +221,8 @@ test('each procedure answers the roles it is for, refuses the others, and anyone
       const outcome = await outcomeFor(as(role))
       assert.equal(outcome === 'FORBIDDEN', !ALLOWED[needs].includes(role), `${name} as ${role}: ${outcome}`)
     }
+    const forGuest = await outcomeFor(as('guest'))
+    assert.equal(forGuest !== 'FORBIDDEN', guest, `${name} as guest: ${forGuest}`)
   }
 })
 
@@ -235,11 +237,38 @@ test('me names what the role may do, and nothing above it', async () => {
   assert.ok((await permissions('admin')).includes('editBotSettings'))
 })
 
+test('a guest may change nothing, not even what a user may', async () => {
+  const { router } = await build()
+  const { permissions } = await call(router.me, undefined, as('guest'))
+
+  assert.ok(permissions.includes('usePanel'))
+  assert.deepEqual(permissions.filter(permission => permission !== 'usePanel' && !permission.startsWith('see')), [])
+})
+
+test('a guest sees every change request and the announcement, with no name, no reason and no link into the team chat', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router } = await build()
+  const request = await call(router.submitQuizChange, ARCHIVE, as('user', '11'))
+  assert.ok('requested' in request)
+  await call(router.reviewQuizRequest, { id: request.requested, decision: 'reject', reason: `${USER.name} is wrong` }, as('trainer'))
+
+  const guest = as('guest')
+  const requests = await call(router.quizRequests, undefined, guest)
+  assert.deepEqual(requests.map(({ id, requester, status, reason }) => ({ id, requester, status, reason })), [{ id: request.requested, requester: null, status: 'rejected', reason: null }])
+
+  const { announcement, count } = await call(router.overview, undefined, guest)
+  assert.deepEqual(announcement, { state: 'posted', link: undefined })
+  assert.equal(count?.count, ATTENDING)
+  const [next] = await call(router.trainings, undefined, guest)
+  assert.equal(next?.announced?.count, ATTENDING)
+  assert.equal(next.announced.link, undefined)
+})
+
 test('only admins get the health, the version and the start time with the overview', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { router } = await build()
 
-  for (const role of ['user', 'trainer'] as const) assert.equal((await call(router.overview, undefined, as(role))).bot, null)
+  for (const role of ['guest', 'user', 'trainer'] as const) assert.equal((await call(router.overview, undefined, as(role))).bot, null)
   assert.equal((await call(router.overview, undefined, as('admin'))).bot?.version, '9.9.9')
 })
 

@@ -19,11 +19,12 @@ const PORT = 3015
 const PANEL_URL = `http://dev.localtest.me:${PORT}`
 const APP_PORT = 3016
 const BOT_ID = 1
+const GUEST_KEY = 'demo-guest-key-only-on-this-machine'
 const OWNER = { telegramId: '15', name: 'Owner', chats: [] }
 
 const config = testConfig({
   DATABASE_PRIMARY: 'true',
-  PANEL_URL, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId
+  PANEL_URL, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId, PANEL_GUEST_KEY: GUEST_KEY
 })
 const { teamChat: { chatId: team }, trainerChat: { chatId: trainers }, adminChatId: admins } = config.telegram
 
@@ -78,7 +79,7 @@ await buildApp(config, { bot, mtproto: fakeMtproto(), ollama: null, database }, 
 
 const pickerFor = (to: string) => `<!doctype html><meta charset="utf-8"><title>Demo login</title><body style="font:16px system-ui;margin:3rem"><h1>Log in as</h1><ul>${
   PEOPLE.map(({ telegramId, name, chats }) => `<li style="margin:.5rem 0"><a href="/auth/as/${telegramId}?to=${encodeURIComponent(to)}">${name}</a> (${chats.map(chat => CHAT_NAMES.get(chat)).join(', ') || 'in no chat'})</li>`).join('')
-}</ul>`
+}<li style="margin:.5rem 0"><a href="/auth/guest?key=${GUEST_KEY}">Visitor</a> (the guest link)</li></ul>`
 
 const signIn = async ({ telegramId, name }: Person, to: string, res: ServerResponse) => {
   const now = new Date()
@@ -100,7 +101,8 @@ createServer((req, res) => {
     return
   }
   req.pipe(request({ port: APP_PORT, path: req.url, method: req.method, headers: req.headers }, answer => {
-    res.writeHead(answer.statusCode ?? 502, answer.headers)
+    // Plain http here, where a browser refuses a Secure cookie
+    res.writeHead(answer.statusCode ?? 502, { ...answer.headers, 'set-cookie': (answer.headers['set-cookie'] ?? []).map(cookie => cookie.replace('; Secure', '')) })
     answer.pipe(res)
   }))
 }).listen(PORT, '127.0.0.1', () => { console.log(`\nPanel: ${PANEL_URL} (Ctrl+C to stop)\n`) })

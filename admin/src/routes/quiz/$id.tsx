@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useCan } from '@/auth'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { type ErrorComponentProps, Link, createFileRoute } from '@tanstack/react-router'
@@ -38,6 +39,7 @@ function QuizQuestion() {
   const { data: question } = useSuspenseQuery(orpc.quizQuestion.queryOptions({ input: { id } }))
   const { data: { archived, version } } = useSuspenseQuery(orpc.quizDraft.queryOptions({ input: { id } }))
   const [archiving, setArchiving] = useState(false)
+  const can = useCan()
   return (
     <div className="flex max-w-xl flex-col gap-4 text-sm">
       <Link to="/quiz" className="underline">Back to the questions</Link>
@@ -50,7 +52,7 @@ function QuizQuestion() {
         <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Edit</Link>
         {archiving
           ? <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(false) }} />
-          : <Button variant="ghost" size="sm" onClick={() => { setArchiving(true) }}>{archived ? 'Unarchive' : 'Archive'}</Button>}
+          : can('suggestQuizChanges') && <Button variant="ghost" size="sm" onClick={() => { setArchiving(true) }}>{archived ? 'Unarchive' : 'Archive'}</Button>}
       </div>
       {question.flags.length > 0 && (
         <section aria-label="Flags" className="rounded-md border border-border bg-card p-4">

@@ -374,6 +374,11 @@ which nothing outside the bot process can do. SQLite takes one writer.
   `OWNER_TELEGRAM_ID` is an admin in none of them. Leaving a chat ends what it gave. A lookup
   Telegram cannot answer fails the call, it never lowers the role. Sessions live in the database
   (DOT-006).
+- A guest signs in with nothing: a link with a secret key (`PANEL_GUEST_KEY`) shows the panel to
+  people outside the chats, to read only. They are outside the ladder of roles: they see pages a
+  user does not, without names, rejection reasons or links into the team chat. Their permissions
+  are a list of their own, whose type takes none that writes. The browser keeps the key in a
+  cookie, checked at each call: a new key ends every guest's access. A member's role always wins.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.
 - The API alone protects: every procedure is declared for a permission (`apiFor` in
@@ -395,7 +400,7 @@ apps of one repo); Kinde or Clerk (a vendor, and a second user list next to the 
 Start reuses Router's route files, so a move later stays open.
 
 **Consequence:** the bot's HTTP server is reachable from the internet through the panel's
-domain; every route but `/health` and the panel's static files requires a session. `/health` therefore
+domain; every route but `/health` and the panel's static files requires a session or the guest key. `/health` therefore
 answers only `ok` or `down`: the details are in the admin chat (`/health`) and on an admin's overview.
 
 **Enforced by:** lint (`admin/` imports only the contract from `src/`), a test of every procedure

@@ -7,6 +7,7 @@ import { type ApiDeps, apiRouter } from './router'
 
 const SESSION_COOKIE = 'dot_session'
 const LOGIN_COOKIE = 'dot_login'
+const GUEST_COOKIE = 'dot_guest'
 // Long enough to tap through Telegram's consent screen
 const LOGIN_TTL_S = 10 * 60
 
@@ -21,6 +22,8 @@ const cookiesOf = (req: IncomingMessage): Map<string, string> => new Map(
 const cookie = (name: string, value: string, maxAgeS: number, path = '/') =>
   `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAgeS}; HttpOnly; Secure; SameSite=Lax`
 
+const secondsUntil = (at: Date) => Math.floor((at.getTime() - Date.now()) / 1000)
+
 /** The login under way, and the page it was started from. */
 const parseLogin = (raw: string | undefined): { check: LoginCheck; returnTo: string } | undefined => {
   const [state, codeVerifier, ...returnTo] = raw?.split('.') ?? []
@@ -33,6 +36,8 @@ const pageAt = (returnTo: string, panelUrl: URL): string => {
   return (url.origin === panelUrl.origin ? url : panelUrl).href
 }
 
+const queryOf = (req: IncomingMessage) => new URLSearchParams(req.url?.split('?')[1])
+
 const redirect = (res: ServerResponse, location: string, cookies: string[] = []) => {
   res.writeHead(302, { 'Location': location, 'Set-Cookie': cookies }).end()
 }
@@ -42,19 +47,18 @@ const page = (res: ServerResponse, code: number, text: string) => {
 }
 
 /**
- * The panel's routes on the bot's HTTP server: `/auth/login?to=<page>`, `/auth/callback`, `/auth/logout`, and
- * the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or without the permission).
+ * The panel's routes on the bot's HTTP server: `/auth/login?to=<page>`, `/auth/callback`, `/auth/guest?key=<key>`,
+ * `/auth/logout`, and the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or without the permission).
  * Resolves to false for any other path.
  */
 export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) => {
   const rpc = new RPCHandler(apiRouter(deps))
-  const sessionCookie = (req: IncomingMessage) => cookiesOf(req).get(SESSION_COOKIE)
 
   return async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
     switch (path) {
       case '/auth/login': {
         const { url, check } = await access.startLogin()
-        const returnTo = new URLSearchParams(req.url?.split('?')[1]).get('to') ?? '/'
+        const returnTo = queryOf(req).get('to') ?? '/'
         redirect(res, url.href, [cookie(LOGIN_COOKIE, `${check.state}.${check.codeVerifier}.${returnTo}`, LOGIN_TTL_S, '/auth')])
         return true
       }
@@ -69,7 +73,7 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) =
             page(res, 403, 'Only members of the team chat can use the panel.')
             return true
           }
-          redirect(res, pageAt(login.returnTo, panelUrl), [clearLogin, cookie(SESSION_COOKIE, result.sessionId, Math.floor((result.expiresAt.getTime() - Date.now()) / 1000))])
+          redirect(res, pageAt(login.returnTo, panelUrl), [clearLogin, cookie(SESSION_COOKIE, result.sessionId, secondsUntil(result.expiresAt))])
         } catch (error) {
           log.error('Panel login callback', error)
           res.setHeader('Set-Cookie', clearLogin)
@@ -77,16 +81,24 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) =
         }
         return true
       }
+      case '/auth/guest': {
+        const key = queryOf(req).get('key') ?? ''
+        const result = access.enterAsGuest(key, new Date())
+        if ('refused' in result) page(res, 403, 'This guest link does not work. Ask the team for a new one.')
+        else redirect(res, '/', [cookie(GUEST_COOKIE, key, secondsUntil(result.expiresAt))])
+        return true
+      }
       case '/auth/logout': {
-        const id = sessionCookie(req)
+        const id = cookiesOf(req).get(SESSION_COOKIE)
         if (id) await access.signOut(id)
-        redirect(res, '/', [cookie(SESSION_COOKIE, '', 0)])
+        redirect(res, '/', [cookie(SESSION_COOKIE, '', 0), cookie(GUEST_COOKIE, '', 0)])
         return true
       }
     }
     if (path !== '/rpc' && !path.startsWith('/rpc/')) return false
 
-    const authentication = await access.authenticate(sessionCookie(req), new Date())
+    const cookies = cookiesOf(req)
+    const authentication = await access.authenticate({ sessionId: cookies.get(SESSION_COOKIE), guestKey: cookies.get(GUEST_COOKIE) }, new Date())
     const { matched } = await rpc.handle(req, res, { prefix: '/rpc', context: { authentication } })
     if (!matched) page(res, 404, 'Not found')
     return true

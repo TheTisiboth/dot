@@ -98,7 +98,9 @@ export const envVars = z.object({
   PANEL_URL: z.url({ protocol: /^https?$/, error: 'must be the panel\'s https URL' }).optional(),
   PANEL_OIDC_CLIENT_ID: z.string().optional(),
   PANEL_OIDC_CLIENT_SECRET: z.string().optional(),
-  OWNER_TELEGRAM_ID: z.string().regex(/^\d+$/, 'must be a Telegram user id (digits)').optional()
+  OWNER_TELEGRAM_ID: z.string().regex(/^\d+$/, 'must be a Telegram user id (digits)').optional(),
+  // Alone between the internet and the guest's view of the panel: long enough that nobody guesses it
+  PANEL_GUEST_KEY: z.string().regex(/^[\w-]{32,}$/, 'must be at least 32 letters, digits, - or _. Generate it with `openssl rand -hex 32`').optional()
 })
 
 const configSchema = envVars
@@ -128,7 +130,7 @@ const configSchema = envVars
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
     panel: env.PANEL_URL === undefined || env.PANEL_OIDC_CLIENT_ID === undefined || env.PANEL_OIDC_CLIENT_SECRET === undefined
       ? undefined
-      : { url: new URL(env.PANEL_URL), clientId: env.PANEL_OIDC_CLIENT_ID, clientSecret: env.PANEL_OIDC_CLIENT_SECRET, ownerTelegramId: env.OWNER_TELEGRAM_ID },
+      : { url: new URL(env.PANEL_URL), clientId: env.PANEL_OIDC_CLIENT_ID, clientSecret: env.PANEL_OIDC_CLIENT_SECRET, ownerTelegramId: env.OWNER_TELEGRAM_ID, guestKey: env.PANEL_GUEST_KEY },
     team: {
       attendance: { reminderHoursBefore: env.REMINDER_HOURS_BEFORE, cancelHoursBefore: env.CANCEL_HOURS_BEFORE },
       seasons: {

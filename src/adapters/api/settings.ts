@@ -4,7 +4,9 @@ import { type SettingsStore } from '#panel/ports'
 import type { TeamSettings } from '#config/env'
 import { apiFor, refusal } from './procedures'
 
+const trainingReadApi = apiFor('seeTrainingSettings')
 const trainingApi = apiFor('editTrainingSettings')
+const botReadApi = apiFor('seeBotSettings')
 const botApi = apiFor('editBotSettings')
 
 export interface SettingsDeps {
@@ -23,11 +25,11 @@ export const settingsProcedures = ({ settingsStore, updateSettings }: SettingsDe
   }
 
   return {
-    trainingSettings: trainingApi.trainingSettings.handler(() => trainingHalf(settingsStore.current())),
+    trainingSettings: trainingReadApi.trainingSettings.handler(() => trainingHalf(settingsStore.current())),
 
     updateTrainingSettings: trainingApi.updateTrainingSettings.handler(async ({ input, context: { user } }) => trainingHalf(await saved(input, user))),
 
-    botSettings: botApi.botSettings.handler(() => botHalf(settingsStore.current())),
+    botSettings: botReadApi.botSettings.handler(() => botHalf(settingsStore.current())),
 
     updateBotSettings: botApi.updateBotSettings.handler(async ({ input, context: { user } }) => botHalf(await saved(input, user)))
   }
