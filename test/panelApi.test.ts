@@ -202,7 +202,7 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   undoOverride: { needs: 'trainer', input: { scheduledAt: TRAINING } },
   trainingSettings: { needs: 'trainer', guest: true },
   updateTrainingSettings: { needs: 'trainer', input: config.team },
-  botSettings: { needs: 'admin', guest: true },
+  botSettings: { needs: 'admin' },
   updateBotSettings: { needs: 'admin', input: config.team }
 }
 const ALLOWED: Record<Role, Role[]> = { user: ['user', 'trainer', 'admin'], trainer: ['trainer', 'admin'], admin: ['admin'] }
@@ -237,31 +237,21 @@ test('me names what the role may do, and nothing above it', async () => {
   assert.ok((await permissions('admin')).includes('editBotSettings'))
 })
 
-test('a guest may change nothing, not even what a user may', async () => {
-  const { router } = await build()
-  const { permissions } = await call(router.me, undefined, as('guest'))
-
-  assert.ok(permissions.includes('usePanel'))
-  assert.deepEqual(permissions.filter(permission => permission !== 'usePanel' && !permission.startsWith('see')), [])
-})
-
-test('a guest sees every change request and the announcement, with no name, no reason and no link into the team chat', async () => {
+test('a guest sees exactly what a trainer sees', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { router } = await build()
-  const request = await call(router.submitQuizChange, ARCHIVE, as('user', '11'))
-  assert.ok('requested' in request)
-  await call(router.reviewQuizRequest, { id: request.requested, decision: 'reject', reason: `${USER.name} is wrong` }, as('trainer'))
+  await call(router.submitQuizChange, ARCHIVE, as('user', '11'))
+  const seenBy = async (role: PanelUser['role']) => ({
+    permissions: (await call(router.me, undefined, as(role))).permissions,
+    overview: await call(router.overview, undefined, as(role)),
+    trainings: await call(router.trainings, undefined, as(role)),
+    settings: await call(router.trainingSettings, undefined, as(role)),
+    requests: await call(router.quizRequests, undefined, as(role))
+  })
 
-  const guest = as('guest')
-  const requests = await call(router.quizRequests, undefined, guest)
-  assert.deepEqual(requests.map(({ id, requester, status, reason }) => ({ id, requester, status, reason })), [{ id: request.requested, requester: null, status: 'rejected', reason: null }])
-
-  const { announcement, count } = await call(router.overview, undefined, guest)
-  assert.deepEqual(announcement, { state: 'posted', link: undefined })
-  assert.equal(count?.count, ATTENDING)
-  const [next] = await call(router.trainings, undefined, guest)
-  assert.equal(next?.announced?.count, ATTENDING)
-  assert.equal(next.announced.link, undefined)
+  const seen = await seenBy('guest')
+  assert.equal(seen.requests.length, 1)
+  assert.deepEqual(seen, await seenBy('trainer'))
 })
 
 test('only admins get the health, the version and the start time with the overview', async () => {

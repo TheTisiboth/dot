@@ -11,10 +11,9 @@ type Question = ApiOutputs['quizQuestion']
 type Draft = ApiOutputs['quizDraft']
 type Requests = ApiOutputs['quizRequests']
 
-export const PLAYER: Me = { telegramId: '3', name: 'Kim', role: 'user', permissions: ['usePanel', 'seeTeam', 'suggestQuizChanges'] }
-export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'seeTrainings', 'manageTrainings', 'seeTrainingSettings', 'editTrainingSettings', 'seeAllQuizRequests', 'reviewQuizChanges'] }
-export const ADMIN: Me = { telegramId: '2', name: 'Alex', role: 'admin', permissions: [...TRAINER.permissions, 'seeBotSettings', 'editBotSettings', 'seeBotHealth'] }
-export const GUEST: Me = { telegramId: 'guest', name: 'Visitor', role: 'guest', permissions: ['usePanel', 'seeTrainings', 'seeTrainingSettings', 'seeAllQuizRequests', 'seeBotSettings'] }
+export const PLAYER: Me = { telegramId: '3', name: 'Kim', role: 'user', permissions: ['usePanel'] }
+export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges'] }
+export const ADMIN: Me = { telegramId: '2', name: 'Alex', role: 'admin', permissions: [...TRAINER.permissions, 'editBotSettings', 'seeBotHealth'] }
 export const PLACE = { name: 'Beach Courts' }
 export const POST_LINK = 'https://t.me/c/1234/42'
 export const TRAININGS_PAGE = '/trainings'

@@ -74,10 +74,9 @@ const effectBelow = ({ kind, effect }: Request) => {
 }
 
 const column = columnsOf<Request>()
-// Who asked is for the team: a guest gets no name
-const columnsFor = (named: boolean) => column.columns([
+const columns = column.columns([
   column.accessor('createdAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.createdAt) }),
-  ...(named ? [column.accessor('requester', { header: 'By', sortFn: 'text' })] : []),
+  column.accessor('requester', { header: 'By', sortFn: 'text' }),
   column.display({ id: 'change', header: 'Change', cell: ({ row }) => <ChangeText {...row.original} /> }),
   column.accessor(statusText, { id: 'status', header: 'Status', sortFn: 'text' }),
   column.display({ id: 'review', header: () => <span className="sr-only">Review</span>, cell: ({ row }) => <WaitingReview {...row.original} /> })
@@ -86,6 +85,5 @@ const columnsFor = (named: boolean) => column.columns([
 function Requests() {
   const { orpc } = Route.useRouteContext()
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
-  const can = useCan()
-  return <DataTable columns={columnsFor(can('seeTeam'))} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} />
+  return <DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} />
 }

@@ -375,9 +375,9 @@ which nothing outside the bot process can do. SQLite takes one writer.
   Telegram cannot answer fails the call, it never lowers the role. Sessions live in the database
   (DOT-006).
 - A guest signs in with nothing: a link with a secret key (`PANEL_GUEST_KEY`) shows the panel to
-  people outside the chats, to read only. They are outside the ladder of roles: they see pages a
-  user does not, without names, rejection reasons or links into the team chat. Their permissions
-  are a list of their own, whose type takes none that writes. The browser keeps the key in a
+  people outside the chats, to review all of it. They see exactly what a trainer sees, names and
+  edit actions included, and can try each action, but the API refuses to save: a procedure admits
+  guests only when declared as one that reads (`readApiFor`). The browser keeps the key in a
   cookie, checked at each call: a new key ends every guest's access. A member's role always wins.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.

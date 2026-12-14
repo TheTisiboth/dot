@@ -73,7 +73,7 @@ One word per concept, one concept per word, in code, logs and docs.
 | Flag | A player's complaint about a quiz question, with a reason | "report", "complaint" |
 | Team / trainer / rules / admin chat | A `ChatTarget` (chat id + optional topic) | bare `chatId` |
 | User / trainer / admin | The panel's roles: a member of the team, trainer or admin chat | "owner" as a role |
-| Guest | Whoever opened the panel by the guest link: reads, changes nothing, shown as "Visitor" | "visitor" in code |
+| Guest | Whoever opened the panel by the guest link: sees what a trainer sees, saves nothing, shown as "Visitor" | "visitor" in code |
 | Permission | What a role lets someone do on the panel (`reviewQuizChanges`); code checks these, not roles | |
 | Owner | The person of `OWNER_TELEGRAM_ID`: an admin outside the chats too | |
 | Use case | One action a feature performs, in its `application/` | "handler" (that is the inbound adapter's part) |

@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, GUEST, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
+import { ADMIN, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const DISC = 'img[class*="animate-fly"]'
@@ -47,7 +47,6 @@ test('the menu holds the pages the role opens, and the health card is for admins
     return { links, health }
   }
 
-  expect(await menuOf(GUEST)).toEqual({ links: ['Overview', 'Trainings', 'Attendance', 'Quiz', REQUESTS_PAGE, 'Settings'], health: false })
   expect(await menuOf(PLAYER)).toEqual({ links: ['Overview', 'Attendance', 'Quiz', REQUESTS_PAGE], health: false })
   expect(await menuOf(TRAINER)).toEqual({ links: ['Overview', 'Trainings', 'Attendance', 'Quiz', REQUESTS_PAGE, 'Settings'], health: false })
   expect(await menuOf(ADMIN)).toEqual({ links: ['Overview', 'Trainings', 'Attendance', 'Quiz', REQUESTS_PAGE, 'Settings'], health: true })

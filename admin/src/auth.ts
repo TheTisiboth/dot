@@ -2,7 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { useRouteContext } from '@tanstack/react-router'
 import { type ApiOutputs } from '@/orpc'
 
-export type Permission = ApiOutputs['me']['permissions'][number]
+type Permission = ApiOutputs['me']['permissions'][number]
 
 /** Who is signed in. */
 export const useMe = () => {

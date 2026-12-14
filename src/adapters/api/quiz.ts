@@ -4,10 +4,10 @@ import { type PanelUser } from '#panel/domain/access'
 import { type QuizCatalog } from '#quiz/application/catalog'
 import { type QuizEdits } from '#quiz/application/edits'
 import { type Editor } from '#quiz/domain/edits'
-import { apiFor, refusal } from './procedures'
+import { apiFor, readApiFor, refusal } from './procedures'
 
-const panelApi = apiFor('usePanel')
-const suggestApi = apiFor('suggestQuizChanges')
+const panelApi = readApiFor('usePanel')
+const submitApi = apiFor('usePanel')
 const reviewApi = apiFor('reviewQuizChanges')
 
 export interface QuizDeps {
@@ -35,15 +35,15 @@ export const quizProcedures = ({ quizCatalog, quizEdits }: QuizDeps) => ({
     return stored
   }),
 
-  submitQuizChange: suggestApi.submitQuizChange.handler(async ({ input, context: { user } }) => {
+  submitQuizChange: submitApi.submitQuizChange.handler(async ({ input, context: { user } }) => {
     const result = await quizEdits.submit(input, editor(user), new Date())
     if ('refused' in result) throw refusal(result.refused)
     return result
   }),
 
-  quizRequests: panelApi.quizRequests.handler(async ({ context: { user } }) => (await quizEdits.requests(can(user, 'seeAllQuizRequests') ? 'all' : user)).map(({ id, change, questionId, question, effect, requester, status, reason, createdAt, reviewedAt }) => ({
+  quizRequests: panelApi.quizRequests.handler(async ({ context: { user } }) => (await quizEdits.requests(editor(user))).map(({ id, change, questionId, question, effect, requester, status, reason, createdAt, reviewedAt }) => ({
     id, kind: change.kind, questionId, question, answer: 'question' in change ? change.question.answer : null, effect: effect ?? null,
-    requester: can(user, 'seeTeam') ? requester.name : null, status, reason: can(user, 'seeTeam') ? reason ?? null : null, createdAt, reviewedAt: reviewedAt ?? null
+    requester: requester.name, status, reason: reason ?? null, createdAt, reviewedAt: reviewedAt ?? null
   }))),
 
   reviewQuizRequest: reviewApi.reviewQuizRequest.handler(async ({ input, context: { user } }) => {
