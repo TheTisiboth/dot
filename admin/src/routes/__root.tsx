@@ -25,7 +25,8 @@ function Layout() {
   const { name, picture, role } = useMe()
   const can = useCan()
   return (
-    <div className="mx-auto w-full max-w-[75rem] p-3 sm:p-6">
+    // Its margins let the mouse through to the scene behind
+    <div className="pointer-events-none mx-auto w-full max-w-[75rem] p-3 *:pointer-events-auto sm:p-6">
       <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground sm:mb-6 lg:gap-x-6">
         <Logo />
         <nav className="order-last flex w-full flex-wrap gap-1 lg:order-none lg:-mx-3 lg:w-auto">
