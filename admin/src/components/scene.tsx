@@ -4,9 +4,9 @@ import disc from '@/assets/disc.svg'
 import dog from '@/assets/dog.png'
 import gate from '@/assets/gate.svg'
 import hedge from '@/assets/hedge.svg'
-import kite from '@/assets/kite.svg'
 import tram from '@/assets/tram.svg'
 import waterTower from '@/assets/waterTower.svg'
+import { Kite } from '@/components/kite'
 import { Bubble } from '@/components/ui/bubble'
 
 /** One per menu entry, in its order. */
@@ -41,22 +41,6 @@ function DogAndDisc() {
         onAnimationEnd={() => { setFlight({ caught: !caught, pause: pauseSeconds(), flying: false, taps }) }}
       />
     </>
-  )
-}
-
-/** Sways in the wind, and loops when touched. */
-function Kite() {
-  const [looping, setLooping] = useState(false)
-  const loop = () => { setLooping(true) }
-  return (
-    <img
-      src={kite}
-      alt=""
-      onMouseEnter={loop}
-      onClick={loop}
-      onAnimationEnd={() => { setLooping(false) }}
-      className={`pointer-events-auto absolute right-24 bottom-30 w-12 origin-bottom-right xl:right-3 xl:bottom-64 xl:w-14 ${looping ? 'motion-safe:animate-flip' : 'motion-safe:animate-sway'}`}
-    />
   )
 }
 

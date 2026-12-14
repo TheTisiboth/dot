@@ -6,7 +6,7 @@ import { buttonVariants } from '@/components/ui/button'
 
 function Centered({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-1 items-center justify-center p-6">
+    <div className="pointer-events-none flex flex-1 items-center justify-center p-6 *:pointer-events-auto">
       <div className="group flex w-full max-w-md flex-col items-center gap-4 rounded-2xl bg-background p-8 text-center shadow-xl motion-safe:animate-rise">{children}</div>
     </div>
   )
