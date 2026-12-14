@@ -17,8 +17,8 @@ src/
 │   ├── application/     # Announcer, attendance checks, overrides (cancel, move, undo), attendance history, next training status, LLM messages, previews, purge
 │   └── ports.ts         # Messenger, TrainingHistory, OverrideStore, AttendanceStore, AttendanceArchive, TextWriter, Timer
 ├── panel/               # Admin panel hexagon
-│   ├── domain/          # Roles (user, trainer, admin), session lifetime
-│   ├── application/     # Panel access: login, the roles of each call from the chats, logout; permissions: what each role may do; settings saves
+│   ├── domain/          # Roles (user, trainer, admin), the guest, session lifetime
+│   ├── application/     # Panel access: login, the guest link, the roles of each call from the chats, logout; permissions: what each role may do; settings saves
 │   └── ports.ts         # IdentityProvider, SessionStore, ChatMembership, AuditLog, SettingsStore
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting

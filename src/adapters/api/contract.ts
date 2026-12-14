@@ -15,8 +15,12 @@ const mode = z.enum(MODES)
 const modes = z.array(mode)
 const flagReason = z.enum(['wrongAnswer', 'unclear', 'typo', 'other'])
 
-const role = z.enum(['user', 'trainer', 'admin'])
-const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'editBotSettings', 'seeBotHealth'])
+const role = z.enum(['guest', 'user', 'trainer', 'admin'])
+const permission = z.enum([
+  'usePanel', 'seeTeam', 'suggestQuizChanges',
+  'seeTrainings', 'manageTrainings', 'seeTrainingSettings', 'editTrainingSettings', 'seeAllQuizRequests', 'reviewQuizChanges',
+  'seeBotSettings', 'editBotSettings', 'seeBotHealth'
+])
 
 // Room left in the message for the level, modes and hidden id before the question
 const HEADER_ROOM = 300
@@ -71,7 +75,7 @@ const training = z.object({
   state: z.enum(['regular', 'moved', 'cancelled'])
 })
 
-/** The announcement's link and 👍 so far, once it is posted and the bot knows of it. */
+/** The announcement's link, for the team only, and 👍 so far, once it is posted and the bot knows of it. */
 const announced = z.object({ link: z.string().optional(), count: z.number().optional(), threshold: z.number() }).nullable()
 
 const changed = z.object({ training, teamTold: z.boolean() })
@@ -94,7 +98,7 @@ const attendanceYear = z.object({
 const overview = z.object({
   training,
   announcement: z.discriminatedUnion('state', [
-    /** The link opens it in Telegram, when the team chat is a supergroup. */
+    /** The link opens it in Telegram, when the team chat is a supergroup; none for a guest. */
     z.object({ state: z.literal('posted'), link: z.string().optional() }),
     z.object({ state: z.literal('due'), at: z.date() }),
     z.object({ state: z.literal('missing') }),
@@ -154,7 +158,7 @@ export const contract = {
   quizDraft: oc.input(z.object({ id: z.string() })).output(storedQuestion.extend({ archived: z.boolean(), version: z.number() })),
   /** A reviewer's change applies at once, answering the question's id; anyone else's becomes a request, answering the request's. A refusal is BAD_REQUEST naming why. */
   submitQuizChange: oc.input(quizChange).output(z.union([z.object({ applied: z.string() }), z.object({ requested: z.number() })])),
-  /** The change requests, newest first: all for a reviewer, anyone else's own for them. */
+  /** The change requests, newest first: all for a reviewer or a guest, a user's own for them. */
   quizRequests: oc.output(z.array(z.object({
     id: z.number(),
     kind: z.enum(['create', 'update', 'archive', 'unarchive']),
@@ -164,7 +168,8 @@ export const contract = {
     answer: z.string().nullable(),
     /** What approving it would change; null once reviewed. */
     effect: z.object({ stale: z.boolean(), changes: z.array(z.object({ field: z.string(), removed: z.array(z.string()), added: z.array(z.string()) })) }).nullable(),
-    requester: z.string(),
+    /** Null for a guest, as the reason: both may name people. */
+    requester: z.string().nullable(),
     status: z.enum(['pending', 'approved', 'rejected']),
     reason: z.string().nullable(),
     createdAt: z.date(),

@@ -118,4 +118,5 @@ test('the admin panel is off until its URL and both OIDC credentials are set, an
   assert.equal(panel?.ownerTelegramId, '7')
   assert.match(failureOf({ PANEL_URL: 'https://dot.example' }), /PANEL_URL:/)
   assert.match(failureOf({ OWNER_TELEGRAM_ID: '@leo' }), /OWNER_TELEGRAM_ID:/)
+  assert.match(failureOf({ PANEL_GUEST_KEY: 'guessable' }), /PANEL_GUEST_KEY:/)
 })

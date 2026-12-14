@@ -53,7 +53,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
 
   return (
     <form.AppForm>
-      <form.SavedForm saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
+      <form.SavedForm needs="editTrainingSettings" saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
         {tab === 'attendance'
           ? (
               <Group title="Reminders">

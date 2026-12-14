@@ -74,7 +74,7 @@ export const quizRequestCommand = ({ edits, ownerTelegramId }: { edits: QuizEdit
     privateOnly: true,
     run: async ({ chat, reply }) => {
       if (chat.chatId !== ownerTelegramId) return
-      const pending = (await edits.requests(owner)).filter(({ status }) => status === 'pending')
+      const pending = (await edits.requests('all')).filter(({ status }) => status === 'pending')
       if (pending.length === 0) await reply.plain('No quiz change request waiting.')
       for (const request of pending) await reply.text(requestText(request), { buttons: requestButtons(request.id) })
     },

@@ -108,6 +108,7 @@ services:
       - PANEL_OIDC_CLIENT_ID=${PANEL_OIDC_CLIENT_ID:-}
       - PANEL_OIDC_CLIENT_SECRET=${PANEL_OIDC_CLIENT_SECRET:-}
       - OWNER_TELEGRAM_ID=${OWNER_TELEGRAM_ID:-}
+      - PANEL_GUEST_KEY=${PANEL_GUEST_KEY:-}
 
     # Health check for the bot
     healthcheck:

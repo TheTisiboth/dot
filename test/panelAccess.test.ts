@@ -20,6 +20,7 @@ const STRANGER = '3'
 const TRAINER = '4'
 const PLAYER = '5'
 const PANEL = 'https://panel.example/'
+const GUEST_KEY = 'k'.repeat(32)
 const PICTURE = 'https://cdn.example/admin.jpg'
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
@@ -42,7 +43,7 @@ const apiDeps = {
   historyReadable: () => true, dependencies: unused, startedAt: new Date(), version: '0.0.0'
 }
 
-const start = async () => {
+const start = async ({ guestKey }: { guestKey?: string } = { guestKey: GUEST_KEY }) => {
   const members: Record<string, Set<string>> = { [CHATS.admin]: new Set([ADMIN]), [CHATS.trainer]: new Set([ADMIN, TRAINER]), [CHATS.user]: new Set([ADMIN, TRAINER, PLAYER]) }
   // What Telegram refuses to say of a chat, by chat id
   const refusals = new Map<string, string>()
@@ -54,7 +55,7 @@ const start = async () => {
     }
   }
   // The library boundary: the stand-in answers the one Bot API call membership makes
-  const access = panelAccess({ provider, sessions: sessions(await migratedDatabase()), isChatMember: chatMembership(api as never), roleChats: CHATS, ownerTelegramId: OWNER })
+  const access = panelAccess({ provider, sessions: sessions(await migratedDatabase()), isChatMember: chatMembership(api as never), roleChats: CHATS, ownerTelegramId: OWNER, guestKey })
   const dependencies = { api: { getMe: unused, getChatMember: unused }, teamChatId: '-100', reader: { isConnected: () => true }, llm: { enabled: () => false, ping: unused }, database: { ping: async () => {} } } as unknown as HealthDependencies
   const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL(PANEL), apiDeps), '127.0.0.1')
   await once(server, 'listening')
@@ -67,10 +68,12 @@ const start = async () => {
     return await fetch(`${base}/auth/callback?code=${telegramId}&state=${state}`, { redirect: 'manual', headers: { cookie: loginCookie } })
   }
   const sessionOf = async (telegramId: string) => cookieOf(await login(telegramId), 'dot_session') ?? ''
+  const openGuestLink = (key: string) => fetch(`${base}/auth/guest?key=${key}`, { redirect: 'manual' })
+  const guestCookie = async () => cookieOf(await openGuestLink(GUEST_KEY), 'dot_guest') ?? ''
   const post = (procedure: string, cookie?: string) => fetch(`${base}/rpc/${procedure}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: '{}' })
   const me = (cookie?: string) => post('me', cookie)
   const roleOf = async (cookie: string) => ((await (await me(cookie)).json()) as { json: { role?: string } }).json.role
-  return { server, base, members, refusals, login, sessionOf, post, me, roleOf, cookieOf }
+  return { server, base, members, refusals, login, sessionOf, openGuestLink, guestCookie, post, me, roleOf, cookieOf }
 }
 
 afterEach(() => { mock.restoreAll(); mock.timers.reset() })
@@ -203,6 +206,59 @@ test('a missing, forged or expired session is 401, and logout ends one', async (
     await fetch(`${base}/auth/logout`, { redirect: 'manual', headers: { cookie: session } })
     assert.equal((await me(session)).status, 401)
   } finally { server.close() }
+})
+
+test('the guest link opens the panel without a login, to read only; a wrong key, or no guest key set, opens nothing', async () => {
+  mock.method(console, 'log', () => {})
+  const { server, openGuestLink, guestCookie, post, roleOf, cookieOf } = await start()
+  const closed = await start({})
+  try {
+    const opened = await openGuestLink(GUEST_KEY)
+    assert.equal(opened.status, 302)
+    assert.ok(!opened.headers.get('location')?.includes(GUEST_KEY))
+    const guest = await guestCookie()
+    assert.equal(await roleOf(guest), 'guest')
+    assert.equal((await post('trainingSettings', guest)).status, 200)
+    assert.equal((await post('updateTrainingSettings', guest)).status, 403)
+
+    for (const refused of [await openGuestLink('wrong'), await openGuestLink(''), await closed.openGuestLink(GUEST_KEY), await closed.openGuestLink('')]) {
+      assert.equal(refused.status, 403)
+      assert.equal(cookieOf(refused, 'dot_guest'), undefined)
+    }
+    assert.equal((await closed.me(guest)).status, 401)
+  } finally { server.close(); closed.server.close() }
+})
+
+test('a member who opens the guest link keeps their role, and is a guest once signed out of it or out of the chats', async () => {
+  mock.method(console, 'log', () => {})
+  const { server, base, members, sessionOf, guestCookie, roleOf } = await start()
+  try {
+    mock.timers.enable({ apis: ['Date'], now: Date.now() })
+    const guest = await guestCookie()
+    const trainer = `${await sessionOf(TRAINER)}; ${guest}`
+    const player = `${await sessionOf(PLAYER)}; ${guest}`
+    assert.equal(await roleOf(trainer), 'trainer')
+    assert.equal(await roleOf(player), 'user')
+
+    members[CHATS.user]?.delete(PLAYER)
+    mock.timers.tick(5 * MINUTE_MS)
+    assert.equal(await roleOf(player), 'guest')
+
+    const signedOut = await fetch(`${base}/auth/logout`, { redirect: 'manual', headers: { cookie: trainer } })
+    assert.ok(signedOut.headers.getSetCookie().some(cookie => cookie.startsWith('dot_guest=;')))
+    assert.equal(await roleOf(trainer), 'guest')
+  } finally { server.close() }
+})
+
+test('a new guest key ends the access the old link gave', async () => {
+  mock.method(console, 'log', () => {})
+  const before = await start()
+  const after = await start({ guestKey: 'n'.repeat(32) })
+  try {
+    const guest = await before.guestCookie()
+    assert.equal((await before.me(guest)).status, 200)
+    assert.equal((await after.me(guest)).status, 401)
+  } finally { before.server.close(); after.server.close() }
 })
 
 test('a callback with a wrong state, or no login under way, is an error page, logged once each', async () => {

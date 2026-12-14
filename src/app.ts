@@ -141,7 +141,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     sessions: sessions(database),
     isChatMember: chatMembership(bot.api),
     roleChats: { admin: adminChatId, trainer: trainerChat.chatId, user: teamChat.chatId },
-    ownerTelegramId: config.panel.ownerTelegramId
+    ownerTelegramId: config.panel.ownerTelegramId,
+    guestKey: config.panel.guestKey
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides, audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords),
