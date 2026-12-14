@@ -14,14 +14,16 @@ import { migratedDatabase } from './helpers/database'
 
 // `npm run panel:demo`: the panel with a fake login. In test/, so .dockerignore keeps it out of the image
 
-const PORT = 3005
-const APP_PORT = 3006
+const PORT = 3015
+// Any name under localtest.me is 127.0.0.1
+const PANEL_URL = `http://dev.localtest.me:${PORT}`
+const APP_PORT = 3016
 const BOT_ID = 1
 const OWNER = { telegramId: '15', name: 'Owner', chats: [] }
 
 const config = testConfig({
   DATABASE_PRIMARY: 'true',
-  PANEL_URL: `http://localhost:${PORT}`, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId
+  PANEL_URL, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId
 })
 const { teamChat: { chatId: team }, trainerChat: { chatId: trainers }, adminChatId: admins } = config.telegram
 
@@ -84,7 +86,7 @@ const signIn = async ({ telegramId, name }: Person, to: string, res: ServerRespo
   res.writeHead(302, { 'Location': to, 'Set-Cookie': `dot_session=${id}; Path=/; HttpOnly; SameSite=Lax` }).end()
 }
 
-// On localhost only: anyone who reaches it is anyone they want
+// On this machine only: anyone who reaches it is anyone they want
 createServer((req, res) => {
   const [path, query] = (req.url ?? '').split('?')
   const to = new URLSearchParams(query).get('to') ?? '/'
@@ -101,4 +103,4 @@ createServer((req, res) => {
     res.writeHead(answer.statusCode ?? 502, answer.headers)
     answer.pipe(res)
   }))
-}).listen(PORT, 'localhost', () => { console.log(`\nPanel: http://localhost:${PORT} (Ctrl+C to stop)\n`) })
+}).listen(PORT, '127.0.0.1', () => { console.log(`\nPanel: ${PANEL_URL} (Ctrl+C to stop)\n`) })

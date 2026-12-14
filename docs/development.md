@@ -23,16 +23,31 @@ Layout: [Architecture](architecture.md).
 The panel lives in the `admin/` workspace (Vite, React, TanStack Router and Query, Tailwind, shadcn/ui). It imports
 nothing from `src/` but the API contract, as `#contract`. `npm run verify` and `npm run build` cover it too.
 
+### Without Telegram: the demo
+
+The quickest way to try the panel: no `.env`, no bot, no Telegram login.
+
+```bash
+npm install
+npm run panel:demo
+```
+
+1. Open <http://dev.localtest.me:3015> (any name under `localtest.me` is this machine).
+2. Click Log in with Telegram: instead of Telegram, a page where you pick who you are, one person per set of chats
+   (team, trainer, admin, none), and the owner. Pick another one after Log out to see another role.
+3. After a change, stop it (Ctrl+C) and run it again: it serves a build, without reload.
+
+Its data is made up and lost at exit; what the bot would post in a chat is printed in the terminal instead. The fake
+login is in `test/panelDemo.ts`, answers on this machine only and is never in the Docker image. Telegram commands need
+the real bot.
+
+### With the real bot
+
 ```bash
 npm run dev                  # the bot, on port 3004: the panel's API and login
 npm run dev -w admin         # the panel on Vite's port, /rpc and /auth proxied to the bot
 npm test -w admin            # its Vitest tests
-npm run panel:demo           # the built panel on http://localhost:3005, with a fake login: no .env, no Telegram
 ```
-
-`panel:demo` replaces Log in with Telegram by a page where you pick who you are: one person per set of chats
-(team, trainer, admin, none), and the owner. Its data is made up and lost at exit; what the bot would post in a chat is
-printed in the terminal instead. Telegram commands need the real bot (`npm run dev`).
 
 The login needs the panel variables in `.env` (see [configuration](configuration.md)), with the Vite address
 in `PANEL_URL` and `<PANEL_URL>/auth/callback` in the bot's Allowed URLs at BotFather. Name this machine

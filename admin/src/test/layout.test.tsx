@@ -4,6 +4,8 @@ import { expect, test } from 'vitest'
 import { ADMIN, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
 
+const DISC = 'img[class*="animate-fly"]'
+
 test('signed out, the panel offers the Telegram login, which comes back to the page that was opened', async () => {
   renderAt(clientWith(async () => { throw new ORPCError('UNAUTHORIZED') }), '/quiz?difficulty=hard')
 
@@ -68,7 +70,7 @@ test('an unknown deep link shows the not found page inside the layout', async ()
 test('the dog of the scene catches the disc, throws it back after a pause, then it comes again', async () => {
   const { container } = renderAt(clientWith(async () => ADMIN))
   await screen.findByText(/Alex · admin/)
-  const disc = container.querySelector<HTMLElement>('img[class*="animate-fly"]') ?? expect.fail('no disc')
+  const disc = container.querySelector<HTMLElement>(DISC) ?? expect.fail('no disc')
   const flight = () => ({ out: disc.className.includes('fly-out'), pause: parseFloat(disc.style.animationDelay) })
 
   // jsdom has no AnimationEvent, so React listens to the prefixed name there
@@ -86,7 +88,7 @@ test('a tap on the dog of the scene throws the disc at once, and is left out whi
   const { container } = renderAt(clientWith(async () => ADMIN))
   await screen.findByText(/Alex · admin/)
   const find = (selector: string) => container.querySelector<HTMLElement>(selector) ?? expect.fail(`no ${selector}`)
-  const disc = () => find('img[class*="animate-fly"]')
+  const disc = () => find(DISC)
   const tap = () => fireEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]'))
 
   fireEvent(disc(), new Event('webkitAnimationStart', { bubbles: true }))
@@ -99,6 +101,24 @@ test('a tap on the dog of the scene throws the disc at once, and is left out whi
   tap()
   expect(disc().className).toContain('fly-out')
   expect(parseFloat(disc().style.animationDelay)).toBeLessThan(1)
+})
+
+test('the dog of the scene barks at each tap, also while the disc flies', async () => {
+  const { container } = renderAt(clientWith(async () => ADMIN))
+  await screen.findByText(/Alex · admin/)
+  const find = (selector: string) => container.querySelector<HTMLElement>(selector) ?? expect.fail(`no ${selector}`)
+  const bark = () => container.querySelector('[class*="animate-say"]')
+  const tap = () => fireEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]'))
+
+  expect(bark()).toBeNull()
+  tap()
+  const first = bark()
+  expect(first).toHaveTextContent(/wuff/i)
+
+  fireEvent(find(DISC), new Event('webkitAnimationStart', { bubbles: true }))
+  tap()
+  expect(bark()).toHaveTextContent(/wuff/i)
+  expect(bark()).not.toBe(first)
 })
 
 test('petting the logo makes the dog bark, and only the fifth time brings the Dackel', async () => {
