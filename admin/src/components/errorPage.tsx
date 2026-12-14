@@ -5,7 +5,7 @@ import dogSpeaking from '@/assets/dogSpeaking.png'
 import { buttonVariants } from '@/components/ui/button'
 
 function Centered({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>
+  return <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">{children}</div>
 }
 
 /** Instead of the whole panel: signed out, in none of the chats, or broken. */

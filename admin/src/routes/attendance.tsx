@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Bar, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, CartesianGrid, Cell, ComposedChart, Curve, type CurveProps, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea } from 'recharts'
 import { WEEKDAYS, formatDay } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
@@ -15,6 +15,13 @@ type Outcome = ApiOutputs['attendance']['records'][number]['outcome']
 
 const OUTCOME_COLORS: Record<Outcome, string> = { held: 'var(--chart-held)', lowAttendance: 'var(--chart-low)', cancelled: 'var(--muted-foreground)' }
 const OUTCOME_LABELS: Record<Outcome, string> = { held: 'Enough players', lowAttendance: 'Too few players', cancelled: 'Cancelled' }
+
+/** From edge to edge: by default a line stops at the middle of the first and last bars. */
+function NeededLine({ points = [], ...curve }: CurveProps) {
+  const plot = usePlotArea()
+  if (!plot) return null
+  return <Curve {...curve} points={[{ x: plot.x, y: points.at(0)?.y ?? null }, ...points, { x: plot.x + plot.width, y: points.at(-1)?.y ?? null }]} />
+}
 
 function Attendance() {
   const { orpc } = Route.useRouteContext()
@@ -50,7 +57,7 @@ function Attendance() {
                     <Bar dataKey="thumbsUp" radius={4}>
                       {points.map(({ trainingAt, outcome }) => <Cell key={trainingAt.getTime()} fill={OUTCOME_COLORS[outcome]} />)}
                     </Bar>
-                    <Line dataKey="needed" type="stepAfter" dot={false} stroke="var(--foreground)" strokeDasharray="4 4" />
+                    <Line dataKey="needed" type="step" shape={<NeededLine />} isAnimationActive={false} dot={false} stroke="var(--foreground)" strokeDasharray="4 4" />
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
