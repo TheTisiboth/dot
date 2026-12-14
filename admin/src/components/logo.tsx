@@ -25,7 +25,7 @@ export function Logo() {
       <span aria-live="polite">
         {pets > 0 && <Bubble key={pets} text={BARKS[(pets - 1) % BARKS.length] ?? ''} className="-top-1 left-full" />}
       </span>
-      {walks > 0 && <img key={walks} src={dackel} alt="" className="pointer-events-none fixed bottom-11 left-0 z-20 hidden h-24 max-w-none motion-safe:block motion-safe:animate-walk" />}
+      {walks > 0 && <img key={walks} src={dackel} alt="" className="pointer-events-none fixed bottom-11 left-0 z-20 hidden h-26 max-w-none motion-safe:block motion-safe:animate-walk" />}
     </div>
   )
 }
