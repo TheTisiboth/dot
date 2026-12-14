@@ -1,5 +1,6 @@
 import { type QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext } from '@tanstack/react-router'
+import dackel from '@/assets/dackel.png'
 import dog from '@/assets/dog.png'
 import { useCan, useMe } from '@/auth'
 import { RootError } from '@/components/errorPage'
@@ -53,9 +54,10 @@ function Layout() {
 
 function NotFound() {
   return (
-    <div className="flex flex-col items-start gap-4">
+    <div className="flex flex-col items-center gap-4 text-center">
+      <img src={dackel} alt="Alles für den Dackel, alles für den Club" lang="de" className="w-80 max-w-full" />
       <h1 className="text-xl font-semibold">Page not found</h1>
-      <p>The dog must have buried it.</p>
+      <p>The Dackel must have buried it.</p>
       <Link to="/" className={buttonVariants()}>Back to the overview</Link>
     </div>
   )
