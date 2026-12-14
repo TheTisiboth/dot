@@ -1,7 +1,9 @@
-import { screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
 import { ADMIN, ATTENDANCE } from './fixtures'
 import { clientWith, renderAt } from './render'
+
+afterEach(() => { vi.restoreAllMocks() })
 
 test('the attendance page reads the year from the URL and shows its summary', async () => {
   const years: number[] = []
@@ -18,4 +20,17 @@ test('a year with no record shows an empty state', async () => {
   renderAt(clientWith(async () => ADMIN, { attendance: async () => ({ ...ATTENDANCE, records: [], summary: { held: 0, lowAttendance: 0, cancelled: 0, average: null, byWeekday: [] } }) }), '/attendance?year=2025')
 
   expect(await screen.findByText(/no training recorded in 2025/i)).toBeInTheDocument()
+})
+
+test('the line of the players needed runs across the whole chart, drawn at once', async () => {
+  // jsdom has no layout: without a size the chart is not drawn
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(800)
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(320)
+  const { container } = renderAt(clientWith(async () => ADMIN), '/attendance?year=2026')
+
+  const line = await waitFor(() => container.querySelector('.recharts-line-curve') ?? expect.fail('no line'))
+  const grid = container.querySelector('.recharts-cartesian-grid-horizontal line')
+  const xs = [...(line.getAttribute('d') ?? '').matchAll(/[ML]([\d.]+),/g)].map(([, x]) => Number(x))
+  expect([Math.min(...xs), Math.max(...xs)]).toEqual([Number(grid?.getAttribute('x1')), Number(grid?.getAttribute('x2'))])
+  expect(line).toHaveAttribute('stroke-dasharray', '4 4')
 })
