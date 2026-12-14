@@ -22,7 +22,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
   })
 
   const seasonFields = (season: Season) => (
-    <>
+    <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       <Group title="Season">
         <form.AppField name={`seasons.${season}.startDate`}>{field => <field.YearlyDateField label="Starts every year on" hint="The season runs until the other one starts." />}</form.AppField>
         <form.AppField name={`seasons.${season}.location.name`}>{field => <field.TextField label="Place" />}</form.AppField>
@@ -48,7 +48,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
           )}
         </form.AppField>
       </Group>
-    </>
+    </div>
   )
 
   return (
