@@ -74,7 +74,7 @@ export const makeFakeBot = ({ failingChat }: { failingChat?: string } = {}) => {
       sendPhoto: async (chatId: string | number, _photo: unknown, options: Record<string, unknown> = {}) =>
         record('photo', chatId, String(options.caption ?? ''), options),
       sendPoll: async (chatId: string | number, question: string, _options: unknown, extra: Record<string, unknown> = {}) =>
-        record('poll', chatId, question, extra),
+        ({ ...record('poll', chatId, question, extra), poll: { id: `poll-${nextMessageId}` } }),
       setMyCommands: async (commands: readonly BotCommand[], options?: CommandMenu['options']) => {
         fake.menus.push({ commands, options })
         return true

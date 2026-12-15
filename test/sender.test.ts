@@ -17,7 +17,7 @@ const makeApi = ({ rejectParse = false } = {}) => {
       throw new GrammyError(description, { ok: false, error_code: 400, description }, 'sendMessage', {})
     }
     calls.push({ method, args })
-    return { message_id: 40 + calls.length }
+    return { message_id: 40 + calls.length, ...(method === 'sendPoll' && { poll: { id: 'p1' } }) }
   }
   // The library boundary: the fake implements only the send methods
   const api = { sendMessage: record('sendMessage'), sendPhoto: record('sendPhoto'), sendPoll: record('sendPoll') } as unknown as Api
@@ -74,7 +74,7 @@ test('poll is an anonymous quiz pointing at the right option, with its buttons',
   const { api, calls } = makeApi()
   const buttons = { inline_keyboard: [[{ text: 'Flag', callback_data: 'flag' }]] }
 
-  await senderFor(api)(TOPIC).poll('Q?', ['a', 'b'], { correctOptionId: 1, replyTo: 3, buttons })
+  assert.deepEqual(await senderFor(api)(TOPIC).poll('Q?', ['a', 'b'], { correctOptionId: 1, replyTo: 3, buttons }), { messageId: 41, pollId: 'p1' })
 
   assert.deepEqual(calls, [{
     method: 'sendPoll',

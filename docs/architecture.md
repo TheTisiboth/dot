@@ -22,11 +22,11 @@ src/
 │   └── ports.ts         # IdentityProvider, SessionStore, ChatMembership, AuditLog, SettingsStore
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting
-│   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, history import and comparison, catalog and edits for the panel
+│   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, votes, history import and comparison, catalog and edits for the panel
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── adapters/
-│   ├── telegram/        # Outbound: sender, polling outage logger, chat membership; inbound: reactions
+│   ├── telegram/        # Outbound: sender, polling outage logger, chat membership; inbound: reactions, quiz votes
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups, attendance archive
 │   ├── ollama/          # Outbound: LLM writer
 │   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, attendance history, panel sessions, audit log; client generated in generated/
@@ -141,6 +141,7 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_scheduler["Daily scheduler<br/>[schedule.ts]"]
   node_telegram_sender["Telegram sender<br/>[sender.ts]"]
   node_reactions["Reactions<br/>[reactions.ts]"]
+  node_quiz_votes["Quiz votes<br/>[polls.ts]"]
   node_mtproto_client["MTProto client<br/>[client.ts]"]
   node_mtproto_history["Chat history reader<br/>[history.ts]"]
   node_training_history["Training history<br/>[trainingHistory.ts]"]
@@ -192,6 +193,8 @@ node_scheduler -->|"triggers quiz"| node_quiz_service
 node_scheduler -->|"triggers weekly purge"| node_sent_posts
 node_telegram_service -.->|"pushes reactions"| node_reactions
 node_reactions -->|"records 👍"| node_sent_posts
+node_telegram_service -.->|"pushes poll votes"| node_quiz_votes
+node_quiz_votes -->|"records votes"| node_quiz_posts
 node_training_announcer -->|"uses messages"| node_training_messages
 node_training_announcer -->|"tracks attendance"| node_attendance_checks
 node_attendance_checks -->|"uses messages"| node_training_messages
@@ -325,6 +328,7 @@ click node_override_rows "https://github.com/thetisiboth/dot/blob/main/src/adapt
 click node_override_commands "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/overrides.ts"
 click node_training_overrides "https://github.com/thetisiboth/dot/blob/main/src/training/application/overrides.ts"
 click node_reactions "https://github.com/thetisiboth/dot/blob/main/src/adapters/telegram/reactions.ts"
+click node_quiz_votes "https://github.com/thetisiboth/dot/blob/main/src/adapters/telegram/polls.ts"
 
 classDef toneNeutral fill:#f8fafc,stroke:#334155,stroke-width:1.5px,color:#0f172a
 classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
@@ -340,6 +344,6 @@ class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
 class node_panel_spa toneTeal
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_attendance_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_attendance_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

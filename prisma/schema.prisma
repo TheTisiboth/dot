@@ -55,6 +55,11 @@ model QuizPost {
   postedAt   DateTime
   /// When the answer was posted, behind a spoiler
   answeredAt DateTime?
+  /// Telegram's id of the poll, the only one its votes come with; none for posts from before it was kept
+  pollId     String?   @unique
+  /// How many voted, and how many picked the right option: counts only, the poll is anonymous
+  voters     Int?
+  correct    Int?
 
   @@id([chatId, messageId])
   @@index([chatId, postedAt])

@@ -25,7 +25,14 @@ export const quizPosts = (database: Database): QuizHistory & QuizStore => ({
 
   async posts(chat) {
     const posts = await database.quizPost.findMany({ where: inChat(chat), orderBy: NEWEST_FIRST })
-    return posts.map(({ messageId, questionId, postedAt, answeredAt }) => ({ messageId, questionId, postedAt, ...(answeredAt && { answeredAt }) }))
+    return posts.map(({ messageId, questionId, postedAt, answeredAt, pollId, voters, correct }) => ({
+      messageId, questionId, postedAt, ...(answeredAt && { answeredAt }), ...(pollId && { pollId }),
+      ...(voters !== null && correct !== null && { votes: { voters, correct } })
+    }))
+  },
+
+  async recordVotes({ pollId, voters, correct }) {
+    await database.quizPost.updateMany({ where: { pollId }, data: { voters, correct } })
   },
 
   async isEmpty(chat) {

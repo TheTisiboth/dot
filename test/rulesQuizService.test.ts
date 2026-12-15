@@ -45,7 +45,7 @@ const bot = (() => {
     const extra = method === 'sendPoll' ? rest[0] : undefined
     const messageId = nextId++
     calls.push({ method, chatId, content, options, extra, messageId })
-    return { message_id: messageId }
+    return { message_id: messageId, ...(method === 'sendPoll' && { poll: { id: `poll-${messageId}` } }) }
   }
   return {
     sendPhoto: record('sendPhoto'),
@@ -299,7 +299,7 @@ test('the database gets the poll as it is posted, then its answer, at the time i
   const answeredAt = new Date(Date.UTC(2026, 11, 10, 20))
   await quiz.answerLatest(answeredAt)
 
-  assert.deepEqual(store.writes, [`post ${pollId} ${posted.id}`, `answer ${pollId} ${answeredAt.toISOString()}`])
+  assert.deepEqual(store.writes, [`post ${pollId} ${posted.id} poll-${pollId}`, `answer ${pollId} ${answeredAt.toISOString()}`])
 })
 
 test('a failed database write neither fails the post nor sends it again', async () => {
