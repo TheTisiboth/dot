@@ -30,7 +30,9 @@ import { type ShadowCheck, differentValue, shadowed } from './shared/shadow'
 import { log } from './shared/logger'
 import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
 import { routeReactions } from './adapters/telegram/reactions'
+import { routePolls } from './adapters/telegram/polls'
 import { recordReaction } from './training/application/reactions'
+import { recordVotes } from './quiz/application/votes'
 import { type Database, pingDatabase } from './adapters/db/database'
 import { quizBank } from './adapters/db/quizBank'
 import { quizChanges } from './adapters/db/quizChanges'
@@ -59,7 +61,7 @@ import { type TrainingHistory } from './training/ports'
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
 export const SHUTDOWN_DEADLINE_MS = 5_000
 // Listing replaces Telegram's default, which leaves reactions out: every type handled must be here
-const ALLOWED_UPDATES = ['message', 'callback_query', 'message_reaction'] as const
+const ALLOWED_UPDATES = ['message', 'callback_query', 'message_reaction', 'poll'] as const
 // The MTProto read of a whole rules chat takes seconds; past this, the comparison is dropped rather than holding the quiz
 const SHADOW_TIMEOUT_MS = 60_000
 
@@ -166,6 +168,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   })
   routeCommands(bot, commands, adminChatId, messenger, flags && [quizFlagButtons({ bank, store: flags, panelUrl: config.panel?.url })])
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
+  routePolls(bot, votes => recordVotes(storedQuizzes, votes))
 
   /** Flags a chat the history is read in that the account cannot see. */
   const reportUnresolvedChats = async (readChats: Record<string, string>): Promise<void> => {

@@ -29,7 +29,7 @@ export const makeFakeRulesQuiz = () => {
 export const makeFakeQuizPublisher = () => {
   const previews: Array<{ target: QuizTarget; question: BankQuestion }> = []
   const publisher: QuizPublisher = {
-    post: async () => 0,
+    post: async () => ({ messageId: 0, pollId: 'p0' }),
     answer: async () => undefined,
     preview: async (target, question) => { previews.push({ target, question }) }
   }
@@ -56,7 +56,7 @@ export const makeFakeQuizFlags = (): QuizFlagStore => {
 export const makeFakeQuizStore = () => {
   const writes: string[] = []
   const store: Pick<QuizStore, 'recordPost' | 'recordAnswer'> = {
-    recordPost: async (_chat, { messageId, questionId }) => { writes.push(`post ${messageId} ${questionId}`) },
+    recordPost: async (_chat, { messageId, questionId, pollId }) => { writes.push(`post ${messageId} ${questionId} ${pollId}`) },
     recordAnswer: async (_chat, quizMessageId, answeredAt) => { writes.push(`answer ${quizMessageId} ${answeredAt.toISOString()}`) }
   }
   return { ...store, writes }

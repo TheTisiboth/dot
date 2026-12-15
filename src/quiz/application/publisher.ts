@@ -2,11 +2,11 @@ import { buildQuizPost } from '#quiz/domain/post'
 import { buildAnswer } from '#quiz/domain/answer'
 import { type BankQuestion, type QuizQuestion } from '#quiz/domain/question'
 import { type ChatTarget } from '#shared/chat'
-import { type Buttons, type Messenger } from '#quiz/ports'
+import { type Buttons, type Messenger, type SentPoll } from '#quiz/ports'
 
 export interface QuizPublisher {
-  /** Image, then the long question text if any, then the poll: each one replying to the previous. Resolves to the poll's id. */
-  post: (chat: ChatTarget, question: QuizQuestion) => Promise<number>;
+  /** Image, then the long question text if any, then the poll: each one replying to the previous. Resolves to the poll. */
+  post: (chat: ChatTarget, question: QuizQuestion) => Promise<SentPoll>;
   /** The answer behind a spoiler, replying to the poll, `buttons` under it. The poll stays open: whoever reads the chat later can still vote. */
   answer: (chat: ChatTarget, question: BankQuestion, quizMessageId: number, buttons?: Buttons) => Promise<void>;
   /** The question and its answer right away (used by /quiz_preview and /quiz). */
@@ -37,6 +37,6 @@ export const quizPublisher = (messenger: Messenger, flagButtons?: (questionId: s
   return {
     post,
     answer,
-    preview: async (chat, question, buttons) => { await answer(chat, question, await post(chat, question), buttons) }
+    preview: async (chat, question, buttons) => { await answer(chat, question, (await post(chat, question)).messageId, buttons) }
   }
 }

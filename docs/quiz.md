@@ -4,6 +4,9 @@ With each announcement, the bot posts a quiz poll on the rules of Ultimate to th
 Voters see the right option as soon as they vote; `RULES_ANSWER_DELAY_MINUTES` later it replies
 with the answer, explanation and rule link, behind a spoiler.
 
+The bot keeps each poll's votes: how many, and how many picked the right option, never who. The panel's
+overview shows them for the last question asked. A poll posted before version 2.5.0 has none.
+
 - Indoor (EUF) questions in winter, outdoor ones in summer.
 - The least-asked questions come first, counted from the rules chat history; the difficulty
   changes from one question to the next when possible.

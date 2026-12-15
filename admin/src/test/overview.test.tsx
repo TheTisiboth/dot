@@ -23,16 +23,16 @@ test('with enough players, the overview says so, and a check that ran is not sho
   expect(screen.queryByText(/sent/)).not.toBeInTheDocument()
 })
 
-test('the overview links the last question asked, with when its answer goes out, or that it went out; nothing before the first poll', async () => {
-  const latest = { questionId: 'pick_up', question: 'Who picks up the disc?', askedAt: new Date(2027, 5, 8, 19, 30), answered: false }
+test('the overview links the last question asked, with its votes and when its answer goes out, or that it went out; nothing before the first poll', async () => {
+  const latest = { questionId: 'pick_up', question: 'Who picks up the disc?', askedAt: new Date(2027, 5, 8, 19, 30), answered: false, votes: null }
   const answerDue = { questionId: 'pick_up', at: new Date(2027, 5, 8, 20, 30) }
   const { unmount } = renderAt(clientWith(async () => PLAYER, { overview: async () => ({ ...OVERVIEW, quiz: { ...OVERVIEW.quiz, answerDue, latest } }) }))
   expect(await screen.findByRole('link', { name: latest.question })).toHaveAttribute('href', QUESTION_PAGE)
   expect(screen.getByText(/Answer goes out/)).toBeInTheDocument()
   unmount()
 
-  const answered = renderAt(clientWith(async () => PLAYER, { overview: async () => ({ ...OVERVIEW, quiz: { ...OVERVIEW.quiz, latest: { ...latest, answered: true } } }) }))
-  expect(await screen.findByText('Answer posted')).toBeInTheDocument()
+  const answered = renderAt(clientWith(async () => PLAYER, { overview: async () => ({ ...OVERVIEW, quiz: { ...OVERVIEW.quiz, latest: { ...latest, answered: true, votes: { voters: 21, correct: 13 } } } }) }))
+  expect(await screen.findByText('13 of 21 right (62%) · Answer posted')).toBeInTheDocument()
   answered.unmount()
 
   renderAt(clientWith(async () => PLAYER))

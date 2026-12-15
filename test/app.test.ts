@@ -16,7 +16,8 @@ afterEach(() => { mock.timers.reset() })
 
 const RESULTS: Record<string, unknown> = {
   getMe: { id: 1, is_bot: true, first_name: 'Dot', username: 'dot_bot' },
-  getUpdates: []
+  getUpdates: [],
+  sendPoll: { message_id: 7, poll: { id: 'p7' } }
 }
 
 /** A grammY bot whose every Bot API call is answered offline; a long poll waits until polling stops. `polls` gets each getUpdates payload. */
@@ -70,7 +71,7 @@ test('a started app, once stopped, leaves no open handle: polling, cron, timers,
   assert.deepEqual(openedSince(before), [])
 })
 
-test('polling asks Telegram for commands, button taps and reactions: a type left out never reaches the bot', async () => {
+test('polling asks Telegram for commands, button taps, reactions and poll votes: a type left out never reaches the bot', async () => {
   const polls: Array<Record<string, unknown>> = []
   const app = buildApp(testConfig(), { bot: offlineBot(polls), mtproto: fakeMtproto(), ollama: null, database: await migratedDatabase() }, 0, '0.0.0')
 
@@ -78,7 +79,23 @@ test('polling asks Telegram for commands, button taps and reactions: a type left
   await app.stop()
 
   const allowed = polls.map(payload => payload.allowed_updates).find(Array.isArray) as string[] | undefined
-  for (const type of ['message', 'callback_query', 'message_reaction']) assert.ok(allowed?.includes(type), type)
+  for (const type of ['message', 'callback_query', 'message_reaction', 'poll']) assert.ok(allowed?.includes(type), type)
+})
+
+test('a vote in a quiz poll the bot posted reaches the database', async () => {
+  mock.method(console, 'log', () => {})
+  const database = await migratedDatabase()
+  await database.quizPost.create({ data: { chatId: '-400', messageId: 7, questionId: 'r1_01', postedAt: new Date(), pollId: 'p7' } })
+  const bot = offlineBot()
+  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto(), ollama: null, database }, 0, '0.0.0')
+  await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
+
+  const option = (voter_count: number) => ({ persistent_id: String(voter_count), text: 'a', voter_count })
+  await bot.handleUpdate({ update_id: 1, poll: { id: 'p7', question: 'Q?', options: [option(1), option(2)], total_voter_count: 3, is_closed: false, is_anonymous: true, type: 'quiz', allows_multiple_answers: false, allows_revoting: false, members_only: false, correct_option_ids: [1] } })
+
+  const post = await database.quizPost.findFirst()
+  assert.deepEqual([post?.voters, post?.correct], [3, 2])
+  await app.stop()
 })
 
 test('stop resolves within the deadline when the MTProto disconnect hangs', async () => {

@@ -161,9 +161,9 @@ export class RulesQuizService {
   private async pickAndPost(now: Date): Promise<{ question: BankQuestion; quizMessageId: number }> {
     const chat = this.rulesChat()
     const question = await this.pickNext()
-    const quizMessageId = await this.deps.publisher.post(chat, question)
+    const { messageId: quizMessageId, pollId } = await this.deps.publisher.post(chat, question)
     log.scheduler(`❓ Rules quiz posted: ${question.id} (${question.difficulty})`)
-    await this.record('post', () => this.deps.store.recordPost(chat, { messageId: quizMessageId, questionId: question.id, postedAt: now }))
+    await this.record('post', () => this.deps.store.recordPost(chat, { messageId: quizMessageId, questionId: question.id, postedAt: now, pollId }))
     return { question, quizMessageId }
   }
 

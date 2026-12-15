@@ -111,8 +111,11 @@ const overview = z.object({
   checks: z.object({ attendanceReminder: check.optional(), cancellationNotice: check.optional() }),
   quiz: z.object({
     enabled: z.boolean(), mode, answerDue: z.object({ questionId: z.string(), at: z.date() }).nullable(),
-    /** The newest poll; `question` is null once the bank no longer has it. */
-    latest: z.object({ questionId: z.string(), question: z.string().nullable(), askedAt: z.date(), answered: z.boolean() }).nullable()
+    /** The newest poll; `question` is null once the bank no longer has it, `votes` until someone votes. */
+    latest: z.object({
+      questionId: z.string(), question: z.string().nullable(), askedAt: z.date(), answered: z.boolean(),
+      votes: z.object({ voters: z.number(), correct: z.number() }).nullable()
+    }).nullable()
   }),
   /** For admins only. */
   bot: z.object({

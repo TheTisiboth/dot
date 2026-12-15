@@ -32,12 +32,12 @@ export const quizCatalog = ({ bank, store, flags, chat }: CatalogDeps) => {
       }
     },
 
-    /** The newest poll in the rules chat, with its question's text while the bank has it. */
+    /** The newest poll in the rules chat, with its question's text while the bank has it, and its votes once it got some. */
     async latest() {
       const [newest] = await posts()
       if (!newest) return undefined
       const question = await bank.find(newest.questionId)
-      return { questionId: newest.questionId, question: question?.question ?? null, askedAt: newest.postedAt, answered: newest.answeredAt !== undefined }
+      return { questionId: newest.questionId, question: question?.question ?? null, askedAt: newest.postedAt, answered: newest.answeredAt !== undefined, votes: newest.votes ?? null }
     },
 
     /** One question as the bot posts it, the poll and its answer, with when it was asked and its flags; undefined if the bank has no such id. */

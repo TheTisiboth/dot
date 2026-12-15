@@ -56,6 +56,12 @@ const answerText = (answerDue: OverviewData['quiz']['answerDue'], answered: bool
   return answered ? 'Answer posted' : 'No answer posted'
 }
 
+/** Nothing for a poll whose votes the bot never got, such as one posted before it kept them. */
+const votesText = (votes: NonNullable<OverviewData['quiz']['latest']>['votes']): string | undefined => {
+  if (!votes) return undefined
+  return votes.voters === 0 ? 'No votes yet' : `${votes.correct} of ${votes.voters} right (${Math.round(100 * votes.correct / votes.voters)}%)`
+}
+
 function Announcement({ announcement }: { announcement: OverviewData['announcement'] }) {
   switch (announcement.state) {
     case 'posted': return announcement.link ? <a className="underline" href={announcement.link}>{POSTED}</a> : <p>{POSTED}</p>
@@ -91,7 +97,7 @@ function Overview() {
           <>
             <p>{`Last asked ${formatDateTime(quiz.latest.askedAt)}:`}</p>
             <Link to="/quiz/$id" params={{ id: quiz.latest.questionId }} className="line-clamp-2 underline">{quiz.latest.question ?? quiz.latest.questionId}</Link>
-            <p>{answerText(quiz.enabled ? quiz.answerDue : null, quiz.latest.answered)}</p>
+            <p>{[votesText(quiz.latest.votes), answerText(quiz.enabled ? quiz.answerDue : null, quiz.latest.answered)].filter(Boolean).join(' · ')}</p>
           </>
         )}
       </Card>
