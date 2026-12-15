@@ -1,9 +1,10 @@
 import { type Settings, type TeamSettings, type TrainingLocation } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { type DateConfig, type TimeOfDay, atTime, getDateBefore, minutesBefore } from '#shared/time'
-import { capitalize, formatClock, formatDateShort, formatTime, getDayName } from '#shared/formatters'
+import { capitalize, formatDateShort, formatTime, getDayName } from '#shared/formatters'
 import { locationLink } from '#shared/html'
 import { type TrainingOverride } from './overrides'
+import { type ExtraTraining } from './extraTraining'
 
 export type SeasonType = 'winter' | 'summer'
 
@@ -22,12 +23,15 @@ export interface Training {
   minAttendance: number;
   keyRequestEnabled: boolean;
   cancelled: boolean;
+  /** Set when a trainer added it: as it was added, before any override. */
+  extra?: ExtraTraining;
 }
 
-/** A practice at its configured time, before any override. */
+/** A practice at its configured time, or an extra training as it was added, before any override. */
 interface Practice {
   at: Date;
   seasonConfig: SeasonConfig;
+  extra?: ExtraTraining;
 }
 
 const SEARCH_DAYS = 14
@@ -40,8 +44,8 @@ const addDays = (date: Date, days: number): Date => {
 
 export type TrainingCalendar = ReturnType<typeof trainingCalendar>
 
-/** The seasons and their practices: which training is next, when it is announced, the schedule. Reads the seasons and overrides at each call. */
-export const trainingCalendar = (settings: Settings, overrides: () => readonly TrainingOverride[]) => {
+/** The seasons and their practices: which training is next, when it is announced, the schedule. Reads the seasons, overrides and extra trainings at each call. */
+export const trainingCalendar = (settings: Settings, overrides: () => readonly TrainingOverride[], extras: () => readonly ExtraTraining[]) => {
   const seasonOn = (date: Date): SeasonType => {
     const { seasons } = settings()
     const startThisYear = ({ month, day }: DateConfig): Date => new Date(date.getFullYear(), month - 1, day)
@@ -60,7 +64,7 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
     return { season, ...settings().seasons[season] }
   }
 
-  const toTraining = ({ at, seasonConfig }: Practice): Training => {
+  const toTraining = ({ at, seasonConfig, extra }: Practice): Training => {
     const override = overrides().find(({ trainingAt }) => trainingAt.getTime() === at.getTime())
     const startsAt = override?.startsAt ?? at
     const { throwingMinutesBefore } = seasonConfig
@@ -69,30 +73,41 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
       scheduledAt: at,
       startsAt,
       throwingAt: throwingMinutesBefore === 0 ? undefined : minutesBefore(startsAt, throwingMinutesBefore),
-      location: override?.location ?? seasonConfig.location,
+      location: override?.location ?? extra?.location ?? seasonConfig.location,
       season: seasonConfig.season,
       minAttendance: seasonConfig.minAttendance,
       keyRequestEnabled: seasonConfig.keyRequestEnabled,
-      cancelled: override?.cancelled ?? false
+      cancelled: override?.cancelled ?? false,
+      ...(extra && { extra })
     }
+  }
+
+  /** The one practice of `day`: the extra training added that day, else its season's weekly one. */
+  const practiceOn = (day: Date): Practice | undefined => {
+    const seasonConfig = seasonConfigOn(day)
+    const extra = extras().find(({ trainingAt }) => trainingAt.toDateString() === day.toDateString())
+    if (extra) return { at: extra.trainingAt, seasonConfig, extra }
+    const practice = seasonConfig.practices.find(({ day: weekday }) => weekday === day.getDay())
+    return practice && { at: atTime(day, practice.time), seasonConfig }
   }
 
   /** Walks day by day so each candidate uses its own season's practices (season switches change the weekdays). */
   const nextPractice = (after: Date): Practice => {
     for (let offset = 0; offset < SEARCH_DAYS; offset++) {
-      const day = addDays(after, offset)
-      const seasonConfig = seasonConfigOn(day)
-      const practice = seasonConfig.practices.find(({ day: weekday }) => weekday === day.getDay())
-      const at = practice && atTime(day, practice.time)
-      if (at && at > after) return { at, seasonConfig }
+      const practice = practiceOn(addDays(after, offset))
+      if (practice && practice.at > after) return practice
     }
     throw new Error(`No practice within ${SEARCH_DAYS} days after ${after.toISOString()}`)
   }
 
   const trainingOn = (day: Date): Training | undefined => {
-    const seasonConfig = seasonConfigOn(day)
-    const practice = seasonConfig.practices.find(({ day: weekday }) => weekday === day.getDay())
-    return practice && toTraining({ at: atTime(day, practice.time), seasonConfig })
+    const practice = practiceOn(day)
+    return practice && toTraining(practice)
+  }
+
+  const trainingStartingAt = (at: Date): Training | undefined => {
+    const practice = practiceOn(at)
+    return practice?.at.getTime() === at.getTime() ? toTraining(practice) : undefined
   }
 
   const upcoming = (after: Date, count: number): Training[] => {
@@ -112,26 +127,28 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
     seasonConfigOn,
 
     /** The training whose configured start is `at`, if any: what the cron tick 24h before announces. */
-    trainingStartingAt: (at: Date): Training | undefined => {
-      const seasonConfig = seasonConfigOn(at)
-      const isPractice = seasonConfig.practices.some(({ day, time }) => day === at.getDay() && formatTime(time) === formatClock(at))
-      return isPractice ? toTraining({ at, seasonConfig }) : undefined
-    },
+    trainingStartingAt,
 
     /** The training that was at `at`, even when the weekly schedule changed since: the rest is read from the season of that date. */
-    pastTrainingAt: (at: Date): Training => toTraining({ at, seasonConfig: seasonConfigOn(at) }),
+    pastTrainingAt: (at: Date): Training => trainingStartingAt(at) ?? toTraining({ at, seasonConfig: seasonConfigOn(at) }),
 
-    /** Practice times of every season, so a season switch never lands on a time with no check registered. */
+    /** Practice times of every season, so a season switch never lands on a time with no check registered, and those of the extra trainings. */
     practiceTimes: (): TimeOfDay[] => {
       const { winter, summer } = settings().seasons
-      const practices = [...winter.practices, ...summer.practices]
-      return [...new Map(practices.map(({ time }) => [formatTime(time), time])).values()]
+      const times = [...winter.practices, ...summer.practices].map(({ time }) => time)
+      const extraTimes = extras().map(({ trainingAt }) => ({ hour: trainingAt.getHours(), minute: trainingAt.getMinutes() }))
+      return [...new Map([...times, ...extraTimes].map(time => [formatTime(time), time])).values()]
     },
+
+    /** The extra trainings from `from` on, however far, soonest first. */
+    extrasFrom: (from: Date): Training[] => extras()
+      .flatMap(({ trainingAt }) => trainingAt >= from ? trainingStartingAt(trainingAt) ?? [] : [])
+      .sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime()),
 
     /** The next training to start after `after`, overrides applied. */
     nextTraining: (after: Date): Training => upcoming(after, 1)[0],
 
-    /** The training on `day`'s calendar date, if its season has a practice that weekday. */
+    /** The training on `day`'s calendar date, if its season has a practice that weekday or one was added. */
     trainingOn,
 
     /** The next `count` trainings to start after `after`, overrides applied. */

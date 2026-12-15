@@ -30,7 +30,7 @@ const NEXT_TRAINING = at(2027, 6, 13, 19, 0)
 
 const build = ({ store = makeFakeOverrideStore(), posts = makeFakeTrainingStore(), announced = true, failingChat }: { store?: OverrideStore; posts?: ReturnType<typeof makeFakeTrainingStore>; announced?: boolean; failingChat?: string } = {}) => {
   const bot = makeFakeBot({ failingChat })
-  const calendar = trainingCalendar(() => config.team, store.all)
+  const calendar = trainingCalendar(() => config.team, store.all, () => [])
   const messages = templateMessages(config)
   const history = makeFakeTrainingHistory({ postId: announced ? TRAINING_POST_ID : undefined })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, messages, history, store: posts })
@@ -136,7 +136,7 @@ test('an override survives a restart and the purge deletes it with its training 
 
   const restarted = overrideRows(database)
   await restarted.load()
-  const calendar = trainingCalendar(() => config.team, restarted.all)
+  const calendar = trainingCalendar(() => config.team, restarted.all, () => [])
   assert.deepEqual(calendar.trainingStartingAt(TRAINING)?.startsAt, at(2027, 6, 9, 20, 15))
   assert.equal(calendar.trainingStartingAt(TRAINING)?.location.url, 'https://maps.example/beach')
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.cancelled, true)

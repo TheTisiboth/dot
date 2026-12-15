@@ -151,9 +151,26 @@ test('the next announcement is the one still ahead, at the configured time even 
   assert.deepEqual(passed.training.startsAt, at(2027, 6, 13, 18, 0))
 })
 
+test('an extra training takes its place among the weekly ones, which stay as they are; the rest comes from its season', () => {
+  const extra = { trainingAt: at(2027, 6, 11, 10, 15), location: { name: 'Beach' } }
+  const calendar = calendarOf(config, [], [extra])
+  const wednesday = at(2027, 6, 9, 10)
+  const regular = seasons.upcoming(wednesday, 2)
+
+  const [first, added, second] = calendar.upcoming(wednesday, 3)
+  assert.deepEqual([first, second], regular)
+  assert.deepEqual(added.startsAt, extra.trainingAt)
+  assert.deepEqual(added.location, extra.location)
+  assert.equal(added.minAttendance, regular[0].minAttendance)
+  assert.equal(added.keyRequestEnabled, regular[0].keyRequestEnabled)
+  assert.deepEqual(calendar.trainingOn(at(2027, 6, 11, 23))?.scheduledAt, extra.trainingAt)
+  assert.deepEqual(calendar.nextAnnouncement(at(2027, 6, 9, 10)).announcesAt, at(2027, 6, 10, 10, 15))
+  assert.ok(calendar.practiceTimes().map(formatTime).includes('10:15'))
+})
+
 test('a settings change applies at the next call, with no new calendar', () => {
   let team = config.team
-  const calendar = trainingCalendar(() => team, () => [])
+  const calendar = trainingCalendar(() => team, () => [], () => [])
   assert.equal(calendar.nextTraining(SUMMER_TRAINING.at).location.name, config.team.seasons.summer.location.name)
 
   team = { ...team, seasons: { ...team.seasons, summer: { ...team.seasons.summer, location: { name: 'Moved park' } } } }

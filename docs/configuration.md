@@ -68,13 +68,19 @@ One training is cancelled or moved from the admin chat (`/cancel`, `/move`, undo
 when the training is moved; the attendance checks count from the new start. A cancelled training
 still gets its quiz question. A second move keeps what the first changed.
 
-A trainer can also announce a training of the next 8 weeks from the panel's Trainings page (with
-`DATABASE_PRIMARY=true`): the announcement, key request and trainer request go out at once, each naming the
+A training on a day without one is added from the panel's Trainings page: the form starts from the season's
+place and the time of its first weekly training, and changes nothing in the settings. Players needed, throwing
+time and key request are the season's. It is announced 24h before, then moved and cancelled like the others; a
+move or cancel undone brings it back as it was added. One training a day, so a day that has one is refused.
+
+A trainer can also announce a training of the next 8 weeks, or a later extra one, from the panel's Trainings page
+(with `DATABASE_PRIMARY=true`): the announcement, key request and trainer request go out at once, each naming the
 training's day. The run 24h before then sends its quiz question alone; it does so after `/send_to_team` too,
 which posts no key or trainer request.
 
 A settings save from the panel is refused while it would drop an announced, cancelled or moved training, or
-change the place of an announced one: save once that training is over, or undo its change first.
+change the place of an announced one: save once that training is over, or undo its change first. Also while it
+would put a weekly training on the day of an extra one: save once that day is over.
 
 A new variable goes in `src/config/env.ts`, the `environment:` list of `docker-compose.yml`,
 `.env.example` and this table (tests check all four).

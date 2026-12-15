@@ -2,7 +2,7 @@ import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type CheckStatuses } from '#training/domain/attendance'
 import { type AttendanceMonitor, type LiveCount } from './attendance'
 
-type TrainingState = 'regular' | 'moved' | 'cancelled'
+type TrainingState = 'regular' | 'extra' | 'moved' | 'cancelled'
 
 /** Where a training's announcement stands; `unreadable` when the chat that would tell cannot be read. */
 export type AnnouncementStatus = { state: 'posted'; id: number } | { state: 'due'; at: Date } | { state: 'missing' } | { state: 'unreadable' }
@@ -19,18 +19,18 @@ export interface TrainingStatus {
 // No season has more than a practice a day
 const PRACTICES_PER_WEEK_MAX = 7
 
-/** Whether an admin changed `training`: cancelled, or moved in time or place. */
+/** Whether an admin changed `training`: cancelled, or moved in time or place; else whether it is a weekly or an extra one. */
 export const trainingState = (calendar: TrainingCalendar) => (training: Training): TrainingState => {
-  const { name, url } = calendar.seasonConfigOn(training.scheduledAt).location
+  const { name, url } = (training.extra ?? calendar.seasonConfigOn(training.scheduledAt)).location
   const moved = training.startsAt.getTime() !== training.scheduledAt.getTime() || training.location.name !== name || training.location.url !== url
-  return training.cancelled ? 'cancelled' : moved ? 'moved' : 'regular'
+  return training.cancelled ? 'cancelled' : moved ? 'moved' : training.extra ? 'extra' : 'regular'
 }
 
-/** The trainings of the next `weeks`, by regular start. */
+/** The trainings of the next `weeks`, by regular start, then the extra ones later than that: whoever added one must find it. */
 export const trainingsAhead = (calendar: TrainingCalendar) => (now: Date, weeks: number): Training[] => {
   const until = new Date(now)
   until.setDate(until.getDate() + 7 * weeks)
-  return calendar.upcoming(now, PRACTICES_PER_WEEK_MAX * weeks).filter(({ scheduledAt }) => scheduledAt < until)
+  return [...calendar.upcoming(now, PRACTICES_PER_WEEK_MAX * weeks).filter(({ scheduledAt }) => scheduledAt < until), ...calendar.extrasFrom(until)]
 }
 
 /** What `/status` and the panel's overview show of the next training: one reading, two renderings. */

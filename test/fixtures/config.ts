@@ -2,6 +2,7 @@ import { type BotConfig, loadConfig } from '#config/env'
 import { type Training, trainingCalendar } from '#training/domain/calendar'
 import { type TimeOfDay, atTime } from '#shared/time'
 import { type TrainingOverride } from '#training/domain/overrides'
+import { type ExtraTraining } from '#training/domain/extraTraining'
 
 // The whole environment of a test: neither .env nor the shell reach it
 const TEST_ENV = {
@@ -27,8 +28,8 @@ const TEST_ENV = {
 /** A fresh config from the test environment, `env` overriding some of its variables. */
 export const testConfig = (env: Record<string, string> = {}) => loadConfig({ ...TEST_ENV, ...env })
 
-/** The calendar over `config`'s seasons and these overrides, as app.ts builds it. */
-export const calendarOf = (config: BotConfig, overrides: readonly TrainingOverride[] = []) => trainingCalendar(() => config.team, () => overrides)
+/** The calendar over `config`'s seasons, these overrides and extra trainings, as app.ts builds it. */
+export const calendarOf = (config: BotConfig, overrides: readonly TrainingOverride[] = [], extras: readonly ExtraTraining[] = []) => trainingCalendar(() => config.team, () => overrides, () => extras)
 
 /** An override of `training` as /cancel sets it. */
 export const cancelled = ({ scheduledAt }: Pick<Training, 'scheduledAt'>): TrainingOverride => ({ trainingAt: scheduledAt, cancelled: true })

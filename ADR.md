@@ -304,9 +304,9 @@ that breaks it fixes it.
 
 **Status:** Accepted
 
-**Context:** the training rows of the database (sent posts, and the reactions to them with
-Telegram user ids) only matter around their training. Neither SQLite nor PostgreSQL
-expires rows by itself.
+**Context:** the training rows of the database (sent posts, the reactions to them with
+Telegram user ids, the changes to single trainings, the extra trainings) only matter around their
+training. Neither SQLite nor PostgreSQL expires rows by itself.
 
 **Decision:** training rows are deleted once their training started more than
 `TRAINING_RETENTION_DAYS` (default 14) days ago, by the training's start, not by when the row

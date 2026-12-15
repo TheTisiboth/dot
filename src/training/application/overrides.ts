@@ -5,7 +5,8 @@ import * as templates from '#training/domain/templates'
 import type { BotConfig, TeamSettings } from '#config/env'
 import { log } from '#shared/logger'
 import { formatDateTimeLocale, formatDayTime } from '#shared/formatters'
-import { type Messenger, type OverrideStore } from '#training/ports'
+import { atTime } from '#shared/time'
+import { type ExtraTrainingStore, type Messenger, type OverrideStore } from '#training/ports'
 import { type AttendanceMonitor } from './attendance'
 
 // The /cancel menu: the next trainings an admin may cancel
@@ -84,11 +85,17 @@ export const trainingOverrides = ({ config, calendar, store, attendance, messeng
 
 /**
  * Why a save of the settings `next` must wait, if it must: a training ahead the team or an admin counts on would
- * vanish (its change and its 👍 are kept under its regular start), or an announced one change place with no word to the team.
+ * vanish (its change and its 👍 are kept under its regular start), an announced one change place with no word to the
+ * team, or the day of an extra one get a weekly one too.
  */
-export const settingsConflict = ({ calendar, store, attendance }: Pick<OverrideDeps, 'calendar' | 'store'> & { attendance: Pick<AttendanceMonitor, 'announcedAhead'> }) =>
+export const settingsConflict = ({ calendar, store, extras, attendance }: Pick<OverrideDeps, 'calendar' | 'store'> & { extras: Pick<ExtraTrainingStore, 'all'>; attendance: Pick<AttendanceMonitor, 'announcedAhead'> }) =>
   async (next: TeamSettings, now: Date): Promise<string | undefined> => {
-    const nextCalendar = trainingCalendar(() => next, store.all)
+    const nextWeekly = trainingCalendar(() => next, () => [], () => [])
+    // From midnight: an extra training already over still takes its day
+    const doubled = calendar.extrasFrom(atTime(now, { hour: 0, minute: 0 })).filter(({ scheduledAt }) => nextWeekly.trainingOn(scheduledAt))
+    if (doubled.length > 0) return `these settings would put a weekly training on the day of an extra one (${doubled.map(({ startsAt }) => formatDayTime(startsAt)).join('; ')}). Save once that day is over`
+
+    const nextCalendar = trainingCalendar(() => next, store.all, extras.all)
     const affected = store.all()
       .flatMap(({ trainingAt }) => calendar.trainingStartingAt(trainingAt) ?? [])
       .filter(({ scheduledAt, startsAt }) => startsAt > now && !nextCalendar.trainingStartingAt(scheduledAt))

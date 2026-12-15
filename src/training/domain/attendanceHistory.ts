@@ -63,18 +63,14 @@ const MINUTE_MS = 60_000
  * without one, the post time + 24h. Newest first, so a re-sent announcement wins over the one it replaced.
  */
 export const archivedAttendance = (
-  calendar: Pick<TrainingCalendar, 'trainingOn' | 'seasonConfigOn'>, announcements: ArchivedAnnouncement[], startedBy: Date
+  calendar: Pick<TrainingCalendar, 'trainingOn' | 'pastTrainingAt'>, announcements: ArchivedAnnouncement[], startedBy: Date
 ): AttendanceRecord[] => {
   const records = new Map<number, AttendanceRecord>()
   for (const { sentAt, thumbsUp } of announcements) {
     const dayAfter = new Date(Math.round((sentAt.getTime() + DAY_MS) / MINUTE_MS) * MINUTE_MS)
     const trainingAt = calendar.trainingOn(dayAfter)?.scheduledAt ?? dayAfter
     if (trainingAt > startedBy || records.has(trainingAt.getTime())) continue
-
-    const { season, location, minAttendance } = calendar.seasonConfigOn(trainingAt)
-    records.set(trainingAt.getTime(), {
-      trainingAt, season, location: location.name, thumbsUp, needed: minAttendance, outcome: outcomeOf(thumbsUp, minAttendance)
-    })
+    records.set(trainingAt.getTime(), attendanceRecord(calendar.pastTrainingAt(trainingAt), thumbsUp))
   }
   return [...records.values()]
 }

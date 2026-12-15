@@ -36,7 +36,7 @@ const PURGE_CRON = '30 4 * * 1'
 // Not the practice times: a training is recorded a while after its start, which an admin can move
 const ATTENDANCE_CRON = '0 * * * *'
 
-/** The running schedule: `practiceTimesChanged` registers the crons anew after a settings save. */
+/** The running schedule: `practiceTimesChanged` registers the crons anew after a settings save or an added training. */
 export interface Schedule {
   practiceTimesChanged: () => Promise<void>;
   stop: () => Promise<void>;
@@ -118,8 +118,10 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
 
   return {
     practiceTimesChanged: async () => {
-      await Promise.all(tasks.map(task => task.destroy()))
+      // Swapped before the wait: two changes at once would otherwise leave a set running twice
+      const replaced = tasks
       tasks = practiceTasks()
+      await Promise.all(replaced.map(task => task.destroy()))
       logNextAnnouncement()
     },
     stop: async () => {

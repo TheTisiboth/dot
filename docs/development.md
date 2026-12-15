@@ -62,7 +62,8 @@ One word per concept, one concept per word, in code, logs and docs.
 |---|---|---|
 | dot | The product: this bot | "Ultimate Frisbee Training Bot", `ultimate-frisbee-bot` |
 | Training | One practice: start, location, season | "practice day", "training info" |
-| Training calendar | The seasons and their practices: which training is next, when it is announced, the schedule (`trainingCalendar`) | "season manager" |
+| Extra training | One a trainer added on a day without a weekly practice: its own time and place, the rest from its season | "one-off", "special training" |
+| Training calendar | The seasons, their practices and the extra trainings: which training is next, when it is announced, the schedule (`trainingCalendar`) | "season manager" |
 | Announcement | Team-chat post 24h before, or earlier from the panel; one per training; its 👍 count is the attendance | "poll", "scheduled message", "reminder", "team message" |
 | Key request | Who brings the hall key | "key message" |
 | Trainer request | Trainer-chat post asking who coaches | "trainer check message" |
