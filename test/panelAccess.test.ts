@@ -115,6 +115,18 @@ test('over HTTP, a call above the role is 403, and a link cannot make one: GET i
   } finally { server.close() }
 })
 
+test('a call from a page on another origin is refused, even with a live session; one from the panel is answered', async () => {
+  const { server, base, sessionOf } = await start()
+  const warnings = mock.method(console, 'warn', () => {})
+  try {
+    const admin = await sessionOf(ADMIN)
+    const from = (origin: string) => fetch(`${base}/rpc/me`, { method: 'POST', headers: { 'content-type': 'application/json', 'cookie': admin, origin }, body: '{}' })
+    for (const origin of ['https://other.panel.example', 'http://panel.example', 'null']) assert.equal((await from(origin)).status, 403, origin)
+    assert.equal(warnings.mock.callCount(), 3)
+    assert.equal((await from(new URL(PANEL).origin)).status, 200)
+  } finally { server.close() }
+})
+
 test('when Telegram cannot look into a chat, the call fails: nobody silently gets a lower role', async () => {
   mock.method(console, 'log', () => {})
   mock.method(console, 'error', () => {})
