@@ -77,5 +77,8 @@ Failed scheduled posts are reported in the admin chat.
 startup log (an error per chat the MTProto account cannot see), `/attendance` (announcement
 found? count?).
 
+**Panel shows "Something went wrong" on every page:** a log line `call from <origin> refused` means
+`PANEL_URL` is not the address the browser uses; set it to that origin and redeploy.
+
 **LLM posts look like templates:** `OLLAMA_ENABLED=true`, `/health/ollama` ok,
 `docker logs frisbee-ollama`. Templates are the fallback when the LLM fails or is too slow.

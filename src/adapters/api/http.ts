@@ -53,7 +53,8 @@ const page = (res: ServerResponse, code: number, text: string) => {
 
 /**
  * The panel's routes on the bot's HTTP server: `/auth/login?to=<page>`, `/auth/callback`, `/auth/guest?key=<key>`,
- * `/auth/logout`, and the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or without the permission).
+ * `/auth/logout`, and the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or without the permission,
+ * or for a call from a page on another origin).
  * Resolves to false for any other path.
  */
 export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) => {
@@ -61,6 +62,20 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) =
     // Refusals are the caller's to read; anything else would only be a 500 nobody hears of
     interceptors: [onError(error => { if (!(error instanceof ORPCError)) log.error('Panel API', error) })]
   })
+
+  const callApi = async (req: IncomingMessage, res: ServerResponse) => {
+    // SameSite=Lax still sends the cookie from a sibling subdomain: a browser names the calling page, which must be the panel
+    const { origin } = req.headers
+    if (origin !== undefined && origin !== panelUrl.origin) {
+      log.warn('Panel API', `call from ${origin} refused: only ${panelUrl.origin} (PANEL_URL) may call it`)
+      page(res, 403, 'Only the panel may call its API.')
+      return
+    }
+    const cookies = cookiesOf(req)
+    const authentication = await access.authenticate({ sessionId: cookies.get(SESSION_COOKIE), guestKey: cookies.get(GUEST_COOKIE) }, new Date())
+    const { matched } = await rpc.handle(req, res, { prefix: '/rpc', context: { authentication } })
+    if (!matched) page(res, 404, 'Not found')
+  }
 
   return async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
     switch (path) {
@@ -104,11 +119,7 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps) =
       }
     }
     if (path !== '/rpc' && !path.startsWith('/rpc/')) return false
-
-    const cookies = cookiesOf(req)
-    const authentication = await access.authenticate({ sessionId: cookies.get(SESSION_COOKIE), guestKey: cookies.get(GUEST_COOKIE) }, new Date())
-    const { matched } = await rpc.handle(req, res, { prefix: '/rpc', context: { authentication } })
-    if (!matched) page(res, 404, 'Not found')
+    await callApi(req, res)
     return true
   }
 }

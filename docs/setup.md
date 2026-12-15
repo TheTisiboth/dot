@@ -92,7 +92,8 @@ once). On SIGTERM the bot stops everything within 5 s.
 Optional. In @BotFather: the bot, **Login Widget**: copy the Client ID and Client Secret into
 `PANEL_OIDC_CLIENT_ID` and `PANEL_OIDC_CLIENT_SECRET`, and add `<PANEL_URL>/auth/callback` to the
 Allowed URLs. In Dokploy, route the panel's domain (https) to the bot container's port 3004 and set
-`PANEL_URL` to it. Set `OWNER_TELEGRAM_ID` to your Telegram user id.
+`PANEL_URL` to it, exactly as the browser's address bar shows it: the API refuses calls from any other
+origin, and no other site may show the panel in a frame. Set `OWNER_TELEGRAM_ID` to your Telegram user id.
 
 Who may do what comes from the chats, the highest role winning; leaving a chat ends its role within
 5 minutes.

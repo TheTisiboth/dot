@@ -40,7 +40,9 @@ export const staticFiles = (dir: string): Routes => {
     res.writeHead(200, {
       'Content-Type': CONTENT_TYPES[extname(found.file)] ?? 'application/octet-stream',
       'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-      'X-Content-Type-Options': 'nosniff'
+      'X-Content-Type-Options': 'nosniff',
+      // No other page may show the panel in a frame, to trick a click on Cancel training
+      'Content-Security-Policy': "frame-ancestors 'none'"
     })
     res.end(req.method === 'HEAD' ? undefined : found.body)
     return true
