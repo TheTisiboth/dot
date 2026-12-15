@@ -8,7 +8,7 @@ The bot keeps each poll's votes: how many, and how many picked the right option,
 overview shows them for the last question asked, and its Stats page how the team does over time (Quiz tab): the
 share of right votes per quiz, its trend over the last 10 quizzes (from 5 quizzes on), the voters, the rate per
 level, and the questions missed the most (at least 3 voters). Rates count votes, not quizzes, and votes cast after
-the answer too. A poll posted before version 2.5.0 has no votes, so it is left out.
+the answer too. A poll posted before version 2.5.0 is left out until its votes are recovered.
 
 - Indoor (EUF) questions in winter, outdoor ones in summer.
 - The least-asked questions come first, counted from the rules chat history; the difficulty
@@ -16,6 +16,18 @@ the answer too. A poll posted before version 2.5.0 has no votes, so it is left o
 - `RULES_SIGNALS_EVERY_OTHER=true` alternates hand signals and the rest, each with its own round.
 - `/quiz_preview [id]` shows a question and its answer in the current chat; without an id, the
   one the scheduler would pick.
+
+## Votes of older polls
+
+Only with `DATABASE_PRIMARY=true`, in the admin chat:
+
+1. `/quiz_votes` reads the votes of the newest poll that has none stored, and replies with the question, how many voted
+   and how many were right. Compare with the poll in the rules chat.
+2. If it matches, `/quiz_votes all` does the others, a few seconds each, and counts those that failed, like a deleted
+   poll. Sent again, it tries only these.
+
+Nothing is posted and the polls stay open: later votes count too. Telegram has no call to read a poll, so the bot edits
+the buttons under it, which returns it: each poll read ends up with the `🚩 Flag this question` button.
 
 ## Practice
 

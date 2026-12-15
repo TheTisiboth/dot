@@ -30,9 +30,10 @@ import { type ShadowCheck, differentValue, shadowed } from './shared/shadow'
 import { log } from './shared/logger'
 import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
 import { routeReactions } from './adapters/telegram/reactions'
-import { routePolls } from './adapters/telegram/polls'
+import { routePolls, votesReader } from './adapters/telegram/polls'
 import { recordReaction } from './training/application/reactions'
 import { recordVotes } from './quiz/application/votes'
+import { votesRecovery } from './quiz/application/recoverVotes'
 import { type Database, pingDatabase } from './adapters/db/database'
 import { quizBank } from './adapters/db/quizBank'
 import { quizChanges } from './adapters/db/quizChanges'
@@ -163,6 +164,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
+    recoverVotes: flags && votesRecovery({ chat: config.rulesChat, store: storedQuizzes, readVotes: votesReader(bot.api), buttonsOf: flagButtons }),
     llmEnabled: llm.enabled, historyReadable,
     dependencies: probeDependencies, startedAt, version
   })

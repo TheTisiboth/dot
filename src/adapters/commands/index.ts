@@ -8,9 +8,10 @@ import { type AttendanceMonitor } from '#training/application/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
 import { type QuizEdits } from '#quiz/application/edits'
+import { type VotesRecovery } from '#quiz/application/recoverVotes'
 import { type NextTraining, type QuizBank } from '#quiz/ports'
 import { publicCommands } from './public'
-import { practiceCommand, quizCommands } from './quiz'
+import { practiceCommand, quizCommands, quizVotesCommand } from './quiz'
 import { type Dependencies, healthCommand, statusCommand } from './status'
 import { trainingCommands } from './training'
 import { overrideCommands } from './overrides'
@@ -31,6 +32,8 @@ interface CommandDeps {
   bank: QuizBank;
   /** With the admin panel only: the owner reviews quiz changes from Telegram too. */
   quizReview?: { edits: QuizEdits; ownerTelegramId: string };
+  /** With the flags only: reading a poll's votes puts the flag button under it. */
+  recoverVotes?: VotesRecovery;
   llmEnabled: () => boolean;
   historyReadable: () => boolean;
   dependencies: Dependencies;
@@ -39,12 +42,13 @@ interface CommandDeps {
 }
 
 /** Every command the bot has, in the order /help lists them: the one place that says which exist. */
-export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank, quizReview, llmEnabled, historyReadable, dependencies, startedAt, version }: CommandDeps): Command[] => [
+export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank, quizReview, recoverVotes, llmEnabled, historyReadable, dependencies, startedAt, version }: CommandDeps): Command[] => [
   ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable }),
   practiceCommand({ publisher, nextTraining, bank }),
   ...trainingCommands({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
   ...overrideCommands({ calendar, overrides }),
   ...quizCommands(rulesQuiz, publisher),
+  ...recoverVotes ? [quizVotesCommand(rulesQuiz, recoverVotes)] : [],
   ...quizReview ? [quizRequestCommand(quizReview)] : [],
   statusCommand({ config, settings, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies, startedAt, version }),
   healthCommand(dependencies)

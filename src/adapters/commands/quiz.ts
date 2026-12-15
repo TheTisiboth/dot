@@ -1,7 +1,9 @@
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
 import { type PracticePool, practiceQuestion } from '#quiz/application/practice'
+import { type VotesRecovery } from '#quiz/application/recoverVotes'
 import { EMOJIS } from '#shared/emojis'
+import { formatDayTime } from '#shared/formatters'
 import { type ChatTarget } from '#shared/chat'
 import { type Buttons, type NextTraining, type QuizBank } from '#quiz/ports'
 import { type Command } from './registry'
@@ -43,6 +45,40 @@ export const quizCommands = (rulesQuiz: RulesQuizService, publisher: QuizPublish
     }
   }
 ]
+
+/** Fills in the votes of polls from before the bot kept them: one first, to compare with Telegram, the rest only when asked. */
+export const quizVotesCommand = (rulesQuiz: Pick<RulesQuizService, 'find'>, recoverVotes: VotesRecovery): Command => ({
+  name: 'quiz_votes',
+  description: 'Recover the votes of the newest quiz poll that has none stored, or of all',
+  usage: '[all]',
+  adminOnly: true,
+  run: async ({ args, reply }) => {
+    const all = args === 'all'
+    if (all) await reply.plain('Reading the polls one by one: a few seconds each.')
+    const polls = await recoverVotes(all ? 'all' : 'newest')
+    const [newest] = polls
+    if (!newest) {
+      await reply.plain(`${EMOJIS.CHECK_MARK} Nothing to recover: every quiz poll has its votes.`)
+      return
+    }
+    if (all) {
+      const failed = polls.filter(({ votes }) => !votes).length
+      await reply.plain([
+        `${EMOJIS.CHECK_MARK} Votes recovered: ${polls.length - failed} of ${polls.length} polls.`,
+        ...failed ? [`${EMOJIS.WARNING} Failed: ${failed}. The log has the details, /quiz_votes all tries them again.`] : []
+      ].join('\n'))
+      return
+    }
+    const { questionId, postedAt, votes } = newest
+    const question = (await rulesQuiz.find(questionId))?.question ?? 'No longer in the quiz'
+    await reply.plain([
+      votes ? `${EMOJIS.CHECK_MARK} Votes recovered: ${votes.voters} voted, ${votes.correct} right` : `${EMOJIS.CROSS_MARK} Could not read the votes, the log has the details`,
+      `${question} (${questionId})`,
+      `Posted ${formatDayTime(postedAt)}`,
+      ...votes ? ['', 'Compare with the poll in the rules chat. If it matches, /quiz_votes all does the others.'] : []
+    ].join('\n'))
+  }
+})
 
 // Keeps a tapping spree from flooding the chat (and the bot's Telegram send quota)
 export const PRACTICE_INTERVAL_MS = 5_000

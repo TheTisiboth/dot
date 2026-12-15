@@ -28,6 +28,9 @@ interface ChatPoster {
 
 export type Messenger = (chat: ChatTarget) => ChatPoster
 
+/** Reads the votes of a poll the bot posted, which ends up with `buttons` under it. Throws when it cannot read them. */
+export type VotesReader = (chat: ChatTarget, messageId: number, buttons: Buttons) => Promise<PollVotes>
+
 export interface LatestQuiz {
   messageId: number;
   questionId: string;
@@ -67,6 +70,8 @@ export interface QuizStore {
   recordAnswer: (chat: ChatTarget, quizMessageId: number, answeredAt: Date) => Promise<void>;
   /** Replaces the poll's votes; nothing for a poll the bot did not keep, like a practice one. */
   recordVotes: (votes: PollVotes) => Promise<void>;
+  /** Writes the votes read for a post with its poll's id, so that later votes find it. */
+  recordPoll: (chat: ChatTarget, messageId: number, votes: PollVotes) => Promise<void>;
   /** Whether the chat has no post yet: its past posts are still to import. */
   isEmpty: (chat: ChatTarget) => Promise<boolean>;
   /** Writes posts from before the database; nothing once the chat has posts. Resolves to how many it wrote. */
