@@ -35,6 +35,10 @@ export const quizPosts = (database: Database): QuizHistory & QuizStore => ({
     await database.quizPost.updateMany({ where: { pollId }, data: { voters, correct } })
   },
 
+  async recordPoll(chat, messageId, { pollId, voters, correct }) {
+    await database.quizPost.updateMany({ where: { ...inChat(chat), messageId }, data: { pollId, voters, correct } })
+  },
+
   async isEmpty(chat) {
     return await database.quizPost.count({ where: inChat(chat) }) === 0
   },

@@ -22,11 +22,11 @@ src/
 │   └── ports.ts         # IdentityProvider, SessionStore, ChatMembership, AuditLog, SettingsStore
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting, votes, progress over time
-│   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, votes, history import and comparison, catalog and edits for the panel
+│   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, votes and their recovery, history import and comparison, catalog and edits for the panel
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── adapters/
-│   ├── telegram/        # Outbound: sender, polling outage logger, chat membership; inbound: reactions, quiz votes
+│   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls; inbound: reactions, quiz votes
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups, attendance archive
 │   ├── ollama/          # Outbound: LLM writer
 │   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, attendance history, panel sessions, audit log; client generated in generated/
@@ -134,6 +134,7 @@ subgraph group_quiz_workflow["Rules quiz"]
   node_quiz_edits["Quiz edits and requests<br/>[edits.ts]"]
   node_quiz_publisher["Quiz publisher<br/>[publisher.ts]"]
   node_quiz_flag["Quiz flag<br/>[flag.ts]"]
+  node_quiz_vote_recovery["Quiz votes recovery<br/>[recoverVotes.ts]"]
   node_quiz_data["Quiz bank fixture"]
 end
 
@@ -195,6 +196,10 @@ node_telegram_service -.->|"pushes reactions"| node_reactions
 node_reactions -->|"records 👍"| node_sent_posts
 node_telegram_service -.->|"pushes poll votes"| node_quiz_votes
 node_quiz_votes -->|"records votes"| node_quiz_posts
+node_quiz_commands -->|"recovers votes of older polls"| node_quiz_vote_recovery
+node_quiz_vote_recovery -.->|"edits the buttons, gets the poll"| node_quiz_votes
+node_quiz_votes -.->|"edits via API"| node_telegram_service
+node_quiz_vote_recovery -->|"records votes"| node_quiz_posts
 node_training_announcer -->|"uses messages"| node_training_messages
 node_training_announcer -->|"tracks attendance"| node_attendance_checks
 node_attendance_checks -->|"uses messages"| node_training_messages
@@ -318,6 +323,7 @@ click node_quiz_bank "https://github.com/thetisiboth/dot/blob/main/src/adapters/
 click node_quiz_changes "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizChanges.ts"
 click node_quiz_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizPosts.ts"
 click node_quiz_flag "https://github.com/thetisiboth/dot/blob/main/src/quiz/application/flag.ts"
+click node_quiz_vote_recovery "https://github.com/thetisiboth/dot/blob/main/src/quiz/application/recoverVotes.ts"
 click node_quiz_flag_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/quizFlags.ts"
 click node_quiz_flag_buttons "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/quizFlags.ts"
 click node_sent_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/sentPosts.ts"
@@ -339,7 +345,7 @@ classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_attendance_history,node_training_status toneAmber
-class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_flag,node_quiz_data toneMint
+class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_flag,node_quiz_vote_recovery,node_quiz_data toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
