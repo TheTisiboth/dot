@@ -26,7 +26,7 @@ export const OVERVIEW: Overview = {
   announcement: { state: 'posted', link: POST_LINK },
   count: { count: 5, threshold: 8 },
   checks: { attendanceReminder: { state: 'armed', at: new Date(2027, 5, 9, 16, 30) } },
-  quiz: { enabled: true, mode: 'outdoor', answerDue: null },
+  quiz: { enabled: true, mode: 'outdoor', answerDue: null, latest: null },
   bot: { health: { telegram: { status: 'ok' }, mtproto: { status: 'down', error: 'disconnected' } }, version: '9.9.9', startedAt: new Date(2027, 5, 1) }
 }
 export const NEXT = new Date(2027, 5, 9, 19, 0)

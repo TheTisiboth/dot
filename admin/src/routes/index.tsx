@@ -51,6 +51,11 @@ const checkText = (check: Check, condition: string): string => {
   }
 }
 
+const answerText = (answerDue: OverviewData['quiz']['answerDue'], answered: boolean): string => {
+  if (answerDue) return `Answer goes out ${formatDateTime(answerDue.at)}`
+  return answered ? 'Answer posted' : 'No answer posted'
+}
+
 function Announcement({ announcement }: { announcement: OverviewData['announcement'] }) {
   switch (announcement.state) {
     case 'posted': return announcement.link ? <a className="underline" href={announcement.link}>{POSTED}</a> : <p>{POSTED}</p>
@@ -82,12 +87,12 @@ function Overview() {
       </Card>
       <Card title="Rules quiz" icon={CircleQuestionMark} color="bg-[#8cbf5a]">
         <p>{quiz.enabled ? `An ${quiz.mode} question goes out the day before each training` : 'Off'}</p>
-        {quiz.enabled && quiz.answerDue && (
-          <p>
-            {'Answer to '}
-            <Link to="/quiz/$id" params={{ id: quiz.answerDue.questionId }} className="underline">the last question</Link>
-            {` goes out ${formatDateTime(quiz.answerDue.at)}`}
-          </p>
+        {quiz.latest && (
+          <>
+            <p>{`Last asked ${formatDateTime(quiz.latest.askedAt)}:`}</p>
+            <Link to="/quiz/$id" params={{ id: quiz.latest.questionId }} className="line-clamp-2 underline">{quiz.latest.question ?? quiz.latest.questionId}</Link>
+            <p>{answerText(quiz.enabled ? quiz.answerDue : null, quiz.latest.answered)}</p>
+          </>
         )}
       </Card>
       <Card title="Quiz review" icon={ClipboardCheck} color="bg-[#f4a6bd]">
