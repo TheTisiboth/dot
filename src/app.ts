@@ -42,7 +42,9 @@ import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
 import { teamSettings } from './adapters/db/teamSettings'
 import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrides'
+import { extraTrainings as extraRows } from './adapters/db/extraTrainings'
 import { settingsConflict, trainingOverrides } from './training/application/overrides'
+import { extraTrainings } from './training/application/extraTrainings'
 import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
@@ -95,7 +97,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const settingsStore = teamSettings(database)
   const settings: Settings = settingsStore.current
   const overrideStore = overrideRows(database)
-  const calendar = trainingCalendar(settings, overrideStore.all)
+  const extraStore = extraRows(database)
+  const calendar = trainingCalendar(settings, overrideStore.all, extraStore.all)
   const llm = llmWriter(config.ollama, ollama, () => settings().llmEnabled)
   const messages = trainingMessages(llm)
   const mtproto = new MtprotoConnection(mtprotoClient)
@@ -136,12 +139,13 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     notices: config.panel ? requestNotices({ settings, messenger, trainerChat, panelUrl: config.panel.url, ownerTelegramId }) : [],
     report: text => messenger({ chatId: adminChatId }).plain(text)
   })
+  const practiceTimesChanged = async () => { await schedule?.practiceTimesChanged() }
   const saveSettings = updateSettings({
     store: settingsStore,
     audit,
-    conflict: settingsConflict({ calendar, store: overrideStore, attendance }),
+    conflict: settingsConflict({ calendar, store: overrideStore, extras: extraStore, attendance }),
     rearm: async now => {
-      await schedule?.practiceTimesChanged()
+      await practiceTimesChanged()
       await attendance.armNextChecks(now)
     },
     rulesChat: config.rulesChat
@@ -155,7 +159,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     guestKey: config.panel.guestKey
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
-    attendance, announceOnce: config.database.primary ? trainingAnnouncer.announceOnce : undefined, overrides, audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords),
+    attendance, announceOnce: config.database.primary ? trainingAnnouncer.announceOnce : undefined, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords),
     quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)
@@ -186,6 +190,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     await pingDatabase(database)
     await settingsStore.load(config.team)
     await overrideStore.load()
+    await extraStore.load()
     const rulesChat = settings().rulesQuiz.enabled ? config.rulesChat : undefined
     health = startHealthServer(dependencies, healthPort, PROBE_TIMEOUT_MS, panel)
     publishCommandMenus(bot.api, commands, adminChatId).catch((error: unknown) => {

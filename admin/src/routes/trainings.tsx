@@ -1,6 +1,6 @@
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
@@ -108,19 +108,64 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
   )
 }
 
+function AddTraining({ onDone }: { onDone: () => void }) {
+  const { orpc } = Route.useRouteContext()
+  const [date, setDate] = useState('')
+  const { data: usual, error } = useQuery(orpc.usualTraining.queryOptions({ input: { date }, enabled: date !== '', placeholderData: keepPreviousData }))
+  const add = useMutation({
+    mutationFn: async (form: FormData) =>
+      await orpc.addTraining.call({ date, time: optional(form.get('time')) ?? '', location: { name: optional(form.get('place')) ?? '', url: optional(form.get('link')) } }),
+    onSuccess: onDone
+  })
+  const failure = add.error ?? error
+  return (
+    <form
+      onSubmit={event => {
+        event.preventDefault()
+        add.mutate(new FormData(event.currentTarget))
+      }}
+      className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm"
+    >
+      <p className="w-full font-medium">Add a training on a day without one. The weekly trainings stay as they are.</p>
+      <Labelled label="Date">
+        <input type="date" required value={date} onChange={event => { setDate(event.target.value) }} className={INPUT} />
+      </Labelled>
+      {usual && (
+        // Another season's usual time and place replace the fields; within one, what was typed stays
+        <Fragment key={JSON.stringify(usual)}>
+          <Labelled label="Start time">
+            <input name="time" type="time" required defaultValue={usual.time} className={INPUT} />
+          </Labelled>
+          <Labelled label="Place">
+            <input name="place" required defaultValue={usual.location.name} className={INPUT} />
+          </Labelled>
+          <Labelled label="Map link (optional)">
+            <input name="link" type="url" defaultValue={usual.location.url} className={INPUT} />
+          </Labelled>
+        </Fragment>
+      )}
+      <p className="w-full text-muted-foreground">The bot announces it 24h before. If it starts sooner than that, use "Announce now" in the list.</p>
+      <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add</Button>
+      <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
+      {failure && <p role="alert" className="w-full text-red-700">{errorText(failure)}</p>}
+    </form>
+  )
+}
+
 function Announced({ announced }: { announced: Training['announced'] }) {
   if (!announced) return null
   const count = announced.count === undefined ? 'Posted' : playersText(announced.count, announced.threshold)
   return announced.link ? <a className="underline" href={announced.link}>{count}</a> : count
 }
 
-const ACTIONS: Record<Training['state'], Action[]> = { regular: ['cancel', 'move'], moved: ['cancel', 'move', 'undo'], cancelled: ['undo'] }
+const ACTIONS: Record<Training['state'], Action[]> = { regular: ['cancel', 'move'], extra: ['cancel', 'move'], moved: ['cancel', 'move', 'undo'], cancelled: ['undo'] }
 const column = columnsOf<Training>()
 
 function Trainings() {
   const { orpc } = Route.useRouteContext()
   const { data: trainings } = useSuspenseQuery(orpc.trainings.queryOptions())
   const [open, setOpen] = useState<{ at: number; action: Action | 'announce' }>()
+  const [adding, setAdding] = useState(false)
   const columns = column.columns([
     column.accessor('startsAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
     column.accessor(({ location }) => location.name, { id: 'place', header: 'Place', sortFn: 'text' }),
@@ -141,15 +186,21 @@ function Trainings() {
     })
   ])
   return (
-    <DataTable
-      columns={columns}
-      data={trainings}
-      rowId={({ scheduledAt }) => scheduledAt.toISOString()}
-      noun="trainings"
-      detail={training => open?.at === training.scheduledAt.getTime() && (open.action === 'announce'
-        ? <Announce training={training} onDone={() => { setOpen(undefined) }} />
-        : <Change key={open.action} training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
-      )}
-    />
+    <div className="flex flex-col gap-3">
+      {adding
+        ? <AddTraining onDone={() => { setAdding(false) }} />
+        : <Button size="sm" className="self-start" onClick={() => { setAdding(true) }}>Add a training</Button>}
+      <DataTable
+        columns={columns}
+        data={trainings}
+        rowId={({ scheduledAt }) => scheduledAt.toISOString()}
+        noun="trainings"
+        detail={training => open?.at === training.scheduledAt.getTime() && (
+          open.action === 'announce'
+            ? <Announce training={training} onDone={() => { setOpen(undefined) }} />
+            : <Change key={open.action} training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
+        )}
+      />
+    </div>
   )
 }

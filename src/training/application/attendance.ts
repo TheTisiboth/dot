@@ -9,12 +9,13 @@ import { formatDateTimeLocale } from '#shared/formatters'
 import { type Attendance, type CheckName, type CheckStatuses, checkSkipReason, planChecks } from '#training/domain/attendance'
 import { type ChatPoster, type Messenger, type Timer, type TrainingHistory, type TrainingStore } from '#training/ports'
 import { recordSent } from './record'
+import { trainingsAhead } from './status'
 
 // A command reply waits for it: past this, the reply goes out without the count
 export const LIVE_COUNT_TIMEOUT_MS = 5_000
 
-// As far as the Trainings page announces: 8 weeks, at most a practice a day
-const ANNOUNCEABLE_COUNT = 56
+// As far as the Trainings page announces
+const ANNOUNCEABLE_WEEKS = 8
 
 /** The 👍 count of a training's announcement, read now. */
 interface AttendanceCount extends Attendance {
@@ -127,7 +128,7 @@ export class AttendanceMonitor {
   /** The trainings ahead the team already got the announcement of. */
   async announcedAhead(now: Date): Promise<Training[]> {
     const announced: Training[] = []
-    for (const training of this.deps.calendar.upcoming(now, ANNOUNCEABLE_COUNT)) {
+    for (const training of trainingsAhead(this.deps.calendar)(now, ANNOUNCEABLE_WEEKS)) {
       if (await this.announcementSent(training) !== undefined) announced.push(training)
     }
     return announced

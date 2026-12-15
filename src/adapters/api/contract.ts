@@ -73,7 +73,7 @@ const training = z.object({
   startsAt: z.date(),
   location,
   season,
-  state: z.enum(['regular', 'moved', 'cancelled'])
+  state: z.enum(['regular', 'extra', 'moved', 'cancelled'])
 })
 
 /** The announcement's link and 👍 so far, once it is posted and the bot knows of it. */
@@ -90,6 +90,13 @@ const post = z.discriminatedUnion('status', [
   z.object({ status: z.literal('skipped'), reason: z.string() }),
   z.object({ status: z.literal('failed') })
 ])
+
+const date = z.iso.date('Date must be YYYY-MM-DD')
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM')
+const place = z.object({
+  name: z.string().trim().min(1, 'Place needs a name'),
+  url: z.string().trim().refine(url => URL.canParse(url), 'Link must be a URL').optional()
+})
 
 const attendanceYear = z.object({
   /** The years with at least one record, oldest first. */
@@ -150,20 +157,18 @@ export const contract = {
   me: oc.output(z.object({ telegramId: z.string(), name: z.string(), picture: z.string().optional(), role, permissions: z.array(permission) })),
   /** What `/status` says, now. */
   overview: oc.output(overview),
-  /** The trainings of the next 8 weeks. */
+  /** The trainings of the next 8 weeks, and the extra ones after. */
   trainings: oc.output(z.array(training.extend({ announced, /** Whether `announceTraining` would take it. */ announceable: z.boolean() }))),
   /** Sends now what goes out the day before, quiz aside; only once per training. A failed announcement keeps the others back, and can be tried again. */
   announceTraining: oc.input(trainingAt).output(z.object({ announcement: post, keyRequest: post, trainerRequest: post })),
   cancelTraining: oc.input(trainingAt).output(changed),
   /** A new start the same day and/or a new place; what is left out stays as it is. */
-  moveTraining: oc.input(trainingAt.extend({
-    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM').optional(),
-    location: z.object({
-      name: z.string().trim().min(1, 'Place needs a name'),
-      url: z.string().trim().refine(url => URL.canParse(url), 'Link must be a URL').optional()
-    }).optional()
-  }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
+  moveTraining: oc.input(trainingAt.extend({ time: time.optional(), location: place.optional() }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
   undoOverride: oc.input(trainingAt).output(changed),
+  /** What an extra training on `date` starts from: the time and place usual in its season. */
+  usualTraining: oc.input(z.object({ date })).output(z.object({ time, location })),
+  /** A one-off training, refused in the past or on a day that has one. */
+  addTraining: oc.input(z.object({ date, time, location: place })).output(z.object({ training })),
   /** How well the team answers the quiz, over time. */
   quizProgress: oc.output(quizProgress),
   /** The question bank, archived questions too, with how often each was asked, and by how many people flagged. */

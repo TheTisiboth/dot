@@ -37,10 +37,14 @@ export const sentPosts = (database: Database): TrainingHistory & TrainingStore =
     await database.messageReaction.upsert({ where: { chatId_messageId_actor: { ...post, actor } }, create: { ...post, actor, thumbsUp }, update: { thumbsUp } })
   },
 
-  // Their reactions go with them: the foreign key cascades. Overrides are training rows too (DOT-012)
+  // Their reactions go with them: the foreign key cascades. Overrides and extra trainings are training rows too (DOT-012)
   async deleteTrainingsBefore(cutoff) {
     const before = { trainingAt: { lt: cutoff } }
-    const [{ count }] = await database.$transaction([database.trainingMessage.deleteMany({ where: before }), database.trainingOverride.deleteMany({ where: before })])
+    const [{ count }] = await database.$transaction([
+      database.trainingMessage.deleteMany({ where: before }),
+      database.trainingOverride.deleteMany({ where: before }),
+      database.extraTraining.deleteMany({ where: before })
+    ])
     return count
   },
 

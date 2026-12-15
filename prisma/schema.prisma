@@ -150,6 +150,14 @@ model TrainingOverride {
   locationUrl  String?
 }
 
+/// A one-off training a trainer added, as it was added: cancelling or moving it is an override. A training row, purged with the others (ADR DOT-012)
+model ExtraTraining {
+  trainingAt   DateTime @id
+  locationName String
+  /// Links the location name, when set
+  locationUrl  String?
+}
+
 enum AttendanceOutcome {
   held
   /// Fewer 👍 than the players it needed

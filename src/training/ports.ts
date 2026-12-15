@@ -1,6 +1,7 @@
 import { type ChatTarget } from '#shared/chat'
 import { type TrainingPost } from '#training/domain/posts'
 import { type TrainingOverride } from '#training/domain/overrides'
+import { type ExtraTraining } from '#training/domain/extraTraining'
 import { type ArchivedAnnouncement, type AttendanceRecord } from '#training/domain/attendanceHistory'
 
 /** Posts to one chat; each method resolves to the sent message's id. */
@@ -44,7 +45,7 @@ export interface TrainingStore {
   recordSent: (chat: ChatTarget, sent: SentPost) => Promise<void>;
   /** Keeps the actor's latest reaction when the message is a training post; others are ignored. */
   recordReaction: (chat: ChatTarget, reaction: Reaction) => Promise<void>;
-  /** Deletes the rows of trainings (posts, reactions, overrides) scheduled before `cutoff`; resolves to how many posts. */
+  /** Deletes the rows of trainings (posts, reactions, overrides, extra trainings) scheduled before `cutoff`; resolves to how many posts. */
   deleteTrainingsBefore: (cutoff: Date) => Promise<number>;
   /** How many rows `deleteTrainingsBefore` would delete. */
   countTrainingsBefore: (cutoff: Date) => Promise<number>;
@@ -56,6 +57,12 @@ export interface OverrideStore {
   /** Replaces any override of the same training. */
   save: (override: TrainingOverride) => Promise<void>;
   remove: (trainingAt: Date) => Promise<void>;
+}
+
+/** Trainings added to the weekly ones: loaded at start, served from memory, written through. */
+export interface ExtraTrainingStore {
+  all: () => readonly ExtraTraining[];
+  add: (extra: ExtraTraining) => Promise<void>;
 }
 
 /** Past trainings' attendance, kept without expiry for the charts. */

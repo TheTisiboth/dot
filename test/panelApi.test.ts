@@ -13,9 +13,11 @@ import { quizProgress } from '#quiz/domain/progress'
 import { type Authentication } from '#panel/application/access'
 import { type PanelUser, ROLES, type Role } from '#panel/domain/access'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
+import { extraTrainings as extraRows } from '#adapters/db/extraTrainings'
 import { attendanceYear } from '#training/application/attendanceHistory'
 import { senderFor } from '#adapters/telegram/sender'
 import { announcer } from '#training/application/announcer'
+import { extraTrainings } from '#training/application/extraTrainings'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
@@ -25,6 +27,7 @@ import { makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore, 
 import { migratedDatabase } from './helpers/database'
 import { DAY_MS } from '#shared/time'
 import { HOUR_MS, startAt } from './helpers/clock'
+import { formatTime } from '#shared/formatters'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { testConfig } from './fixtures/config'
 import { attendanceMonitor, templateMessages } from './attendanceMonitor'
@@ -43,14 +46,15 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, database
   const database = await migratedDatabase()
   await seedQuizQuestions(database, QUIZ_QUESTIONS)
   const store = makeFakeOverrideStore()
-  const calendar = trainingCalendar(() => config.team, store.all)
+  const extraStore = extraRows(database)
+  const calendar = trainingCalendar(() => config.team, store.all, extraStore.all)
   const posts = makeFakeTrainingStore()
   if (announced) await posts.recordSent(config.telegram.teamChat, { trainingAt: TRAINING, post: 'announcement', messageId: TRAINING_POST_ID, sentAt: beforeTraining(24 * HOUR_MS) })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: { ...makeFakeTrainingHistory({ thumbsUp: ATTENDING }), findAnnouncement: posts.findAnnouncement }, store: posts })
   const { announceOnce } = announcer({ config, settings: () => config.team, messages: templateMessages(config), attendance, messenger: senderFor(bot.api), store: posts })
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce: databasePrimary ? announceOnce : undefined,
-    overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
+    overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: async () => {} }), audit: auditLog(database),
     settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => ({ flagging: true, questions: [] }), question: async () => undefined, latest: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
@@ -266,6 +270,49 @@ test('invalid input is refused with what is wrong, nothing stored nor audited', 
   assert.equal((await audited()).length, 0)
 })
 
+test('an extra training starts from the time and place of the season of its date', async () => {
+  const { router, context } = await build()
+  const { winter, summer } = config.team.seasons
+
+  assert.deepEqual(await call(router.usualTraining, { date: '2027-06-11' }, context), { time: formatTime(summer.practices[0].time), location: summer.location })
+  assert.deepEqual(await call(router.usualTraining, { date: '2027-12-17' }, context), { time: formatTime(winter.practices[0].time), location: winter.location })
+})
+
+test('an added training is listed as extra, even past the 8 weeks, each audited once', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, context, audited } = await build({ announced: false })
+
+  const { training } = await call(router.addTraining, EXTRA, context)
+  await call(router.addTraining, { ...EXTRA, date: '2027-12-17' }, context)
+
+  assert.deepEqual(training, { scheduledAt: at(2027, 6, 11, 10, 15), startsAt: at(2027, 6, 11, 10, 15), location: { name: 'Beach' }, season: 'summer', state: 'extra' })
+  const extras = (await call(router.trainings, undefined, context)).filter(({ state }) => state === 'extra')
+  assert.deepEqual(extras.map(({ startsAt, announceable }) => [startsAt, announceable]), [[at(2027, 6, 11, 10, 15), true], [at(2027, 12, 17, 10, 15), true]])
+  const entries = await audited()
+  assert.deepEqual(entries.map(({ action }) => action), ['addTraining', 'addTraining'])
+  assert.ok(JSON.stringify(entries[0]?.after).includes('Beach'))
+})
+
+test('a training is not added in the past, on a day that has one, on a date that does not exist, nor by a guest', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, context, audited } = await build({ announced: false })
+  await call(router.addTraining, EXTRA, context)
+  const before = await call(router.trainings, undefined, context)
+  const refusedWith = (code: string, input: typeof EXTRA, caller = context) =>
+    assert.rejects(call(router.addTraining, input, caller), (error: ORPCError<string, unknown>) => error.code === code)
+
+  await refusedWith('BAD_REQUEST', { ...EXTRA, date: '2027-06-07' })
+  // A weekly one that day, then the extra one above, at another time
+  await refusedWith('BAD_REQUEST', { ...EXTRA, date: '2027-06-09' })
+  await refusedWith('BAD_REQUEST', { ...EXTRA, time: '18:00' })
+  await refusedWith('BAD_REQUEST', { ...EXTRA, date: '2027-02-30' })
+  await refusedWith('BAD_REQUEST', { ...EXTRA, date: '2027-06-12', location: { name: ' ' } })
+  await refusedWith('FORBIDDEN', { ...EXTRA, date: '2027-06-12' }, as('guest'))
+
+  assert.deepEqual(await call(router.trainings, undefined, context), before)
+  assert.equal((await audited()).length, 1)
+})
+
 test('a year of attendance has one point per record, its summary, and the years with any; an empty year has none', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { router, context, attendance } = await build()
@@ -291,6 +338,7 @@ test('an id the bank lacks is NOT_FOUND', async () => {
 })
 
 const [QUESTION] = QUIZ_QUESTIONS
+const EXTRA = { date: '2027-06-11', time: '10:15', location: { name: 'Beach' } }
 const ARCHIVE = { kind: 'archive' as const, id: QUESTION?.id ?? '', baseVersion: 1 }
 
 // The lowest role each procedure answers, whether a guest may call it too, and an input it takes: a procedure missing here does not compile
@@ -310,6 +358,8 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   cancelTraining: { needs: 'trainer', input: { scheduledAt: TRAINING } },
   moveTraining: { needs: 'trainer', input: { scheduledAt: TRAINING, time: '20:15' } },
   undoOverride: { needs: 'trainer', input: { scheduledAt: TRAINING } },
+  usualTraining: { needs: 'trainer', guest: true, input: { date: '2027-06-11' } },
+  addTraining: { needs: 'trainer', input: EXTRA },
   trainingSettings: { needs: 'trainer', guest: true },
   updateTrainingSettings: { needs: 'trainer', input: config.team },
   botSettings: { needs: 'admin' },

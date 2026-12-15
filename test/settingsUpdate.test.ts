@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { type ORPCError, call } from '@orpc/server'
 import { apiRouter } from '#adapters/api/router'
 import { auditLog } from '#adapters/db/auditLog'
+import { extraTrainings as extraRows } from '#adapters/db/extraTrainings'
 import { quizChanges } from '#adapters/db/quizChanges'
 import { quizEdits } from '#quiz/application/edits'
 import { teamSettings } from '#adapters/db/teamSettings'
@@ -12,6 +13,7 @@ import { senderFor } from '#adapters/telegram/sender'
 import { type BotSettings, CANCEL_AFTER_REMINDER, type TeamSettings } from '#config/teamSettings'
 import { updateSettings } from '#panel/application/settings'
 import { announcer } from '#training/application/announcer'
+import { extraTrainings } from '#training/application/extraTrainings'
 import { settingsConflict, trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
@@ -22,7 +24,7 @@ import { TRAINING_POST_ID, makeFakeOverrideStore, makeFakeTrainingHistory, makeF
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { migratedDatabase } from './helpers/database'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
-import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
+import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { testConfig } from './fixtures/config'
 import { attendanceMonitor, templateMessages } from './attendanceMonitor'
 
@@ -45,7 +47,8 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
   const store = teamSettings(database)
   await store.load(config.team)
   const overrideStore = makeFakeOverrideStore()
-  const calendar = trainingCalendar(store.current, overrideStore.all)
+  const extraStore = extraRows(database)
+  const calendar = trainingCalendar(store.current, overrideStore.all, extraStore.all)
   const messages = templateMessages(config)
   const posts = makeFakeTrainingStore()
   if (announced) await posts.recordSent(config.telegram.teamChat, { trainingAt: SUMMER_TRAINING.at, post: 'announcement', messageId: TRAINING_POST_ID, sentAt: new Date() })
@@ -56,12 +59,12 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
     rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}
   })
   const save = updateSettings({
-    store, audit: auditLog(database), conflict: settingsConflict({ calendar, store: overrideStore, attendance }),
+    store, audit: auditLog(database), conflict: settingsConflict({ calendar, store: overrideStore, extras: extraStore, attendance }),
     rearm: async now => { await schedule.practiceTimesChanged(); await attendance.armNextChecks(now) }, rulesChat: withRulesChat ? config.rulesChat : undefined
   })
   const router = apiRouter({
     config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce: trainingAnnouncer.announceOnce,
-    overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
+    overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: schedule.practiceTimesChanged }), audit: auditLog(database),
     settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined, progress: async () => { throw new Error('not read here') } },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9'
@@ -192,5 +195,37 @@ test('a save that would bring a cancelled training back as a regular one is refu
   await call(router.undoOverride, { scheduledAt: SUMMER_TRAINING.at }, as('trainer'))
   await call(router.updateTrainingSettings, later(before), as('trainer'))
   assert.deepEqual(store.current(), later(before))
+  await schedule.stop()
+})
+
+test('a save that would put a weekly training on the day of an extra one is refused until that day is over', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, store, schedule } = await build()
+  const before = store.current()
+  const { summer } = before.seasons
+  const withFriday = { ...before, seasons: { ...before.seasons, summer: { ...summer, practices: [...summer.practices, { day: 5, time: { hour: 19, minute: 0 } }] } } }
+  await call(router.addTraining, { date: '2027-06-11', time: '10:15', location: { name: 'Beach' } }, as('trainer'))
+
+  await assert.rejects(call(router.updateTrainingSettings, withFriday, as('trainer')), refused)
+  // Friday evening: the extra training is over, its day is not
+  await advance(at(2027, 6, 11, 18).getTime() - Date.now())
+  await assert.rejects(call(router.updateTrainingSettings, withFriday, as('trainer')), refused)
+  assert.deepEqual(store.current(), before)
+  await call(router.updateTrainingSettings, later(before), as('trainer'))
+
+  await advance(6 * HOUR_MS)
+  await call(router.updateTrainingSettings, withFriday, as('trainer'))
+  assert.deepEqual(store.current(), withFriday)
+  await schedule.stop()
+})
+
+test('two changes at once leave one cron per time: one announcement', async () => {
+  startAt(beforeTraining(24 * HOUR_MS + MINUTE_MS))
+  const { schedule, announcements } = await build()
+
+  await Promise.all([schedule.practiceTimesChanged(), schedule.practiceTimesChanged()])
+  await advance(MINUTE_MS)
+
+  assert.equal(announcements().length, 1)
   await schedule.stop()
 })

@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_PAGE } from './fixtures'
+import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_PAGE, USUAL } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const LATER = new Date(2027, 5, 16, 19, 0)
@@ -9,6 +9,8 @@ const MOVE = 'Change time or place'
 const CANCEL = 'Cancel training'
 const ANNOUNCE = 'Announce now'
 const UNANNOUNCED = [...TRAININGS, { ...TRAININGS[0], scheduledAt: LATER, startsAt: LATER, announced: null, announceable: true }]
+const ADD = 'Add a training'
+const FRIDAY = '2027-06-11'
 
 test('the trainings page lists each training with its status and count, and offers what applies to it', async () => {
   renderAt(clientWith(async () => ADMIN), TRAININGS_PAGE)
@@ -135,4 +137,51 @@ test('a guest sees Announce, and is told that nothing was sent', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing changed/)
+})
+
+const pickDate = async (date: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: ADD }))
+  fireEvent.change(screen.getByLabelText('Date'), { target: { value: date } })
+  return await screen.findByLabelText('Place')
+}
+
+test('a training is added on the date picked, from the usual time and place unless changed, and listed as extra', async () => {
+  let trainings = TRAININGS
+  const asked: unknown[] = []
+  const calls: unknown[] = []
+  renderAt(clientWith(async () => ADMIN, {
+    trainings: async () => trainings,
+    usualTraining: async (input: unknown) => { asked.push(input); return USUAL },
+    addTraining: async (input: unknown) => {
+      calls.push(input)
+      const at = new Date(2027, 5, 11, 10, 15)
+      const training = { scheduledAt: at, startsAt: at, location: USUAL.location, season: 'summer', state: 'extra' } as const
+      trainings = [...TRAININGS, { ...training, announced: null, announceable: true }]
+      return { training }
+    }
+  }), TRAININGS_PAGE)
+
+  expect(await pickDate(FRIDAY)).toHaveValue(USUAL.location.name)
+  expect(asked).toEqual([{ date: FRIDAY }])
+  expect(screen.getByLabelText('Start time')).toHaveValue(USUAL.time)
+  // Added too late for the automatic announcement
+  expect(screen.getByText(new RegExp(ANNOUNCE))).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '10:15' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+  expect(await screen.findByRole('cell', { name: 'Extra' })).toBeInTheDocument()
+  expect(calls).toEqual([{ date: FRIDAY, time: '10:15', location: USUAL.location }])
+  expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: CANCEL })).toHaveLength(2)
+})
+
+test('a refused training says why and keeps what was typed', async () => {
+  const refusal = new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' })
+  renderAt(clientWith(async () => ADMIN, { addTraining: async () => { throw refusal } }), TRAININGS_PAGE)
+
+  fireEvent.change(await pickDate(FRIDAY), { target: { value: 'Gym' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
+  expect(screen.getByLabelText('Place')).toHaveValue('Gym')
 })

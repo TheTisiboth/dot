@@ -151,6 +151,14 @@ test('an old announcement is the practice of the day after it; on a day without 
   assert.equal(records[0].needed, NEEDED)
 })
 
+test('an old announcement of an extra training is recorded with its own place', () => {
+  const extra = { trainingAt: at(2027, 6, 11, 10, 15), location: { name: 'Beach' } }
+
+  const [record] = archivedAttendance(calendarOf(config, [], [extra]), [{ sentAt: at(2027, 6, 10, 10, 15), thumbsUp: 5 }], at(2027, 6, 14))
+
+  assert.deepEqual([record.trainingAt, record.location], [extra.trainingAt, 'Beach'])
+})
+
 test('the weekdays of a summary come most attended first, whatever the order of the week', () => {
   const record = (trainingAt: Date, thumbsUp: number) => ({ trainingAt, season: 'summer' as const, location: 'Park', thumbsUp, needed: NEEDED, outcome: 'held' as const })
   // A Sunday, a Monday and a Wednesday

@@ -3,11 +3,13 @@ import { type AuditLog } from '#panel/ports'
 import { type Announcer } from '#training/application/announcer'
 import { type AttendanceMonitor } from '#training/application/attendance'
 import { type attendanceYear } from '#training/application/attendanceHistory'
+import { type ExtraTrainings } from '#training/application/extraTrainings'
 import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
 import { type TrainingStatusReader, type trainingState, type trainingsAhead } from '#training/application/status'
 import { type Training } from '#training/domain/calendar'
 import type { BotConfig } from '#config/env'
 import { messageUrl } from '#shared/chat'
+import { formatTime } from '#shared/formatters'
 import { atTime } from '#shared/time'
 import { apiFor, readApiFor, refusal } from './procedures'
 
@@ -27,6 +29,7 @@ export interface TrainingDeps {
   /** Undefined while the chat history is the store the bot relies on: it finds an announcement by its date, so one sent early could pass for another training's. */
   announceOnce: Announcer['announceOnce'] | undefined;
   overrides: Pick<TrainingOverrides, 'cancel' | 'move' | 'undo'>;
+  extras: ExtraTrainings;
   audit: AuditLog;
   attendanceYear: ReturnType<typeof attendanceYear>;
   /** Whether the team chat's history can be read: the live count needs it. */
@@ -38,7 +41,7 @@ export const shownTraining = (training: Training, stateOf: TrainingDeps['stateOf
   scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
 })
 
-export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance, announceOnce, overrides, audit, attendanceYear, historyReadable }: TrainingDeps) => {
+export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance, announceOnce, overrides, extras, audit, attendanceYear, historyReadable }: TrainingDeps) => {
   const shown = (training: Training) => shownTraining(training, stateOf)
 
   /** A change is audited, then shown. */
@@ -86,6 +89,20 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance
     undoOverride: trainingsApi.undoOverride.handler(async ({ input: { scheduledAt }, context: { user } }) => {
       const now = new Date()
       return await changed('undoOverride', user, await overrides.undo(scheduledAt, now), now)
+    }),
+
+    usualTraining: trainingsReadApi.usualTraining.handler(({ input: { date } }) => {
+      const { time, location } = extras.usualOn(new Date(`${date}T00:00`))
+      return { time: formatTime(time), location }
+    }),
+
+    addTraining: trainingsApi.addTraining.handler(async ({ input: { date, time, location }, context: { user } }) => {
+      const now = new Date()
+      const result = await extras.add({ trainingAt: new Date(`${date}T${time}`), location }, now)
+      if ('refused' in result) throw refusal(result.refused)
+      const training = shown(result.training)
+      await audit({ at: now, user, action: 'addTraining', before: undefined, after: training })
+      return { training }
     }),
 
     attendance: panelApi.attendance.handler(async ({ input: { year } }) => await attendanceYear(year))
