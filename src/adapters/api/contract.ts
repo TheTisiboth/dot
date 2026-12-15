@@ -84,6 +84,13 @@ const changed = z.object({ training, teamTold: z.enum(['told', 'notAnnounced', '
 
 const trainingAt = z.object({ scheduledAt: z.date() })
 
+/** What became of one post; why it failed stays in the bot's log. */
+const post = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('sent') }),
+  z.object({ status: z.literal('skipped'), reason: z.string() }),
+  z.object({ status: z.literal('failed') })
+])
+
 const attendanceYear = z.object({
   /** The years with at least one record, oldest first. */
   years: z.array(z.number()),
@@ -144,7 +151,9 @@ export const contract = {
   /** What `/status` says, now. */
   overview: oc.output(overview),
   /** The trainings of the next 8 weeks. */
-  trainings: oc.output(z.array(training.extend({ announced }))),
+  trainings: oc.output(z.array(training.extend({ announced, /** Whether `announceTraining` would take it. */ announceable: z.boolean() }))),
+  /** Sends now what goes out the day before, quiz aside; only once per training. A failed announcement keeps the others back, and can be tried again. */
+  announceTraining: oc.input(trainingAt).output(z.object({ announcement: post, keyRequest: post, trainerRequest: post })),
   cancelTraining: oc.input(trainingAt).output(changed),
   /** A new start the same day and/or a new place; what is left out stays as it is. */
   moveTraining: oc.input(trainingAt.extend({

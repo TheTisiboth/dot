@@ -15,17 +15,19 @@ import { type PanelUser, ROLES, type Role } from '#panel/domain/access'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { attendanceYear } from '#training/application/attendanceHistory'
 import { senderFor } from '#adapters/telegram/sender'
+import { announcer } from '#training/application/announcer'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
-import { CHANGE_NOTICE_SIGNATURE } from '#training/domain/markers'
+import { CHANGE_NOTICE_SIGNATURE, isKeyRequest } from '#training/domain/markers'
 import { makeFakeBot } from './fakes/bot'
-import { makeFakeOverrideStore, makeFakeTrainingHistory, TRAINING_POST_ID } from './fakes/trainingHistory'
+import { makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore, TRAINING_POST_ID } from './fakes/trainingHistory'
 import { migratedDatabase } from './helpers/database'
+import { DAY_MS } from '#shared/time'
 import { HOUR_MS, startAt } from './helpers/clock'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { testConfig } from './fixtures/config'
-import { attendanceMonitor } from './attendanceMonitor'
+import { attendanceMonitor, templateMessages } from './attendanceMonitor'
 
 const config = testConfig({ TEAM_CHAT_ID: '-1001234' })
 const ATTENDING = 5
@@ -36,15 +38,18 @@ const TRAINING = SUMMER_TRAINING.at
 type Health = Record<string, { status: 'ok' | 'disabled' | 'down'; error?: string }>
 const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }, mtproto: { status: 'ok' } }
 
-const build = async ({ health = HEALTHY, announced = true, failingChat }: { health?: Health; announced?: boolean; failingChat?: string } = {}) => {
+const build = async ({ health = HEALTHY, announced = true, failingChat, databasePrimary = true }: { health?: Health; announced?: boolean; failingChat?: string; databasePrimary?: boolean } = {}) => {
   const bot = makeFakeBot({ failingChat })
   const database = await migratedDatabase()
   await seedQuizQuestions(database, QUIZ_QUESTIONS)
   const store = makeFakeOverrideStore()
   const calendar = trainingCalendar(() => config.team, store.all)
-  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: makeFakeTrainingHistory({ thumbsUp: ATTENDING, postId: announced ? TRAINING_POST_ID : undefined }) })
+  const posts = makeFakeTrainingStore()
+  if (announced) await posts.recordSent(config.telegram.teamChat, { trainingAt: TRAINING, post: 'announcement', messageId: TRAINING_POST_ID, sentAt: beforeTraining(24 * HOUR_MS) })
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: { ...makeFakeTrainingHistory({ thumbsUp: ATTENDING }), findAnnouncement: posts.findAnnouncement }, store: posts })
+  const { announceOnce } = announcer({ config, settings: () => config.team, messages: templateMessages(config), attendance, messenger: senderFor(bot.api), store: posts })
   const router = apiRouter({
-    config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
+    config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce: databasePrimary ? announceOnce : undefined,
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
     settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => ({ flagging: true, questions: [] }), question: async () => undefined, latest: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
@@ -54,7 +59,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat }: { heal
   const context = as('admin')
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => text.includes(CHANGE_NOTICE_SIGNATURE))
   const audited = async () => await database.auditEntry.findMany({ orderBy: { id: 'asc' } })
-  return { router, context, teamNotices, audited, attendance: attendanceHistory(database) }
+  return { router, context, bot, teamNotices, audited, attendance: attendanceHistory(database) }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -115,6 +120,94 @@ test('the trainings list covers 8 weeks, the announced one with its count', asyn
   assert.ok(trainings.slice(1).every(({ announced }) => announced === null))
   const last = trainings.at(-1)?.scheduledAt.getTime() ?? 0
   assert.ok(last - TRAINING.getTime() < 8 * 7 * 24 * HOUR_MS)
+})
+
+const TEAM_CHAT = config.telegram.teamChat.chatId
+const TRAINER_CHAT = config.telegram.trainerChat.chatId
+// The Sunday practice after it
+const LATER = at(2027, 6, 13, 19, 0)
+const refusedWith = (why: RegExp) => (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST' && why.test(error.message)
+
+test('announcing a training sends its three posts, audits once, and the list then shows its link and count next to the others', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, context, bot, audited } = await build()
+  const announceable = async () => (await call(router.trainings, undefined, context)).filter(training => training.announceable).map(({ scheduledAt }) => scheduledAt.getTime())
+  assert.equal((await announceable()).includes(TRAINING.getTime()), false)
+  assert.ok((await announceable()).includes(LATER.getTime()))
+
+  const posts = await call(router.announceTraining, { scheduledAt: LATER }, context)
+
+  assert.deepEqual(Object.values(posts).map(({ status }) => status), ['sent', 'sent', 'sent'])
+  const [announcement, key, ...rest] = bot.sentTo(TEAM_CHAT)
+  assert.ok(announcement.text.includes('Sunday, Jun 13'))
+  assert.ok(isKeyRequest(key.text))
+  assert.deepEqual(rest, [])
+  assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
+
+  const [next, later, ...unannounced] = await call(router.trainings, undefined, context)
+  assert.equal(next?.announced?.count, ATTENDING)
+  assert.deepEqual(later?.announced, { link: `https://t.me/c/1234/${announcement.messageId}`, count: ATTENDING, threshold: config.team.seasons.summer.minAttendance })
+  assert.ok(unannounced.every(({ announced }) => announced === null))
+  assert.equal((await announceable()).includes(LATER.getTime()), false)
+
+  const entries = await audited()
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0]?.action, 'announceTraining')
+  assert.equal(entries[0]?.telegramId, USER.telegramId)
+})
+
+test('a training already announced, cancelled, unknown or past the page is refused, nothing sent nor audited', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, context, bot, audited } = await build()
+  await call(router.cancelTraining, { scheduledAt: LATER }, context)
+  const before = { sent: bot.sent.length, audited: (await audited()).length }
+  assert.equal((await call(router.trainings, undefined, context)).find(({ scheduledAt }) => scheduledAt.getTime() === LATER.getTime())?.announceable, false)
+
+  await assert.rejects(call(router.announceTraining, { scheduledAt: TRAINING }, context), refusedWith(/already announced/))
+  await assert.rejects(call(router.announceTraining, { scheduledAt: LATER }, context), refusedWith(/cancelled/))
+  await assert.rejects(call(router.announceTraining, { scheduledAt: at(2027, 6, 10, 19, 30) }, context), refusedWith(/no training/))
+  await assert.rejects(call(router.announceTraining, { scheduledAt: new Date(TRAINING.getTime() + 9 * 7 * DAY_MS) }, context), refusedWith(/no training/))
+
+  assert.deepEqual({ sent: bot.sent.length, audited: (await audited()).length }, before)
+})
+
+test('two trainers announcing the same training at once give one announcement and one audit entry', async () => {
+  startAt(beforeTraining(3 * DAY_MS))
+  const { router, bot, audited } = await build({ announced: false })
+
+  const outcomes = await Promise.allSettled(['11', '12'].map(id => call(router.announceTraining, { scheduledAt: TRAINING }, as('trainer', id))))
+
+  assert.deepEqual(outcomes.map(({ status }) => status).sort(), ['fulfilled', 'rejected'])
+  assert.equal(bot.sentTo(TEAM_CHAT).length, 2)
+  assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
+  assert.equal((await audited()).length, 1)
+})
+
+test('a failed announcement says so, keeps the requests back, is not audited, and can be tried again', async () => {
+  startAt(beforeTraining(3 * DAY_MS))
+  const { router, context, bot, audited } = await build({ announced: false, failingChat: TEAM_CHAT })
+
+  const failed = await call(router.announceTraining, { scheduledAt: TRAINING }, context)
+
+  // The error itself, which can quote a chat id, stays in the log
+  assert.deepEqual(failed.announcement, { status: 'failed' })
+  assert.equal(failed.keyRequest.status, 'skipped')
+  assert.equal(failed.trainerRequest.status, 'skipped')
+  assert.deepEqual(bot.sent, [])
+  assert.deepEqual(await audited(), [])
+
+  bot.failingChat = undefined
+  assert.equal((await call(router.trainings, undefined, context))[0]?.announceable, true)
+  assert.equal((await call(router.announceTraining, { scheduledAt: TRAINING }, context)).announcement.status, 'sent')
+})
+
+test('while the chat history is the store the bot relies on, no training can be announced early', async () => {
+  startAt(beforeTraining(3 * DAY_MS))
+  const { router, context, bot } = await build({ announced: false, databasePrimary: false })
+
+  assert.ok((await call(router.trainings, undefined, context)).every(({ announceable }) => !announceable))
+  await assert.rejects(call(router.announceTraining, { scheduledAt: TRAINING }, context), refusedWith(/DATABASE_PRIMARY/))
+  assert.deepEqual(bot.sent, [])
 })
 
 test('a cancel from the panel tells the team on the announcement and is audited with who and what', async () => {
@@ -213,6 +306,7 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   quizRequests: { needs: 'user', guest: true },
   reviewQuizRequest: { needs: 'trainer', input: { id: 1, decision: 'approve' } },
   trainings: { needs: 'trainer', guest: true },
+  announceTraining: { needs: 'trainer', input: { scheduledAt: TRAINING } },
   cancelTraining: { needs: 'trainer', input: { scheduledAt: TRAINING } },
   moveTraining: { needs: 'trainer', input: { scheduledAt: TRAINING, time: '20:15' } },
   undoOverride: { needs: 'trainer', input: { scheduledAt: TRAINING } },

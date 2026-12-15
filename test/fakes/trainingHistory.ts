@@ -1,4 +1,4 @@
-import { type OverrideStore, type SentPost, type TrainingStore } from '#training/ports'
+import { type OverrideStore, type SentPost, type TrainingHistory, type TrainingStore } from '#training/ports'
 import { type TrainingOverride } from '#training/domain/overrides'
 
 /** What the chat history holds; tests change it between runs to play a restart. */
@@ -29,7 +29,9 @@ export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}) => {
 export const makeFakeTrainingStore = () => {
   const rows: Array<SentPost & { chatId: string }> = []
   const before = (cutoff: Date) => rows.filter(row => row.trainingAt < cutoff)
-  const store: TrainingStore = {
+  const store: TrainingStore & Pick<TrainingHistory, 'findAnnouncement'> = {
+    findAnnouncement: async ({ chatId }, trainingAt) =>
+      rows.filter(row => row.chatId === chatId && row.post === 'announcement' && row.trainingAt.getTime() === trainingAt.getTime()).at(-1)?.messageId,
     recordSent: async ({ chatId }, sent) => { rows.push({ chatId, ...sent }) },
     recordReaction: async () => undefined,
     countTrainingsBefore: async cutoff => before(cutoff).length,

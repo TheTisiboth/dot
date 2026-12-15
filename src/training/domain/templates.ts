@@ -1,7 +1,7 @@
 import { type Training } from './calendar'
 import { EMOJIS } from '#shared/emojis'
 import { CHANGE_NOTICE_SIGNATURE, MARKERS, CANCELLATION_SIGNATURE } from './markers'
-import { formatClock } from '#shared/formatters'
+import { formatClock, ofDay, onDay } from '#shared/formatters'
 import { escapeHtml, locationLink } from '#shared/html'
 import { type Attendance } from './attendance'
 
@@ -10,21 +10,21 @@ const startTimeText = ({ startsAt, throwingAt }: Training): string =>
     ? `throwing at ${formatClock(throwingAt)}, starting at ${formatClock(startsAt)}`
     : `starting at ${formatClock(startsAt)}`
 
-export const announcement = (training: Training): string => `${EMOJIS.FRISBEE} Training tomorrow at ${locationLink(training.location)}, ${startTimeText(training)}.
+export const announcement = (training: Training, now: Date): string => `${EMOJIS.FRISBEE} Training ${onDay(training.startsAt, now)} at ${locationLink(training.location)}, ${startTimeText(training)}.
 
 React ${EMOJIS.THUMBS_UP} if you're coming, ${EMOJIS.THUMBS_DOWN} if you're not.
 
 The more the merrier! ${EMOJIS.ROCKET}`
 
-export const trainerRequest = (training: Training): string => `${EMOJIS.COACH} Who can coach tomorrow's training, starting at ${formatClock(training.startsAt)}?
+export const trainerRequest = (training: Training, now: Date): string => `${EMOJIS.COACH} Who can coach ${ofDay('training', training.startsAt, now)}, starting at ${formatClock(training.startsAt)}?
 
 React ${EMOJIS.THUMBS_UP} if you can lead it.
 
 Thanks! ${EMOJIS.FRISBEE}`
 
 /** Deliberately template-only: a key holder reacting with the wrong emoji is worse than a boring message. */
-export const keyRequest = (): string =>
-  `${MARKERS.KEY} Key holders: react ${EMOJIS.THUMBS_UP} if you're bringing the hall key tomorrow, ${EMOJIS.CRYING} if you have it but can't come.`
+export const keyRequest = ({ startsAt }: Training, now: Date): string =>
+  `${MARKERS.KEY} Key holders: react ${EMOJIS.THUMBS_UP} if you're bringing the hall key ${onDay(startsAt, now)}, ${EMOJIS.CRYING} if you have it but can't come.`
 
 export const attendanceReminder = (training: Training, { count, threshold }: Attendance): string =>
   `${MARKERS.ATTENDANCE_REMINDER} ${count} of the ${threshold} players we need are in for the ${formatClock(training.startsAt)} training.

@@ -3,6 +3,7 @@ import * as templates from '#training/domain/templates'
 import { type Attendance } from '#training/domain/attendance'
 import { type TrainingPost, skipReason } from '#training/domain/posts'
 import type { TeamSettings } from '#config/env'
+import { hoursBefore } from '#shared/time'
 import { type TrainingMessages } from './messages'
 
 /** Who writes a preview: the LLM, or the template the bot falls back to. */
@@ -27,10 +28,12 @@ export interface Draft {
 /** `post` as `training` would get it, from the LLM or the template; nothing is sent. */
 export const draft = async (post: TrainingPost, training: Training, writer: Writer, messages: TrainingMessages, settings: Pick<TeamSettings, 'attendance'>): Promise<Draft> => {
   const llm = writer === 'llm'
+  // When the day-before run sends it, whenever it is previewed
+  const sentAt = hoursBefore(training.startsAt, 24)
   switch (post) {
-    case 'announcement': return { text: llm ? (await messages.announcement(training)).html : templates.announcement(training) }
-    case 'keyRequest': return { text: templates.keyRequest() }
-    case 'trainerRequest': return { text: llm ? (await messages.trainerRequest(training)).html : templates.trainerRequest(training) }
+    case 'announcement': return { text: llm ? (await messages.announcement(training, sentAt)).html : templates.announcement(training, sentAt) }
+    case 'keyRequest': return { text: templates.keyRequest(training, sentAt) }
+    case 'trainerRequest': return { text: llm ? (await messages.trainerRequest(training, sentAt)).html : templates.trainerRequest(training, sentAt) }
     case 'attendanceReminder': {
       const sample = sampleAttendance(training)
       return { text: llm ? (await messages.attendanceReminder(training, sample)).html : templates.attendanceReminder(training, sample), sample }

@@ -1,5 +1,5 @@
 import { type Training } from './calendar'
-import { formatClock } from '#shared/formatters'
+import { capitalize, formatClock, ofDay } from '#shared/formatters'
 import { type Attendance } from './attendance'
 
 // Prompt wording the small model is tuned on, independent of the template wording
@@ -74,23 +74,23 @@ TONE
 Generate the message now:`
 }
 
-export const trainerRequest = (training: Training): string => {
-  const { season } = training
+export const trainerRequest = (training: Training, now: Date): string => {
+  const { season, startsAt } = training
   const time = formatClock(training.startsAt)
 
-  return `Generate a message to ask trainers if they can lead tomorrow's Ultimate Frisbee training session. Output ONLY the actual message that will be sent - NO meta text, NO quotes, NO explanations, NO instructions.
+  return `Generate a message to ask trainers if they can lead ${ofDay('Ultimate Frisbee training session', startsAt, now)}. Output ONLY the actual message that will be sent - NO meta text, NO quotes, NO explanations, NO instructions.
 
 CRITICAL: The message MUST be formatted on 3 SEPARATE LINES with blank lines between them. DO NOT put everything on one line.
 
 Example format (do NOT copy this text, generate your own):
-👨‍🏫 Can someone lead tomorrow's training?
+👨‍🏫 Can someone lead ${ofDay('training', startsAt, now)}?
 
 Please react with 👍 if you can help.
 
 Thanks! 🥏
 
 Your message structure:
-Line 1: [emoji] [Direct question asking if a trainer is available for tomorrow's ${season} training starting at ${time}]
+Line 1: [emoji] [Direct question asking if a trainer is available for ${ofDay(`${season} training`, startsAt, now)} starting at ${time}]
 BLANK LINE (press Enter twice)
 Line 2: [sentence asking to react with 👍 if they can lead the session]
 BLANK LINE (press Enter twice)
@@ -112,8 +112,9 @@ Rules:
 Generate the message now:`
 }
 
-export const announcement = (training: Training): string => {
+export const announcement = (training: Training, now: Date): string => {
   const { season } = training
+  const trainingThatDay = capitalize(ofDay(`${season} training`, training.startsAt, now))
   const location = training.location.name
   const time = formatClock(training.startsAt)
   const startTime = startTimeText(training)
@@ -143,7 +144,7 @@ FIRST LINE
 - The creative sentence MUST end with . or ! or ?
 - After that creative sentence, add ONE space and, on the SAME line, write EXACTLY this sentence (do not modify wording except variable replacement):
 
-Tomorrow's ${season} training is at ${location} ${startTime}.
+${trainingThatDay} is at ${location} ${startTime}.
 
 - Do NOT change this sentence.
 - Do NOT add anything after ${time}.
@@ -221,7 +222,7 @@ FORMAT RULES
 EXAMPLE OF A CORRECT OUTPUT STRUCTURE
 ------------------------------------------------------------
 
-🥏 Ready to send some sky plastic? Tomorrow's ${season} training is at ${location} ${startTime}.
+🥏 Ready to send some sky plastic? ${trainingThatDay} is at ${location} ${startTime}.
 
 React with 👍 or 👎 to confirm your attendance.
 

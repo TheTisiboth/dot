@@ -1,11 +1,14 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAININGS, TRAININGS_PAGE } from './fixtures'
+import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
 
+const LATER = new Date(2027, 5, 16, 19, 0)
 const MOVE = 'Change time or place'
 const CANCEL = 'Cancel training'
+const ANNOUNCE = 'Announce now'
+const UNANNOUNCED = [...TRAININGS, { ...TRAININGS[0], scheduledAt: LATER, startsAt: LATER, announced: null, announceable: true }]
 
 test('the trainings page lists each training with its status and count, and offers what applies to it', async () => {
   renderAt(clientWith(async () => ADMIN), TRAININGS_PAGE)
@@ -85,4 +88,51 @@ test('a change saved but not told to the team says so, until closed', async () =
   expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('only a training the API would announce offers it, which asks for confirmation, calls it once and tells what became of each post', async () => {
+  const calls: unknown[] = []
+  let trainings = UNANNOUNCED
+  renderAt(clientWith(async () => ADMIN, {
+    trainings: async () => trainings,
+    announceTraining: async (input: unknown) => {
+      calls.push(input)
+      trainings = trainings.map(training => ({ ...training, announceable: false }))
+      return { announcement: { status: 'sent' }, keyRequest: { status: 'skipped', reason: 'off for summer' }, trainerRequest: { status: 'failed' } }
+    }
+  }), TRAININGS_PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
+  expect(calls).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByText('Announcement: sent')).toBeInTheDocument()
+  expect(screen.getByText('Key request: not sent (off for summer)')).toBeInTheDocument()
+  expect(screen.getByText('Trainer request: failed')).toBeInTheDocument()
+  expect(screen.getByRole('alert')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: ANNOUNCE })).not.toBeInTheDocument()
+  expect(calls).toEqual([{ scheduledAt: LATER }])
+})
+
+test('a failed announcement says so, and Announce can be tried again', async () => {
+  const notSent = { status: 'skipped', reason: 'announcement failed' }
+  renderAt(clientWith(async () => ADMIN, { trainings: async () => UNANNOUNCED, announceTraining: async () => ({ announcement: { status: 'failed' }, keyRequest: notSent, trainerRequest: notSent }) }), TRAININGS_PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/try Announce again/)
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  fireEvent.click(screen.getByRole('button', { name: ANNOUNCE }))
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+})
+
+test('a guest sees Announce, and is told that nothing was sent', async () => {
+  const refusal = new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' })
+  renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { trainings: async () => UNANNOUNCED, announceTraining: async () => { throw refusal } }), TRAININGS_PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing changed/)
 })

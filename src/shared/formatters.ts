@@ -51,13 +51,30 @@ export function formatDateTimeLocale(date: Date): string {
 
 const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
 
+/** Rounded: a DST change makes one day 23 or 25 hours long. */
+const daysUntil = (date: Date, now: Date): number => Math.round((startOfDay(date) - startOfDay(now)) / DAY_MS)
+
+const nearDay = (date: Date, now: Date): string | undefined => {
+  const days = daysUntil(date, now)
+  return days === 0 ? 'today' : days === 1 ? 'tomorrow' : undefined
+}
+
+/** The day of `date` as people say it on `now`: "today", "tomorrow", "on Wednesday, Jun 9". */
+export const onDay = (date: Date, now: Date): string =>
+  nearDay(date, now) ?? `on ${getDayName(date.getDay())}, ${formatDateShort({ month: date.getMonth() + 1, day: date.getDate() })}`
+
+/** `what` happens on `date`: "tomorrow's training", "the training on Wednesday, Jun 9". */
+export const ofDay = (what: string, date: Date, now: Date): string => {
+  const near = nearDay(date, now)
+  return near ? `${near}'s ${what}` : `the ${what} ${onDay(date, now)}`
+}
+
 /** How long until `at`, as people say it: "in 45 min", "in 3h 20min", "tomorrow", "in 2 days". */
 export const countdown = (at: Date, now: Date): string => {
   const minutes = Math.ceil((at.getTime() - now.getTime()) / 60_000)
   if (minutes <= 0) return 'started'
   if (minutes < 60) return `in ${minutes} min`
   if (minutes < 24 * 60) return `in ${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${minutes % 60}min` : ''}`
-  // Rounded: a DST change makes one day 23 or 25 hours long
-  const days = Math.round((startOfDay(at) - startOfDay(now)) / DAY_MS)
+  const days = daysUntil(at, now)
   return days === 1 ? 'tomorrow' : `in ${days} days`
 }
