@@ -33,7 +33,7 @@ function Layout() {
           <span className="absolute top-[anchor(top)] left-[anchor(left)] -z-10 h-[anchor-size(height)] w-[anchor-size(width)] rounded-full bg-tram ease-[cubic-bezier(0.3,1.2,0.5,1)] [position-anchor:--open-page] not-supports-[anchor-name:--open-page]:hidden motion-safe:transition-[top,left,width] motion-safe:duration-500" />
           <Link to="/" className={MENU} activeOptions={{ exact: true }}>Overview</Link>
           {can('manageTrainings') && <Link to="/trainings" className={MENU}>Trainings</Link>}
-          <Link to="/attendance" className={MENU}>Attendance</Link>
+          <Link to="/stats" className={MENU}>Stats</Link>
           <Link to="/quiz" className={MENU}>Quiz</Link>
           <Link to="/requests" className={MENU}>Quiz requests</Link>
           {can('editTrainingSettings') && <Link to="/settings" className={MENU}>Settings</Link>}

@@ -1,6 +1,7 @@
 import { type ChatTarget } from '#shared/chat'
 import { buildAnswer } from '#quiz/domain/answer'
 import { buildQuizPost } from '#quiz/domain/post'
+import { quizProgress } from '#quiz/domain/progress'
 import { type QuizBank, type QuizFlagStore, type QuizStore } from '#quiz/ports'
 
 interface CatalogDeps {
@@ -38,6 +39,13 @@ export const quizCatalog = ({ bank, store, flags, chat }: CatalogDeps) => {
       if (!newest) return undefined
       const question = await bank.find(newest.questionId)
       return { questionId: newest.questionId, question: question?.question ?? null, askedAt: newest.postedAt, answered: newest.answeredAt !== undefined, votes: newest.votes ?? null }
+    },
+
+    /** How well the team answers, over every poll that got a vote. */
+    async progress() {
+      const [asked, questions] = await Promise.all([posts(), bank.stored()])
+      const voted = asked.flatMap(({ questionId, postedAt, votes }) => votes && votes.voters > 0 ? [{ questionId, askedAt: postedAt, ...votes }] : [])
+      return quizProgress(voted, questions)
     },
 
     /** One question as the bot posts it, the poll and its answer, with when it was asked and its flags; undefined if the bank has no such id. */

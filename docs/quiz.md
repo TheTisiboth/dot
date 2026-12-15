@@ -5,7 +5,10 @@ Voters see the right option as soon as they vote; `RULES_ANSWER_DELAY_MINUTES` l
 with the answer, explanation and rule link, behind a spoiler.
 
 The bot keeps each poll's votes: how many, and how many picked the right option, never who. The panel's
-overview shows them for the last question asked. A poll posted before version 2.5.0 has none.
+overview shows them for the last question asked, and its Stats page how the team does over time (Quiz tab): the
+share of right votes per quiz, its trend over the last 10 quizzes (from 5 quizzes on), the voters, the rate per
+level, and the questions missed the most (at least 3 voters). Rates count votes, not quizzes, and votes cast after
+the answer too. A poll posted before version 2.5.0 has no votes, so it is left out.
 
 - Indoor (EUF) questions in winter, outdoor ones in summer.
 - The least-asked questions come first, counted from the rules chat history; the difficulty

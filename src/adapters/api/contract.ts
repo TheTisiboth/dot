@@ -97,6 +97,18 @@ const attendanceYear = z.object({
   })
 })
 
+const votes = { voters: z.number(), correct: z.number() }
+
+const quizProgress = z.object({
+  /** Every poll that got a vote, oldest first. Rates go from 0 to 1. */
+  quizzes: z.array(z.object({ questionId: z.string(), question: z.string().nullable(), askedAt: z.date(), ...votes, trend: z.number().nullable() })),
+  recent: z.object({ rate: z.number(), quizzes: z.number() }).nullable(),
+  previousRate: z.number().nullable(),
+  missingForTrend: z.number(),
+  byDifficulty: z.array(z.object({ difficulty, quizzes: z.number(), rate: z.number() })),
+  missed: z.array(z.object({ questionId: z.string(), question: z.string(), answer: z.string(), ...votes }))
+})
+
 const overview = z.object({
   training,
   announcement: z.discriminatedUnion('state', [
@@ -114,7 +126,7 @@ const overview = z.object({
     /** The newest poll; `question` is null once the bank no longer has it, `votes` until someone votes. */
     latest: z.object({
       questionId: z.string(), question: z.string().nullable(), askedAt: z.date(), answered: z.boolean(),
-      votes: z.object({ voters: z.number(), correct: z.number() }).nullable()
+      votes: z.object(votes).nullable()
     }).nullable()
   }),
   /** For admins only. */
@@ -143,6 +155,8 @@ export const contract = {
     }).optional()
   }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
   undoOverride: oc.input(trainingAt).output(changed),
+  /** How well the team answers the quiz, over time. */
+  quizProgress: oc.output(quizProgress),
   /** The question bank, archived questions too, with how often each was asked, and by how many people flagged. */
   quizQuestions: oc.output(z.object({
     /** Whether questions can be flagged: without it, the panel shows nothing about flags. */

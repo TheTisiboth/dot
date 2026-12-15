@@ -4,10 +4,11 @@ import { buildApp } from '#app'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { seedQuizQuestions } from '#adapters/db/quizBank'
 import { quizFlags } from '#adapters/db/quizFlags'
+import { quizPosts } from '#adapters/db/quizPosts'
 import { sessions } from '#adapters/db/sessions'
 import { SESSION_TTL_MS } from '#panel/domain/access'
 import { QUIZ_QUESTIONS } from '#quiz/data'
-import { DAY_MS } from '#shared/time'
+import { DAY_MS, HOUR_MS } from '#shared/time'
 import { fakeMtproto } from './fakes/mtproto'
 import { testConfig } from './fixtures/config'
 import { migratedDatabase } from './helpers/database'
@@ -40,7 +41,8 @@ const PEOPLE: Person[] = [
 ]
 const CHAT_NAMES = new Map([[team, 'team chat'], [trainers, 'trainer chat'], [admins, 'admin chat'], [config.rulesChat?.chatId, 'rules chat'], [OWNER.telegramId, 'owner, in private']])
 
-let nextMessageId = 1
+// Above the sample quiz polls' ids
+let nextMessageId = 1000
 
 const answerTo = async (method: string, payload: Record<string, unknown>, signal?: { addEventListener: (type: 'abort', listener: () => void) => void }): Promise<unknown> => {
   if (method === 'getMe') return { id: BOT_ID, is_bot: true, first_name: 'Dot', username: 'dot_bot' }
@@ -67,6 +69,18 @@ await seedQuizQuestions(database, QUIZ_QUESTIONS)
 for (const [index, reason] of (['wrongAnswer', 'unclear', 'typo'] as const).entries()) {
   // Two people on the first question, one on the next
   await quizFlags(database).record({ questionId: QUIZ_QUESTIONS[Math.max(0, index - 1)].id, reason, flaggedAt: new Date(Date.now() - index * DAY_MS) }, PEOPLE[index].telegramId)
+}
+const { rulesChat } = config
+if (rulesChat) {
+  // Voters and right votes of each past quiz, two a week, oldest first
+  const sampleVotes = [[14, 6], [11, 3], [17, 10], [9, 4], [13, 5], [16, 9], [12, 7], [8, 2], [15, 9], [18, 8], [10, 6], [14, 9], [4, 4], [17, 9], [13, 9], [19, 12], [11, 5], [16, 12], [12, 9], [20, 13], [15, 12], [9, 5], [18, 14], [16, 13]]
+  const posts = sampleVotes.map((_, index) => {
+    const postedAt = new Date(Date.now() - (sampleVotes.length - index) * 3.5 * DAY_MS)
+    return { messageId: index + 1, questionId: QUIZ_QUESTIONS[index * 7].id, postedAt, answeredAt: new Date(postedAt.getTime() + HOUR_MS), pollId: `poll-${index}` }
+  })
+  const store = quizPosts(database)
+  await store.importPosts(rulesChat, posts)
+  for (const [index, [voters, correct]] of sampleVotes.entries()) await store.recordVotes({ pollId: `poll-${index}`, voters, correct })
 }
 const SAMPLE_THUMBS_UP = [12, 9, 6, 14, 3, 10, 8, 11]
 await attendanceHistory(database).record(SAMPLE_THUMBS_UP.map((thumbsUp, weeksAgo) => ({

@@ -6,6 +6,7 @@ type Trainings = ApiOutputs['trainings']
 export type TrainingSettings = ApiOutputs['trainingSettings']
 type BotSettings = ApiOutputs['botSettings']
 type AttendanceYear = ApiOutputs['attendance']
+type QuizProgress = ApiOutputs['quizProgress']
 type Catalog = ApiOutputs['quizQuestions']
 type Question = ApiOutputs['quizQuestion']
 type Draft = ApiOutputs['quizDraft']
@@ -31,6 +32,19 @@ export const OVERVIEW: Overview = {
 }
 export const NEXT = new Date(2027, 5, 9, 19, 0)
 const SEASON = { startDate: { month: 4, day: 1 }, location: PLACE, practices: [{ day: 3, time: { hour: 19, minute: 30 } }], minAttendance: 8, keyRequestEnabled: false, throwingMinutesBefore: 15 }
+export const PICK_UP_QUESTION = 'Who picks up the disc?'
+export const STALL_QUESTION = 'How fast is a stall count?'
+export const PROGRESS: QuizProgress = {
+  quizzes: [
+    { questionId: 'pick_up', question: PICK_UP_QUESTION, askedAt: new Date(2027, 4, 1, 19, 30), voters: 10, correct: 5, trend: null },
+    { questionId: 'stall_count', question: STALL_QUESTION, askedAt: new Date(2027, 4, 3, 19, 30), voters: 8, correct: 2, trend: 0.39 }
+  ],
+  recent: { rate: 0.62, quizzes: 10 },
+  previousRate: 0.55,
+  missingForTrend: 0,
+  byDifficulty: [{ difficulty: 'easy', quizzes: 1, rate: 0.5 }, { difficulty: 'hard', quizzes: 1, rate: 0.25 }],
+  missed: [{ questionId: 'stall_count', question: STALL_QUESTION, answer: 'One count a second', voters: 8, correct: 2 }]
+}
 export const ATTENDANCE: AttendanceYear = {
   years: [2026, 2027],
   records: [
@@ -39,8 +53,6 @@ export const ATTENDANCE: AttendanceYear = {
   ],
   summary: { held: 1, lowAttendance: 0, cancelled: 1, average: 9, byWeekday: [{ weekday: 3, trainings: 1, average: 9 }] }
 }
-export const PICK_UP_QUESTION = 'Who picks up the disc?'
-export const STALL_QUESTION = 'How fast is a stall count?'
 export const SIGNAL_QUESTION = 'What does this signal mean?'
 export const OLD_QUESTION = 'What did the old rule say?'
 export const CATALOG: Catalog = {

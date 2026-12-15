@@ -21,7 +21,7 @@ src/
 │   ├── application/     # Panel access: login, the guest link, the roles of each call from the chats, logout; permissions: what each role may do; settings saves
 │   └── ports.ts         # IdentityProvider, SessionStore, ChatMembership, AuditLog, SettingsStore
 ├── quiz/                # Rules quiz hexagon
-│   ├── domain/          # Questions, picker, tag, poll and answer formatting
+│   ├── domain/          # Questions, picker, tag, poll and answer formatting, votes, progress over time
 │   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, votes, history import and comparison, catalog and edits for the panel
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
@@ -265,9 +265,9 @@ node_panel_access -->|"stores sessions"| node_panel_sessions
 node_panel_sessions -->|"queries"| node_database
 node_panel_routes -->|"cancel, move, undo"| node_training_overrides
 node_panel_routes -->|"attendance per year"| node_attendance_history
-node_panel_routes -->|"quiz bank and history"| node_quiz_catalog
+node_panel_routes -->|"quiz bank, history, progress"| node_quiz_catalog
 node_quiz_catalog -->|"questions"| node_quiz_bank
-node_quiz_catalog -->|"times asked"| node_quiz_posts
+node_quiz_catalog -->|"times asked, votes"| node_quiz_posts
 node_quiz_catalog -->|"flags"| node_quiz_flag_rows
 node_app_composition -->|"puts the flag button under each poll (with DATABASE_PRIMARY)"| node_quiz_flag_buttons
 node_quiz_flag_buttons -->|"uses registry"| node_command_registry

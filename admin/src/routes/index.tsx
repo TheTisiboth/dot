@@ -5,7 +5,7 @@ import { type ReactNode } from 'react'
 import { PlayersIn } from '@/components/playersIn'
 import { matchesFilters } from '@/components/quizFilters'
 import { useJump } from '@/components/ui/useJump'
-import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
+import { TRAINING_STATE_LABELS, formatDateTime, formatVotes } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
 export const Route = createFileRoute('/')({
@@ -59,7 +59,7 @@ const answerText = (answerDue: OverviewData['quiz']['answerDue'], answered: bool
 /** Nothing for a poll whose votes the bot never got, such as one posted before it kept them. */
 const votesText = (votes: NonNullable<OverviewData['quiz']['latest']>['votes']): string | undefined => {
   if (!votes) return undefined
-  return votes.voters === 0 ? 'No votes yet' : `${votes.correct} of ${votes.voters} right (${Math.round(100 * votes.correct / votes.voters)}%)`
+  return votes.voters === 0 ? 'No votes yet' : formatVotes(votes)
 }
 
 function Announcement({ announcement }: { announcement: OverviewData['announcement'] }) {

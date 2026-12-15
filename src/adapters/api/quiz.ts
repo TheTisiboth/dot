@@ -23,6 +23,8 @@ const noQuestion = (id: string) => new ORPCError('NOT_FOUND', { message: `No que
 export const quizProcedures = ({ quizCatalog, quizEdits }: QuizDeps) => ({
   quizQuestions: panelApi.quizQuestions.handler(async () => await quizCatalog.list()),
 
+  quizProgress: panelApi.quizProgress.handler(async () => await quizCatalog.progress()),
+
   quizQuestion: panelApi.quizQuestion.handler(async ({ input: { id } }) => {
     const question = await quizCatalog.question(id)
     if (!question) throw noQuestion(id)
