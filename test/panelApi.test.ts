@@ -9,6 +9,7 @@ import { seedQuizQuestions } from '#adapters/db/quizBank'
 import { quizChanges } from '#adapters/db/quizChanges'
 import { quizEdits } from '#quiz/application/edits'
 import { QUIZ_QUESTIONS } from '#quiz/data'
+import { quizProgress } from '#quiz/domain/progress'
 import { type Authentication } from '#panel/application/access'
 import { type PanelUser, ROLES, type Role } from '#panel/domain/access'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
@@ -45,7 +46,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat }: { heal
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
-    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => ({ flagging: true, questions: [] }), question: async () => undefined, latest: async () => undefined },
+    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => ({ flagging: true, questions: [] }), question: async () => undefined, latest: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9'
@@ -204,6 +205,7 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   me: { needs: 'user', guest: true },
   overview: { needs: 'user', guest: true },
   attendance: { needs: 'user', guest: true, input: { year: 2027 } },
+  quizProgress: { needs: 'user', guest: true },
   quizQuestions: { needs: 'user', guest: true },
   quizQuestion: { needs: 'user', guest: true, input: { id: 'nope' } },
   quizDraft: { needs: 'user', guest: true, input: { id: 'nope' } },

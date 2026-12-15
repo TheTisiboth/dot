@@ -60,7 +60,7 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
   const router = apiRouter({
     config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
-    settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined },
+    settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined, progress: async () => { throw new Error('not read here') } },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9'
   })

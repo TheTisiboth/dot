@@ -96,6 +96,21 @@ test('the latest poll comes with its question\'s text and whether its answer wen
   assert.deepEqual(await empty.latest(), { questionId: 'gone', question: null, askedAt: at(2027, 5, 7, 18, 0), answered: true, votes: { voters: 21, correct: 13 } })
 })
 
+test('the progress counts the polls that got a vote, not those without one nor those from before votes were kept', async () => {
+  const store = quizPosts(await migratedDatabase())
+  await store.recordPost(CHAT, { messageId: 1, questionId: FIRST.id, postedAt: at(2027, 5, 1, 18, 0) })
+  await store.recordPost(CHAT, { messageId: 2, questionId: SECOND.id, postedAt: at(2027, 5, 3, 18, 0), pollId: 'p2' })
+  await store.recordPost(CHAT, { messageId: 3, questionId: THIRD.id, postedAt: at(2027, 5, 5, 18, 0), pollId: 'p3' })
+  await store.recordVotes({ pollId: 'p2', voters: 4, correct: 1 })
+  // Someone voted, then took the vote back
+  await store.recordVotes({ pollId: 'p3', voters: 0, correct: 0 })
+
+  const { quizzes, recent } = await quizCatalog({ bank: makeFakeQuizBank(), store, flags: undefined, chat: CHAT }).progress()
+
+  assert.deepEqual(quizzes.map(({ questionId, askedAt, voters, correct }) => ({ questionId, askedAt, voters, correct })), [{ questionId: SECOND.id, askedAt: at(2027, 5, 3, 18, 0), voters: 4, correct: 1 }])
+  assert.deepEqual(recent, { rate: 0.25, quizzes: 1 })
+})
+
 test('an id the bank lacks is no question', async () => {
   assert.equal(await (await build()).question('nope'), undefined)
 })
