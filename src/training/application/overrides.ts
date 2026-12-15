@@ -86,16 +86,15 @@ export const trainingOverrides = ({ config, calendar, store, attendance, messeng
  * Why a save of the settings `next` must wait, if it must: a training ahead the team or an admin counts on would
  * vanish (its change and its 👍 are kept under its regular start), or an announced one change place with no word to the team.
  */
-export const settingsConflict = ({ calendar, store, attendance }: Pick<OverrideDeps, 'calendar' | 'store'> & { attendance: Pick<AttendanceMonitor, 'isAnnounced'> }) =>
+export const settingsConflict = ({ calendar, store, attendance }: Pick<OverrideDeps, 'calendar' | 'store'> & { attendance: Pick<AttendanceMonitor, 'announcedAhead'> }) =>
   async (next: TeamSettings, now: Date): Promise<string | undefined> => {
     const nextCalendar = trainingCalendar(() => next, store.all)
     const affected = store.all()
       .flatMap(({ trainingAt }) => calendar.trainingStartingAt(trainingAt) ?? [])
       .filter(({ scheduledAt, startsAt }) => startsAt > now && !nextCalendar.trainingStartingAt(scheduledAt))
-    // Announced a day ahead, one practice a day: never more than two
-    for (const training of calendar.upcoming(now, 2)) {
+    for (const training of await attendance.announcedAhead(now)) {
       const altered = nextCalendar.trainingStartingAt(training.scheduledAt)?.location.name !== training.location.name
-      if (altered && await attendance.isAnnounced(training)) affected.push(training)
+      if (altered) affected.push(training)
     }
     if (affected.length === 0) return undefined
     const days = [...new Set(affected.map(({ startsAt }) => formatDayTime(startsAt)))].join('; ')

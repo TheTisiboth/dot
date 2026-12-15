@@ -36,11 +36,11 @@ export const trainingMessages = (writer: TextWriter) => {
   }
 
   return {
-    announcement: (training: Training): Promise<Written> =>
-      write('Announcement', prompts.announcement(training), training, templates.announcement(training)),
+    announcement: (training: Training, now: Date): Promise<Written> =>
+      write('Announcement', prompts.announcement(training, now), training, templates.announcement(training, now)),
 
-    trainerRequest: (training: Training): Promise<Written> =>
-      write('Trainer request', prompts.trainerRequest(training), training, templates.trainerRequest(training)),
+    trainerRequest: (training: Training, now: Date): Promise<Written> =>
+      write('Trainer request', prompts.trainerRequest(training, now), training, templates.trainerRequest(training, now)),
 
     async attendanceReminder(training: Training, attendance: Attendance): Promise<Written> {
       const message = await write('Attendance reminder', prompts.attendanceReminder(training, attendance), training, templates.attendanceReminder(training, attendance))

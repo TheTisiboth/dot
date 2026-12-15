@@ -75,6 +75,39 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
   )
 }
 
+const POSTS = { announcement: 'Announcement', keyRequest: 'Key request', trainerRequest: 'Trainer request' }
+type Posts = ApiOutputs['announceTraining']
+
+const postText = (post: Posts[keyof Posts]) => post.status === 'skipped' ? `not sent (${post.reason})` : post.status
+
+function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: Training; onDone: () => void }) {
+  const { orpc } = Route.useRouteContext()
+  const announce = useMutation(orpc.announceTraining.mutationOptions())
+  const posts = announce.data
+  if (posts) {
+    const names = Object.keys(POSTS) as (keyof Posts)[]
+    return (
+      <div className="flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm">
+        <ul>{names.map(name => <li key={name}>{`${POSTS[name]}: ${postText(posts[name])}`}</li>)}</ul>
+        {names.some(name => posts[name].status === 'failed') && (
+          <p role="alert" className="text-red-700">
+            {posts.announcement.status === 'failed' ? 'The team was not told: try Announce again.' : 'The bot will not send the failed one again: write it in the chat yourself.'}
+          </p>
+        )}
+        <Button variant="ghost" size="sm" onClick={onDone}>Close</Button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
+      <p className="w-full font-medium">{`Announce this training now? ${formatDateTime(startsAt)}. The team and the trainers get now what the bot sends the day before.`}</p>
+      <Button size="sm" disabled={announce.isPending} onClick={() => { announce.mutate({ scheduledAt }) }}>{announce.isPending ? 'Sending…' : 'Confirm'}</Button>
+      <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
+      {announce.error && <p role="alert" className="w-full text-red-700">{errorText(announce.error)}</p>}
+    </div>
+  )
+}
+
 function Announced({ announced }: { announced: Training['announced'] }) {
   if (!announced) return null
   const count = announced.count === undefined ? 'Posted' : playersText(announced.count, announced.threshold)
@@ -87,7 +120,7 @@ const column = columnsOf<Training>()
 function Trainings() {
   const { orpc } = Route.useRouteContext()
   const { data: trainings } = useSuspenseQuery(orpc.trainings.queryOptions())
-  const [open, setOpen] = useState<{ at: number; action: Action }>()
+  const [open, setOpen] = useState<{ at: number; action: Action | 'announce' }>()
   const columns = column.columns([
     column.accessor('startsAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
     column.accessor(({ location }) => location.name, { id: 'place', header: 'Place', sortFn: 'text' }),
@@ -96,9 +129,9 @@ function Trainings() {
     column.display({
       id: 'actions',
       header: 'Actions',
-      cell: ({ row: { original: { state, scheduledAt } } }) => (
+      cell: ({ row: { original: { state, scheduledAt, announceable } } }) => (
         <span className="whitespace-nowrap">
-          {ACTIONS[state].map(action => (
+          {[...(announceable ? ['announce' as const] : []), ...ACTIONS[state]].map(action => (
             <Button key={action} variant="ghost" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}>
               <ActionIcon action={action} />
             </Button>
@@ -113,8 +146,9 @@ function Trainings() {
       data={trainings}
       rowId={({ scheduledAt }) => scheduledAt.toISOString()}
       noun="trainings"
-      detail={training => open?.at === training.scheduledAt.getTime() && (
-        <Change key={open.action} training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
+      detail={training => open?.at === training.scheduledAt.getTime() && (open.action === 'announce'
+        ? <Announce training={training} onDone={() => { setOpen(undefined) }} />
+        : <Change key={open.action} training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
       )}
     />
   )

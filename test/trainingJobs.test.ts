@@ -12,6 +12,7 @@ import { type AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
 import { startSchedule } from '#adapters/scheduler/schedule'
+import { timer } from '#adapters/scheduler/timer'
 import { checkSkipReason } from '#training/domain/attendance'
 import { CANCELLATION_SIGNATURE, isKeyRequest } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
@@ -36,7 +37,7 @@ const THRESHOLD = config.team.seasons.summer.minAttendance
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
   attendanceMonitor({ config, api: bot, history: reader })
 
-const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), override }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'>; override?: (training: Training) => TrainingOverride } = {}) => {
+const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), override }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'> & Pick<TrainingHistory, 'findAnnouncement'>; override?: (training: Training) => TrainingOverride } = {}) => {
   const botConfig = testConfig(env)
   const bot = makeFakeBot({ failingChat })
   const reader = makeFakeTrainingHistory(history)
@@ -51,7 +52,7 @@ const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), ove
   const recordings: Date[] = []
   const recordAttendance = async (now: Date) => { recordings.push(now) }
   const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api), purgeTrainings, recordAttendance }) }
-  return { start, announceNext, attendance, bot, reader, quiz, purges, recordings }
+  return { start, announceNext, announcer: trainingAnnouncer, calendar, attendance, bot, reader, quiz, purges, recordings }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -172,7 +173,7 @@ test('an announcement Telegram cannot parse is sent again as the template', asyn
 
   const [announcement] = bot.sentTo(TEAM_CHAT)
   assert.equal(report.announcement.status, 'sent')
-  assert.equal(announcement.text, templates.announcement(calendarOf(config).nextTraining(new Date())))
+  assert.equal(announcement.text, templates.announcement(calendarOf(config).nextTraining(new Date()), new Date()))
   assert.equal(announcement.options.parse_mode, 'HTML')
 })
 
@@ -499,7 +500,7 @@ test('each check writes the row of the post it sends, in its chat, for its train
 test('a failed database write neither fails a post nor sends it again', async t => {
   startAt(beforeTraining(24 * HOUR_MS))
   t.mock.method(console, 'error', () => undefined)
-  const { announceNext, bot } = build({ store: { recordSent: async () => { throw new Error('database locked') } } })
+  const { announceNext, bot } = build({ store: { findAnnouncement: async () => undefined, recordSent: async () => { throw new Error('database locked') } } })
 
   const report = await announceNext()
   await advance(RETRY_DELAY_MS)
@@ -548,6 +549,116 @@ test('attendance is recorded at startup before the purge, then every hour', asyn
   await advance(MINUTE_MS)
   assert.equal(recordings.length, 2)
   assert.deepEqual(recordings[1], at(2027, 6, 9, 22, 0))
+})
+
+const inTeamAndTrainerChats = (bot: ReturnType<typeof makeFakeBot>) => bot.sentTo(TEAM_CHAT).length + bot.sentTo(TRAINER_CHAT).length
+const DAY_MS = 24 * HOUR_MS
+
+test('a training announced 3 days ahead gets nothing again the day before but the quiz, a restart in between or not', async () => {
+  for (const restarted of [false, true]) {
+    startAt(beforeTraining(3 * DAY_MS))
+    const store = makeFakeTrainingStore()
+    const history = { postId: undefined, thumbsUp: 1 }
+    const first = build({ store, history })
+    await first.announcer.announceOnce(first.calendar.nextTraining(new Date()), new Date())
+    assert.equal(inTeamAndTrainerChats(first.bot), 3)
+    assert.ok(first.bot.sentTo(TEAM_CHAT).every(({ text }) => text.includes('Wednesday, Jun 9')))
+    const [announcement] = first.bot.sentTo(TEAM_CHAT)
+
+    if (restarted) first.attendance.stop()
+    const running = restarted ? build({ store, history }) : first
+    const alreadySent = running.bot.sent.length
+    running.start()
+    await advance(2 * DAY_MS)
+    assert.equal(running.bot.sent.length, alreadySent)
+    assert.deepEqual(running.quiz.calls, ['armAnswer', 'sendScheduled'])
+
+    await advance(21 * HOUR_MS)
+    const [reminder, ...others] = running.bot.sentTo(TEAM_CHAT).slice(restarted ? 0 : 2)
+    assert.equal(others.length, 0)
+    assert.equal(reminder.options.reply_to_message_id, announcement.messageId)
+    await advance(2 * HOUR_MS)
+    assert.equal(running.bot.sentTo(TRAINER_CHAT).filter(({ text }) => text.includes(CANCELLATION_SIGNATURE)).length, 1)
+    running.attendance.stop()
+    mock.timers.reset()
+  }
+})
+
+test('a restart arms the checks of every training announced early, not only the next two, and knows its announcement', async () => {
+  startAt(beforeTraining(3 * DAY_MS))
+  const store = makeFakeTrainingStore()
+  const first = build({ store })
+  const [next, , third, fourth] = first.calendar.upcoming(new Date(), 4)
+  await first.announcer.announceOnce(next, new Date())
+  await first.announcer.announceOnce(fourth, new Date())
+
+  const { attendance } = build({ store })
+  await attendance.armNextChecks(new Date())
+
+  assert.equal(attendance.checksOf(fourth).attendanceReminder?.state, 'armed')
+  assert.deepEqual(attendance.checksOf(third), {})
+  assert.ok(attendance.isCountable(next, new Date()))
+})
+
+test('a retry after someone announced the training by hand sends nothing again', async () => {
+  startAt(beforeTraining(DAY_MS + 30_000))
+  const { start, announcer: { announceOnce }, calendar, bot } = build({ failingChat: TEAM_CHAT })
+  start()
+  await advance(30_000)
+  bot.failingChat = undefined
+  await announceOnce(calendar.nextTraining(new Date()), new Date())
+  assert.equal(inTeamAndTrainerChats(bot), 3)
+
+  await advance(RETRY_DELAY_MS)
+
+  assert.equal(inTeamAndTrainerChats(bot), 3)
+  assert.equal(bot.sentTo(ADMIN_CHAT).length, 0)
+})
+
+test('the run the day before skips a training /send_to_team announced, and arms its checks', async () => {
+  // Sunday's training is the next one at startup: only its checks are armed then
+  startAt(at(2027, 6, 6, 18, 0))
+  const { start, announcer: { postAnnouncement }, calendar, attendance, bot } = build({ history: { postId: undefined, thumbsUp: THRESHOLD } })
+  start()
+  await advance(2 * HOUR_MS)
+  const wednesday = calendar.nextTraining(new Date())
+  await postAnnouncement(wednesday, new Date())
+
+  await advance(beforeTraining(DAY_MS).getTime() - Date.now())
+
+  assert.equal(inTeamAndTrainerChats(bot), 1)
+  assert.equal(attendance.checksOf(wednesday).attendanceReminder?.state, 'armed')
+})
+
+test('when the database cannot say whether a training is announced, nothing is sent but the quiz, then the retry announces it', async () => {
+  startAt(beforeTraining(DAY_MS + 30_000))
+  const store = makeFakeTrainingStore()
+  let locked = true
+  const { start, quiz, bot } = build({ history: { postId: undefined }, store: { ...store, findAnnouncement: async (...asked) => { if (locked) throw new Error('database locked'); return await store.findAnnouncement(...asked) } } })
+  start()
+
+  await advance(30_000)
+  assert.equal(inTeamAndTrainerChats(bot), 0)
+  assert.deepEqual(quiz.calls, ['armAnswer', 'sendScheduled'])
+
+  locked = false
+  await advance(RETRY_DELAY_MS)
+  assert.equal(inTeamAndTrainerChats(bot), 3)
+})
+
+test('a check armed weeks ahead waits for its time, past the longest wait of setTimeout', async () => {
+  let fired = false
+  const cancel = timer(new Date(Date.now() + 30 * DAY_MS), () => { fired = true })
+  await new Promise(resolve => setTimeout(resolve, 20))
+  cancel()
+  assert.equal(fired, false)
+
+  startAt(new Date())
+  timer(new Date(Date.now() + 30 * DAY_MS), () => { fired = true })
+  await advance(30 * DAY_MS - 1)
+  assert.equal(fired, false)
+  await advance(1)
+  assert.equal(fired, true)
 })
 
 test('the training purge runs at startup, then each Monday at 04:30', async () => {

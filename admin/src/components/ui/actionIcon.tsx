@@ -1,6 +1,7 @@
-import { Archive, ArchiveRestore, Ban, CalendarClock, Eye, Pencil, Undo2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Ban, CalendarClock, Eye, Megaphone, Pencil, Undo2 } from 'lucide-react'
 
 const ACTIONS = {
+  announce: { icon: Megaphone, label: 'Announce now' },
   cancel: { icon: Ban, label: 'Cancel training' },
   move: { icon: CalendarClock, label: 'Change time or place' },
   undo: { icon: Undo2, label: 'Back to the schedule' },

@@ -30,8 +30,10 @@ While MTProto and the database both hold the history (epic #177), each read of i
 `DATABASE_PRIMARY` names. Commands and the panel read that store alone, so with the database primary they
 answer while MTProto is down. What the bot decides on is checked against the other store: the quiz at each
 pick (the asked ids, counted per question) and at the startup re-arm (the latest poll, its question,
-answered or not); the training posts at each attendance check and re-arm (the announcement of the training,
-whether the reminder or the cancellation notice went out, the 👍 count). Right after the first deploy, a
+answered or not); the training posts at each attendance check and re-arm (whether the reminder or the
+cancellation notice went out, the 👍 count). The announcement of a training is looked up in the database
+first, whichever store is primary, and compared only when it is not there: the chat search finds one by its
+date, so it would mix up two trainings announced close together. Right after the first deploy, a
 training announced by the previous version shows one mismatch: its posts are not in the database. Expected 👍
 count differences, not bugs: reactions made before the bot became an admin of the team chat, a reaction
 landing seconds before a check, an outage over 24h (Telegram drops the updates it kept). Every comparison is
@@ -56,7 +58,7 @@ import is logged and records nothing; the next run retries it.
 
 ## Panel audit log
 
-Each change made from the admin panel (cancel, move, undo, settings, quiz edits and approvals) adds one
+Each change made from the admin panel (announce, cancel, move, undo, settings, quiz edits and approvals) adds one
 `AuditEntry` row: when, who (Telegram id and name), the procedure, and the state before and after as
 JSON. The rows are kept; there are only as many as changes.
 

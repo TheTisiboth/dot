@@ -142,7 +142,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     conflict: settingsConflict({ calendar, store: overrideStore, attendance }),
     rearm: async now => {
       await schedule?.practiceTimesChanged()
-      attendance.armNextChecks(now)
+      await attendance.armNextChecks(now)
     },
     rulesChat: config.rulesChat
   })
@@ -155,7 +155,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     guestKey: config.panel.guestKey
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
-    overrides, audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords),
+    attendance, announceOnce: config.database.primary ? trainingAnnouncer.announceOnce : undefined, overrides, audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords),
     quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version
   })
   const files = staticFiles(PANEL_DIST_DIR)

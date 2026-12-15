@@ -269,6 +269,8 @@ node_telegram_login -.->|"discovery, token"| node_telegram_oidc
 node_panel_access -->|"stores sessions"| node_panel_sessions
 node_panel_sessions -->|"queries"| node_database
 node_panel_routes -->|"cancel, move, undo"| node_training_overrides
+node_panel_routes -->|"announces now (with DATABASE_PRIMARY)"| node_training_announcer
+node_panel_routes -->|"announcements and counts"| node_attendance_checks
 node_panel_routes -->|"attendance per year"| node_attendance_history
 node_panel_routes -->|"quiz bank, history, progress"| node_quiz_catalog
 node_quiz_catalog -->|"questions"| node_quiz_bank

@@ -27,13 +27,14 @@ after(() => { ollama.close() })
 const config = testConfig()
 const generator = trainingMessages(llmWriter(config.ollama, new Ollama({ host: `http://127.0.0.1:${(ollama.address() as AddressInfo).port}` }), () => true))
 // Tue 2027-01-05 20:30, a winter practice
-const training = calendarOf(config).nextTraining(at(2027, 1, 4))
+const DAY_BEFORE = at(2027, 1, 4)
+const training = calendarOf(config).nextTraining(DAY_BEFORE)
 const attendance = { count: 3, threshold: 8 }
 
 beforeEach(() => { reply = { status: 200, content: 'Come play!\n\nSo far 3 of 8, react 👍.' } })
 
 test('the announcement asks for a 👍 and names location and time', () => {
-  const message = templates.announcement(training)
+  const message = templates.announcement(training, DAY_BEFORE)
 
   assert.ok(message.includes(EMOJIS.THUMBS_UP))
   assert.ok(message.includes(training.location.name))
@@ -41,14 +42,14 @@ test('the announcement asks for a 👍 and names location and time', () => {
 })
 
 test('the announcement names the throwing time when there is one', () => {
-  const message = templates.announcement({ ...training, startsAt: at(2027, 1, 5, 20, 30), throwingAt: at(2027, 1, 5, 20, 0) })
+  const message = templates.announcement({ ...training, startsAt: at(2027, 1, 5, 20, 30), throwingAt: at(2027, 1, 5, 20, 0) }, DAY_BEFORE)
 
   assert.ok(message.includes('20:00'))
   assert.ok(message.includes('20:30'))
 })
 
 test('the announcement asks for 👍 or 👎, template and LLM alike', () => {
-  for (const text of [templates.announcement(training), prompts.announcement(training)]) {
+  for (const text of [templates.announcement(training, DAY_BEFORE), prompts.announcement(training, DAY_BEFORE)]) {
     assert.ok(text.includes(EMOJIS.THUMBS_UP))
     assert.ok(text.includes(EMOJIS.THUMBS_DOWN))
   }
@@ -56,20 +57,34 @@ test('the announcement asks for 👍 or 👎, template and LLM alike', () => {
 
 test('the prompts name no clock time but the training\'s own', () => {
   const own = formatClock(training.startsAt)
-  const allPrompts = [prompts.announcement(training), prompts.trainerRequest(training), prompts.attendanceReminder(training, attendance)]
+  const allPrompts = [prompts.announcement(training, DAY_BEFORE), prompts.trainerRequest(training, DAY_BEFORE), prompts.attendanceReminder(training, attendance)]
 
   for (const prompt of allPrompts) {
     for (const [time] of prompt.matchAll(/\d{1,2}:\d{2}/g)) assert.equal(time, own)
   }
 })
 
+test('each message names the training\'s day as of when it is sent: tomorrow the day before, its date any earlier', () => {
+  const textsOn = (now: Date) => [templates.announcement, templates.trainerRequest, templates.keyRequest, prompts.announcement, prompts.trainerRequest].map(write => write(training, now))
+
+  for (const text of textsOn(DAY_BEFORE)) assert.match(text, /tomorrow/i)
+  for (const text of textsOn(at(2027, 1, 5, 9))) {
+    assert.match(text, /today/i)
+    assert.doesNotMatch(text, /tomorrow/i)
+  }
+  for (const text of textsOn(at(2027, 1, 2))) {
+    assert.ok(text.includes('Tuesday, Jan 5'))
+    assert.doesNotMatch(text, /tomorrow|today/i)
+  }
+})
+
 test('the trainer request asks for a 👍', () => {
-  const message = templates.trainerRequest(training)
+  const message = templates.trainerRequest(training, DAY_BEFORE)
   assert.ok(message.includes(EMOJIS.THUMBS_UP))
 })
 
 test('the key request is recognised as the key message', () => {
-  const message = templates.keyRequest()
+  const message = templates.keyRequest(training, DAY_BEFORE)
 
   assert.ok(message.startsWith(EMOJIS.KEY))
   assert.ok(message.includes(EMOJIS.CRYING))
@@ -77,7 +92,7 @@ test('the key request is recognised as the key message', () => {
 })
 
 test('the announcement is never mistaken for the key message', () => {
-  assert.equal(isKeyRequest(templates.announcement(training)), false)
+  assert.equal(isKeyRequest(templates.announcement(training, DAY_BEFORE)), false)
 })
 
 test('the cancellation carries the signature, count and threshold', () => {
@@ -115,7 +130,7 @@ test('a failing LLM falls back to the templates', async () => {
   reply = { status: 500, content: '' }
 
   const reminder = (await generator.attendanceReminder(training, attendance)).html
-  const announcement = (await generator.announcement(training)).html
+  const announcement = (await generator.announcement(training, DAY_BEFORE)).html
 
   assert.ok(reminder.startsWith(MARKERS.ATTENDANCE_REMINDER))
   assert.ok(reminder.includes(String(attendance.threshold)))
@@ -124,24 +139,24 @@ test('a failing LLM falls back to the templates', async () => {
 
 test('an empty LLM reply falls back to the template', async () => {
   reply.content = '  '
-  const message = (await generator.trainerRequest(training)).html
+  const message = (await generator.trainerRequest(training, DAY_BEFORE)).html
   assert.ok(message.includes(EMOJIS.THUMBS_UP))
 })
 
 test('an LLM reply comes out one line per paragraph, one empty line between them', async () => {
   reply.content = '\n  Come play!  \n\n\n   React 👍.\nSee you there\n\n'
-  const message = (await generator.trainerRequest(training)).html
+  const message = (await generator.trainerRequest(training, DAY_BEFORE)).html
   assert.equal(message, 'Come play!\n\nReact 👍.\n\nSee you there')
 })
 
 test('the prompts carry the facts the LLM must state', () => {
   const time = formatClock(training.startsAt)
 
-  for (const prompt of [prompts.announcement(training), prompts.trainerRequest(training)]) {
+  for (const prompt of [prompts.announcement(training, DAY_BEFORE), prompts.trainerRequest(training, DAY_BEFORE)]) {
     assert.ok(prompt.includes(time))
     assert.ok(prompt.includes(training.season))
   }
-  assert.ok(prompts.announcement(training).includes(training.location.name))
+  assert.ok(prompts.announcement(training, DAY_BEFORE).includes(training.location.name))
 
   const reminder = prompts.attendanceReminder(training, attendance)
   assert.ok(reminder.includes(time))
@@ -152,14 +167,14 @@ test('the prompts carry the facts the LLM must state', () => {
 test('an LLM-less writer always falls back to the template', async () => {
   const templateOnly = trainingMessages(llmWriter(config.ollama, null, () => true))
 
-  assert.equal((await templateOnly.announcement(training)).html, templates.announcement(training))
-  assert.equal((await templateOnly.trainerRequest(training)).html, templates.trainerRequest(training))
+  assert.equal((await templateOnly.announcement(training, DAY_BEFORE)).html, templates.announcement(training, DAY_BEFORE))
+  assert.equal((await templateOnly.trainerRequest(training, DAY_BEFORE)).html, templates.trainerRequest(training, DAY_BEFORE))
   assert.equal((await templateOnly.attendanceReminder(training, attendance)).html, templates.attendanceReminder(training, attendance))
 })
 
 test('each LLM message carries its template, for when Telegram cannot parse the LLM text', async () => {
-  assert.equal((await generator.announcement(training)).template, templates.announcement(training))
-  assert.equal((await generator.trainerRequest(training)).template, templates.trainerRequest(training))
+  assert.equal((await generator.announcement(training, DAY_BEFORE)).template, templates.announcement(training, DAY_BEFORE))
+  assert.equal((await generator.trainerRequest(training, DAY_BEFORE)).template, templates.trainerRequest(training, DAY_BEFORE))
   assert.equal((await generator.attendanceReminder(training, attendance)).template, templates.attendanceReminder(training, attendance))
 })
 
@@ -169,10 +184,10 @@ test('a hanging LLM falls back to the template once the timeout passes', async (
     const never = () => new Promise<never>(() => {})
     const hanging = trainingMessages(llmWriter(config.ollama, { chat: never, list: never }, () => true))
 
-    const message = hanging.announcement(training)
+    const message = hanging.announcement(training, DAY_BEFORE)
     mock.timers.tick(LLM_TIMEOUT_MS)
 
-    assert.equal((await message).html, templates.announcement(training))
+    assert.equal((await message).html, templates.announcement(training, DAY_BEFORE))
   } finally {
     mock.timers.reset()
   }
@@ -182,19 +197,19 @@ const stPauli = { ...training, location: parseLocation('[St. Pauli (Halle 2)](ht
 const stPauliLink = '<a href="https://maps.example/st-pauli?a=1&amp;b=2">St. Pauli (Halle 2)</a>'
 
 test('a location link with pattern characters is linked in the template announcement', () => {
-  const message = templates.announcement(stPauli)
+  const message = templates.announcement(stPauli, DAY_BEFORE)
   assert.ok(message.includes(stPauliLink))
 })
 
 test('a location link with pattern characters is linked in the LLM announcement', async () => {
   reply.content = 'Training at St. Pauli (Halle 2) tomorrow, react 👍'
-  const message = (await generator.announcement(stPauli)).html
+  const message = (await generator.announcement(stPauli, DAY_BEFORE)).html
   assert.ok(message.includes(stPauliLink))
 })
 
 test('LLM text with markup characters reaches the announcement escaped and intact', async () => {
   reply.content = 'Sky_plastic time * <3 & [go'
-  const message = (await generator.announcement(training)).html
+  const message = (await generator.announcement(training, DAY_BEFORE)).html
   assert.ok(message.includes('Sky_plastic time * &lt;3 &amp; [go'))
 })
 

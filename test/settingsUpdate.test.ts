@@ -48,17 +48,19 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
   const calendar = trainingCalendar(store.current, overrideStore.all)
   const messages = templateMessages(config)
   const posts = makeFakeTrainingStore()
+  if (announced) await posts.recordSent(config.telegram.teamChat, { trainingAt: SUMMER_TRAINING.at, post: 'announcement', messageId: TRAINING_POST_ID, sentAt: new Date() })
   const attendance = attendanceMonitor({ config, api: bot.api, settings: store.current, calendar, messages, history: makeFakeTrainingHistory({ postId: announced ? TRAINING_POST_ID : undefined }), store: posts })
+  const trainingAnnouncer = announcer({ config, settings: store.current, messages, attendance, messenger: senderFor(bot.api), store: posts })
   const schedule = startSchedule({
-    config, calendar, announcer: announcer({ config, settings: store.current, messages, attendance, messenger: senderFor(bot.api), store: posts }), attendance,
+    config, calendar, announcer: trainingAnnouncer, attendance,
     rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}
   })
   const save = updateSettings({
     store, audit: auditLog(database), conflict: settingsConflict({ calendar, store: overrideStore, attendance }),
-    rearm: async now => { await schedule.practiceTimesChanged(); attendance.armNextChecks(now) }, rulesChat: withRulesChat ? config.rulesChat : undefined
+    rearm: async now => { await schedule.practiceTimesChanged(); await attendance.armNextChecks(now) }, rulesChat: withRulesChat ? config.rulesChat : undefined
   })
   const router = apiRouter({
-    config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
+    config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce: trainingAnnouncer.announceOnce,
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), audit: auditLog(database),
     settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined, progress: async () => { throw new Error('not read here') } },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
@@ -160,6 +162,21 @@ test('a save that would drop an announced training, or change its place, is refu
   const fewer = { ...before, seasons: { ...before.seasons, summer: { ...summer, minAttendance: summer.minAttendance - 1 } } }
   await call(router.updateTrainingSettings, fewer, as('trainer'))
   assert.deepEqual(store.current(), fewer)
+  await schedule.stop()
+})
+
+test('a save that would change the place of a training announced early, after the next two, is refused', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, store, calendar, schedule } = await build()
+  const before = store.current()
+  const { summer } = before.seasons
+  const elsewhere = { ...before, seasons: { ...before.seasons, summer: { ...summer, location: { name: 'Beach' } } } }
+  const fourth = calendar.upcoming(new Date(), 4)[3]
+
+  await call(router.announceTraining, { scheduledAt: fourth.scheduledAt }, as('trainer'))
+
+  await assert.rejects(call(router.updateTrainingSettings, elsewhere, as('trainer')), refused)
+  assert.deepEqual(store.current(), before)
   await schedule.stop()
 })
 

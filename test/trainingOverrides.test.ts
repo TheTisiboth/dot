@@ -12,7 +12,7 @@ import { type OverrideStore } from '#training/ports'
 import { CHANGE_NOTICE_SIGNATURE } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
-import { TRAINING_POST_ID, makeFakeOverrideStore, makeFakeTrainingHistory } from './fakes/trainingHistory'
+import { TRAINING_POST_ID, makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { migratedDatabase } from './helpers/database'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
@@ -28,12 +28,12 @@ const TRAINING = SUMMER_TRAINING.at
 // The Sunday practice after it
 const NEXT_TRAINING = at(2027, 6, 13, 19, 0)
 
-const build = ({ store = makeFakeOverrideStore(), announced = true, failingChat }: { store?: OverrideStore; announced?: boolean; failingChat?: string } = {}) => {
+const build = ({ store = makeFakeOverrideStore(), posts = makeFakeTrainingStore(), announced = true, failingChat }: { store?: OverrideStore; posts?: ReturnType<typeof makeFakeTrainingStore>; announced?: boolean; failingChat?: string } = {}) => {
   const bot = makeFakeBot({ failingChat })
   const calendar = trainingCalendar(() => config.team, store.all)
   const messages = templateMessages(config)
   const history = makeFakeTrainingHistory({ postId: announced ? TRAINING_POST_ID : undefined })
-  const attendance = attendanceMonitor({ config, api: bot.api, calendar, messages, history })
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, messages, history, store: posts })
   const overrides = trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) })
   routeCommands(bot, [
     ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable: () => true }),
@@ -89,6 +89,20 @@ test('moving after the announcement replies with the new start and place, and re
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
   await advance(45 * MINUTE_MS)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 2)
+})
+
+test('moving or cancelling a training announced days ahead tells the team on its announcement, after a restart too', async () => {
+  startAt(beforeTraining(3 * 24 * HOUR_MS))
+  const posts = makeFakeTrainingStore()
+  await posts.recordSent(config.telegram.teamChat, { trainingAt: NEXT_TRAINING, post: 'announcement', messageId: 77, sentAt: new Date() })
+  const { overrides, attendance, teamNotices } = build({ announced: false, posts })
+  await attendance.armNextChecks(new Date())
+
+  await overrides.move(NEXT_TRAINING, { location: { name: 'Beach' } }, new Date())
+  await overrides.cancel(NEXT_TRAINING, new Date())
+  await overrides.cancel(TRAINING, new Date())
+
+  assert.deepEqual(teamNotices().map(({ options }) => options.reply_to_message_id), [77, 77])
 })
 
 test('undo brings the regular training back and tells the team it was announced', async () => {

@@ -13,13 +13,16 @@ import { recordSent } from './record'
 // A command reply waits for it: past this, the reply goes out without the count
 export const LIVE_COUNT_TIMEOUT_MS = 5_000
 
+// As far as the Trainings page announces: 8 weeks, at most a practice a day
+const ANNOUNCEABLE_COUNT = 56
+
 /** The 👍 count of a training's announcement, read now. */
 interface AttendanceCount extends Attendance {
   announcementId: number
   training: Training
 }
 
-/** What the team chat history says of the next training: its 👍 count, or why there is none. */
+/** What the team chat history says of a training: its 👍 count, or why there is none. */
 export type LiveCount = AttendanceCount | 'no announcement' | 'unreadable'
 
 /** What a due check does past its skip rules: look for the post a restart may already have sent, else send its own. */
@@ -38,7 +41,7 @@ export interface AttendanceDeps {
   liveHistory: Pick<TrainingHistory, 'findAnnouncement' | 'getThumbsUpCount'>;
   messenger: Messenger;
   timer: Timer;
-  store: Pick<TrainingStore, 'recordSent'>;
+  store: Pick<TrainingStore, 'recordSent'> & Pick<TrainingHistory, 'findAnnouncement'>;
 }
 
 /** The attendance reminder and the cancellation notice, read off the announcement's 👍 count. */
@@ -99,19 +102,40 @@ export class AttendanceMonitor {
     return announcementId
   }
 
-  /** On startup and after a settings save: drops every pending check, then arms those of the next training, and of the one after when it is announced too. */
-  armNextChecks(now: Date): void {
+  /** On startup and after a settings save: drops every pending check, then arms those of the next training and of every one announced. Never throws. */
+  async armNextChecks(now: Date): Promise<void> {
     this.stop()
     const { calendar } = this.deps
     const [next, second] = calendar.upcoming(now, 2)
     this.arm(next, now)
     // Trainings on consecutive days: its announcement, which arms its checks, does not come again
     if (second.scheduledAt < calendar.nextAnnouncement(now).training.scheduledAt) this.arm(second, now)
+    try {
+      for (const training of await this.announcedAhead(now)) this.armUnlessArmed(training, now)
+    } catch (error) {
+      log.error('Arming the checks of the trainings announced early', error)
+    }
   }
 
-  /** Whether the team already got the announcement of `training`. */
-  async isAnnounced(training: Training): Promise<boolean> {
-    return await this.findAnnouncement(training, this.deps.liveHistory) !== undefined
+  /** The announcement of `training`, by its database row: the chat history finds one by its date, and could take another training's. */
+  async announcementSent(training: Training): Promise<number | undefined> {
+    const announcementId = this.announcementOf(training) ?? await this.deps.store.findAnnouncement(this.deps.config.telegram.teamChat, training.scheduledAt)
+    if (announcementId !== undefined) this.posts.set(training.scheduledAt.getTime(), announcementId)
+    return announcementId
+  }
+
+  /** The trainings ahead the team already got the announcement of. */
+  async announcedAhead(now: Date): Promise<Training[]> {
+    const announced: Training[] = []
+    for (const training of this.deps.calendar.upcoming(now, ANNOUNCEABLE_COUNT)) {
+      if (await this.announcementSent(training) !== undefined) announced.push(training)
+    }
+    return announced
+  }
+
+  /** Arms the checks of `training`, already announced; those armed or fired stay as they are. */
+  armUnlessArmed(training: Training, now: Date): void {
+    if (!this.timers.has(training.scheduledAt.getTime())) this.arm(training, now)
   }
 
   private forgetStarted(now: Date): void {
@@ -169,7 +193,7 @@ export class AttendanceMonitor {
     return { ...this.statuses.get(training.scheduledAt.getTime()) }
   }
 
-  /** The announcement of `training` this process posted or found, without reading the history. */
+  /** The announcement of `training` this process posted or found in the database, without reading anything. */
   announcementOf(training: Training): number | undefined {
     return this.posts.get(training.scheduledAt.getTime())
   }
@@ -186,11 +210,11 @@ export class AttendanceMonitor {
     return await this.readAttendance(this.deps.calendar.nextTraining(now), this.deps.liveHistory)
   }
 
-  /** The next training's count for a reply or the panel; never throws. Pass `readable` false when it is read from MTProto and that is down: a read would hold the reply for its connect timeout. */
-  async liveCount(readable: boolean, now: Date): Promise<LiveCount> {
+  /** A training's count, the next one's unless told, for a reply or the panel; never throws. Pass `readable` false when it is read from MTProto and that is down: a read would hold the reply for its connect timeout. */
+  async liveCount(readable: boolean, now: Date, training = this.deps.calendar.nextTraining(now)): Promise<LiveCount> {
     if (!readable) return 'unreadable'
     try {
-      return await withTimeout(this.countNext(now), LIVE_COUNT_TIMEOUT_MS, `Live attendance not read within ${LIVE_COUNT_TIMEOUT_MS / 1000}s`) ?? 'no announcement'
+      return await withTimeout(this.readAttendance(training, this.deps.liveHistory), LIVE_COUNT_TIMEOUT_MS, `Live attendance not read within ${LIVE_COUNT_TIMEOUT_MS / 1000}s`) ?? 'no announcement'
     } catch (error) {
       log.error('Reading the live attendance', error)
       return 'unreadable'
@@ -198,10 +222,7 @@ export class AttendanceMonitor {
   }
 
   private async findAnnouncement(training: Training, history: AttendanceDeps['liveHistory']): Promise<number | undefined> {
-    const key = training.scheduledAt.getTime()
-    const announcementId = this.posts.get(key) ?? await history.findAnnouncement(this.deps.config.telegram.teamChat, training.scheduledAt)
-    if (announcementId !== undefined) this.posts.set(key, announcementId)
-    return announcementId
+    return await this.announcementSent(training) ?? await history.findAnnouncement(this.deps.config.telegram.teamChat, training.scheduledAt)
   }
 
   /**

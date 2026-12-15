@@ -57,10 +57,10 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
     }
   }
 
-  /** The cron job: a failed announcement is retried once, later; whatever still failed is reported to the admin chat. */
+  /** The cron job: skips a training already announced; a failed announcement is retried once, later; whatever still failed is reported to the admin chat. */
   const runScheduled = async (training: Training): Promise<void> => {
     clearTimeout(retryTimer)
-    const parts = await announcer.announce(training, new Date())
+    const parts = await announcer.announceOnce(training, new Date())
     // A failed announcement must not skip the quiz, which goes out even if training is cancelled
     const report = { ...parts, quiz: await rulesQuiz.sendScheduled(new Date()) }
     if (report.announcement.status !== 'failed') {
@@ -70,7 +70,7 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
 
     log.scheduler(`🔁 Announcement retry in ${RETRY_DELAY_MS / 60_000} min`)
     retryTimer = setTimeout(() => {
-      void announcer.announce(training, new Date()).then(parts => alertFailures({ ...parts, quiz: report.quiz }))
+      void announcer.announceOnce(training, new Date()).then(parts => alertFailures({ ...parts, quiz: report.quiz }))
     }, RETRY_DELAY_MS)
   }
 
@@ -110,7 +110,7 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
   const recording = cron.schedule(ATTENDANCE_CRON, async () => { await recordAttendance(new Date()) })
 
   // Re-arm on startup: a restart must not silently drop an attendance check or a quiz answer
-  attendance.armNextChecks(new Date())
+  void attendance.armNextChecks(new Date())
   void rulesQuiz.armAnswer(new Date())
   // Also at startup: a run missed while the bot was down
   void recordAttendance(new Date()).then(() => purgeTrainings(new Date()))
