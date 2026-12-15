@@ -109,5 +109,5 @@ body {
 
 #root {
   /* Isolated, so that the scene behind the page can still be tapped */
-  @apply relative isolate flex min-h-screen flex-col pb-64 xl:pb-60;
+  @apply relative isolate flex min-h-dvh flex-col pb-64 xl:pb-60;
 }
