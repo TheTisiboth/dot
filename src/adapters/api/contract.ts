@@ -109,7 +109,11 @@ const overview = z.object({
   /** The 👍 so far against the players needed, once the announcement is out and the history readable; none for a cancelled training. */
   count: z.object({ count: z.number(), threshold: z.number() }).nullable(),
   checks: z.object({ attendanceReminder: check.optional(), cancellationNotice: check.optional() }),
-  quiz: z.object({ enabled: z.boolean(), mode, answerDue: z.object({ questionId: z.string(), at: z.date() }).nullable() }),
+  quiz: z.object({
+    enabled: z.boolean(), mode, answerDue: z.object({ questionId: z.string(), at: z.date() }).nullable(),
+    /** The newest poll; `question` is null once the bank no longer has it. */
+    latest: z.object({ questionId: z.string(), question: z.string().nullable(), askedAt: z.date(), answered: z.boolean() }).nullable()
+  }),
   /** For admins only. */
   bot: z.object({
     health: z.record(z.string(), z.object({ status: z.enum(['ok', 'disabled', 'down']), error: z.string().optional() })),

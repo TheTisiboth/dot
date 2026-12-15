@@ -83,6 +83,18 @@ test('a question counts the people who flagged it, and its page lists their reas
   ])
 })
 
+test('the latest poll comes with its question\'s text and whether its answer went out; none before the first poll', async () => {
+  const catalog = await build()
+  assert.deepEqual(await catalog.latest(), { questionId: FIRST.id, question: FIRST.question, askedAt: at(2027, 5, 5, 18, 0), answered: false })
+
+  const store = quizPosts(await migratedDatabase())
+  const empty = quizCatalog({ bank: makeFakeQuizBank(), store, flags: undefined, chat: CHAT })
+  assert.equal(await empty.latest(), undefined)
+  await store.recordPost(CHAT, { messageId: 9, questionId: 'gone', postedAt: at(2027, 5, 7, 18, 0) })
+  await store.recordAnswer(CHAT, 9, at(2027, 5, 7, 19, 0))
+  assert.deepEqual(await empty.latest(), { questionId: 'gone', question: null, askedAt: at(2027, 5, 7, 18, 0), answered: true })
+})
+
 test('an id the bank lacks is no question', async () => {
   assert.equal(await (await build()).question('nope'), undefined)
 })
