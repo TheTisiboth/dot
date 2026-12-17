@@ -9,16 +9,7 @@ export const attendanceHistory = (database: Database): AttendanceStore => {
   )
 
   return {
-    isEmpty: async () => await database.trainingAttendance.count() === 0,
-
     all: async () => await database.trainingAttendance.findMany({ orderBy: { trainingAt: 'asc' } }),
-
-    async withoutAnnouncement(teamChat, since) {
-      const recorded = await database.trainingAttendance.findMany({ where: { trainingAt: { gte: since }, outcome: { not: 'cancelled' } }, orderBy: { trainingAt: 'asc' }, select: { trainingAt: true } })
-      const announced = await database.trainingMessage.findMany({ where: { ...inChat(teamChat), post: 'announcement', trainingAt: { gte: since } }, select: { trainingAt: true } })
-      const known = new Set(announced.map(({ trainingAt }) => trainingAt.getTime()))
-      return recorded.map(({ trainingAt }) => trainingAt).filter(trainingAt => !known.has(trainingAt.getTime()))
-    },
 
     async joinedBy(teamChat, telegramId) {
       const announcements = await database.trainingMessage.findMany({

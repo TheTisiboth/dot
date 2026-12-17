@@ -45,7 +45,7 @@ test('a deep link gets the page, so the router draws it; health still answers', 
   const { server, base } = await serve()
   try {
     assert.equal(await (await fetch(`${base}/trainings/2027-06-09`)).text(), '<div id="root"></div>')
-    assert.equal((await fetch(`${base}/health/mtproto`)).status, 200)
+    assert.equal((await fetch(`${base}/health/database`)).status, 200)
   } finally { server.close() }
 })
 

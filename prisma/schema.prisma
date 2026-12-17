@@ -50,7 +50,7 @@ model QuizPost {
   threadId   Int?
   /// The poll's Telegram message id, unique within its chat
   messageId  Int
-  /// No relation to QuizQuestion: the chat history imported on the first start may hold ids the bank no longer has
+  /// No relation to QuizQuestion: posts from before the database may hold ids the bank no longer has
   questionId String
   postedAt   DateTime
   /// When the answer was posted, behind a spoiler

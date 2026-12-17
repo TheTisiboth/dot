@@ -29,7 +29,7 @@ export const OVERVIEW: Overview = {
   count: { count: 5, threshold: 8 },
   checks: { attendanceReminder: { state: 'armed', at: new Date(2027, 5, 9, 16, 30) } },
   quiz: { enabled: true, mode: 'outdoor', answerDue: null, latest: null },
-  bot: { health: { telegram: { status: 'ok' }, mtproto: { status: 'down', error: 'disconnected' } }, version: '9.9.9', startedAt: new Date(2027, 5, 1) }
+  bot: { health: { telegram: { status: 'ok' }, ollama: { status: 'down', error: 'disconnected' } }, version: '9.9.9', startedAt: new Date(2027, 5, 1) }
 }
 export const NEXT = new Date(2027, 5, 9, 19, 0)
 const SEASON = { startDate: { month: 4, day: 1 }, location: PLACE, practices: [{ day: 3, time: { hour: 19, minute: 30 } }], minAttendance: 8, keyRequestEnabled: false, throwingMinutesBefore: 15 }

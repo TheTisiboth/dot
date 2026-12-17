@@ -16,11 +16,12 @@ const [FIRST, SECOND, THIRD] = QUIZ_QUESTIONS as [BankQuestion, BankQuestion, Ba
 
 const build = async (bank: BankQuestion[] = QUIZ_QUESTIONS, flags = makeFakeQuizFlags()) => {
   const store = quizPosts(await migratedDatabase())
-  await store.importPosts(CHAT, [
+  const posts = [
     { messageId: 1, questionId: FIRST.id, postedAt: at(2027, 5, 1, 18, 0) },
     { messageId: 2, questionId: SECOND.id, postedAt: at(2027, 5, 3, 18, 0) },
     { messageId: 3, questionId: FIRST.id, postedAt: at(2027, 5, 5, 18, 0) }
-  ])
+  ]
+  for (const post of posts) await store.recordPost(CHAT, { ...post, pollId: `poll-${post.messageId}` })
   return quizCatalog({ bank: makeFakeQuizBank(bank), store, flags, chat: CHAT })
 }
 

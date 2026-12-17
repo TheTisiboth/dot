@@ -1,5 +1,4 @@
 import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question'
-import { quizTag } from './tag'
 import { type Random } from './picker'
 import { POLL_LIMITS } from '#shared/pollLimits'
 
@@ -21,9 +20,9 @@ const shuffle = <T>(items: T[], random: Random): T[] =>
     .sort((a, b) => a.key - b.key)
     .map(({ item }) => item)
 
-/** Level, the modes the answer holds for (the group trains both), plus the hidden id. */
+/** Level, the modes the answer holds for (the group trains both). */
 const quizHeader = (q: QuizQuestion): string =>
-  `${LEVELS[q.difficulty]} · ${q.modes.map(m => MODES[m]).join(' & ')}${quizTag(q.id)}`
+  `${LEVELS[q.difficulty]} · ${q.modes.map(m => MODES[m]).join(' & ')}`
 
 /** What a link to its page shows in a chat, as plain text. Public: the question, never its answer nor the answer's photo (DOT-014). */
 export const questionCard = ({ difficulty, question, image }: QuizQuestion): { title: string; description: string; image?: string } =>

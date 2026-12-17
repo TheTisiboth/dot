@@ -1,7 +1,7 @@
 import { type Database, inChat } from './database'
 import { type TrainingHistory, type TrainingStore } from '#training/ports'
 
-/** The training posts the bot sent, kept in the TrainingMessage table: found by what they are, not by markers; and the reactions to them. */
+/** The training posts the bot sent, kept in the TrainingMessage table, and the reactions to them. */
 export const sentPosts = (database: Database): TrainingHistory & TrainingStore => ({
   async getThumbsUpCount({ chatId }, messageId) {
     return await database.messageReaction.count({ where: { chatId, messageId, thumbsUp: true } })
@@ -26,8 +26,8 @@ export const sentPosts = (database: Database): TrainingHistory & TrainingStore =
     return await database.trainingMessage.count({ where: { ...inChat(chat), post: 'cancellationNotice', sentAt: { gte: since } } }) > 0
   },
 
-  async recordSent(chat, sent, thumbsUpActors = []) {
-    await database.trainingMessage.create({ data: { ...inChat(chat), ...sent, reactions: { create: thumbsUpActors.map(actor => ({ actor, thumbsUp: true })) } } })
+  async recordSent(chat, sent) {
+    await database.trainingMessage.create({ data: { ...inChat(chat), ...sent } })
   },
 
   async recordReaction({ chatId }, { messageId, actor, thumbsUp }) {

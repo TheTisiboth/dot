@@ -19,9 +19,9 @@ check it, a tool does.
 
 **Context:** without a rule, code lands wherever the last similar file was, and domain rules
 leak into shared helpers. Grouping by feature alone still let features build on library types
-and on each other: four feature files import grammY's `Api`, the quiz history reads gramjs
-messages, the training announcer and the quiz service import each other's types. Replacing
-MTProto with SQLite storage would touch feature code.
+and on each other: four feature files imported grammY's `Api`, the quiz history read the messages of
+a chat library, the training announcer and the quiz service imported each other's types. Replacing
+that chat history with SQLite storage would have touched feature code.
 
 **Decision:** each feature (training, quiz, tournament, shared calendar) follows the [hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (ports and adapters): it is a
 hexagon. A feature owns its types and its user-facing text.
@@ -31,7 +31,7 @@ hexagon. A feature owns its types and its user-facing text.
 
 Everything that touches the outside world is an adapter in `src/adapters/`, one folder per
 technology. Inbound adapters (commands, scheduler, HTTP) call use cases; outbound adapters
-(Telegram, MTProto, Ollama, the database, CalDAV) implement ports. `main.ts` is the entry point (environment, real
+(Telegram, Ollama, the database, CalDAV) implement ports. `main.ts` is the entry point (environment, real
 clients, process signals), and `seed.ts` the one that fills the database; `app.ts` is the composition root
 that plugs adapters into ports. Only these import adapters. Features never import each other: what one needs from another comes
 through a port (quiz gets the season mode through `NextTraining`). `shared/` knows no domain.
@@ -41,8 +41,7 @@ Import rules:
 - `application/` imports its own domain, its own ports, `shared/` and `config/`.
 - Inbound adapters import use cases and ports; from `domain/` (and the quiz `data/`) only types.
 - Only the entry points (`main.ts`, `seed.ts`) and `app.ts` import adapters; adapters never import them.
-- No feature imports a library that talks to the outside (`grammy`, `telegram`, `ollama`,
-  `node-cron`).
+- No feature imports a library that talks to the outside (`grammy`, `ollama`, `node-cron`).
 - Adapters never import each other.
 - `domain/` and `application/` never read the clock: no `Date.now()`, no `new Date()` without
   arguments.
@@ -64,11 +63,11 @@ Recorded choices:
   (announcement, then quiz) is composed by the scheduler, with its retry, and by `/send_to_all`,
   without. Features never import each other, and a module above them for one line is not worth it.
 - An adapter declares the shape it needs from another one (the status command's dependency
-  checks, the health server's MTProto and LLM probes); `app.ts` passes the real one.
+  checks, the health server's LLM and database probes); `app.ts` passes the real one.
 
 **Why:** a feature is read, changed, removed or tested in one place, without Telegram, Ollama
 or cron, and a helper is reused without dragging a feature along. Replacing a technology
-(MTProto by SQLite) is a new adapter and no feature change. Tests already use hand-written
+(the chat history by SQLite, #177) is a new adapter and no feature change. Tests already use hand-written
 fakes: they become port fakes.
 
 **Consequence:** a helper that needs a domain type belongs to that feature's domain.
@@ -182,11 +181,12 @@ with it.
 database (#177). It is required: a start that cannot migrate, seed or
 open it stops. A
 scheduled action is re-armed at startup and checks "already done?" before acting, so a
-restart neither drops nor repeats it. The bot recognises its own output by structure or by
-a marker set in code, never by generated text.
+restart neither drops nor repeats it. What the bot sent is a row written right after the send: it never
+reads a chat back to find its own posts.
 
-**Why:** deploys become safe at any moment, and recognition does not break when wording
-changes.
+**Why:** deploys become safe at any moment, and no wording, marker nor hidden id in a post has to
+stay findable. Until #175 the bot logged in as a team member to read the chats back: a secret with full
+access to a personal account, for what the database now holds.
 
 **Consequence:** an in-memory cache is an optimisation, never the only copy.
 

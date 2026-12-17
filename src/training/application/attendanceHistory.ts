@@ -1,10 +1,10 @@
 import { type TrainingCalendar } from '#training/domain/calendar'
-import { archivedAttendance, attendanceRecord, attendanceSummary, memberAttendance } from '#training/domain/attendanceHistory'
+import { attendanceRecord, attendanceSummary, memberAttendance } from '#training/domain/attendanceHistory'
 import type { BotConfig } from '#config/env'
 import { type ChatTarget } from '#shared/chat'
 import { log } from '#shared/logger'
 import { hoursBefore } from '#shared/time'
-import { type AttendanceArchive, type AttendanceStore, type OverrideStore } from '#training/ports'
+import { type AttendanceStore, type OverrideStore } from '#training/ports'
 
 // After the start, so a 👍 given late still counts
 const RECORD_DELAY_HOURS = 3
@@ -14,24 +14,17 @@ interface AttendanceHistoryDeps {
   calendar: TrainingCalendar;
   overrides: Pick<OverrideStore, 'all'>;
   store: AttendanceStore;
-  archive: Pick<AttendanceArchive, 'getAnnouncements'>;
 }
 
 /**
  * Records each training's attendance 3h after its start, from its stored posts, before the purge
- * deletes them; a training cancelled by an admin too, announced or not. While the history is
- * empty, the chats are read back first, so it reaches back to the bot's first announcement.
+ * deletes them; a training cancelled by an admin too, announced or not.
  * Never throws: what a failed run left, the next one records.
  */
-export const recordAttendance = ({ config, calendar, overrides, store, archive }: AttendanceHistoryDeps) => async (now: Date): Promise<void> => {
+export const recordAttendance = ({ config, calendar, overrides, store }: AttendanceHistoryDeps) => async (now: Date): Promise<void> => {
   const { teamChat } = config.telegram
   const startedBy = hoursBefore(now, RECORD_DELAY_HOURS)
   try {
-    if (await store.isEmpty()) {
-      const imported = archivedAttendance(calendar, await archive.getAnnouncements(teamChat), startedBy)
-      log.bot(`Attendance history imported from the chats: ${await store.record(imported)} trainings`)
-    }
-
     const announced = await store.unrecorded(teamChat, startedBy)
     const cancelledUnannounced = overrides.all()
       .filter(({ cancelled, trainingAt }) => cancelled && trainingAt <= startedBy && !announced.some(training => training.trainingAt.getTime() === trainingAt.getTime()))

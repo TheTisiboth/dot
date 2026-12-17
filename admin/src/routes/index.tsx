@@ -20,7 +20,7 @@ export const Route = createFileRoute('/')({
 type OverviewData = ApiOutputs['overview']
 type Check = OverviewData['checks']['attendanceReminder']
 
-const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', reactions: 'Team chat 👍 (the bot must be admin there)', mtproto: 'Team chat history (MTProto)', ollama: 'AI-written messages (Ollama)' }
+const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', database: 'Database', reactions: 'Team chat 👍 (the bot must be admin there)', ollama: 'AI-written messages (Ollama)' }
 // What the link opens, so its count is the list's
 const FLAGGED = { status: 'flagged' } as const
 const POSTED = 'Posted in the team chat'

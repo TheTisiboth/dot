@@ -34,7 +34,7 @@ export const log = {
   }
 }
 
-// GramJS and the Bot API client can reject with plain objects or strings, not only Errors
+// A library can reject with plain objects or strings, not only Errors
 export const errorMessage = (error: unknown, seen = new Set<Error>()): string => {
   if (!Error.isError(error)) return typeof error === 'string' ? error : inspect(error, { breakLength: Infinity })
   if (seen.has(error)) return '[Circular]'

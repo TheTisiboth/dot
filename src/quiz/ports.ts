@@ -57,12 +57,6 @@ export interface PostedQuiz {
   votes?: QuizVotes;
 }
 
-/** The rules chat's own record of its quiz polls (MTProto): read once, to fill the database. */
-export interface QuizArchive {
-  /** Every quiz poll of the chat, newest first. */
-  getPostedQuizzes: (chat: ChatTarget) => Promise<PostedQuiz[]>;
-}
-
 /** The quiz posts kept in the database, written as the bot posts and answers. */
 export interface QuizStore {
   recordPost: (chat: ChatTarget, post: Omit<PostedQuiz, 'answeredAt' | 'votes'>) => Promise<void>;
@@ -72,10 +66,6 @@ export interface QuizStore {
   recordVotes: (votes: PollVotes) => Promise<void>;
   /** Writes the votes read for a post with its poll's id, so that later votes find it. */
   recordPoll: (chat: ChatTarget, messageId: number, votes: PollVotes) => Promise<void>;
-  /** Whether the chat has no post yet: its past posts are still to import. */
-  isEmpty: (chat: ChatTarget) => Promise<boolean>;
-  /** Writes posts from before the database; nothing once the chat has posts. Resolves to how many it wrote. */
-  importPosts: (chat: ChatTarget, posts: PostedQuiz[]) => Promise<number>;
   /** Every quiz posted to the chat, newest first. */
   posts: (chat: ChatTarget) => Promise<PostedQuiz[]>;
 }

@@ -24,10 +24,6 @@ and changing the variable changes nothing.
 | `DATABASE_URL` | required | SQLite file, `file:<path>`, e.g. `file:./data/dot.db`; Docker sets `file:/data/dot.db`, on the `dot_data` volume |
 | `TRAINING_PURGE_ENABLED` | `false` | `true`: the weekly purge (at startup, then Monday 04:30) deletes training rows `TRAINING_RETENTION_DAYS` after their training ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)); `false`: a dry run that logs how many it would delete |
 | `TRAINING_RETENTION_DAYS` | `365` | Days a training's rows (posts sent, reactions with Telegram user ids) are kept after it started, a whole number from 1: how far back players see their own attendance on the panel |
-| **MTProto** ([setup](setup.md#mtproto)) | | |
-| `TELEGRAM_API_ID` | required | From my.telegram.org |
-| `TELEGRAM_API_HASH` | required | From my.telegram.org |
-| `TELEGRAM_SESSION` | required | Secret, from `npm run mtproto:login` |
 | **Seasons** (`WINTER_*`, `SUMMER_*`) | | |
 | `WINTER_START_DATE`, `SUMMER_START_DATE` | required | `month:day`, e.g. `9:15`; a season ends the day before the other starts |
 | `WINTER_LOCATION`, `SUMMER_LOCATION` | required | Name, or `[Name](url)` to link it |

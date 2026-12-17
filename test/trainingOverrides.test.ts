@@ -9,7 +9,7 @@ import { publicCommands } from '#adapters/commands/public'
 import { routeCommands } from '#adapters/commands/registry'
 import { senderFor } from '#adapters/telegram/sender'
 import { type OverrideStore } from '#training/ports'
-import { CHANGE_NOTICE_SIGNATURE } from '#training/domain/markers'
+import { isChangeNotice } from './helpers/posts'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
 import { TRAINING_POST_ID, makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
@@ -40,7 +40,7 @@ const build = ({ store = makeFakeOverrideStore(), posts = makeFakeTrainingStore(
     ...overrideCommands({ calendar, overrides })
   ], config.telegram.adminChatId, senderFor(bot.api))
   const lastReply = (chat: { chatId: number }) => bot.sentTo(chat.chatId).at(-1)?.text ?? ''
-  const teamNotices = () => bot.sentTo(TEAM_CHAT).filter(({ text }) => text.includes(CHANGE_NOTICE_SIGNATURE))
+  const teamNotices = () => bot.sentTo(TEAM_CHAT).filter(({ text }) => isChangeNotice(text))
   return { bot, store, attendance, overrides, calendar, lastReply, teamNotices }
 }
 

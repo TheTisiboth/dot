@@ -39,7 +39,7 @@ const build = ({ history: chat = {}, unreadable = false, override }: { history?:
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: unreadable ? { ...history, findAnnouncement: failingRead, getThumbsUpCount: failingRead } : history })
   const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher: makeFakeQuizPublisher(), nextTraining, history: { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, bank: makeFakeQuizBank(), store: makeFakeQuizStore() })
-  const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
+  const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, database: { status: 'ok' }, ollama: { status: 'disabled' } }
   routeCommands(bot, [statusCommand({ config, settings: () => config.team, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 
   const admin = { chatId: Number(config.telegram.adminChatId) }
@@ -109,7 +109,7 @@ test('with a dependency down and the count unread, /status says so and still sho
   const { status, attendance, calendar, dependencies, rulesQuiz } = build({ unreadable: true })
   attendance.track(calendar.nextTraining(new Date()), POST_ID, new Date())
   const question = await rulesQuiz.postNext(new Date())
-  dependencies.mtproto = { status: 'down' }
+  dependencies.database = { status: 'down' }
 
   const reply = await status()
 

@@ -5,7 +5,7 @@ FROM node:${NODE_VERSION}-alpine AS base
 WORKDIR /app
 
 FROM base AS deps
-# gramjs's bufferutil/utf-8-validate have glibc-only prebuilds, compiled from source on musl, and so is better-sqlite3 when no prebuild fits
+# better-sqlite3 is compiled from source when no prebuild fits
 RUN apk add --no-cache python3 make g++
 COPY package.json package-lock.json ./
 # The panel workspace: npm ci installs its build tools too

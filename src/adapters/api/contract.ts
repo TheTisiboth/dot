@@ -18,7 +18,7 @@ const flagReason = z.enum(['wrongAnswer', 'unclear', 'typo', 'other'])
 const role = z.enum(['guest', 'user', 'trainer', 'admin'])
 const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments', 'editBotSettings', 'seeBotHealth'])
 
-// Room left in the message for the level, modes and hidden id before the question
+// Room left in the message for the level and modes before the question
 const HEADER_ROOM = 300
 const SOURCE_TITLE_MAX = 100
 const NOT_BLANK = 'must not be blank'

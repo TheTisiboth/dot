@@ -14,7 +14,7 @@ import { POST_NAMES } from '#training/application/messages'
 import { startSchedule } from '#adapters/scheduler/schedule'
 import { timer } from '#adapters/scheduler/timer'
 import { checkSkipReason } from '#training/domain/attendance'
-import { CANCELLATION_SIGNATURE, isKeyRequest } from '#training/domain/markers'
+import { isCancellationNotice, isKeyRequest } from './helpers/posts'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
@@ -249,7 +249,7 @@ test('below the threshold at cancellation time, one notice goes to the trainer c
 
   assert.equal(bot.sent.length, 1)
   assert.equal(bot.sent[0].chatId, TRAINER_CHAT)
-  assert.ok(bot.sent[0].text.includes(CANCELLATION_SIGNATURE))
+  assert.ok(isCancellationNotice(bot.sent[0].text))
 })
 
 test('a cancellation already in the trainer chat is not sent again', async () => {
@@ -362,7 +362,7 @@ test('the checks of a moved training fire relative to its new start and quote it
 
   await advance(2 * HOUR_MS)
   const [cancellation] = bot.sentTo(TRAINER_CHAT)
-  assert.ok(cancellation.text.includes(CANCELLATION_SIGNATURE))
+  assert.ok(isCancellationNotice(cancellation.text))
   assert.ok(cancellation.text.includes('Beach'))
   assert.ok(cancellation.text.includes('20:15'))
 })
@@ -433,7 +433,7 @@ test('with practices on consecutive days, each training checks the 👍 of its o
   assert.ok(wednesdayPost)
 
   await advance(30 * MINUTE_MS)
-  const [tuesdayCancellation] = bot.sentTo(TRAINER_CHAT).filter(message => message.text.includes(CANCELLATION_SIGNATURE))
+  const [tuesdayCancellation] = bot.sentTo(TRAINER_CHAT).filter(message => isCancellationNotice(message.text))
   assert.ok(tuesdayCancellation.text.includes('20:30'))
 
   await advance(21 * HOUR_MS)
@@ -583,7 +583,7 @@ test('a training announced 3 days ahead gets nothing again the day before but th
     assert.equal(others.length, 0)
     assert.equal(reminder.options.reply_to_message_id, announcement.messageId)
     await advance(2 * HOUR_MS)
-    assert.equal(running.bot.sentTo(TRAINER_CHAT).filter(({ text }) => text.includes(CANCELLATION_SIGNATURE)).length, 1)
+    assert.equal(running.bot.sentTo(TRAINER_CHAT).filter(({ text }) => isCancellationNotice(text)).length, 1)
     running.attendance.stop()
     mock.timers.reset()
   }

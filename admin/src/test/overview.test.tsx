@@ -10,7 +10,7 @@ test('the overview shows the next training, the count against the players needed
   expect(screen.getByText(/Summer season · Time or place changed/)).toBeInTheDocument()
   expect(screen.getByText(MISSING_PLAYERS)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Posted/ })).toHaveAttribute('href', POST_LINK)
-  expect(screen.getByText(/MTProto.*not working/)).toHaveAttribute('title', 'disconnected')
+  expect(screen.getByText(/Ollama.*not working/)).toHaveAttribute('title', 'disconnected')
   expect(screen.getByRole('link', { name: '1 change waiting for a review' })).toHaveAttribute('href', '/requests')
 })
 

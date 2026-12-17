@@ -2,7 +2,7 @@ import { type ChatTarget } from '#shared/chat'
 import { type TrainingPost } from '#training/domain/posts'
 import { type TrainingOverride } from '#training/domain/overrides'
 import { type ExtraTraining } from '#training/domain/extraTraining'
-import { type ArchivedAnnouncement, type AttendanceRecord } from '#training/domain/attendanceHistory'
+import { type AttendanceRecord } from '#training/domain/attendanceHistory'
 
 /** Posts to one chat; each method resolves to the sent message's id. */
 export interface ChatPoster {
@@ -42,8 +42,7 @@ interface Reaction {
 
 /** The training posts kept in the database, written right after each send, and the reactions to them. */
 export interface TrainingStore {
-  /** With the actors who already gave it 👍, when it is read back from the chat: all in one write. */
-  recordSent: (chat: ChatTarget, sent: SentPost, thumbsUpActors?: string[]) => Promise<void>;
+  recordSent: (chat: ChatTarget, sent: SentPost) => Promise<void>;
   /** Keeps the actor's latest reaction when the message is a training post; others are ignored. */
   recordReaction: (chat: ChatTarget, reaction: Reaction) => Promise<void>;
   /** Deletes the rows of trainings (posts, reactions, overrides, extra trainings) scheduled before `cutoff`; resolves to how many posts. */
@@ -68,25 +67,14 @@ export interface ExtraTrainingStore {
 
 /** Past trainings' attendance, kept without expiry for the charts. */
 export interface AttendanceStore {
-  isEmpty: () => Promise<boolean>;
   /** Writes the records of trainings that have none yet; resolves to how many it wrote. */
   record: (records: AttendanceRecord[]) => Promise<number>;
   /** The trainings announced in `teamChat`, scheduled up to `before`, with no record yet, with their 👍. */
   unrecorded: (teamChat: ChatTarget, before: Date) => Promise<Array<{ trainingAt: Date; thumbsUp: number }>>;
-  /** The recorded trainings since `since`, not cancelled, whose announcement in `teamChat` is not stored, oldest first. */
-  withoutAnnouncement: (teamChat: ChatTarget, since: Date) => Promise<Date[]>;
   /** Every record, oldest first. */
   all: () => Promise<AttendanceRecord[]>;
   /** Whether the member gave 👍, by training start in ms; none for a training whose announcement is purged or was never stored. */
   joinedBy: (teamChat: ChatTarget, telegramId: string) => Promise<Map<number, boolean>>;
-}
-
-/** The team chat read back, to fill what the attendance history lacks. */
-export interface AttendanceArchive {
-  /** Every training announcement in the chat, newest first. */
-  getAnnouncements: (chat: ChatTarget) => Promise<ArchivedAnnouncement[]>;
-  /** Who gave 👍 to a message, as the actors of the stored reactions. */
-  getThumbsUpActors: (chat: ChatTarget, messageId: number) => Promise<string[]>;
 }
 
 /** Writes a message from a prompt. */

@@ -12,7 +12,6 @@ import { senderFor } from '#adapters/telegram/sender'
 import { quizEdits } from '#quiz/application/edits'
 import { type QuizChangeRequest } from '#quiz/domain/edits'
 import { type BankQuestion } from '#quiz/domain/question'
-import { parseQuizTag, quizTag } from '#quiz/domain/tag'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 import { escapeHtml } from '#shared/html'
 import { POLL_LIMITS } from '#shared/pollLimits'
@@ -199,7 +198,7 @@ test('a reviewer\'s edit made on an old version is refused, nothing stored', asy
 test('an archived question is no longer picked, and keeps its answer and its posts', async () => {
   const { database, edits, bank } = await build()
   const posts = quizPosts(database)
-  await posts.importPosts(RULES_CHAT, [{ messageId: 1, questionId: FIRST.id, postedAt: new Date(2027, 4, 1) }])
+  await posts.recordPost(RULES_CHAT, { messageId: 1, questionId: FIRST.id, postedAt: new Date(2027, 4, 1) })
 
   await edits.submit({ kind: 'archive', id: FIRST.id, baseVersion: 1 }, REVIEWER, new Date())
 
@@ -222,7 +221,7 @@ test('an unarchived question is picked again, a user\'s unarchive only once appr
   assert.equal(await picked(), true)
 })
 
-test('a reviewer\'s new questions are added at once, each under its own id, which the hidden tag of its poll can carry', async () => {
+test('a reviewer\'s new questions are added at once, each under its own id', async () => {
   const { edits, bank } = await build()
 
   const results = [await edits.submit({ kind: 'create', question: NEW_QUESTION }, REVIEWER, new Date()), await edits.submit({ kind: 'create', question: NEW_QUESTION }, REVIEWER, new Date())]
@@ -231,7 +230,6 @@ test('a reviewer\'s new questions are added at once, each under its own id, whic
   assert.equal(new Set(ids).size, 2)
   for (const id of ids) {
     assert.equal((await bank.find(id))?.question, NEW_QUESTION.question)
-    assert.equal(parseQuizTag(quizTag(id)), id)
   }
 })
 

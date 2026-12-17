@@ -11,12 +11,11 @@ const PROBE_TIMEOUT_MS = 50
 const never = () => new Promise<never>(() => {})
 const down = async () => { throw new Error('unreachable') }
 
-interface Scenario { telegram?: () => Promise<unknown>; database?: () => Promise<void>; teamChatStatus?: string; mtproto?: boolean; ollama?: (() => Promise<void>) | 'disabled' }
+interface Scenario { telegram?: () => Promise<unknown>; database?: () => Promise<void>; teamChatStatus?: string; ollama?: (() => Promise<void>) | 'disabled' }
 
-const dependencies = ({ telegram = async () => ({ id: 7 }), database = async () => {}, teamChatStatus = 'administrator', mtproto = true, ollama = async () => {} }: Scenario = {}): HealthDependencies => ({
+const dependencies = ({ telegram = async () => ({ id: 7 }), database = async () => {}, teamChatStatus = 'administrator', ollama = async () => {} }: Scenario = {}): HealthDependencies => ({
   api: { getMe: telegram, getChatMember: async () => ({ status: teamChatStatus }) } as unknown as HealthDependencies['api'],
   teamChatId: '-100',
-  reader: { isConnected: () => mtproto },
   llm: {
     enabled: () => ollama !== 'disabled',
     ping: ollama === 'disabled' ? down : ollama
@@ -42,7 +41,7 @@ const get = async (scenario: Scenario, path: string) => {
 
 test('/health is 200 and every dependency ok when all answer', async () => {
   assert.equal((await get({}, '/health')).code, 200)
-  assert.deepEqual(Object.values(await checksOf({})).map(check => check.status), ['ok', 'ok', 'ok', 'ok', 'ok'])
+  assert.deepEqual(Object.values(await checksOf({})).map(check => check.status), ['ok', 'ok', 'ok', 'ok'])
 })
 
 test('without a session, the answer is ok or down: no dependency named, no error', async () => {
@@ -74,12 +73,6 @@ test('/health stays 200 with Ollama disabled, and /health/ollama is 503', async 
   assert.equal((await get({ ollama: 'disabled' }, '/health')).code, 200)
   assert.equal((await checksOf({ ollama: 'disabled' })).ollama?.status, 'disabled')
   assert.equal((await get({ ollama: 'disabled' }, '/health/ollama')).code, 503)
-})
-
-test('/health stays 200 with MTProto disconnected, and /health/mtproto is 503', async () => {
-  assert.equal((await get({ mtproto: false }, '/health')).code, 200)
-  assert.equal((await checksOf({ mtproto: false })).mtproto?.status, 'down')
-  assert.equal((await get({ mtproto: false }, '/health/mtproto')).code, 503)
 })
 
 test('/health is 503 when Telegram is down', async () => {

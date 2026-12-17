@@ -1,11 +1,10 @@
 import './helpers/testEnv'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { archivedAttendance, attendanceSummary } from '#training/domain/attendanceHistory'
+import { attendanceSummary } from '#training/domain/attendanceHistory'
 import { attendanceYear, recordAttendance } from '#training/application/attendanceHistory'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { sentPosts } from '#adapters/db/sentPosts'
-import { type AttendanceArchive } from '#training/ports'
 import { type TrainingCalendar } from '#training/domain/calendar'
 import { type TrainingOverride } from '#training/domain/overrides'
 import { migratedDatabase } from './helpers/database'
@@ -17,19 +16,14 @@ const config = testConfig()
 const { teamChat } = config.telegram
 const TRAINING = SUMMER_TRAINING.at
 const DAY_MS = 24 * HOUR_MS
-const calendar = calendarOf(config)
 const NEEDED = config.team.seasons.summer.minAttendance
 const RECORDED_AT = new Date(TRAINING.getTime() + 3 * HOUR_MS)
 
-type Archive = Pick<AttendanceArchive, 'getAnnouncements'>
-
-const emptyArchive: Archive = { getAnnouncements: async () => [] }
-
-const build = async ({ archive = emptyArchive, overrides = [], calendar = calendarOf(config, overrides) }: { archive?: Archive; overrides?: TrainingOverride[]; calendar?: TrainingCalendar } = {}) => {
+const build = async ({ overrides = [], calendar = calendarOf(config, overrides) }: { overrides?: TrainingOverride[]; calendar?: TrainingCalendar } = {}) => {
   const database = await migratedDatabase()
   const posts = sentPosts(database)
   const history = attendanceHistory(database)
-  const record = recordAttendance({ config, calendar, overrides: { all: () => overrides }, store: history, archive })
+  const record = recordAttendance({ config, calendar, overrides: { all: () => overrides }, store: history })
   const rows = () => database.trainingAttendance.findMany({ orderBy: { trainingAt: 'asc' } })
   /** The announcement of `trainingAt`, with `thumbsUp` players reacting. */
   const announce = async (trainingAt: Date, thumbsUp: number, messageId = 10) => {
@@ -103,62 +97,19 @@ test('a restart that missed the training start still records it', async () => {
   assert.equal((await rows())[0].thumbsUp, 4)
 })
 
-test('an empty history is filled from the chats first, the same rows when run twice', async () => {
-  const archive: Archive = {
-    getAnnouncements: async () => [{ messageId: 2, sentAt: new Date(TRAINING.getTime() - DAY_MS), thumbsUp: NEEDED }, { messageId: 1, sentAt: at(2027, 6, 5, 19, 0), thumbsUp: NEEDED - 1 }]
-  }
-  const first = await build({ archive })
-  await first.record(RECORDED_AT)
-  const second = await build({ archive })
-  await second.record(RECORDED_AT)
-  await second.history.record(archivedAttendance(calendar, await archive.getAnnouncements(teamChat), RECORDED_AT))
+test('a failed run records nothing and does not throw, and the next one catches up', async () => {
+  const errors = mock.method(console, 'error', () => {})
+  const { history, record, rows, announce } = await build()
+  await announce(TRAINING, NEEDED)
+  const failing = mock.method(history, 'unrecorded', async () => { throw new Error('database locked') })
 
-  const strip = (rows: Awaited<ReturnType<typeof first.rows>>) => rows.map(({ trainingAt, thumbsUp, outcome }) => ({ trainingAt, thumbsUp, outcome }))
-  assert.deepEqual(strip(await first.rows()), [
-    { trainingAt: at(2027, 6, 6, 19, 0), thumbsUp: NEEDED - 1, outcome: 'lowAttendance' },
-    { trainingAt: TRAINING, thumbsUp: NEEDED, outcome: 'held' }
-  ])
-  assert.deepEqual(strip(await second.rows()), strip(await first.rows()))
-})
-
-test('a failed chat read records nothing, and the next run imports', async () => {
-  let down = true
-  const archive: Archive = {
-    getAnnouncements: async () => { if (down) throw new Error('MTProto down'); return [{ messageId: 1, sentAt: new Date(TRAINING.getTime() - DAY_MS), thumbsUp: 6 }] }
-  }
-  const { record, rows, announce } = await build({ archive })
-  await announce(at(2027, 6, 13, 19, 0), 1)
-
-  await record(at(2027, 6, 14))
+  await record(RECORDED_AT)
   assert.deepEqual(await rows(), [])
+  assert.ok(errors.mock.callCount() > 0)
 
-  down = false
-  await record(at(2027, 6, 14))
-  assert.equal((await rows()).length, 2)
-})
-
-test('an old announcement is the practice of the day after it; on a day without one, its time + 24h', () => {
-  const sunday = at(2027, 6, 13, 19, 0)
-  const records = archivedAttendance(calendar, [
-    // Re-sent by hand after the scheduled one: it wins, and still maps to the practice
-    { messageId: 4, sentAt: at(2027, 6, 12, 21, 0), thumbsUp: 5 },
-    { messageId: 3, sentAt: at(2027, 6, 12, 19, 0), thumbsUp: 1 },
-    // A Thursday post: Friday has no practice
-    { messageId: 2, sentAt: at(2027, 6, 10, 18, 0), thumbsUp: 3 },
-    // Not started yet
-    { messageId: 1, sentAt: at(2027, 6, 15, 19, 30), thumbsUp: 9 }
-  ], at(2027, 6, 14))
-
-  assert.deepEqual(records.map(({ trainingAt, thumbsUp }) => [trainingAt, thumbsUp]), [[sunday, 5], [at(2027, 6, 11, 18, 0), 3]])
-  assert.equal(records[0].needed, NEEDED)
-})
-
-test('an old announcement of an extra training is recorded with its own place', () => {
-  const extra = { trainingAt: at(2027, 6, 11, 10, 15), location: { name: 'Beach' } }
-
-  const [record] = archivedAttendance(calendarOf(config, [], [extra]), [{ messageId: 1, sentAt: at(2027, 6, 10, 10, 15), thumbsUp: 5 }], at(2027, 6, 14))
-
-  assert.deepEqual([record.trainingAt, record.location], [extra.trainingAt, 'Beach'])
+  failing.mock.restore()
+  await record(RECORDED_AT)
+  assert.equal((await rows()).length, 1)
 })
 
 test('the weekdays of a summary come most attended first, whatever the order of the week', () => {
