@@ -53,6 +53,7 @@ export const TRAINING_MS = 2 * HOUR_MS
 export const trainingEvent = ({ scheduledAt, startsAt, throwingAt, location: { name, url }, cancelled }: Training) => ({
   // Its day, not its time: no season has two a day, and a new practice time must not make a second event
   id: `training-${formatIsoDay(scheduledAt)}`,
+  category: 'Training' as const,
   title: cancelled ? 'Training cancelled' : 'Training',
   when: { start: startsAt, end: new Date(startsAt.getTime() + TRAINING_MS) },
   location: name,

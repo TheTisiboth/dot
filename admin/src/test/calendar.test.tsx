@@ -65,3 +65,14 @@ test('without a month, or with one that does not exist, the calendar opens on th
     unmount()
   }
 })
+
+test('the page links to the shared calendar once its public link is set', async () => {
+  const link = 'https://cloud.example/apps/calendar/p/abc'
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { sharedCalendarLink: async () => link }), JUNE)
+  expect(await screen.findByRole('link', { name: 'Shared calendar' })).toHaveAttribute('href', link)
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER), JUNE)
+  expect(await screen.findByRole('heading', { name: 'June 2027' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Shared calendar' })).not.toBeInTheDocument()
+})

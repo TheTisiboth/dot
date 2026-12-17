@@ -391,6 +391,7 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   undoOverride: { needs: 'trainer', input: { scheduledAt: TRAINING } },
   usualTraining: { needs: 'trainer', guest: true, input: { date: '2027-06-11' } },
   monthTrainings: { needs: 'user', guest: true, input: { month: '2027-06' } },
+  sharedCalendarLink: { needs: 'user', guest: true },
   addTraining: { needs: 'trainer', input: EXTRA },
   trainingSettings: { needs: 'trainer', guest: true },
   updateTrainingSettings: { needs: 'trainer', input: config.team },

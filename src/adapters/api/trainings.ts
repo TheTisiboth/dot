@@ -22,7 +22,7 @@ const trainingsReadApi = readApiFor('manageTrainings')
 const trainingsApi = apiFor('manageTrainings')
 
 export interface TrainingDeps {
-  config: Pick<BotConfig, 'telegram'>;
+  config: Pick<BotConfig, 'telegram' | 'sharedCalendarLink'>;
   status: TrainingStatusReader;
   stateOf: ReturnType<typeof trainingState>;
   trainingsAhead: ReturnType<typeof trainingsAhead>;
@@ -63,6 +63,8 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
     }),
 
     monthTrainings: panelApi.monthTrainings.handler(async ({ input: { month } }) => await trainingsOfMonth(month, new Date())),
+
+    sharedCalendarLink: panelApi.sharedCalendarLink.handler(() => config.sharedCalendarLink ?? null),
 
     announceTraining: trainingsApi.announceTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
       const now = new Date()

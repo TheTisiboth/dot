@@ -113,6 +113,12 @@ test('the admin panel is off until its URL and both OIDC credentials are set, an
   assert.match(failureOf({ PANEL_GUEST_KEY: 'guessable' }), /PANEL_GUEST_KEY:/)
 })
 
+test('the shared calendar\'s public link stands alone, and only as an https link', () => {
+  assert.equal(load({}).sharedCalendarLink, undefined)
+  assert.equal(load({ CALENDAR_PUBLIC_URL: 'https://cloud.example/p/abc' }).sharedCalendarLink, 'https://cloud.example/p/abc')
+  for (const link of ['http://cloud.example/p/abc', 'javascript:alert(1)']) assert.match(failureOf({ CALENDAR_PUBLIC_URL: link }), /CALENDAR_PUBLIC_URL:/)
+})
+
 test('the shared calendar is off until its link, user and password are all set, and takes an https link with or without a final slash', () => {
   assert.equal(load({}).sharedCalendar, undefined)
   const credentials = { CALENDAR_USER: 'dot', CALENDAR_PASSWORD: 'app-password' }

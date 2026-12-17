@@ -53,6 +53,7 @@ export const tournamentEvent = (id: number, details: TournamentDetails, url: URL
   const played = labelled(division, format, surface, level)
   return {
     id: `tournament-${id}`,
+    category: 'Tournament' as const,
     title: name,
     when: { firstDay: startDate, lastDay: endDate },
     location,

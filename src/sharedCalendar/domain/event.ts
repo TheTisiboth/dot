@@ -5,6 +5,8 @@ import { DAY_MS } from '#shared/time'
 export interface CalendarEvent {
   /** Names the event, the same after a change. */
   id: string;
+  /** What it is: a website that shows the calendar filters on it. */
+  category: 'Training' | 'Tournament';
   title: string;
   /** From one time to another, or whole days as YYYY-MM-DD, the last one included. */
   when: { start: Date; end: Date } | { firstDay: string; lastDay: string };
@@ -31,10 +33,11 @@ const compactDay = (day: string): string => day.replaceAll('-', '')
 /** The end of whole days is the day after the last one. */
 const dayAfter = (day: string): string => new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10)
 
-const contentOf = ({ title, when, location, description, cancelled }: CalendarEvent): string[] => [
+const contentOf = ({ category, title, when, location, description, cancelled }: CalendarEvent): string[] => [
   ...'start' in when
     ? [`DTSTART:${utcTime(when.start)}`, `DTEND:${utcTime(when.end)}`]
     : [`DTSTART;VALUE=DATE:${compactDay(when.firstDay)}`, `DTEND;VALUE=DATE:${compactDay(dayAfter(when.lastDay))}`],
+  `CATEGORIES:${category}`,
   `SUMMARY:${escapeText(title)}`,
   `LOCATION:${escapeText(location)}`,
   `DESCRIPTION:${escapeText(description)}`,
