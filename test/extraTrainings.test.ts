@@ -18,7 +18,7 @@ import { extraTrainings } from '#training/application/extraTrainings'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
-import { CHANGE_NOTICE_SIGNATURE, isKeyRequest } from '#training/domain/markers'
+import { isChangeNotice, isKeyRequest } from './helpers/posts'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
@@ -73,11 +73,11 @@ const startBot = async (database: Database) => {
       assert.ok('training' in added)
       await trainingAnnouncer.announceOnce(added.training, new Date())
     },
-    record: recordAttendance({ config, calendar, overrides: overrideStore, store: history, archive: { getAnnouncements: async () => [] } }),
+    record: recordAttendance({ config, calendar, overrides: overrideStore, store: history }),
     stateOf: trainingState(calendar),
     listed: () => trainingsAhead(calendar)(new Date(), 1).map(({ startsAt }) => startsAt),
     announcements: () => toTeam().filter(({ text, options }) => text.includes(EMOJIS.THUMBS_UP) && !isKeyRequest(text) && !options.reply_to_message_id),
-    notices: () => toTeam().filter(({ text }) => text.includes(CHANGE_NOTICE_SIGNATURE)),
+    notices: () => toTeam().filter(({ text }) => isChangeNotice(text)),
     lastReply: (chat: { chatId: number }) => bot.sentTo(chat.chatId).at(-1)?.text ?? '',
     stop: async () => { attendance.stop(); await schedule.stop() }
   }

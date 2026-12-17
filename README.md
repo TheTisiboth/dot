@@ -26,14 +26,12 @@ For a training at time T:
   templates otherwise, and whenever the LLM fails.
 - A failed post is retried once, then reported to the admin chat. After a restart the database
   tells what was already sent.
-- Reactions reach the bot as Telegram sends them, and are kept in the database. What predates it is read
-  by an MTProto client logged in as your own Telegram account ([setup](docs/setup.md#mtproto)).
+- Reactions reach the bot as Telegram sends them, and are kept in the database.
 
 ## Quick start
 
 ```bash
 cp .env.example .env     # fill it in: docs/configuration.md
-npm run mtproto:login    # mints TELEGRAM_SESSION, see docs/setup.md#mtproto
 npm run docker:up        # bot + Ollama
 ```
 
@@ -56,7 +54,6 @@ Admin only:
 /send_to_team - Post the announcement to the team chat
 /send_to_all - Post the announcement, requests and quiz question now
 /attendance - Show how many players are in so far
-/attendance_backfill - Read who was in at past trainings back from the team chat
 /cancel - Cancel one of the next trainings
 /move <YYYY-MM-DD> <HH:MM|-> [location] - Move one training to a new time or place, the same day
 /overrides - List the changed trainings, with Undo
@@ -70,7 +67,7 @@ Admin only:
 
 ## Docs
 
-- [Setup and deployment](docs/setup.md): chat ids, MTProto, running, deploying, releasing
+- [Setup and deployment](docs/setup.md): chat ids, database, running, deploying, releasing
 - [Configuration](docs/configuration.md): every environment variable
 - [Rules quiz](docs/quiz.md): rotation, practice, adding questions
 - [Operations](docs/operations.md): health endpoints, troubleshooting

@@ -262,14 +262,14 @@ test('the old quiz command names run nothing and are offered nowhere', async () 
 
 test('a failing quiz action is reported back to the admin, without the exception text', async () => {
   const { bot, quiz } = build()
-  const down = async () => { throw new Error('MTProto down') }
+  const down = async () => { throw new Error('database locked') }
   Object.assign(quiz, { postNext: down, answerLatest: down, pickNext: down })
 
   for (const command of ['/quiz_post', '/quiz_answer', '/quiz_preview']) await bot.command(command, ADMIN)
 
   const replies = bot.sentTo(ADMIN.chatId)
   assert.equal(replies.length, 3)
-  assert.equal(replies.some(({ text }) => text.includes('MTProto down')), false)
+  assert.equal(replies.some(({ text }) => text.includes('database locked')), false)
 })
 
 test('/start greets in any chat', async () => {

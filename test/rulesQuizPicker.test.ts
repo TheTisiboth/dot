@@ -2,8 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { pickQuestion } from '#quiz/domain/picker'
 import { buildQuizPost } from '#quiz/domain/post'
-import { parseQuizTag, quizTag } from '#quiz/domain/tag'
-import { QUIZ_QUESTIONS } from '#quiz/data'
 import { type QuizDifficulty, type QuizMode, type QuizQuestion } from '#quiz/domain/question'
 
 const q = (id: string, difficulty: QuizDifficulty, modes: QuizMode[] = ['outdoor', 'indoor'], question = 'Q?'): QuizQuestion =>
@@ -67,18 +65,9 @@ test('signals every other: falls back to the whole bank when a side is empty', (
   assert.ok(['r1', 'r2'].includes(pickQuestion(rulesOnly, 'indoor', ['r1'], Math.random, isSig).id))
 })
 
-test('hidden tag round-trips every id and stays invisible', () => {
-  QUIZ_QUESTIONS.forEach(({ id }) => {
-    assert.equal(parseQuizTag(`text${quizTag(id)}\n\nmore`), id)
-    assert.match(quizTag(id), /^(?:\u2063|\u200B|\u200C|\u200D|\u2060)+$/u)
-  })
-  assert.equal(parseQuizTag('no tag here'), undefined)
-})
-
-test('post: hidden-tagged header, answer once among shuffled options', () => {
+test('post: header, answer once among shuffled options', () => {
   const post = buildQuizPost(q('sig_01', 'medium'))
-  assert.equal(post.poll, `🟡 Medium · 🌳 Outdoor & 🏢 Indoor${quizTag('sig_01')}\n\nQ?`)
-  assert.equal(parseQuizTag(post.poll), 'sig_01')
+  assert.equal(post.poll, '🟡 Medium · 🌳 Outdoor & 🏢 Indoor\n\nQ?')
   assert.equal(post.intro, undefined)
   assert.deepEqual([...post.options].sort(), ['maybe', 'no', 'yes'])
 })
@@ -92,6 +81,5 @@ test('post: modes always shown', () => {
 test('post: long question goes in an intro message', () => {
   const post = buildQuizPost(q('long', 'hard', ['outdoor'], 'x'.repeat(290)))
   assert.ok(post.intro?.endsWith('x'.repeat(290)))
-  assert.equal(parseQuizTag(post.poll), 'long')
   assert.ok(post.poll.length <= 300)
 })

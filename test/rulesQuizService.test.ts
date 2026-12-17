@@ -10,7 +10,6 @@ import { type LatestQuiz, type QuizHistory } from '#quiz/ports'
 import { type SeasonType } from '#training/domain/calendar'
 import { type BankQuestion } from '#quiz/domain/question'
 import { makeFakeQuizBank, makeFakeQuizStore } from './fakes/rulesQuiz'
-import { parseQuizTag } from '#quiz/domain/tag'
 import { testConfig } from './fixtures/config'
 import { flagButtons } from '#adapters/commands/quizFlags'
 import { senderFor } from '#adapters/telegram/sender'
@@ -19,6 +18,7 @@ import { type ChatTarget } from '#shared/chat'
 import { timer } from '#adapters/scheduler/timer'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { migratedDatabase } from './helpers/database'
+import { askedIn } from './helpers/posts'
 
 interface Call {
   method: 'sendPhoto' | 'sendMessage' | 'sendPoll';
@@ -110,7 +110,7 @@ test('signal question: photo, then the poll replying to it, in the topic', async
   assert.equal(poll.options.message_thread_id, 7)
 })
 
-test('poll is an anonymous quiz pointing at the right answer, and carries the hidden id', async () => {
+test('poll is an anonymous quiz pointing at the right answer', async () => {
   for (let i = 0; i < 10; i++) {
     calls = []
     await publisher.post(RULES_CHAT, question('r1_01'))
@@ -118,7 +118,7 @@ test('poll is an anonymous quiz pointing at the right answer, and carries the hi
     assert.deepEqual(calls.map(c => c.method), ['sendPoll'])
     const [poll] = calls
     const options = poll.extra as string[]
-    assert.equal(parseQuizTag(poll.content as string), 'r1_01')
+    assert.equal(askedIn(poll.options), 'r1_01')
     assert.equal(poll.options.is_anonymous, true)
     assert.equal(poll.options.type, 'quiz')
     assert.equal(options[(poll.options.correct_option_ids as number[])[0]], question('r1_01').answer)
@@ -134,7 +134,7 @@ test('long question: text first, then a short poll replying to it', async () => 
   assert.deepEqual(calls.map(c => c.method), ['sendMessage', 'sendPoll'])
   assert.ok((calls[0].content as string).endsWith(long.question))
   assert.equal(calls[1].options.reply_to_message_id, calls[0].messageId)
-  assert.equal(parseQuizTag(calls[1].content as string), 'r1_01')
+  assert.equal(askedIn(calls[1].options), 'r1_01')
 })
 
 test('no topic: no thread option', async () => {
@@ -142,7 +142,7 @@ test('no topic: no thread option', async () => {
   assert.equal('message_thread_id' in calls[0].options, false)
 })
 
-test('postNext reads the rules chat history and picks for the season mode', async () => {
+test('postNext reads the rules chat\'s history and picks for the season mode', async () => {
   for (let i = 0; i < 20; i++) {
     calls = []
     const posted = await service('winter').postNext(new Date())
@@ -169,7 +169,7 @@ test('sendScheduled does nothing when disabled', async () => {
 })
 
 test('sendScheduled never throws, so the training post is never affected', async () => {
-  historyError = new Error('MTProto down')
+  historyError = new Error('database locked')
   await service().sendScheduled(new Date())
   assert.equal(calls.length, 0)
 })
@@ -178,7 +178,6 @@ test('a hung history read ends in an error, then one retry later posts the quiz'
   let hang = true
   const quiz = serviceWith({
     history: {
-      // Like a request on a dead MTProto connection: never settles
       getAskedQuizIds: async () => hang ? await new Promise<string[]>(() => undefined) : []
     } as unknown as QuizHistory,
     store: makeFakeQuizStore()
@@ -216,7 +215,7 @@ test('a hung post does not block the next one', async () => {
 })
 
 test('the retry gives up after one more failure', async () => {
-  historyError = new Error('MTProto down')
+  historyError = new Error('database locked')
   await service().sendScheduled(new Date())
   mock.timers.tick(10 * 60_000)
   await flush()
@@ -234,7 +233,7 @@ test('overlapping posts run one after another, so they never read the same histo
   const quiz = serviceWith({
     history: {
       getAskedQuizIds: async () => [
-        ...calls.filter(c => c.method === 'sendPoll').map(c => parseQuizTag(c.content as string) as string).reverse(),
+        ...calls.filter(c => c.method === 'sendPoll').map(c => askedIn(c.options) as string).reverse(),
         ...before
       ]
     } as unknown as QuizHistory,
@@ -247,9 +246,9 @@ test('overlapping posts run one after another, so they never read the same histo
 })
 
 test('a failed post does not block the next one', async () => {
-  historyError = new Error('MTProto down')
+  historyError = new Error('database locked')
   const quiz = service()
-  await assert.rejects(quiz.postNext(new Date()), /MTProto down/)
+  await assert.rejects(quiz.postNext(new Date()), /database locked/)
   historyError = undefined
   assert.ok(await quiz.postNext(new Date()))
 })

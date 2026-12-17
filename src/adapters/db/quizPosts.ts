@@ -37,18 +37,5 @@ export const quizPosts = (database: Database): QuizHistory & QuizStore => ({
 
   async recordPoll(chat, messageId, { pollId, voters, correct }) {
     await database.quizPost.updateMany({ where: { ...inChat(chat), messageId }, data: { pollId, voters, correct } })
-  },
-
-  async isEmpty(chat) {
-    return await database.quizPost.count({ where: inChat(chat) }) === 0
-  },
-
-  async importPosts(chat, posts) {
-    // Checked again here: the bot may have posted since isEmpty
-    return await database.$transaction(async tx => {
-      if (await tx.quizPost.count({ where: inChat(chat) }) > 0) return 0
-      const { count } = await tx.quizPost.createMany({ data: posts.map(post => ({ ...inChat(chat), ...post })) })
-      return count
-    })
   }
 })

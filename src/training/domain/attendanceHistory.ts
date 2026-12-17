@@ -1,5 +1,4 @@
-import { type Training, type TrainingCalendar, type SeasonType } from './calendar'
-import { DAY_MS } from '#shared/time'
+import { type Training, type SeasonType } from './calendar'
 
 type AttendanceOutcome = 'held' | 'lowAttendance' | 'cancelled'
 
@@ -68,32 +67,3 @@ export const memberAttendance = (records: readonly MemberAttendanceRecord[]): Me
   const weekdays = [...new Set(known.map(({ trainingAt }) => trainingAt.getDay()))].sort((a, b) => a - b)
   return { ...tally(known), byWeekday: weekdays.map(weekday => ({ weekday, ...tally(known.filter(({ trainingAt }) => trainingAt.getDay() === weekday)) })) }
 }
-
-/** An announcement read back from the team chat: when it went out, and its 👍. */
-export interface ArchivedAnnouncement { messageId: number; sentAt: Date; thumbsUp: number }
-
-const MINUTE_MS = 60_000
-
-const dayAfter = (sentAt: Date): Date => new Date(Math.round((sentAt.getTime() + DAY_MS) / MINUTE_MS) * MINUTE_MS)
-
-/**
- * The attendance of the trainings announced in the chat's past, read with today's schedule. The
- * training is the practice the day after the post (scheduled posts go out 24h before); on a day
- * without one, the post time + 24h. Newest first, so a re-sent announcement wins over the one it replaced.
- */
-export const archivedAttendance = (
-  calendar: Pick<TrainingCalendar, 'trainingOn' | 'pastTrainingAt'>, announcements: ArchivedAnnouncement[], startedBy: Date
-): AttendanceRecord[] => {
-  const records = new Map<number, AttendanceRecord>()
-  for (const { sentAt, thumbsUp } of announcements) {
-    const day = dayAfter(sentAt)
-    const trainingAt = calendar.trainingOn(day)?.scheduledAt ?? day
-    if (trainingAt > startedBy || records.has(trainingAt.getTime())) continue
-    records.set(trainingAt.getTime(), attendanceRecord(calendar.pastTrainingAt(trainingAt), thumbsUp))
-  }
-  return [...records.values()]
-}
-
-/** The announcement of a recorded training among the chat's, newest first: by day, so a schedule changed since does not matter. */
-export const announcementOf = (trainingAt: Date, announcements: readonly ArchivedAnnouncement[]): ArchivedAnnouncement | undefined =>
-  announcements.find(({ sentAt }) => dayAfter(sentAt).toDateString() === trainingAt.toDateString())

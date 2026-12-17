@@ -60,11 +60,6 @@ services:
       - TRAINING_PURGE_ENABLED=${TRAINING_PURGE_ENABLED:-false}
       - TRAINING_RETENTION_DAYS=${TRAINING_RETENTION_DAYS:-365}
 
-      # MTProto user account (required to read past messages and their reactions - bots cannot)
-      - TELEGRAM_API_ID=${TELEGRAM_API_ID}
-      - TELEGRAM_API_HASH=${TELEGRAM_API_HASH}
-      - TELEGRAM_SESSION=${TELEGRAM_SESSION}
-
       # Attendance
       - WINTER_MIN_ATTENDANCE=${WINTER_MIN_ATTENDANCE:-8}
       - SUMMER_MIN_ATTENDANCE=${SUMMER_MIN_ATTENDANCE:-8}

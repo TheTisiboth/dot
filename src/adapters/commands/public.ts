@@ -6,7 +6,6 @@ import { locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
 import { type Command, commandList } from './registry'
 
-// No 👍 here: the announcement is found in chat history as the bot's standalone message with one
 const START_TEXT = `${EMOJIS.FRISBEE} Hi, I'm dot, the team's training bot.
 
 The day before each training I post an announcement: react to it to say if you're coming. If too few players are in, I remind the team, then tell the trainers.

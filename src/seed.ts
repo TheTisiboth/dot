@@ -23,15 +23,19 @@ const seedDevQuizPosts = async (): Promise<void> => {
     log.bot('RULES_CHAT_ID unset, no sample quiz posts')
     return
   }
+  const store = quizPosts(database)
+  if ((await store.posts(chat)).length > 0) {
+    log.bot('The rules chat has quiz posts already, no sample written')
+    return
+  }
   const now = Date.now()
-  const posts = QUIZ_QUESTIONS.slice(0, DEV_POSTS).map((question, i) => ({
-    messageId: i + 1,
-    questionId: question.id,
-    postedAt: new Date(now - (DEV_POSTS - i) * WEEK_MS),
-    answeredAt: new Date(now - (DEV_POSTS - i) * WEEK_MS + HOUR_MS)
-  }))
-  const written = await quizPosts(database).importPosts(chat, posts)
-  log.bot(written > 0 ? `Sample quiz posts written: ${written}` : 'The rules chat has quiz posts already, no sample written')
+  for (const [i, question] of QUIZ_QUESTIONS.slice(0, DEV_POSTS).entries()) {
+    const messageId = i + 1
+    const postedAt = new Date(now - (DEV_POSTS - i) * WEEK_MS)
+    await store.recordPost(chat, { messageId, questionId: question.id, postedAt })
+    await store.recordAnswer(chat, messageId, new Date(postedAt.getTime() + HOUR_MS))
+  }
+  log.bot(`Sample quiz posts written: ${DEV_POSTS}`)
 }
 
 /** An announcement and its reminder for each of the last trainings, a week apart, in the team chat, unless it has posts already. */

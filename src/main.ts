@@ -4,7 +4,6 @@ import { Ollama } from 'ollama'
 import { z } from 'zod'
 import { readEnv } from './config'
 import { type BotConfig, loadConfig } from './config/env'
-import { createMtprotoClient } from './adapters/mtproto/client'
 import { openDatabase } from './adapters/db/database'
 import { buildApp } from './app'
 import { HEALTH_PORT } from './adapters/http/server'
@@ -24,7 +23,6 @@ const config = loadConfigOrExit()
 const { version } = z.object({ version: z.string() }).parse(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')))
 const app = buildApp(config, {
   bot: new Bot(config.telegram.token),
-  mtproto: createMtprotoClient(config.mtproto),
   // Built either way: no I/O until the first call, and the LLM toggle is a team setting
   ollama: new Ollama({ host: config.ollama.host }),
   database: openDatabase(config.database.url)

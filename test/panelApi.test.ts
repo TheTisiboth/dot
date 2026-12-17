@@ -24,7 +24,7 @@ import { extraTrainings } from '#training/application/extraTrainings'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
-import { CHANGE_NOTICE_SIGNATURE, isKeyRequest } from '#training/domain/markers'
+import { isChangeNotice, isKeyRequest } from './helpers/posts'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore, TRAINING_POST_ID } from './fakes/trainingHistory'
 import { migratedDatabase } from './helpers/database'
@@ -42,7 +42,7 @@ interface Caller { context: { authentication: Authentication } }
 const as = (role: PanelUser['role'], telegramId = USER.telegramId): Caller => ({ context: { authentication: { user: { ...USER, telegramId, role } } } })
 const TRAINING = SUMMER_TRAINING.at
 type Health = Record<string, { status: 'ok' | 'disabled' | 'down'; error?: string }>
-const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }, mtproto: { status: 'ok' } }
+const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }, ollama: { status: 'ok' } }
 
 const build = async ({ health = HEALTHY, announced = true, failingChat, readCount = async () => ATTENDING, findAnnouncement }: { health?: Health; announced?: boolean; failingChat?: string; readCount?: () => Promise<number>; findAnnouncement?: () => Promise<number | undefined> } = {}) => {
   const bot = makeFakeBot({ failingChat })
@@ -64,7 +64,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, readCoun
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), post: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') })
   })
   const context = as('admin')
-  const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => text.includes(CHANGE_NOTICE_SIGNATURE))
+  const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => isChangeNotice(text))
   const audited = async () => await database.auditEntry.findMany({ orderBy: { id: 'asc' } })
   return { router, context, bot, teamNotices, audited, attendance: attendanceHistory(database), storedPosts: sentPosts(database) }
 }
@@ -106,7 +106,7 @@ test('an announcement that should be out but was not sent is missing; with the h
 
 test('a dependency down shows as down, a failing read leaves the count out, and the overview still answers', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
-  const health: Health = { ...HEALTHY, mtproto: { status: 'down', error: 'disconnected' } }
+  const health: Health = { ...HEALTHY, ollama: { status: 'down', error: 'disconnected' } }
   mock.method(console, 'error', () => undefined)
   const { router, context } = await build({ health, readCount: async () => { throw new Error('database locked') } })
 

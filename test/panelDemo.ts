@@ -13,7 +13,6 @@ import { QUIZ_QUESTIONS } from '#quiz/data'
 import { DAY_MS, HOUR_MS } from '#shared/time'
 import { memberActor } from '#training/domain/reaction'
 import { type ApplicationStatus, type TournamentDetails } from '#tournament/domain/tournament'
-import { fakeMtproto } from './fakes/mtproto'
 import { testConfig } from './fixtures/config'
 import { migratedDatabase } from './helpers/database'
 
@@ -83,7 +82,7 @@ if (rulesChat) {
     return { messageId: index + 1, questionId: QUIZ_QUESTIONS[index * 7].id, postedAt, answeredAt: new Date(postedAt.getTime() + HOUR_MS), pollId: `poll-${index}` }
   })
   const store = quizPosts(database)
-  await store.importPosts(rulesChat, posts)
+  await database.quizPost.createMany({ data: posts.map(post => ({ ...rulesChat, ...post })) })
   for (const [index, [voters, correct]] of sampleVotes.entries()) await store.recordVotes({ pollId: `poll-${index}`, voters, correct })
 }
 const SAMPLE_THUMBS_UP = [12, 9, 6, 14, 3, 10, 8, 11]
@@ -122,7 +121,7 @@ for (const [index, [details, status]] of sampleTournaments.entries()) {
   await tournamentStore.addPickup(id, { name: 'Pickup from Potsdam', availability: 'in', matching: 'mmp', note: null, addedBy: 'Trainer' })
 }
 
-await buildApp(config, { bot, mtproto: fakeMtproto(), ollama: null, database }, APP_PORT, 'demo')
+await buildApp(config, { bot, ollama: null, database }, APP_PORT, 'demo')
   .start(error => { console.error('Polling stopped', error) })
 
 const pickerFor = (to: string) => `<!doctype html><meta charset="utf-8"><title>Demo login</title><body style="font:16px system-ui;margin:3rem"><h1>Log in as</h1><ul>${

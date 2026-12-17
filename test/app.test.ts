@@ -3,7 +3,6 @@ import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { Bot, type Transformer } from 'grammy'
 import { SHUTDOWN_DEADLINE_MS, buildApp } from '#app'
-import { fakeMtproto } from './fakes/mtproto'
 import { calendarOf, testConfig } from './fixtures/config'
 import { settle } from './helpers/clock'
 import { migratedDatabase } from './helpers/database'
@@ -53,11 +52,10 @@ const openedSince = (before: string[]) => {
   })
 }
 
-test('a started app, once stopped, leaves no open handle: polling, cron, timers, health server, MTProto', async () => {
+test('a started app, once stopped, leaves no open handle: polling, cron, timers, health server', async () => {
   const before = process.getActiveResourcesInfo()
   const bot = offlineBot()
-  let disconnected = false
-  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto({ disconnect: async () => { disconnected = true } }), ollama: null, database: await migratedDatabase() }, 0, '0.0.0')
+  const app = buildApp(testConfig(), { bot, ollama: null, database: await migratedDatabase() }, 0, '0.0.0')
 
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
   assert.ok(bot.isRunning())
@@ -67,13 +65,12 @@ test('a started app, once stopped, leaves no open handle: polling, cron, timers,
   await settle()
 
   assert.equal(bot.isRunning(), false)
-  assert.ok(disconnected)
   assert.deepEqual(openedSince(before), [])
 })
 
 test('polling asks Telegram for commands, button taps, reactions and poll votes: a type left out never reaches the bot', async () => {
   const polls: Array<Record<string, unknown>> = []
-  const app = buildApp(testConfig(), { bot: offlineBot(polls), mtproto: fakeMtproto(), ollama: null, database: await migratedDatabase() }, 0, '0.0.0')
+  const app = buildApp(testConfig(), { bot: offlineBot(polls), ollama: null, database: await migratedDatabase() }, 0, '0.0.0')
 
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
   await app.stop()
@@ -87,7 +84,7 @@ test('a vote in a quiz poll the bot posted reaches the database', async () => {
   const database = await migratedDatabase()
   await database.quizPost.create({ data: { chatId: '-400', messageId: 7, questionId: 'r1_01', postedAt: new Date(), pollId: 'p7' } })
   const bot = offlineBot()
-  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto(), ollama: null, database }, 0, '0.0.0')
+  const app = buildApp(testConfig(), { bot, ollama: null, database }, 0, '0.0.0')
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
 
   const option = (voter_count: number) => ({ persistent_id: String(voter_count), text: 'a', voter_count })
@@ -98,11 +95,13 @@ test('a vote in a quiz poll the bot posted reaches the database', async () => {
   await app.stop()
 })
 
-test('stop resolves within the deadline when the MTProto disconnect hangs', async () => {
+test('stop resolves within the deadline when polling never stops', async () => {
   const database = await migratedDatabase()
+  const bot = offlineBot()
+  const hanging = mock.method(bot, 'stop', () => new Promise<void>(() => {}))
   // Before building: timers armed for real could not be cleared once setTimeout is mocked
   mock.timers.enable({ apis: ['setTimeout'] })
-  const app = buildApp(testConfig(), { bot: offlineBot(), mtproto: fakeMtproto({ disconnect: () => new Promise(() => {}) }), ollama: null, database }, 0, '0.0.0')
+  const app = buildApp(testConfig(), { bot, ollama: null, database }, 0, '0.0.0')
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
 
   let stopped = false
@@ -113,6 +112,8 @@ test('stop resolves within the deadline when the MTProto disconnect hangs', asyn
   mock.timers.tick(SHUTDOWN_DEADLINE_MS)
   await stopping
   assert.ok(stopped)
+  hanging.mock.restore()
+  await bot.stop()
 })
 
 test('each quiz poll carries the button that flags its question, and a tap records the flag', async () => {
@@ -129,7 +130,7 @@ test('each quiz poll carries the button that flags its question, and a tap recor
     calls.set(method, payload)
     return result
   })
-  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto(), ollama: null, database }, 0, '0.0.0')
+  const app = buildApp(testConfig(), { bot, ollama: null, database }, 0, '0.0.0')
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
 
   await bot.handleUpdate({ update_id: 1, message: { ...message, text: '/quiz' } })
@@ -142,7 +143,7 @@ test('each quiz poll carries the button that flags its question, and a tap recor
   await app.stop()
 })
 
-test('/training counts the players while MTProto is down', async () => {
+test('/training counts the 👍 stored in the database', async () => {
   mock.method(console, 'log', () => {})
   // Every day, 11 to 12h from now: the next training is announced, its checks still hours away
   const practices = [0, 1, 2, 3, 4, 5, 6].map(day => `${day}:${(new Date().getHours() + 12) % 24}:00`).join()
@@ -158,7 +159,7 @@ test('/training counts the players while MTProto is down', async () => {
     if (method === 'sendMessage' && 'text' in payload) replies.push(String(payload.text))
     return await prev(method, payload, signal)
   })
-  const app = buildApp(config, { bot, mtproto: fakeMtproto({ unreachable: true }), ollama: null, database }, 0, '0.0.0')
+  const app = buildApp(config, { bot, ollama: null, database }, 0, '0.0.0')
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
 
   const from = { id: 11, is_bot: false, first_name: 'Kim' }
@@ -172,7 +173,7 @@ test('/training counts the players while MTProto is down', async () => {
 test('a database the bot cannot open stops the start, before polling begins', async () => {
   const bot = offlineBot()
   const database = openDatabase('file:/nonexistent/dir/dot.db')
-  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto(), ollama: null, database }, 0, '0.0.0')
+  const app = buildApp(testConfig(), { bot, ollama: null, database }, 0, '0.0.0')
 
   await assert.rejects(app.start(error => { assert.fail(`polling stopped: ${String(error)}`) }))
   assert.equal(bot.isRunning(), false)

@@ -19,28 +19,11 @@ The bot posts new tournaments and deadline reminders in `TOURNAMENT_CHAT_ID`: it
 Make the bot an admin of the team chat, every right switched off: Telegram sends a bot the reactions of a
 group only while it is an admin there, and the database counts the 👍 from them. As an admin the bot
 receives every message of the chat; it handles only commands and reactions, and logs no message text.
+Reactions must be on in the team chat, with 👍 available.
 `/status` and `GET /health/reactions` say when the bot is no longer an admin.
 
 With the admin panel, make it an admin of the trainer chat too: Telegram answers who is in a chat
 reliably only to its admins.
-
-## MTProto
-
-The Bot API gives a bot neither its past messages nor the reactions already on them, so the bot also logs in
-as **your own Telegram account** to read what the database lacks: past quizzes and trainings on the first start,
-and who was in at past trainings (`/attendance_backfill`). Everything else runs without it.
-
-1. On [my.telegram.org](https://my.telegram.org), log in with the account that is in the team
-   chat (the code arrives in the Telegram app), open **API development tools**, create an app
-   (platform `Other`), and copy `api_id` and `api_hash` into `.env`.
-2. Run `npm run mtproto:login` on your machine (it needs a terminal): phone, in-app code, 2FA
-   password. Paste the printed string into `.env` as `TELEGRAM_SESSION`.
-
-> ⚠️ `TELEGRAM_SESSION` grants **full access to your account**: treat it like a password, never
-> commit, log or paste it. Revoke it in Telegram → Settings → Devices.
-
-The account must be a member of the team chat and the rules chat; at startup the bot logs an error for each it
-cannot see. Reactions must be on in the team chat, with 👍 available.
 
 ## Database
 
@@ -52,12 +35,10 @@ then the seed, then runs the bot; any failure stops the start.
 - **Edits:** from the admin panel's quiz pages: a trainer's or an admin's apply at once, a user's wait for
   their approval (on the panel's Quiz requests page, or the buttons of the owner's DM). Questions are archived, never
   deleted: their ids are in the quiz history. The fixture is only the seed of an empty bank.
-- **Quiz history:** each post and answer is written to the database. On the first start with a rules chat,
-  its past quiz posts are imported from the chat history (MTProto), so the rotation carries on; while the
-  import has not succeeded, it is tried again at each start.
+- **Quiz history:** each post and answer is written to the database, the only place the rotation reads them.
 - **Training posts:** each one sent (announcement, key and trainer requests, attendance reminder,
   cancellation notice) is written right after it goes out, however it was triggered; a crash in between
-  can send it once more. Past announcements come from `/attendance_backfill` alone.
+  can send it once more.
 - **Reactions:** each reaction to a training post in the team chat is kept as its member's latest one
   (whether it holds 👍), from the Bot API's updates ([team chat admin](#team-chat-admin)); the 👍 count is
   the rows that do. They go with their post when it is purged.

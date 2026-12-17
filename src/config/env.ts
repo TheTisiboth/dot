@@ -42,8 +42,6 @@ const groupId = z.string().startsWith('-', 'must be a group or channel (its id s
 
 const threadId = z.coerce.number({ error: 'must be a topic id' }).int().positive().optional()
 
-const MTPROTO_HELP = 'Get api_id/api_hash from https://my.telegram.org (API development tools), then run `npm run mtproto:login`'
-
 // Keyed by env var name, so every error names its variable
 export const envVars = z.object({
   TELEGRAM_BOT_TOKEN: required,
@@ -53,14 +51,6 @@ export const envVars = z.object({
   TRAINER_CHAT_ID: required,
   TRAINER_CHAT_THREAD_ID: threadId,
   ENABLE_TRAINER_MESSAGES: flag.default(true),
-
-  TELEGRAM_API_ID: z.coerce.number({ error: `is missing or not a number. ${MTPROTO_HELP}` }).int().positive(),
-  TELEGRAM_API_HASH: z.string({ error: `is missing. ${MTPROTO_HELP}` }),
-  // A GramJS StringSession is a version byte "1" followed by base64. Caught here because the
-  // GramJS constructor otherwise dies with an opaque "Not a valid string".
-  TELEGRAM_SESSION: z.string({ error: `is missing. ${MTPROTO_HELP}` })
-    .startsWith('1', 'is malformed (it must start with "1"). Re-generate it with `npm run mtproto:login`')
-    .min(50, 'looks truncated. Re-generate it with `npm run mtproto:login`'),
 
   DATABASE_URL: required.startsWith('file:', 'must be a SQLite file URL, e.g. file:./data/dot.db'),
   TRAINING_PURGE_ENABLED: flag.default(false),
@@ -88,8 +78,6 @@ export const envVars = z.object({
   SUMMER_THROWING_MINUTES_BEFORE: number.int().min(0).default(0),
 
   RULES_QUIZ_ENABLED: flag.default(false),
-  // Past quizzes are imported through the MTProto user account, for which a private chat id with the
-  // bot is a different chat (its own Saved Messages): they would never be found
   RULES_CHAT_ID: groupId,
   RULES_CHAT_THREAD_ID: threadId,
   RULES_ANSWER_DELAY_MINUTES: number.int().nonnegative().default(60),
@@ -128,7 +116,6 @@ const configSchema = envVars
       trainerChat: { chatId: env.TRAINER_CHAT_ID, threadId: env.TRAINER_CHAT_THREAD_ID },
       adminChatId: env.ADMIN_CHAT_ID
     },
-    mtproto: { apiId: env.TELEGRAM_API_ID, apiHash: env.TELEGRAM_API_HASH, session: env.TELEGRAM_SESSION },
     database: { url: env.DATABASE_URL, purge: { enabled: env.TRAINING_PURGE_ENABLED, retentionDays: env.TRAINING_RETENTION_DAYS } },
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { type AddressInfo } from 'node:net'
 import { Ollama } from 'ollama'
-import { CANCELLATION_SIGNATURE, MARKERS, isKeyRequest } from '#training/domain/markers'
+import { MARKERS } from '#training/domain/markers'
 import { EMOJIS } from '#shared/emojis'
 import { parseLocation } from '#config/env'
 import { formatClock } from '#shared/formatters'
@@ -83,22 +83,18 @@ test('the trainer request asks for a 👍', () => {
   assert.ok(message.includes(EMOJIS.THUMBS_UP))
 })
 
-test('the key request is recognised as the key message', () => {
+test('the key request carries its marker, and asks for 👍 or 😢', () => {
   const message = templates.keyRequest(training, DAY_BEFORE)
 
-  assert.ok(message.startsWith(EMOJIS.KEY))
+  assert.ok(message.startsWith(MARKERS.KEY))
   assert.ok(message.includes(EMOJIS.CRYING))
-  assert.ok(isKeyRequest(message))
+  assert.ok(message.includes(EMOJIS.THUMBS_UP))
 })
 
-test('the announcement is never mistaken for the key message', () => {
-  assert.equal(isKeyRequest(templates.announcement(training, DAY_BEFORE)), false)
-})
-
-test('the cancellation carries the signature, count and threshold', () => {
+test('the cancellation carries the marker, count and threshold', () => {
   const message = templates.cancellationNotice(training, attendance, config.team.attendance.cancelHoursBefore)
 
-  assert.ok(message.includes(CANCELLATION_SIGNATURE))
+  assert.ok(message.startsWith(MARKERS.CANCELLATION))
   assert.ok(message.includes(`<b>${attendance.count}</b>`))
   assert.ok(message.includes(`<b>${attendance.threshold}</b>`))
 })

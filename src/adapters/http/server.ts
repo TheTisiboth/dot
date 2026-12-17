@@ -21,7 +21,6 @@ export interface HealthDependencies {
   api: Pick<Api, 'getMe' | 'getChatMember'>;
   /** Reactions reach the bot only while it is an admin there. */
   teamChatId: string;
-  reader: { isConnected: () => boolean };
   llm: { enabled: () => boolean; ping: () => Promise<void> };
   database: { ping: () => Promise<void> };
 }
@@ -41,11 +40,10 @@ const isTeamChatAdmin = async (api: HealthDependencies['api'], teamChatId: strin
   if (status !== 'administrator' && status !== 'creator') throw new Error(`the bot is ${status} of the team chat, not an admin: no reaction reaches it`)
 }
 
-const dependencyChecks = ({ api, teamChatId, reader, llm, database }: HealthDependencies, timeoutMs: number): Record<string, () => Promise<Check>> => ({
+const dependencyChecks = ({ api, teamChatId, llm, database }: HealthDependencies, timeoutMs: number): Record<string, () => Promise<Check>> => ({
   telegram: () => probe('Telegram', () => api.getMe(), timeoutMs),
   database: () => probe('Database', () => database.ping(), timeoutMs),
   reactions: () => probe('Reactions', () => isTeamChatAdmin(api, teamChatId), timeoutMs),
-  mtproto: async () => ({ status: reader.isConnected() ? 'ok' : 'down' }),
   ollama: async () => llm.enabled()
     ? probe('Ollama', () => llm.ping(), timeoutMs)
     : { status: 'disabled' }
@@ -63,7 +61,7 @@ const respond = async (path: string, checks: Record<string, () => Promise<Check>
   const answer = (ok: boolean) => ok ? { code: 200, body: { status: 'ok' } } : { code: 503, body: { status: 'down' } }
   if (path === '/health') {
     const [telegram, database] = await Promise.all([checks.telegram(), checks.database()])
-    // Only Telegram and the database are vital: without reactions, MTProto or Ollama the bot still posts, with templates as the LLM fallback
+    // Only Telegram and the database are vital: without reactions or Ollama the bot still posts, with templates as the LLM fallback
     return answer(telegram.status === 'ok' && database.status === 'ok')
   }
   const name = path.startsWith('/health/') ? path.slice('/health/'.length) : ''
@@ -75,7 +73,7 @@ const respond = async (path: string, checks: Record<string, () => Promise<Check>
 export type Routes = (req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>
 
 /**
- * `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|reactions|mtproto|ollama>`:
+ * `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|reactions|ollama>`:
  * 503 when that one is not ok. Any other path goes to `routes` first.
  * No `host`: every address. Tests pass 127.0.0.1: on macOS another process there can hold the same port, and answers instead.
  */

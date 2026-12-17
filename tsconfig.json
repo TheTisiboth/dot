@@ -24,6 +24,7 @@
     "allowUnusedLabels": false,
     "allowUnreachableCode": false,
     "moduleResolution": "bundler",
+    "types": ["node"],
     "paths": { "#*": ["./src/*"] }
   },
   "include": ["src/**/*"],

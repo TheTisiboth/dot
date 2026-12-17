@@ -9,11 +9,11 @@ import { quizPublisher } from '#quiz/application/publisher'
 import { RulesQuizService } from '#quiz/application/service'
 import { type QuizHistory } from '#quiz/ports'
 import { findQuizQuestion } from '#quiz/data'
-import { parseQuizTag } from '#quiz/domain/tag'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeQuizBank, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { beforeTraining } from './fixtures/dates'
 import { HOUR_MS, advance, startAt } from './helpers/clock'
+import { askedIn } from './helpers/posts'
 import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
@@ -58,9 +58,9 @@ const build = ({ random }: { random?: () => number } = {}) => {
   return { bot, commands, reads }
 }
 
-/** The question a poll asks, from its hidden tag. */
-const questionOf = (pollText: string) => {
-  const question = findQuizQuestion(parseQuizTag(pollText) ?? '')
+/** The question a poll asks. */
+const questionOf = (poll: { options: Record<string, unknown> }) => {
+  const question = findQuizQuestion(askedIn(poll.options) ?? '')
   assert.ok(question)
   return question
 }
@@ -97,7 +97,7 @@ test('/quiz picks from the next training\'s season mode', async () => {
   for (let i = 0; i < 10; i++) {
     const poll = (await sentBy(bot, () => bot.command('/quiz', DM))).find(({ kind }) => kind === 'poll')
     assert.ok(poll)
-    assert.ok(questionOf(poll.text).modes.includes('outdoor'))
+    assert.ok(questionOf(poll).modes.includes('outdoor'))
     await advance(PRACTICE_INTERVAL_MS)
   }
 })
@@ -117,7 +117,7 @@ test('a signal question sends its image before the poll', async () => {
 
   const sent = await sentBy(bot, () => bot.tap('quiz:signals', { ...DM, messageId: 1 }))
 
-  const question = questionOf(sent[1].text)
+  const question = questionOf(sent[1])
   assert.ok(question.signal && question.image)
   assert.deepEqual(sent.map(({ kind }) => kind), ['photo', 'poll', 'message'])
 })
@@ -129,7 +129,7 @@ test('an answer shown as an image carries the practice buttons too', async () =>
   const sent = await sentBy(bot, () => bot.tap('quiz:signals', { ...DM, messageId: 1 }))
 
   const answer = sent.at(-1)
-  assert.ok(answer && questionOf(sent[0].text).answerImage)
+  assert.ok(answer && questionOf(sent[0]).answerImage)
   assert.equal(answer.kind, 'photo')
   assert.deepEqual(callbackData(answer.options.reply_markup), ['quiz:signals', 'quiz:indoor', 'quiz:outdoor', 'quiz:signals'])
 })
@@ -143,7 +143,7 @@ test('each button asks from its own pool, Another from the one just asked', asyn
     const poll = sent.find(({ kind }) => kind === 'poll')
     const answer = sent.at(-1)
     assert.ok(poll && answer)
-    const question = questionOf(poll.text)
+    const question = questionOf(poll)
     assert.ok(pool === 'signals' ? question.signal : question.modes.includes(pool as 'indoor' | 'outdoor'), pool)
     assert.equal(callbackData(answer.options.reply_markup)[0], `quiz:${pool}`)
     await advance(PRACTICE_INTERVAL_MS)

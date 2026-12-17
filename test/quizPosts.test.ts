@@ -34,20 +34,7 @@ test('another chat or topic has a history of its own', async () => {
   const store = quizPosts(await migratedDatabase())
   await store.recordPost(RULES, { messageId: 10, questionId: 'r1_01', postedAt: day(1) })
 
-  assert.equal(await store.isEmpty(RULES), false)
-  assert.equal(await store.isEmpty({ chatId: '-400' }), true)
+  assert.deepEqual(await store.getAskedQuizIds({ chatId: '-400' }), [])
   assert.deepEqual(await store.getAskedQuizIds({ chatId: '-500', threadId: 7 }), [])
   assert.equal(await store.getLatestQuiz({ chatId: '-400' }), undefined)
-})
-
-test('the import writes past posts into an empty chat, and nothing once it has posts', async () => {
-  const store = quizPosts(await migratedDatabase())
-  const past = [
-    { messageId: 20, questionId: 'r1_02', postedAt: day(8) },
-    { messageId: 10, questionId: 'r1_01', postedAt: day(1), answeredAt: day(2) }
-  ]
-
-  assert.equal(await store.importPosts(RULES, past), 2)
-  assert.equal(await store.importPosts(RULES, [{ messageId: 5, questionId: 'r1_09', postedAt: day(1) }]), 0)
-  assert.deepEqual(await store.getAskedQuizIds(RULES), ['r1_02', 'r1_01'])
 })

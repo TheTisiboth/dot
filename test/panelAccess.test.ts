@@ -293,7 +293,7 @@ test('the health check needs no session, and an unknown API path is 404 once sig
   mock.method(console, 'log', () => {})
   const { server, base, sessionOf } = await start()
   try {
-    assert.equal((await fetch(`${base}/health/mtproto`)).status, 200)
+    assert.equal((await fetch(`${base}/health/database`)).status, 200)
     const unknown = await fetch(`${base}/rpc/nothing`, { method: 'POST', headers: { cookie: await sessionOf(ADMIN) }, body: '{}' })
     assert.equal(unknown.status, 404)
   } finally { server.close() }

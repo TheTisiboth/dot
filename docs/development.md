@@ -10,7 +10,7 @@ npm run verify          # type-check, lint, knip, tests: before every push
 npm run test:coverage   # tests with coverage thresholds
 npm run format          # fix lint and formatting
 npm run db:seed         # fill an empty quiz bank from its fixture (npm run dev does it too)
-npm run db:seed:dev     # the seed, plus sample rows: answered quiz posts in RULES_CHAT_ID (they stand in for the import), past trainings' posts in TEAM_CHAT_ID
+npm run db:seed:dev     # the seed, plus sample rows: answered quiz posts in RULES_CHAT_ID, past trainings' posts in TEAM_CHAT_ID
 npx prisma studio --url "file://$PWD/data/dot.db"   # browse the local database (Studio needs file:// and an absolute path)
 ```
 
@@ -99,4 +99,4 @@ Every text the bot sends, LLM prompts included:
 - Short: one idea per line, facts first, no filler.
 - Friendly, like a teammate: plain English, never corporate, pushy or guilt-tripping.
 - Glossary words, so a post, a command reply and an error say the same thing the same way.
-- On the panel, words a new player understands, never the bot's own: no "armed", "threshold", "LLM" or "MTProto" alone.
+- On the panel, words a new player understands, never the bot's own: no "armed", "threshold" or "LLM" alone.
