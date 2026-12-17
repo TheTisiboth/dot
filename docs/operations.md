@@ -24,22 +24,6 @@ docker cp frisbee-bot:/data/dot.db ./dot-copy.db
 npx prisma studio --url "file://$PWD/dot-copy.db"   # or sqlite3 dot-copy.db
 ```
 
-## Storage comparison
-
-While MTProto and the database both hold the history (epic #177), each read of it goes to the store
-`DATABASE_PRIMARY` names. Commands and the panel read that store alone, so with the database primary they
-answer while MTProto is down. What the bot decides on is checked against the other store: the quiz at each
-pick (the asked ids, counted per question) and at the startup re-arm (the latest poll, its question,
-answered or not); the training posts at each attendance check and re-arm (whether the reminder or the
-cancellation notice went out, the 👍 count). The announcement of a training is looked up in the database
-first, whichever store is primary, and compared only when it is not there: the chat search finds one by its
-date, so it would mix up two trainings announced close together. Right after the first deploy, a
-training announced by the previous version shows one mismatch: its posts are not in the database. Expected 👍
-count differences, not bugs: reactions made before the bot became an admin of the team chat, a reaction
-landing seconds before a check, an outage over 24h (Telegram drops the updates it kept). Every comparison is
-logged (`Shadow check, …: … matches …`); a mismatch is also sent to the admin chat. A failed or slow (over
-60s) check is logged and never affects the quiz. `/status` shows which store is read.
-
 ## Training purge
 
 At startup and each Monday 04:30, the log says how many training rows went past their `TRAINING_RETENTION_DAYS`: `🧹 Training
@@ -84,9 +68,8 @@ database could not be migrated, seeded or opened (is `/data` on the volume, writ
 **Messages not sent:** chat ids correct (negative for groups), bot a member (admin in a channel).
 Failed scheduled posts are reported in the admin chat.
 
-**No attendance reminder or cancellation notice:** `/status` (MTProto up? checks armed?), the
-startup log (an error per chat the MTProto account cannot see), `/attendance` (announcement
-found? count?).
+**No attendance reminder or cancellation notice:** `/status` (checks armed?), `/health` (reactions
+`ok`: is the bot an admin of the team chat?), `/attendance` (announcement found? count?).
 
 **Panel shows "Something went wrong" on every page:** a log line `call from <origin> refused` means
 `PANEL_URL` is not the address the browser uses; set it to that origin and redeploy.

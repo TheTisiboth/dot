@@ -28,8 +28,8 @@ const adminHelp = (): string => {
   const publisher = makeFakeQuizPublisher()
   return commandList(allCommands({
     config, settings: () => config.team, calendar, messages, overrides: trainingOverrides({ config, calendar, store: makeFakeOverrideStore(), attendance, messenger: senderFor(bot.api) }), announcer: announcer({ config, settings: () => config.team, messages, attendance, messenger: senderFor(bot.api), store: makeFakeTrainingStore() }), attendance, rulesQuiz, publisher,
-    nextTraining: { mode: () => 'indoor' }, bank: makeFakeQuizBank(), backfillAttendance: async () => ({ filled: 0, failed: 0, notFound: 0 }),
-    llmEnabled: () => false, historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
+    nextTraining: { mode: () => 'indoor' }, bank: makeFakeQuizBank(), backfillAttendance: async () => ({ filled: 0, failed: 0, notFound: 0 }), recoverVotes: async () => [],
+    llmEnabled: () => false, dependencies: async () => ({}), startedAt: new Date(), version: '0.0.0'
   }))
 }
 

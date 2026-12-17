@@ -4,7 +4,7 @@ import { type AttendanceMonitor, type LiveCount } from './attendance'
 
 type TrainingState = 'regular' | 'extra' | 'moved' | 'cancelled'
 
-/** Where a training's announcement stands; `unreadable` when the chat that would tell cannot be read. */
+/** Where a training's announcement stands; `unreadable` when the history that would tell cannot be read. */
 export type AnnouncementStatus = { state: 'posted'; id: number } | { state: 'due'; at: Date } | { state: 'missing' } | { state: 'unreadable' }
 
 /** The next training as the bot sees it at `now`: its announcement, the live count, the checks. */
@@ -35,9 +35,9 @@ export const trainingsAhead = (calendar: TrainingCalendar) => (now: Date, weeks:
 
 /** What `/status` and the panel's overview show of the next training: one reading, two renderings. */
 export const trainingStatus = (calendar: TrainingCalendar, attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>) =>
-  async (historyReadable: boolean, now: Date): Promise<TrainingStatus> => {
+  async (now: Date): Promise<TrainingStatus> => {
     const training = calendar.nextTraining(now)
-    const count = await attendance.liveCount(historyReadable, now)
+    const count = await attendance.liveCount(now)
     const id = typeof count === 'object' ? count.announcementId : attendance.announcementOf(training)
     const next = calendar.nextAnnouncement(now)
     const announcement = (): AnnouncementStatus => {

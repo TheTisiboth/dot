@@ -11,7 +11,7 @@ level, and the questions missed the most (at least 3 voters). Rates count votes,
 the answer too. A poll posted before version 2.5.0 is left out until its votes are recovered.
 
 - Indoor (EUF) questions in winter, outdoor ones in summer.
-- The least-asked questions come first, counted from the rules chat history; the difficulty
+- The least-asked questions come first, counted from the quiz history; the difficulty
   changes from one question to the next when possible.
 - `RULES_SIGNALS_EVERY_OTHER=true` alternates hand signals and the rest, each with its own round.
 - `/quiz_preview [id]` shows a question and its answer in the current chat; without an id, the
@@ -19,7 +19,7 @@ the answer too. A poll posted before version 2.5.0 is left out until its votes a
 
 ## Votes of older polls
 
-Only with `DATABASE_PRIMARY=true`, in the admin chat:
+In the admin chat:
 
 1. `/quiz_votes` reads the votes of the newest poll that has none stored, and replies with the question, how many voted
    and how many were right. Compare with the poll in the rules chat.
@@ -36,9 +36,6 @@ Buttons: `Another`, `Indoor`, `Outdoor`, `Signals`. One question every 5 s per c
 never reads or posts in the rules chat, so the rotation is unchanged.
 
 ## Flagging a question
-
-Only with `DATABASE_PRIMARY=true`. Otherwise new polls have no button, a tap on an older one does nothing, and the panel
-shows nothing about flags; those already stored are kept.
 
 Each poll has a `🚩 Flag this question` button. The bot asks why (wrong answer, unclear, typo, something else),
 then thanks and links to the question on the panel, when there is one. Only the person tapping sees this: it is one

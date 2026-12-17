@@ -11,8 +11,7 @@ export const fakeMtproto = ({ disconnect = async () => {}, unreachable = false }
     disconnect,
     getDialogs: async () => [],
     getInputEntity: async () => ({}),
-    invoke: async () => ({ messages: [] }),
-    getMessages: async () => []
+    invoke: async () => ({ messages: [] })
   }
   // The library boundary: the fake implements only the GramJS methods the app calls
   return client as unknown as MtprotoClient

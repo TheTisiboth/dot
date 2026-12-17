@@ -92,11 +92,6 @@ test('a boolean set to anything but true is false', () => {
   assert.equal(load({ OLLAMA_ENABLED: 'true' }).team.llmEnabled, true)
 })
 
-test('the quiz history is read from MTProto until DATABASE_PRIMARY is true', () => {
-  assert.equal(load({}).database.primary, false)
-  assert.equal(load({ DATABASE_PRIMARY: 'true' }).database.primary, true)
-})
-
 test('training rows are kept a year unless TRAINING_RETENTION_DAYS says otherwise, a whole number of days from 1', () => {
   assert.equal(load({}).database.purge.retentionDays, 365)
   assert.equal(load({ TRAINING_RETENTION_DAYS: '14' }).database.purge.retentionDays, 14)

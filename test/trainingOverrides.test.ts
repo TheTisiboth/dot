@@ -32,11 +32,11 @@ const build = ({ store = makeFakeOverrideStore(), posts = makeFakeTrainingStore(
   const bot = makeFakeBot({ failingChat })
   const calendar = trainingCalendar(() => config.team, store.all, () => [])
   const messages = templateMessages(config)
-  const history = makeFakeTrainingHistory({ postId: announced ? TRAINING_POST_ID : undefined })
+  const history = makeFakeTrainingHistory({ postId: announced ? TRAINING_POST_ID : undefined }, posts)
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, messages, history, store: posts })
   const overrides = trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) })
   routeCommands(bot, [
-    ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable: () => true }),
+    ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance }),
     ...overrideCommands({ calendar, overrides })
   ], config.telegram.adminChatId, senderFor(bot.api))
   const lastReply = (chat: { chatId: number }) => bot.sentTo(chat.chatId).at(-1)?.text ?? ''

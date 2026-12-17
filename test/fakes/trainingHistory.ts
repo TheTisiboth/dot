@@ -1,7 +1,7 @@
 import { type OverrideStore, type SentPost, type TrainingHistory, type TrainingStore } from '#training/ports'
 import { type TrainingOverride } from '#training/domain/overrides'
 
-/** What the chat history holds; tests change it between runs to play a restart. */
+/** What the history holds; tests change it between runs to play a restart. */
 export interface ChatHistory {
   /** The training post, or undefined when it cannot be found */
   postId?: number;
@@ -12,13 +12,13 @@ export interface ChatHistory {
 
 export const TRAINING_POST_ID = 42
 
-/** Reads a scripted chat history instead of MTProto. */
-export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}) => {
+/** Reads a scripted history instead of the database; the announcements in `rows`, if any, come first. */
+export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}, rows?: Pick<TrainingHistory, 'findAnnouncement'>) => {
   const chat: ChatHistory = { postId: TRAINING_POST_ID, thumbsUp: 0, attendanceReminder: false, cancellationNotice: false, ...history }
 
   return {
     chat,
-    findAnnouncement: async () => chat.postId,
+    findAnnouncement: async (...asked: Parameters<TrainingHistory['findAnnouncement']>) => await rows?.findAnnouncement(...asked) ?? chat.postId,
     getThumbsUpCount: async () => chat.thumbsUp,
     hasAttendanceReminder: async () => chat.attendanceReminder,
     hasCancellationNotice: async () => chat.cancellationNotice

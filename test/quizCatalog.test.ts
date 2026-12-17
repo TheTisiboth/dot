@@ -57,17 +57,6 @@ test('a question shows as the bot posts it: poll with its options, the answer, a
   assert.deepEqual(question.askedAt, [at(2027, 5, 5, 18, 0), at(2027, 5, 1, 18, 0)])
 })
 
-test('with flagging off, the catalog says so and shows no flag', async () => {
-  const database = await migratedDatabase()
-  const catalog = quizCatalog({ bank: makeFakeQuizBank(QUIZ_QUESTIONS), store: quizPosts(database), flags: undefined, chat: CHAT })
-
-  const { flagging, questions } = await catalog.list()
-  assert.equal(flagging, false)
-  assert.ok(questions.every(({ flags }) => flags === 0))
-  assert.deepEqual((await catalog.question(FIRST.id))?.flags, [])
-  assert.equal((await (await build()).list()).flagging, true)
-})
-
 test('a question counts the people who flagged it, and its page lists their reasons, newest first, not who they are', async () => {
   const flags = makeFakeQuizFlags()
   await flags.record({ questionId: FIRST.id, reason: 'typo', flaggedAt: at(2027, 5, 1, 20, 0) }, '11')
@@ -88,7 +77,7 @@ test('the latest poll comes with its question\'s text and whether its answer wen
   assert.deepEqual(await catalog.latest(), { questionId: FIRST.id, question: FIRST.question, askedAt: at(2027, 5, 5, 18, 0), answered: false, votes: null })
 
   const store = quizPosts(await migratedDatabase())
-  const empty = quizCatalog({ bank: makeFakeQuizBank(), store, flags: undefined, chat: CHAT })
+  const empty = quizCatalog({ bank: makeFakeQuizBank(), store, flags: makeFakeQuizFlags(), chat: CHAT })
   assert.equal(await empty.latest(), undefined)
   await store.recordPost(CHAT, { messageId: 9, questionId: 'gone', postedAt: at(2027, 5, 7, 18, 0), pollId: 'p9' })
   await store.recordAnswer(CHAT, 9, at(2027, 5, 7, 19, 0))
@@ -105,7 +94,7 @@ test('the progress counts the polls that got a vote, not those without one nor t
   // Someone voted, then took the vote back
   await store.recordVotes({ pollId: 'p3', voters: 0, correct: 0 })
 
-  const { quizzes, recent } = await quizCatalog({ bank: makeFakeQuizBank(), store, flags: undefined, chat: CHAT }).progress()
+  const { quizzes, recent } = await quizCatalog({ bank: makeFakeQuizBank(), store, flags: makeFakeQuizFlags(), chat: CHAT }).progress()
 
   assert.deepEqual(quizzes.map(({ questionId, askedAt, voters, correct }) => ({ questionId, askedAt, voters, correct })), [{ questionId: SECOND.id, askedAt: at(2027, 5, 3, 18, 0), voters: 4, correct: 1 }])
   assert.deepEqual(recent, { rate: 0.25, quizzes: 1 })

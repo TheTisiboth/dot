@@ -22,7 +22,6 @@ and changing the variable changes nothing.
 | `ENABLE_TRAINER_MESSAGES` | `true` | Trainer request and cancellation notice |
 | **Database** ([setup](setup.md#database)) | | |
 | `DATABASE_URL` | required | SQLite file, `file:<path>`, e.g. `file:./data/dot.db`; Docker sets `file:/data/dot.db`, on the `dot_data` volume |
-| `DATABASE_PRIMARY` | `false` | `true`: the history (quiz posts, training posts sent) is read from the database, MTProto checked against it; `false`: the reverse. The quiz and the attendance checks compare both, log the result and report a mismatch to the admin chat; commands and the panel read the first alone ([epic #177](https://github.com/TheTisiboth/dot/issues/177)). Also `true` only: quiz questions can be [flagged](quiz.md#flagging-a-question), and trainings announced from the panel |
 | `TRAINING_PURGE_ENABLED` | `false` | `true`: the weekly purge (at startup, then Monday 04:30) deletes training rows `TRAINING_RETENTION_DAYS` after their training ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)); `false`: a dry run that logs how many it would delete |
 | `TRAINING_RETENTION_DAYS` | `365` | Days a training's rows (posts sent, reactions with Telegram user ids) are kept after it started, a whole number from 1: how far back players see their own attendance on the panel |
 | **MTProto** ([setup](setup.md#mtproto)) | | |
@@ -76,8 +75,8 @@ place and the time of its first weekly training, and changes nothing in the sett
 time and key request are the season's. It is announced 24h before, then moved and cancelled like the others; a
 move or cancel undone brings it back as it was added. One training a day, so a day that has one is refused.
 
-A trainer can also announce a training of the next 8 weeks, or a later extra one, from the panel's Trainings page
-(with `DATABASE_PRIMARY=true`): the announcement, key request and trainer request go out at once, each naming the
+A trainer can also announce a training of the next 8 weeks, or a later extra one, from the panel's Trainings page:
+the announcement, key request and trainer request go out at once, each naming the
 training's day. The run 24h before then sends its quiz question alone; it does so after `/send_to_team` too,
 which posts no key or trainer request.
 

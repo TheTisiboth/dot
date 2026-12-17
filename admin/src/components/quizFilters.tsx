@@ -50,7 +50,7 @@ function FilterSelect({ label, value, options, onPick }: { label: string; value:
   )
 }
 
-export function QuizFilters({ filters, flagging, onChange }: { filters: Filters; flagging: boolean; onChange: (change: Filters) => void }) {
+export function QuizFilters({ filters, onChange }: { filters: Filters; onChange: (change: Filters) => void }) {
   const { q = '', difficulty = '', mode = '', signal = '', status = '' } = filters
   return (
     <div className="flex flex-wrap items-end gap-3 text-sm">
@@ -60,7 +60,7 @@ export function QuizFilters({ filters, flagging, onChange }: { filters: Filters;
       <FilterSelect label="Level" value={difficulty} options={[ANY, ...DIFFICULTIES.map(sameText)]} onPick={value => { onChange({ difficulty: oneOf(DIFFICULTIES, value) }) }} />
       <FilterSelect label="Indoor / outdoor" value={mode} options={[ANY, ...MODES.map(sameText)]} onPick={value => { onChange({ mode: oneOf(MODES, value) }) }} />
       <FilterSelect label="Type" value={String(signal)} options={[ANY, ['false', 'Rules'], ['true', 'Hand signals']]} onPick={value => { onChange({ signal: value === '' ? undefined : value === 'true' }) }} />
-      <FilterSelect label="Status" value={status} options={[['', 'In use'], ...(flagging ? [['flagged', 'Flagged'] as const] : []), ['archived', 'Archived']]} onPick={value => { onChange({ status: oneOf(STATUSES, value) }) }} />
+      <FilterSelect label="Status" value={status} options={[['', 'In use'], ['flagged', 'Flagged'], ['archived', 'Archived']]} onPick={value => { onChange({ status: oneOf(STATUSES, value) }) }} />
     </div>
   )
 }

@@ -24,10 +24,10 @@ For a training at time T:
 - Only 👍 counts, against `WINTER_MIN_ATTENDANCE` / `SUMMER_MIN_ATTENDANCE`.
 - With Ollama on, an LLM writes the announcement, trainer request and attendance reminder;
   templates otherwise, and whenever the LLM fails.
-- A failed post is retried once, then reported to the admin chat. After a restart the chat
-  history tells what was already sent.
-- The Bot API cannot read reactions, so an MTProto client logged in as your own Telegram
-  account reads them ([setup](docs/setup.md#mtproto)).
+- A failed post is retried once, then reported to the admin chat. After a restart the database
+  tells what was already sent.
+- Reactions reach the bot as Telegram sends them, and are kept in the database. What predates it is read
+  by an MTProto client logged in as your own Telegram account ([setup](docs/setup.md#mtproto)).
 
 ## Quick start
 
@@ -63,6 +63,7 @@ Admin only:
 /quiz_preview [id] - Preview a quiz question and its answer here
 /quiz_post - Post the next quiz question to the rules chat
 /quiz_answer - Post the answer to the latest quiz question now
+/quiz_votes [all] - Recover the votes of the newest quiz poll that has none stored, or of all
 /status - Show what the bot will do next
 /health - Show each dependency: status, response time, error
 ```

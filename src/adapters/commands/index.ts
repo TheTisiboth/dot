@@ -34,24 +34,22 @@ interface CommandDeps {
   bank: QuizBank;
   /** With the admin panel only: the owner reviews quiz changes from Telegram too. */
   quizReview?: { edits: QuizEdits; ownerTelegramId: string };
-  /** With the flags only: reading a poll's votes puts the flag button under it. */
-  recoverVotes?: VotesRecovery;
+  recoverVotes: VotesRecovery;
   llmEnabled: () => boolean;
-  historyReadable: () => boolean;
   dependencies: Dependencies;
   startedAt: Date;
   version: string;
 }
 
 /** Every command the bot has, in the order /help lists them: the one place that says which exist. */
-export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, backfillAttendance, rulesQuiz, publisher, nextTraining, bank, quizReview, recoverVotes, llmEnabled, historyReadable, dependencies, startedAt, version }: CommandDeps): Command[] => [
-  ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable }),
+export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, backfillAttendance, rulesQuiz, publisher, nextTraining, bank, quizReview, recoverVotes, llmEnabled, dependencies, startedAt, version }: CommandDeps): Command[] => [
+  ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance }),
   practiceCommand({ publisher, nextTraining, bank }),
   ...trainingCommands({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
   attendanceBackfillCommand(backfillAttendance),
   ...overrideCommands({ calendar, overrides }),
   ...quizCommands(rulesQuiz, publisher),
-  ...recoverVotes ? [quizVotesCommand(rulesQuiz, recoverVotes)] : [],
+  quizVotesCommand(rulesQuiz, recoverVotes),
   ...quizReview ? [quizRequestCommand(quizReview)] : [],
   statusCommand({ config, settings, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies, startedAt, version }),
   healthCommand(dependencies)

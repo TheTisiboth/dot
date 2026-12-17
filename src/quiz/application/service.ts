@@ -10,8 +10,7 @@ import { errorMessage, log } from '#shared/logger'
 import { type ChatTarget } from '#shared/chat'
 import { type LatestQuiz, type NextTraining, type QuizBank, type QuizHistory, type QuizStore, type Timer } from '#quiz/ports'
 
-// Above the history read's own bound (each MTProto request times out and retries once), so a stuck
-// post always ends in a logged error rather than silence. It also frees the queue for the next post.
+// A stuck post ends in a logged error rather than silence, and frees the queue for the next one
 const POST_TIMEOUT_MS = 3 * 60_000
 const RETRY_DELAY_MS = 10 * 60_000
 
@@ -30,7 +29,7 @@ export interface RulesQuizDeps {
 }
 
 /**
- * Posts the rules quiz: one poll the day before each training, picked from the rules chat history,
+ * Posts the rules quiz: one poll the day before each training, picked from the quiz history,
  * then its answer behind a spoiler, RULES_ANSWER_DELAY_MINUTES later.
  */
 export class RulesQuizService {
@@ -41,8 +40,7 @@ export class RulesQuizService {
   private cancelAnswer?: () => void
   private cancelRetry?: () => void
   private pendingAnswer?: { quizMessageId: number; questionId: string; at: Date }
-  // What this process posted and answered. Search only sees a message seconds after it is sent, so
-  // right after /quiz_post it would miss the new poll, and right after an answer, the answer
+  // What this process posted and answered: the history misses it when its database write failed
   private lastPosted?: LatestQuiz
   private readonly answeredIds = new Set<number>()
 
@@ -88,7 +86,7 @@ export class RulesQuizService {
       withTimeout(this.pickAndPost(now), POST_TIMEOUT_MS, `Rules quiz post timed out after ${POST_TIMEOUT_MS / 60_000} min`)
     )
     this.lastPosted = { messageId: quizMessageId, questionId: question.id, postedAt: now, answered: false }
-    // Armed from the post itself, not a history lookup that would not see this poll yet
+    // Armed from the post itself: the history misses this poll when its write failed
     if (this.deps.settings().rulesQuiz.enabled) this.armAnswerFor(quizMessageId, question.id, now, now)
     return question
   }
@@ -208,7 +206,7 @@ export class RulesQuizService {
 
   /**
    * The poll this process posted, while it is unanswered: it is the quiz to answer even when
-   * search does not see it yet, or sees a newer /quiz_preview (answered with it) first.
+   * the history misses it.
    */
   private unansweredPost(onlyQuizMessageId?: number): LatestQuiz | undefined {
     const post = this.lastPosted

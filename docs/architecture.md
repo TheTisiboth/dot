@@ -22,7 +22,7 @@ src/
 │   └── ports.ts         # IdentityProvider, SessionStore, ChatMembership, AuditLog, SettingsStore
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, tag, poll and answer formatting, votes, progress over time
-│   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, votes and their recovery, history import and comparison, catalog and edits for the panel
+│   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, votes and their recovery, history import, catalog and edits for the panel
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── tournament/          # Tournament hexagon
@@ -31,7 +31,7 @@ src/
 │   └── ports.ts         # TournamentStore
 ├── adapters/
 │   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls; inbound: reactions, quiz votes
-│   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups, attendance archive
+│   ├── mtproto/         # Outbound: MTProto client and chat history, the past trainings and quizzes read from it
 │   ├── ollama/          # Outbound: LLM writer
 │   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, tournaments, panel sessions and members, audit log; client generated in generated/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status and health
@@ -39,7 +39,7 @@ src/
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
 │   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc), one file of procedures per feature, the contract `admin/` imports
 │   └── http/            # Inbound: health server, which also serves the panel routes
-└── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports, shadow check
+└── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports
 admin/                   # Admin panel workspace: React SPA, built to admin/dist, served by the bot; imports only the API contract from src/
 prisma/                  # Schema and migrations
 scripts/                 # mtproto:login, smoke
@@ -157,8 +157,8 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_quiz_votes["Quiz votes<br/>[polls.ts]"]
   node_mtproto_client["MTProto client<br/>[client.ts]"]
   node_mtproto_history["Chat history reader<br/>[history.ts]"]
-  node_training_history["Training history<br/>[trainingHistory.ts]"]
-  node_quiz_history["Quiz history<br/>[quizHistory.ts]"]
+  node_attendance_archive["Attendance archive<br/>[attendanceArchive.ts]"]
+  node_quiz_archive["Quiz archive<br/>[quizArchive.ts]"]
   node_llm_writer["Ollama writer<br/>[llmWriter.ts]"]
   node_quiz_bank["Quiz bank<br/>[quizBank.ts]"]
   node_quiz_changes["Quiz changes and requests<br/>[quizChanges.ts]"]
@@ -218,27 +218,25 @@ node_training_announcer -->|"uses messages"| node_training_messages
 node_training_announcer -->|"tracks attendance"| node_attendance_checks
 node_attendance_checks -->|"uses messages"| node_training_messages
 node_attendance_checks -->|"uses calendar"| node_training_calendar
-node_attendance_checks -->|"reads history (DATABASE_PRIMARY picks which, the other checked)"| node_training_history
 node_attendance_checks -->|"reads history, records posts"| node_sent_posts
 node_training_announcer -->|"records posts"| node_sent_posts
-node_attendance_checks -.->|"reads reactions"| node_mtproto_client
 node_attendance_checks -.->|"sends messages"| node_telegram_sender
 node_training_announcer -.->|"sends announcement"| node_telegram_sender
 node_training_messages -->|"delegates writing"| node_llm_writer
 node_training_messages -->|"uses templates"| node_training_templates
 node_llm_writer -->|"calls chat"| node_ollama_service
 node_mtproto_history -->|"requests via"| node_mtproto_client
-node_training_history -->|"extends search"| node_mtproto_history
-node_quiz_history -->|"extends search"| node_mtproto_history
+node_attendance_archive -->|"reads the chat"| node_mtproto_history
+node_quiz_archive -->|"reads the chat"| node_mtproto_history
 node_quiz_service -->|"posts question"| node_quiz_publisher
 node_quiz_service -.->|"reads bank"| node_quiz_bank
 node_app_composition -->|"wires bank"| node_quiz_bank
 node_seed -->|"loads fixture"| node_quiz_data
 node_seed -->|"seeds"| node_quiz_bank
 node_quiz_bank -->|"queries"| node_database
-node_quiz_service -->|"reads history (DATABASE_PRIMARY picks which, the other checked)"| node_quiz_history
 node_quiz_service -->|"reads history, records posts"| node_quiz_posts
-node_app_composition -->|"imports chat history once"| node_quiz_posts
+node_app_composition -->|"imports the past quizzes once"| node_quiz_archive
+node_app_composition -->|"stores them"| node_quiz_posts
 node_quiz_posts -->|"queries"| node_database
 node_sent_posts -->|"queries"| node_database
 node_app_composition -->|"loads settings at start (env seeds an empty database), serves them from memory"| node_team_settings
@@ -259,10 +257,10 @@ node_command_bundle -->|"includes overrides"| node_override_commands
 node_override_commands -->|"cancels, moves, undoes"| node_training_overrides
 node_scheduler -->|"records each hour and at start"| node_attendance_history
 node_attendance_history -->|"reads stored posts, writes rows"| node_attendance_rows
-node_attendance_history -.->|"imports the chats while empty"| node_training_history
+node_attendance_history -.->|"imports the chat while empty"| node_attendance_archive
 node_training_commands -->|"reads past 👍 back"| node_attendance_backfill
 node_attendance_backfill -->|"finds trainings without announcement"| node_attendance_rows
-node_attendance_backfill -.->|"reads who gave 👍"| node_training_history
+node_attendance_backfill -.->|"reads who gave 👍"| node_attendance_archive
 node_attendance_backfill -->|"stores announcements and 👍"| node_sent_posts
 node_attendance_rows -->|"queries"| node_database
 node_quiz_publisher -.->|"sends quiz"| node_telegram_sender
@@ -296,7 +294,7 @@ node_telegram_login -.->|"discovery, token"| node_telegram_oidc
 node_panel_access -->|"stores sessions"| node_panel_sessions
 node_panel_sessions -->|"queries"| node_database
 node_panel_routes -->|"cancel, move, undo"| node_training_overrides
-node_panel_routes -->|"announces now (with DATABASE_PRIMARY)"| node_training_announcer
+node_panel_routes -->|"announces now"| node_training_announcer
 node_panel_routes -->|"announcements and counts"| node_attendance_checks
 node_panel_routes -->|"usual time and place, add"| node_extra_trainings
 node_panel_routes -->|"attendance per year"| node_attendance_history
@@ -311,7 +309,7 @@ node_panel_routes -->|"quiz bank, history, progress"| node_quiz_catalog
 node_quiz_catalog -->|"questions"| node_quiz_bank
 node_quiz_catalog -->|"times asked, votes"| node_quiz_posts
 node_quiz_catalog -->|"flags"| node_quiz_flag_rows
-node_app_composition -->|"puts the flag button under each poll (with DATABASE_PRIMARY)"| node_quiz_flag_buttons
+node_app_composition -->|"puts the flag button under each poll"| node_quiz_flag_buttons
 node_quiz_flag_buttons -->|"uses registry"| node_command_registry
 node_quiz_flag_buttons -->|"flags a question"| node_quiz_flag
 node_quiz_flag -->|"checks the question"| node_quiz_bank
@@ -346,8 +344,8 @@ click node_scheduler "https://github.com/thetisiboth/dot/blob/main/src/adapters/
 click node_telegram_sender "https://github.com/thetisiboth/dot/blob/main/src/adapters/telegram/sender.ts"
 click node_mtproto_client "https://github.com/thetisiboth/dot/blob/main/src/adapters/mtproto/client.ts"
 click node_mtproto_history "https://github.com/thetisiboth/dot/blob/main/src/adapters/mtproto/history.ts"
-click node_training_history "https://github.com/thetisiboth/dot/blob/main/src/adapters/mtproto/trainingHistory.ts"
-click node_quiz_history "https://github.com/thetisiboth/dot/blob/main/src/adapters/mtproto/quizHistory.ts"
+click node_attendance_archive "https://github.com/thetisiboth/dot/blob/main/src/adapters/mtproto/attendanceArchive.ts"
+click node_quiz_archive "https://github.com/thetisiboth/dot/blob/main/src/adapters/mtproto/quizArchive.ts"
 click node_llm_writer "https://github.com/thetisiboth/dot/blob/main/src/adapters/ollama/llmWriter.ts"
 click node_command_registry "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/registry.ts"
 click node_command_bundle "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/index.ts"
@@ -394,6 +392,6 @@ class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files,node_link_cards toneRose
 class node_panel_spa toneTeal
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_attendance_archive,node_quiz_archive,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

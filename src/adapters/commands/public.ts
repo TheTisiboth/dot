@@ -22,11 +22,9 @@ interface PublicCommandsDeps {
   teamChat: ChatTarget;
   calendar: TrainingCalendar;
   attendance: Pick<AttendanceMonitor, 'liveCount' | 'isCountable'>;
-  /** Whether the history that holds the count can be read: else the reply goes without it. */
-  historyReadable: () => boolean;
 }
 
-export const publicCommands = ({ teamChat, calendar, attendance, historyReadable }: PublicCommandsDeps): Command[] => {
+export const publicCommands = ({ teamChat, calendar, attendance }: PublicCommandsDeps): Command[] => {
   let cached: { startsAt: number; readAt: number; count: Promise<LiveCount> } | undefined
 
   /** The count once the announcement exists, read at most once per COUNT_CACHE_MS. */
@@ -35,7 +33,7 @@ export const publicCommands = ({ teamChat, calendar, attendance, historyReadable
 
     const startsAt = training.startsAt.getTime()
     if (cached?.startsAt !== startsAt || now.getTime() - cached.readAt >= COUNT_CACHE_MS) {
-      cached = { startsAt, readAt: now.getTime(), count: attendance.liveCount(historyReadable(), now) }
+      cached = { startsAt, readAt: now.getTime(), count: attendance.liveCount(now) }
     }
     return await cached.count
   }

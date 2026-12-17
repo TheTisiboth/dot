@@ -11,7 +11,7 @@ const CONNECT_TIMEOUT_MS = 20_000
 // A request on a connection that died silently never settles: GramJS has no request timeout
 const REQUEST_TIMEOUT_MS = 30_000
 
-export type MtprotoClient = Pick<TelegramClient, 'connected' | 'connect' | 'disconnect' | 'getDialogs' | 'getInputEntity' | 'invoke' | 'getMessages'>
+export type MtprotoClient = Pick<TelegramClient, 'connected' | 'connect' | 'disconnect' | 'getDialogs' | 'getInputEntity' | 'invoke'>
 
 export function createMtprotoClient({ session, apiId, apiHash }: BotConfig['mtproto']): TelegramClient {
   const client = new TelegramClient(

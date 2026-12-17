@@ -7,8 +7,8 @@ import { llmWriter } from './adapters/ollama/llmWriter'
 import { trainingMessages } from './training/application/messages'
 import { type MtprotoClient, MtprotoConnection } from './adapters/mtproto/client'
 import { History } from './adapters/mtproto/history'
-import { attendanceArchive, trainingHistory } from './adapters/mtproto/trainingHistory'
-import { quizHistory } from './adapters/mtproto/quizHistory'
+import { attendanceArchive } from './adapters/mtproto/attendanceArchive'
+import { quizArchive } from './adapters/mtproto/quizArchive'
 import { senderFor } from './adapters/telegram/sender'
 import { timer } from './adapters/scheduler/timer'
 import { AttendanceMonitor } from './training/application/attendance'
@@ -16,10 +16,9 @@ import { announcer } from './training/application/announcer'
 import { type Schedule, startSchedule } from './adapters/scheduler/schedule'
 import { RulesQuizService } from './quiz/application/service'
 import { quizPublisher } from './quiz/application/publisher'
-import { type Messenger, type NextTraining, type QuizHistory } from './quiz/ports'
+import { type NextTraining } from './quiz/ports'
 import { importQuizHistory } from './quiz/application/importHistory'
 import { purgeExpiredTrainings } from './training/application/purge'
-import { askedIdsDifference, latestQuizDifference } from './quiz/application/historyDifference'
 import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './adapters/http/server'
 import { linkCards } from './adapters/http/linkCards'
 import { staticFiles } from './adapters/http/staticFiles'
@@ -27,7 +26,6 @@ import { publishCommandMenus, routeCommands } from './adapters/commands/registry
 import { allCommands } from './adapters/commands'
 import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
-import { type ShadowCheck, differentValue, shadowed } from './shared/shadow'
 import { log } from './shared/logger'
 import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
 import { routeReactions } from './adapters/telegram/reactions'
@@ -63,14 +61,11 @@ import { tournaments } from './tournament/application/tournaments'
 import { chatMembership } from './adapters/telegram/membership'
 import { telegramLogin } from './adapters/oidc/telegramLogin'
 import { panelRoutes } from './adapters/api/http'
-import { type TrainingHistory } from './training/ports'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
 export const SHUTDOWN_DEADLINE_MS = 5_000
 // Listing replaces Telegram's default, which leaves reactions out: every type handled must be here
 const ALLOWED_UPDATES = ['message', 'callback_query', 'message_reaction', 'poll'] as const
-// The MTProto read of a whole rules chat takes seconds; past this, the comparison is dropped rather than holding the quiz
-const SHADOW_TIMEOUT_MS = 60_000
 
 /** The outside world the app talks to, built by the entry point. */
 export interface Clients {
@@ -110,26 +105,17 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const { teamChat, trainerChat, adminChatId } = config.telegram
   const messenger = senderFor(bot.api)
   const toAdmins = (text: string) => messenger({ chatId: adminChatId }).plain(text)
-  // Flags are in the database alone: off until it is the one the bot relies on (epic #177)
-  const flags = config.database.primary ? quizFlags(database) : undefined
-  const publisher = quizPublisher(messenger, flags && flagButtons)
+  const flags = quizFlags(database)
+  const publisher = quizPublisher(messenger, flagButtons)
   const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
   const bank = quizBank(database)
-  const chatQuizzes = quizHistory(history)
   const storedQuizzes = quizPosts(database)
   const storedPosts = sentPosts(database)
   const attendanceRecords = attendanceHistory(database)
   const archive = attendanceArchive(history)
   const audit = auditLog(database)
-  const check = shadowCheck(config, messenger)
-  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings, publisher, nextTraining, history: comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, store: storedQuizzes })
-  const chatTrainings = trainingHistory(history)
-  const attendance = new AttendanceMonitor({
-    config, settings, calendar, messages, messenger, timer, store: storedPosts,
-    history: comparedTrainingHistory(config, chatTrainings, storedPosts, check),
-    liveHistory: config.database.primary ? storedPosts : chatTrainings
-  })
-  const historyReadable = () => config.database.primary || mtproto.isConnected()
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings, publisher, nextTraining, history: storedQuizzes, timer, bank, store: storedQuizzes })
+  const attendance = new AttendanceMonitor({ config, settings, calendar, messages, messenger, timer, store: storedPosts, history: storedPosts })
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
   const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceRecords, archive })
@@ -172,8 +158,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     guestKey: config.panel.guestKey
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
-    attendance, announceOnce: config.database.primary ? trainingAnnouncer.announceOnce : undefined, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
-    quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version,
+    attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
+    quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
     tournaments: teamTournaments
   })
   const files = staticFiles(PANEL_DIST_DIR, config.panel && teamTournaments && linkCards({ tournament: teamTournaments.card, question: catalog.card, panelUrl: config.panel.url }))
@@ -183,11 +169,10 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     backfillAttendance: attendanceBackfill({ teamChat, retentionDays: config.database.purge.retentionDays, attendance: attendanceRecords, posts: storedPosts, archive }),
     quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
-    recoverVotes: flags && votesRecovery({ chat: config.rulesChat, store: storedQuizzes, readVotes: votesReader(bot.api), buttonsOf: flagButtons }),
-    llmEnabled: llm.enabled, historyReadable,
-    dependencies: probeDependencies, startedAt, version
+    recoverVotes: votesRecovery({ chat: config.rulesChat, store: storedQuizzes, readVotes: votesReader(bot.api), buttonsOf: flagButtons }),
+    llmEnabled: llm.enabled, dependencies: probeDependencies, startedAt, version
   })
-  routeCommands(bot, commands, adminChatId, messenger, flags && [quizFlagButtons({ bank, store: flags, panelUrl: config.panel?.url })])
+  routeCommands(bot, commands, adminChatId, messenger, [quizFlagButtons({ bank, store: flags, panelUrl: config.panel?.url })])
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
   routePolls(bot, votes => recordVotes(storedQuizzes, votes))
 
@@ -212,23 +197,20 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
       log.error('Registering bot commands', error)
     })
 
-    // Connect first: a catch-up attendance check can fire as soon as the timers are armed.
-    // A failure here must not take the scheduler down with it - training posts still go out,
-    // and the attendance checks retry the connection on their next run.
+    // For the first-start imports and /attendance_backfill alone: a failure must not take the scheduler down with it
     try {
       await mtproto.connect()
       void reportUnresolvedChats({
         team: teamChat.chatId,
-        ...(settings().enableTrainerMessages && { trainer: trainerChat.chatId }),
         ...(rulesChat && { rules: rulesChat.chatId })
       })
     } catch (error) {
-      log.error('Connecting MTProto reader - attendance checks will not run until it recovers', error)
+      log.error('Connecting MTProto reader - the history imports and /attendance_backfill try again when they run', error)
     }
-    // Before the answer is re-armed, which reads it with DATABASE_PRIMARY
+    // Before the answer is re-armed, which reads it
     if (config.rulesChat) {
       // With the quiz off too: the panel can turn it on, and the rotation must not start over then
-      await importQuizHistory(config.rulesChat, chatQuizzes, storedQuizzes).catch((error: unknown) => {
+      await importQuizHistory(config.rulesChat, quizArchive(history), storedQuizzes).catch((error: unknown) => {
         log.error('Importing the quiz history - retried at the next start, while the database holds none', error)
       })
     }
@@ -272,33 +254,4 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }
 
   return { start, stop }
-}
-
-/** While MTProto and the database both hold the history (epic #177): DATABASE_PRIMARY picks who answers, the other is checked. */
-const shadowCheck = (config: BotConfig, messenger: Messenger): ShadowCheck => ({
-  names: config.database.primary ? ['the database', 'MTProto'] : ['MTProto', 'the database'],
-  timeoutMs: SHADOW_TIMEOUT_MS,
-  report: text => messenger({ chatId: config.telegram.adminChatId }).plain(text)
-})
-
-const comparedQuizHistory = (config: BotConfig, chat: QuizHistory, stored: QuizHistory, check: ShadowCheck): QuizHistory => {
-  const [primary, shadow] = config.database.primary ? [stored, chat] : [chat, stored]
-  return {
-    getAskedQuizIds: target => shadowed('asked quiz ids', () => primary.getAskedQuizIds(target), () => shadow.getAskedQuizIds(target), askedIdsDifference, check),
-    getLatestQuiz: target => shadowed('latest quiz', () => primary.getLatestQuiz(target), () => shadow.getLatestQuiz(target), latestQuizDifference, check)
-  }
-}
-
-const comparedTrainingHistory = (config: BotConfig, chat: TrainingHistory, stored: TrainingHistory, check: ShadowCheck): TrainingHistory => {
-  const [primary, shadow] = config.database.primary ? [stored, chat] : [chat, stored]
-  return {
-    getThumbsUpCount: (target, messageId) =>
-      shadowed('👍 count', () => primary.getThumbsUpCount(target, messageId), () => shadow.getThumbsUpCount(target, messageId), differentValue, check),
-    findAnnouncement: (target, trainingAt) =>
-      shadowed('announcement', () => primary.findAnnouncement(target, trainingAt), () => shadow.findAnnouncement(target, trainingAt), differentValue, check),
-    hasAttendanceReminder: (target, announcementId) =>
-      shadowed('attendance reminder sent', () => primary.hasAttendanceReminder(target, announcementId), () => shadow.hasAttendanceReminder(target, announcementId), differentValue, check),
-    hasCancellationNotice: (target, since) =>
-      shadowed('cancellation notice sent', () => primary.hasCancellationNotice(target, since), () => shadow.hasCancellationNotice(target, since), differentValue, check)
-  }
 }

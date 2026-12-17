@@ -31,15 +31,13 @@ const ATTENDING = 55
 const REMINDER_AT = formatClock(beforeTraining(3 * HOUR_MS))
 const CANCELLATION_AT = formatClock(beforeTraining(HOUR_MS))
 
-const build = ({ env = {}, history: chat = {}, override }: { env?: Record<string, string>; history?: Partial<ChatHistory>; override?: (training: Training) => TrainingOverride } = {}) => {
-  const config = testConfig({ TEAM_CHAT_ID, ...env })
+const build = ({ history: chat = {}, unreadable = false, override }: { history?: Partial<ChatHistory>; unreadable?: boolean; override?: (training: Training) => TrainingOverride } = {}) => {
+  const config = testConfig({ TEAM_CHAT_ID })
   const bot = makeFakeBot()
   const calendar = calendarWith(config, override)
   const nextTraining: NextTraining = { mode: () => 'outdoor' }
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
-  let historyReads = 0
-  const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await history.getThumbsUpCount() } }
-  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: countedHistory })
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: unreadable ? { ...history, findAnnouncement: failingRead, getThumbsUpCount: failingRead } : history })
   const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher: makeFakeQuizPublisher(), nextTraining, history: { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, bank: makeFakeQuizBank(), store: makeFakeQuizStore() })
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, mtproto: { status: 'ok' }, ollama: { status: 'disabled' } }
   routeCommands(bot, [statusCommand({ config, settings: () => config.team, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
@@ -51,10 +49,12 @@ const build = ({ env = {}, history: chat = {}, override }: { env?: Record<string
     assert.equal(replies.length, 1)
     return replies[0].text
   }
-  return { bot, calendar, attendance, rulesQuiz, dependencies, status, historyReads: () => historyReads }
+  return { bot, calendar, attendance, rulesQuiz, dependencies, status }
 }
 
 afterEach(() => { mock.timers.reset() })
+
+const failingRead = async (): Promise<never> => { throw new Error('database locked') }
 
 test('before the announcement is due, /status shows the next training and when the announcement goes out', async () => {
   startAt(beforeTraining(30 * HOUR_MS))
@@ -104,17 +104,17 @@ test('with a quiz answer pending, /status names the question and when its answer
   assert.ok(reply.includes(formatClock(answerTimeFor(new Date(), testConfig().team.rulesQuiz.answerDelayMinutes))))
 })
 
-test('with MTProto down, /status says so without reading the history, and still shows the rest', async () => {
+test('with a dependency down and the count unread, /status says so and still shows the rest', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
-  const { status, attendance, calendar, dependencies, rulesQuiz, historyReads } = build()
+  const { status, attendance, calendar, dependencies, rulesQuiz } = build({ unreadable: true })
   attendance.track(calendar.nextTraining(new Date()), POST_ID, new Date())
   const question = await rulesQuiz.postNext(new Date())
   dependencies.mtproto = { status: 'down' }
 
   const reply = await status()
 
-  assert.equal(historyReads(), 0)
   assert.ok(reply.includes(EMOJIS.CROSS_MARK), 'a dependency shown down')
+  assert.equal(reply.includes(String(ATTENDING)), false)
   assert.ok(reply.includes(formatDate(SUMMER_TRAINING.at)))
   assert.ok(reply.includes(`t.me/c/1234/${POST_ID}`), 'the post this process knows')
   assert.ok(reply.includes(REMINDER_AT))
@@ -132,10 +132,9 @@ test('an announcement that should be out but is not in the team chat is flagged,
   assert.equal(reply.includes(formatDate(beforeTraining(24 * HOUR_MS))), false, 'no date for an announcement already due')
 })
 
-test('with MTProto down and no announcement known, /status does not claim it is missing', async () => {
+test('with the history unread and no announcement known, /status does not claim it is missing', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
-  const { status, dependencies } = build({ history: { postId: undefined } })
-  dependencies.mtproto = { status: 'down' }
+  const { status } = build({ unreadable: true })
 
   const reply = await status()
 
@@ -150,15 +149,6 @@ test('/status from another chat is ignored silently', async () => {
   await bot.command('/status', { chatId: 555 })
 
   assert.deepEqual(bot.sent, [])
-})
-
-test('/status names the store the quiz history is read from first, and DATABASE_PRIMARY flips it', async () => {
-  startAt(beforeTraining(20 * HOUR_MS))
-  const storageLine = async (primary: string) =>
-    (await build({ env: { DATABASE_PRIMARY: primary } }).status()).split('\n').find(line => /MTProto.*database|database.*MTProto/i.test(line)) ?? ''
-
-  assert.match(await storageLine('false'), /MTProto.*database/i)
-  assert.match(await storageLine('true'), /database.*MTProto/i)
 })
 
 test('/health details each dependency in the admin chat, errors escaped, and is ignored elsewhere', async () => {

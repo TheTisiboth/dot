@@ -178,9 +178,8 @@ rethrow.
 **Context:** the process is redeployed at any time; state held only in memory disappears
 with it.
 
-**Decision:** the process holds no state it cannot rebuild from its source of truth: the chat
-history, and the SQLite database for what lives there (the quiz bank since #170; the history once
-the database is primary, #177). The database is required: a start that cannot migrate, seed or
+**Decision:** the process holds no state it cannot rebuild from its source of truth, the SQLite
+database (#177). It is required: a start that cannot migrate, seed or
 open it stops. A
 scheduled action is re-armed at startup and checks "already done?" before acting, so a
 restart neither drops nor repeats it. The bot recognises its own output by structure or by

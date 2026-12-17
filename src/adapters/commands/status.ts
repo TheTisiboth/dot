@@ -18,7 +18,7 @@ interface Check { status: 'ok' | 'disabled' | 'down'; responseTimeMs?: number; e
 export type Dependencies = () => Promise<Record<string, Check>>
 
 interface StatusDeps {
-  config: Pick<BotConfig, 'telegram' | 'database'>;
+  config: Pick<BotConfig, 'telegram'>;
   settings: Settings;
   status: TrainingStatusReader;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
@@ -63,12 +63,12 @@ const announcementLine = (announcement: AnnouncementStatus, chat: ChatTarget): s
     case 'posted': return `Posted: ${messageLink(chat, announcement.id)}`
     case 'due': return `Due ${formatDayTime(announcement.at)}`
     case 'missing': return `${EMOJIS.WARNING} Not found in the team chat`
-    case 'unreadable': return 'Can\'t tell: the team chat can\'t be read'
+    case 'unreadable': return 'Can\'t tell: the database can\'t be read'
   }
 }
 
 const countLine = (count: LiveCount): string => {
-  if (count === 'unreadable') return 'Players in: can\'t tell, the team chat can\'t be read'
+  if (count === 'unreadable') return 'Players in: can\'t tell, the database can\'t be read'
   if (count === 'no announcement') return 'Players in: nothing to count yet'
   return `Players in: <b>${count.count}</b> / ${count.threshold}`
 }
@@ -97,7 +97,6 @@ ${quizSection(settings().rulesQuiz, snapshot.quizMode, snapshot.answerDue)}
 
 <b>Dependencies</b>
 ${dependencyLines(snapshot.dependencies)}
-History read from: ${config.database.primary ? 'the database, MTProto in shadow' : 'MTProto, the database in shadow'}
 
 ${EMOJIS.CLOCK} dot ${version}, up ${uptime(startedAt, now)}`
 
@@ -108,12 +107,11 @@ export const statusCommand = ({ config, settings, status, rulesQuiz, nextTrainin
   adminOnly: true,
   run: async ({ reply }) => {
     const now = new Date()
-    const checks = await dependencies()
     const snapshot: Snapshot = {
-      ...await status(config.database.primary || checks.mtproto?.status === 'ok', now),
+      ...await status(now),
       quizMode: nextTraining.mode(),
       answerDue: rulesQuiz.answerDue(),
-      dependencies: checks
+      dependencies: await dependencies()
     }
     await reply.text(statusText(snapshot, { config, settings, startedAt, version }, now))
   }

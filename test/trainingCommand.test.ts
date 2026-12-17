@@ -26,7 +26,7 @@ const BEFORE_ANNOUNCEMENT = beforeTraining(30 * HOUR_MS)
 const AFTER_ANNOUNCEMENT = beforeTraining(20 * HOUR_MS)
 const WEEKDAY = getDayName(SUMMER_TRAINING.at.getDay())
 
-const build = ({ env = {}, historyReadable = true, read, override }: { env?: Record<string, string>; historyReadable?: boolean; read?: () => Promise<number>; override?: (training: Training) => TrainingOverride } = {}) => {
+const build = ({ env = {}, read, override }: { env?: Record<string, string>; read?: () => Promise<number>; override?: (training: Training) => TrainingOverride } = {}) => {
   const config = testConfig({ TEAM_CHAT_ID, ...env })
   const bot = makeFakeBot()
   const calendar = calendarWith(config, override)
@@ -34,7 +34,7 @@ const build = ({ env = {}, historyReadable = true, read, override }: { env?: Rec
   let historyReads = 0
   const countedHistory = { ...history, getThumbsUpCount: async () => { historyReads++; return await (read ?? history.getThumbsUpCount)() } }
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: countedHistory })
-  routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable: () => historyReadable }), config.telegram.adminChatId, senderFor(bot.api))
+  routeCommands(bot, publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance }), config.telegram.adminChatId, senderFor(bot.api))
 
   const training = async (): Promise<string> => {
     await bot.command('/training', PLAYER)
@@ -120,20 +120,9 @@ test('an announcement this process posted early is counted before the usual anno
   assert.ok(reply.includes(String(ATTENDING)))
 })
 
-test('with MTProto down, /training still replies, without a count and without reading the history', async () => {
-  startAt(AFTER_ANNOUNCEMENT)
-  const { training, historyReads } = build({ historyReadable: false })
-
-  const reply = await training()
-
-  assert.ok(reply.includes(WEEKDAY))
-  assert.equal(reply.includes(String(ATTENDING)), false)
-  assert.equal(historyReads(), 0)
-})
-
 test('a failing history read leaves the count out of /training, the reply still goes out', async () => {
   startAt(AFTER_ANNOUNCEMENT)
-  const { training } = build({ read: async () => { throw new Error('FLOOD_WAIT') } })
+  const { training } = build({ read: async () => { throw new Error('database locked') } })
 
   const reply = await training()
 
