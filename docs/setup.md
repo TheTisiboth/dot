@@ -12,7 +12,7 @@
    (Telegram answers a conflict while it polls)
 3. Find `"chat":{"id":-100…}` (negative for groups); a topic's id is its `message_thread_id`
 
-The bot posts new tournaments in `TOURNAMENT_CHAT_ID`: it must be a member there, allowed to post in the topic.
+The bot posts new tournaments and deadline reminders in `TOURNAMENT_CHAT_ID`: it must be a member there, allowed to post in the topic.
 
 ## Team chat admin
 

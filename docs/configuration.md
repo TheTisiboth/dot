@@ -46,7 +46,7 @@ and changing the variable changes nothing.
 | `RULES_ANSWER_DELAY_MINUTES` | `60` | Between the question and its answer |
 | `RULES_SIGNALS_EVERY_OTHER` | `false` | Every other question is a hand signal |
 | **Tournaments** | | |
-| `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, unless whoever adds it unticks the post. No post without it |
+| `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, unless whoever adds it unticks the post, and where the team is reminded at 10:00, a week before an application deadline, if it has not applied. No post without it |
 | `TOURNAMENT_CHAT_THREAD_ID` | | Tournament chat topic |
 | **Admin panel** | | Off unless the first three are set together |
 | `PANEL_URL` | | The panel's https origin, routed to the bot's port 3004 |

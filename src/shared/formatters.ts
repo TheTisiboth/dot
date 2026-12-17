@@ -52,7 +52,7 @@ export function formatDateTimeLocale(date: Date): string {
 const startOfDay = (date: Date): number => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
 
 /** Rounded: a DST change makes one day 23 or 25 hours long. */
-const daysUntil = (date: Date, now: Date): number => Math.round((startOfDay(date) - startOfDay(now)) / DAY_MS)
+export const daysUntil = (date: Date, now: Date): number => Math.round((startOfDay(date) - startOfDay(now)) / DAY_MS)
 
 const nearDay = (date: Date, now: Date): string | undefined => {
   const days = daysUntil(date, now)

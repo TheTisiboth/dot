@@ -9,8 +9,7 @@ import { tournamentRows } from '#adapters/db/tournaments'
 import { type PanelUser } from '#panel/domain/access'
 import { HOUR_MS } from '#shared/time'
 import { tournaments } from '#tournament/application/tournaments'
-import { isPast } from '#tournament/domain/templates'
-import { type Player, type TournamentDetails, headcount } from '#tournament/domain/tournament'
+import { type Player, type TournamentDetails, headcount, isPast } from '#tournament/domain/tournament'
 import { type InferContractRouterInputs } from '@orpc/contract'
 import { type ORPCError, call } from '@orpc/server'
 import { startAt } from './helpers/clock'
@@ -27,8 +26,9 @@ const as = (user: PanelUser) => ({ context: { authentication: { user } } })
 const refusedWith = (why: RegExp) => (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST' && why.test(error.message)
 
 const PANEL_URL = new URL('https://panel.example')
+const FIRST_POST_ID = 70
 
-/** `chat`: what becomes of a post in the tournament chat, or that there is none. */
+/** `chat`: what becomes of a post in the tournament chat, or that there is none. `chatIs` changes it. */
 const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   startAt(new Date(2027, 2, 1))
   const database = await migratedDatabase()
@@ -36,14 +36,17 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   await logIn(LEO, 'leo_ultimate')
   await logIn(KIM)
   const posts: string[] = []
+  const repliesTo: Array<number | undefined> = []
   const reports: string[] = []
-  const post = async (html: string) => {
-    if (chat === 'down') throw new Error('Telegram is down')
-    posts.push(html)
+  let state = chat
+  const chatIs = (next: typeof chat) => { state = next }
+  const post = async (html: string, replyTo?: number) => {
+    if (state === 'down') throw new Error('Telegram is down')
+    repliesTo.push(replyTo)
+    return FIRST_POST_ID - 1 + posts.push(html)
   }
-  const api = tournamentProcedures({
-    tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), post: chat === 'none' ? undefined : post, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
-  })
+  const useCases = tournaments({ store: tournamentRows(database), record: auditLog(database), post: chat === 'none' ? undefined : post, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
+  const api = tournamentProcedures({ tournaments: useCases })
   const add = async (details: object = {}, tellTeam = true) => await call(api.addTournament, { details: { ...CUP, ...details }, tellTeam }, as(LEO))
   const list = async (user = LEO) => await call(api.tournaments, undefined, as(user))
   const only = async (user = LEO) => {
@@ -55,7 +58,9 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   const answer = async (user: PanelUser, input: InferContractRouterInputs<typeof contract>['setAvailability']) => await call(api.setAvailability, input, as(user))
   const { id } = await add({}, false)
   const actions = async () => (await database.auditEntry.findMany({ orderBy: { id: 'asc' } })).map(({ action }) => action)
-  return { api, database, logIn, add, posts, reports, list, only, answer, id, actions }
+  /** The daily checks from one day to another, both included. */
+  const checkDaily = async (from: Date, to: Date) => { for (const day = new Date(from); day <= to; day.setDate(day.getDate() + 1)) await useCases.remindOfDeadlines(new Date(day)) }
+  return { api, database, logIn, add, posts, repliesTo, reports, chatIs, checkDaily, list, only, answer, id, actions }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -320,4 +325,112 @@ test('a tournament whose post fails is kept; who adds it and the operators know 
   assert.ok((await list()).some(({ details }) => details.name === 'Unposted'))
   assert.equal(reports.length, 1)
   assert.ok(reports[0]?.includes('Unposted'))
+})
+
+// The clock starts on 1 March 2027
+const DEADLINE = '2027-05-31'
+const march = (day: number) => new Date(2027, 2, day, 10)
+const may = (day: number) => new Date(2027, 4, day, 10)
+
+test('the team is reminded once, a week before the deadline, of who applies and who can play', async () => {
+  const { add, answer, posts, checkDaily } = await build()
+  const { id } = await add({ name: 'Goose & Cup', applyBy: DEADLINE }, false)
+  await answer(LEO, { id, availability: 'in', matching: 'mmp' })
+  await answer(KIM, { id, availability: 'maybe', matching: 'fmp' })
+
+  await checkDaily(march(2), may(23))
+  assert.equal(posts.length, 0)
+  await checkDaily(may(24), may(24))
+
+  assert.equal(posts.length, 1)
+  for (const part of ['Goose &amp; Cup', '7 days', 'May 31', 'Leo', 'FMP: 0 joining, 1 maybe', 'MMP: 1 joining, 0 maybe', `href="https://panel.example/tournaments/${id}"`]) assert.ok(posts[0]?.includes(part), part)
+  await checkDaily(may(25), new Date(2027, 5, 10, 10))
+  assert.equal(posts.length, 1)
+})
+
+test('a reminder missed while the bot was down goes out at the next check, the deadline\'s own day included, never after', async () => {
+  const { add, posts, checkDaily } = await build()
+  await add({ name: 'Late', applyBy: DEADLINE }, false)
+  await add({ name: 'Over', applyBy: '2027-05-30' }, false)
+
+  await checkDaily(may(31), may(31))
+
+  assert.equal(posts.length, 1)
+  assert.match(posts.join(), /Late: last day/)
+})
+
+test('nobody is reminded of a tournament applied for, cancelled, or without a known deadline', async () => {
+  const { api, add, posts, checkDaily } = await build()
+  for (const status of ['applied', 'cancelled'] as const) {
+    const { id } = await add({ applyBy: DEADLINE }, false)
+    await call(api.setTournamentStatus, { id, status }, as(LEO))
+  }
+
+  await checkDaily(may(20), may(31))
+
+  assert.deepEqual(posts, [])
+})
+
+test('a deadline moved later is reminded of again, a week before the new one', async () => {
+  const { api, add, posts, checkDaily } = await build()
+  const { id } = await add({ applyBy: DEADLINE }, false)
+  await checkDaily(may(24), may(26))
+  await call(api.updateTournament, { id, baseVersion: 1, details: { ...CUP, applyBy: '2027-06-20' } }, as(LEO))
+
+  await checkDaily(may(27), new Date(2027, 5, 12, 10))
+  assert.equal(posts.length, 1)
+  await checkDaily(new Date(2027, 5, 13, 10), new Date(2027, 5, 20, 10))
+
+  assert.equal(posts.length, 2)
+  assert.match(posts[1] ?? '', /Jun 20/)
+})
+
+test('a tournament added within a week of its deadline has no reminder, its own post said it; a deadline learnt that late has one', async () => {
+  const { api, add, posts, checkDaily, id } = await build()
+  await add({ name: 'Added late', applyBy: '2027-03-06' })
+  assert.equal(posts.length, 1)
+  await checkDaily(march(2), march(3))
+  assert.equal(posts.length, 1)
+
+  await call(api.updateTournament, { id, baseVersion: 1, details: { ...CUP, applyBy: '2027-03-06' } }, as(LEO))
+  await checkDaily(march(4), march(6))
+
+  assert.equal(posts.length, 2)
+  assert.match(posts[1] ?? '', /Cup: 2 days left/)
+})
+
+test('a reminder that fails is told to the operators, keeps no other one back, and is tried again the next day', async () => {
+  const { add, posts, reports, chatIs, checkDaily } = await build('down')
+  await add({ name: 'First', applyBy: DEADLINE }, false)
+  await add({ name: 'Second', applyBy: DEADLINE }, false)
+  await checkDaily(may(24), may(24))
+  assert.equal(reports.length, 2)
+  assert.ok(reports[0]?.includes('First') && reports[1]?.includes('Second'))
+
+  chatIs('up')
+  await checkDaily(may(25), may(26))
+
+  assert.equal(posts.length, 2)
+})
+
+test('without a tournament chat, no reminder and no error', async () => {
+  const { add, posts, reports, checkDaily } = await build('none')
+  await add({ applyBy: DEADLINE })
+
+  await checkDaily(may(24), may(31))
+
+  assert.deepEqual([posts, reports], [[], []])
+})
+
+test('a reminder replies to the post about its tournament; without one, it is a message of its own', async () => {
+  const { add, posts, repliesTo, checkDaily } = await build()
+  await add({ name: 'Unposted', applyBy: DEADLINE }, false)
+  await add({ name: 'Other' })
+  await add({ name: 'Posted', applyBy: DEADLINE })
+  assert.deepEqual(repliesTo, [undefined, undefined])
+
+  await checkDaily(may(24), may(24))
+
+  const reminders = posts.slice(2).map((text, index) => [/Unposted|Posted/.exec(text)?.[0], repliesTo[index + 2]])
+  assert.deepEqual(new Map(reminders as Array<[string, number | undefined]>), new Map([['Unposted', undefined], ['Posted', FIRST_POST_ID + 1]]))
 })

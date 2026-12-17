@@ -5,8 +5,8 @@ import { log } from '#shared/logger'
 
 /** Sends to one chat and topic; each method resolves to the sent message's id. */
 export interface Sender {
-  /** HTML; `fallback` is sent instead when Telegram cannot parse it, so the message is not lost. */
-  text: (html: string, options?: { replyTo?: number; linkPreview?: boolean; fallback?: string; buttons?: InlineKeyboardMarkup }) => Promise<number>;
+  /** HTML; `fallback` is sent instead when Telegram cannot parse it, so the message is not lost. `replyIfThere` replies too, but is no reply when that message is gone, where `replyTo` fails. */
+  text: (html: string, options?: { replyTo?: number; replyIfThere?: number; linkPreview?: boolean; fallback?: string; buttons?: InlineKeyboardMarkup }) => Promise<number>;
   /** Plain text: for content that may hold HTML characters. */
   plain: (text: string, options?: { replyTo?: number }) => Promise<number>;
   /** A local image; the caption is HTML. */
@@ -29,10 +29,11 @@ export const senderFor = (api: Api) => ({ chatId, threadId }: ChatTarget): Sende
   }
 
   return {
-    text: async (html, { replyTo, linkPreview = true, fallback, buttons } = {}) => {
+    text: async (html, { replyTo, replyIfThere, linkPreview = true, fallback, buttons } = {}) => {
       const options = {
         parse_mode: 'HTML',
         ...target(replyTo),
+        ...(replyIfThere && { reply_parameters: { message_id: replyIfThere, allow_sending_without_reply: true } }),
         ...(!linkPreview && { link_preview_options: { is_disabled: true } }),
         ...(buttons && { reply_markup: buttons })
       } as const

@@ -1,6 +1,6 @@
 import { log } from '#shared/logger'
-import { addedPost, isPast } from '#tournament/domain/templates'
-import { type Answer, type ApplicationStatus, type TournamentDetails, headcount } from '#tournament/domain/tournament'
+import { addedPost, deadlineReminder } from '#tournament/domain/templates'
+import { type Answer, type ApplicationStatus, type Tournament, type TournamentDetails, deadlineToRemind, headcount, isDeadlineNear, isPast } from '#tournament/domain/tournament'
 import { type TournamentStore } from '#tournament/ports'
 
 interface Member { telegramId: string; name: string }
@@ -9,8 +9,8 @@ interface TournamentsDeps {
   store: TournamentStore;
   /** Records who changed what, for the audit log. */
   record: (change: { at: Date; user: Member; action: string; before: unknown; after: unknown }) => Promise<void>;
-  /** Posts HTML in the tournament chat; none without one. */
-  post: ((html: string) => Promise<unknown>) | undefined;
+  /** Posts HTML in the tournament chat, as a reply to `replyTo` if that message is still there, and resolves to its message id; none without a chat. */
+  post: ((html: string, replyTo?: number) => Promise<number>) | undefined;
   /** Tells the operators a post failed. */
   report: (text: string) => Promise<unknown>;
   panelUrl: URL;
@@ -26,19 +26,39 @@ const NOBODY = { refused: 'whoever applies must have logged in to the panel once
 
 /** The tournaments the team may play: any member adds and edits them, and answers whether they can play. */
 export const tournaments = ({ store, record, post, report, panelUrl }: TournamentsDeps) => {
+  const pageOf = (id: number) => new URL(`/tournaments/${id}`, panelUrl)
+
+  const tellOperators = async (text: string) => {
+    await report(text).catch((error: unknown) => { log.error('Reporting a tournament post that failed', error) })
+  }
+
   const memberWith = async (id: number) => (await store.members()).find(member => member.id === id)
 
   /** Never throws: the tournament is stored already. */
   const tell = async (id: number, details: TournamentDetails, applicant: string): Promise<TeamTold> => {
     if (!post) return 'notTold'
     try {
-      await post(addedPost(details, applicant, new URL(`/tournaments/${id}`, panelUrl)))
+      const postId = await post(addedPost(details, applicant, pageOf(id)))
+      // The team is told: without it, the reminder is only not a reply
+      await store.setPostId(id, postId).catch((error: unknown) => { log.error(`Keeping the post of tournament ${id}`, error) })
       return 'told'
     } catch (error) {
       log.error(`Telling the team of tournament ${id}`, error)
-      await report(`The tournament "${details.name}" is on the panel, but the bot could not post it in the tournament chat.`)
-        .catch((reportError: unknown) => { log.error('Reporting an untold tournament', reportError) })
+      await tellOperators(`The tournament "${details.name}" is on the panel, but the bot could not post it in the tournament chat.`)
       return 'failed'
+    }
+  }
+
+  /** Never throws: the other tournaments have their reminder too. */
+  const remind = async (tournament: Tournament, applyBy: string, sendTo: NonNullable<typeof post>, now: Date): Promise<void> => {
+    const { id, postId, details: { name } } = tournament
+    try {
+      // shortcut: the id holds in one chat, keep the chat with it if TOURNAMENT_CHAT_ID ever changes
+      await sendTo(deadlineReminder(tournament, applyBy, pageOf(id), now), postId ?? undefined)
+      await store.setRemindedFor(id, applyBy)
+    } catch (error) {
+      log.error(`Reminding the team of the deadline of tournament ${id}`, error)
+      await tellOperators(`The bot could not remind the tournament chat to apply for "${name}" by ${applyBy}. It tries again each day until then.`)
     }
   }
 
@@ -53,6 +73,8 @@ export const tournaments = ({ store, record, post, report, panelUrl }: Tournamen
       if (!applicant) return NOBODY
       const id = await store.add(details)
       await record({ at: now, user, action: 'addTournament', before: undefined, after: { id, ...details } })
+      // Its own post just said it, or the team knew already
+      if (details.applyBy !== null && isDeadlineNear(details.applyBy, now)) await store.setRemindedFor(id, details.applyBy)
       return { id, teamTold: tellTeam && !isPast(details, now) ? await tell(id, details, applicant.name) : 'notTold' }
     },
 
@@ -102,6 +124,19 @@ export const tournaments = ({ store, record, post, report, panelUrl }: Tournamen
       const { tournamentId, name } = pickup
       await record({ at: now, user, action: 'removePickup', before: { tournamentId, name }, after: undefined })
       return { id: tournamentId }
+    },
+
+    /** The daily check: one reminder per deadline, a week ahead or as soon after as the bot runs. Never throws. */
+    async remindOfDeadlines(now: Date): Promise<void> {
+      if (!post) return
+      try {
+        for (const tournament of await store.all()) {
+          const applyBy = deadlineToRemind(tournament, now)
+          if (applyBy !== undefined) await remind(tournament, applyBy, post, now)
+        }
+      } catch (error) {
+        log.error('Looking for tournament deadlines - the next day catches up', error)
+      }
     }
   }
 }

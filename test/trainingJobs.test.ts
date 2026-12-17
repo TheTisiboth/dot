@@ -51,8 +51,10 @@ const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), ove
   const purgeTrainings = async (now: Date) => { purges.push(now) }
   const recordings: Date[] = []
   const recordAttendance = async (now: Date) => { recordings.push(now) }
-  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api), purgeTrainings, recordAttendance }) }
-  return { start, announceNext, announcer: trainingAnnouncer, calendar, attendance, bot, reader, quiz, purges, recordings }
+  const deadlineChecks: Date[] = []
+  const remindOfDeadlines = async (now: Date) => { deadlineChecks.push(now) }
+  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api), purgeTrainings, recordAttendance, remindOfDeadlines }) }
+  return { start, announceNext, announcer: trainingAnnouncer, calendar, attendance, bot, reader, quiz, purges, recordings, deadlineChecks }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -704,4 +706,15 @@ test('a check compares both stores; a reply and the panel read only the one the 
   attendance.armNextChecks(new Date())
   await advance(17 * HOUR_MS)
   assert.deepEqual(reads, ['live', 'live', 'compared'])
+})
+
+test('the tournament deadlines are checked each day at 10:00, not at startup', async () => {
+  startAt(at(2027, 6, 9, 9, 59))
+  const { start, deadlineChecks } = build()
+  start()
+  await advance(0)
+  assert.equal(deadlineChecks.length, 0)
+
+  await advance(MINUTE_MS)
+  assert.deepEqual(deadlineChecks, [at(2027, 6, 9, 10, 0)])
 })
