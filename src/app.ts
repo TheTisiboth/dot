@@ -21,6 +21,7 @@ import { importQuizHistory } from './quiz/application/importHistory'
 import { purgeExpiredTrainings } from './training/application/purge'
 import { askedIdsDifference, latestQuizDifference } from './quiz/application/historyDifference'
 import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './adapters/http/server'
+import { linkCards } from './adapters/http/linkCards'
 import { staticFiles } from './adapters/http/staticFiles'
 import { publishCommandMenus, routeCommands } from './adapters/commands/registry'
 import { allCommands } from './adapters/commands'
@@ -158,9 +159,10 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const toTournamentChat = config.tournamentChat && messenger(config.tournamentChat)
   const teamTournaments = config.panel && tournaments({
     store: tournamentRows(database), record: audit, report: toAdmins, panelUrl: config.panel.url,
-    // No preview: it would show the login page
+    // No preview: its card would repeat the post
     post: toTournamentChat && ((html, replyIfThere) => toTournamentChat.text(html, { linkPreview: false, replyIfThere }))
   })
+  const catalog = quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat })
   const api = config.panel && teamTournaments && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
     sessions: sessions(database),
@@ -171,10 +173,10 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     attendance, announceOnce: config.database.primary ? trainingAnnouncer.announceOnce : undefined, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
-    quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version,
+    quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version,
     tournaments: teamTournaments
   })
-  const files = staticFiles(PANEL_DIST_DIR)
+  const files = staticFiles(PANEL_DIST_DIR, config.panel && teamTournaments && linkCards({ tournament: teamTournaments.card, question: catalog.card, panelUrl: config.panel.url }))
   const assets = staticFiles(ASSETS_DIR)
   const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await assets(...route) || await files(...route))
   const commands = allCommands({

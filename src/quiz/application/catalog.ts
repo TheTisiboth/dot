@@ -1,6 +1,6 @@
 import { type ChatTarget } from '#shared/chat'
 import { buildAnswer } from '#quiz/domain/answer'
-import { buildQuizPost } from '#quiz/domain/post'
+import { buildQuizPost, questionCard } from '#quiz/domain/post'
 import { quizProgress } from '#quiz/domain/progress'
 import { type QuizBank, type QuizFlagStore, type QuizStore } from '#quiz/ports'
 
@@ -46,6 +46,12 @@ export const quizCatalog = ({ bank, store, flags, chat }: CatalogDeps) => {
       const [asked, questions] = await Promise.all([posts(), bank.stored()])
       const voted = asked.flatMap(({ questionId, postedAt, votes }) => votes && votes.voters > 0 ? [{ questionId, askedAt: postedAt, ...votes }] : [])
       return quizProgress(voted, questions)
+    },
+
+    /** What a link to its page shows; undefined if the bank has no such id. */
+    async card(id: string) {
+      const question = await bank.find(id)
+      return question && questionCard(question)
     },
 
     /** One question as the bot posts it, the poll and its answer, with when it was asked and its flags; undefined if the bank has no such id. */

@@ -4,6 +4,7 @@ import { type PanelUser } from '#panel/domain/access'
 import { type QuizCatalog } from '#quiz/application/catalog'
 import { type QuizEdits } from '#quiz/application/edits'
 import { type Editor } from '#quiz/domain/edits'
+import { assetUrl } from '#shared/assets'
 import { apiFor, readApiFor, refusal } from './procedures'
 
 const panelApi = readApiFor('usePanel')
@@ -15,8 +16,6 @@ export interface QuizDeps {
   quizEdits: QuizEdits;
 }
 
-// Quiz photos live under assets/; the bot serves that folder at the root
-const assetUrl = (path: string | null) => path && `/${path.replace(/^assets\//, '')}`
 const editor = (user: PanelUser): Editor => ({ telegramId: user.telegramId, name: user.name, reviewer: can(user, 'reviewQuizChanges') })
 const noQuestion = (id: string) => new ORPCError('NOT_FOUND', { message: `No question ${id}` })
 
@@ -28,7 +27,7 @@ export const quizProcedures = ({ quizCatalog, quizEdits }: QuizDeps) => ({
   quizQuestion: panelApi.quizQuestion.handler(async ({ input: { id } }) => {
     const question = await quizCatalog.question(id)
     if (!question) throw noQuestion(id)
-    return { ...question, image: assetUrl(question.image), answerImage: assetUrl(question.answerImage) }
+    return { ...question, image: question.image && assetUrl(question.image), answerImage: question.answerImage && assetUrl(question.answerImage) }
   }),
 
   quizDraft: panelApi.quizDraft.handler(async ({ input: { id } }) => {
