@@ -26,8 +26,8 @@ export const sentPosts = (database: Database): TrainingHistory & TrainingStore =
     return await database.trainingMessage.count({ where: { ...inChat(chat), post: 'cancellationNotice', sentAt: { gte: since } } }) > 0
   },
 
-  async recordSent(chat, sent) {
-    await database.trainingMessage.create({ data: { ...inChat(chat), ...sent } })
+  async recordSent(chat, sent, thumbsUpActors = []) {
+    await database.trainingMessage.create({ data: { ...inChat(chat), ...sent, reactions: { create: thumbsUpActors.map(actor => ({ actor, thumbsUp: true })) } } })
   },
 
   async recordReaction({ chatId }, { messageId, actor, thumbsUp }) {

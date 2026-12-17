@@ -14,7 +14,7 @@ src/
 ├── config/              # One zod schema over env, readEnv; the team settings schema (zod only), read through `Settings` at each decision
 ├── training/            # Training hexagon
 │   ├── domain/          # Training calendar, overrides, extra trainings, attendance records, posts and skip rules, attendance checks, markers, templates, LLM prompts, retention
-│   ├── application/     # Announcer, attendance checks, overrides (cancel, move, undo), extra trainings, attendance history, next training status, LLM messages, previews, purge
+│   ├── application/     # Announcer, attendance checks, overrides (cancel, move, undo), extra trainings, attendance history and its backfill, next training status, LLM messages, previews, purge
 │   └── ports.ts         # Messenger, TrainingHistory, OverrideStore, ExtraTrainingStore, AttendanceStore, AttendanceArchive, TextWriter, Timer
 ├── panel/               # Admin panel hexagon
 │   ├── domain/          # Roles (user, trainer, admin), the guest, session lifetime
@@ -114,6 +114,7 @@ subgraph group_training_workflow["Training workflow"]
   node_training_overrides["Training overrides<br/>[overrides.ts]"]
   node_extra_trainings["Extra trainings<br/>[extraTrainings.ts]"]
   node_attendance_history["Attendance history<br/>[attendanceHistory.ts]"]
+  node_attendance_backfill["Attendance backfill<br/>[backfillAttendance.ts]"]
   node_training_status["Next training status<br/>[status.ts]"]
 end
 
@@ -248,6 +249,10 @@ node_override_commands -->|"cancels, moves, undoes"| node_training_overrides
 node_scheduler -->|"records each hour and at start"| node_attendance_history
 node_attendance_history -->|"reads stored posts, writes rows"| node_attendance_rows
 node_attendance_history -.->|"imports the chats while empty"| node_training_history
+node_training_commands -->|"reads past 👍 back"| node_attendance_backfill
+node_attendance_backfill -->|"finds trainings without announcement"| node_attendance_rows
+node_attendance_backfill -.->|"reads who gave 👍"| node_training_history
+node_attendance_backfill -->|"stores announcements and 👍"| node_sent_posts
 node_attendance_rows -->|"queries"| node_database
 node_quiz_publisher -.->|"sends quiz"| node_telegram_sender
 node_telegram_sender -.->|"writes via API"| node_telegram_service
@@ -340,6 +345,7 @@ click node_quiz_flag_buttons "https://github.com/thetisiboth/dot/blob/main/src/a
 click node_sent_posts "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/sentPosts.ts"
 click node_team_settings "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/teamSettings.ts"
 click node_attendance_history "https://github.com/thetisiboth/dot/blob/main/src/training/application/attendanceHistory.ts"
+click node_attendance_backfill "https://github.com/thetisiboth/dot/blob/main/src/training/application/backfillAttendance.ts"
 click node_attendance_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/attendanceHistory.ts"
 click node_override_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/trainingOverrides.ts"
 click node_extra_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/extraTrainings.ts"
@@ -357,7 +363,7 @@ classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
-class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_extra_trainings,node_attendance_history,node_training_status toneAmber
+class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_extra_trainings,node_attendance_history,node_attendance_backfill,node_training_status toneAmber
 class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_flag,node_quiz_vote_recovery,node_quiz_data toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal

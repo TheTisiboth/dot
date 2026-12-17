@@ -1,7 +1,7 @@
 import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Api } from 'telegram'
+import { Api, helpers } from 'telegram'
 import type { Api as BotApi } from 'grammy'
 import { type MtprotoClient, MtprotoConnection } from '#adapters/mtproto/client'
 import { History } from '#adapters/mtproto/history'
@@ -11,7 +11,7 @@ import { EMOJIS } from '#shared/emojis'
 import { HOUR_MS } from './helpers/clock'
 import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
 
-interface Line { id: number; at: Date; text: string; fromBot?: boolean; replyTo?: number; thumbsUp?: number }
+interface Line { id: number; at: Date; text: string; fromBot?: boolean; replyTo?: number; thumbsUp?: number; reactors?: Api.TypePeer[] }
 
 const BOT = 'bot-peer'
 const POST_ID = 1
@@ -28,6 +28,13 @@ const asMessage = ({ id, at, text, replyTo, thumbsUp }: Line): Api.Message =>
     ...(thumbsUp && { reactions: new Api.MessageReactions({ results: [new Api.ReactionCount({ reaction: new Api.ReactionEmoji({ emoticon: EMOJIS.THUMBS_UP }), count: thumbsUp })] }) })
   })
 
+/** A page of a message's 👍, as Telegram lists them: by offset, saying where the next page starts. */
+const reactionsPage = (lines: Line[], { id, offset, limit, reaction }: Api.messages.GetMessageReactionsList) => {
+  const start = Number(offset ?? 0)
+  const reactors = lines.find(line => line.id === id)?.reactors ?? []
+  return { reactions: reactors.slice(start, start + limit).map(peerId => ({ peerId, reaction })), nextOffset: start + limit < reactors.length ? String(start + limit) : undefined }
+}
+
 /** A chat history behind a stand-in of messages.search: sender filter, newest first, paged by offset id. */
 const readerOver = (lines: Line[], getMe: BotApi['getMe'] = async () => ({ username: 'dot_bot' }) as never) => {
   const searches: number[] = []
@@ -36,7 +43,8 @@ const readerOver = (lines: Line[], getMe: BotApi['getMe'] = async () => ({ usern
     connect: async () => undefined,
     getDialogs: async () => [],
     getInputEntity: async (target: unknown) => typeof target === 'string' ? BOT : 'chat-peer',
-    invoke: async (request: Api.messages.Search) => {
+    invoke: async (request: Api.messages.Search | Api.messages.GetMessageReactionsList) => {
+      if (request instanceof Api.messages.GetMessageReactionsList) return reactionsPage(lines, request)
       searches.push(request.offsetId)
       const messages = lines
         .filter(line => request.fromId !== BOT || line.fromBot)
@@ -133,5 +141,12 @@ test('the archive reads every announcement with its 👍 from the whole chat', a
   const latest = { ...trainingPost, id: 300, thumbsUp: 9 }
   const { archive } = readerOver([older, keyRequest, reply, ...chatter(5, beforeTraining(20 * HOUR_MS)), latest])
 
-  assert.deepEqual(await archive.getAnnouncements(TEAM), [{ sentAt: latest.at, thumbsUp: 9 }, { sentAt: older.at, thumbsUp: 7 }])
+  assert.deepEqual(await archive.getAnnouncements(TEAM), [{ messageId: 300, sentAt: latest.at, thumbsUp: 9 }, { messageId: 2, sentAt: older.at, thumbsUp: 7 }])
+})
+
+test('the archive names everyone who gave 👍 as the Bot API does, past the first page, an anonymous admin as the group', async () => {
+  const players = Array.from({ length: 150 }, (_, i) => new Api.PeerUser({ userId: helpers.returnBigInt(1000 + i) }))
+  const { archive } = readerOver([{ ...trainingPost, reactors: [...players, new Api.PeerChannel({ channelId: helpers.returnBigInt(42) })] }])
+
+  assert.deepEqual(await archive.getThumbsUpActors(TEAM, POST_ID), [...players.map((_, i) => `user:${1000 + i}`), 'chat:-10042'])
 })

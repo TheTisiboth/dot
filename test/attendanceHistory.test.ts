@@ -21,9 +21,11 @@ const calendar = calendarOf(config)
 const NEEDED = config.team.seasons.summer.minAttendance
 const RECORDED_AT = new Date(TRAINING.getTime() + 3 * HOUR_MS)
 
-const emptyArchive: AttendanceArchive = { getAnnouncements: async () => [] }
+type Archive = Pick<AttendanceArchive, 'getAnnouncements'>
 
-const build = async ({ archive = emptyArchive, overrides = [], calendar = calendarOf(config, overrides) }: { archive?: AttendanceArchive; overrides?: TrainingOverride[]; calendar?: TrainingCalendar } = {}) => {
+const emptyArchive: Archive = { getAnnouncements: async () => [] }
+
+const build = async ({ archive = emptyArchive, overrides = [], calendar = calendarOf(config, overrides) }: { archive?: Archive; overrides?: TrainingOverride[]; calendar?: TrainingCalendar } = {}) => {
   const database = await migratedDatabase()
   const posts = sentPosts(database)
   const history = attendanceHistory(database)
@@ -102,8 +104,8 @@ test('a restart that missed the training start still records it', async () => {
 })
 
 test('an empty history is filled from the chats first, the same rows when run twice', async () => {
-  const archive: AttendanceArchive = {
-    getAnnouncements: async () => [{ sentAt: new Date(TRAINING.getTime() - DAY_MS), thumbsUp: NEEDED }, { sentAt: at(2027, 6, 5, 19, 0), thumbsUp: NEEDED - 1 }]
+  const archive: Archive = {
+    getAnnouncements: async () => [{ messageId: 2, sentAt: new Date(TRAINING.getTime() - DAY_MS), thumbsUp: NEEDED }, { messageId: 1, sentAt: at(2027, 6, 5, 19, 0), thumbsUp: NEEDED - 1 }]
   }
   const first = await build({ archive })
   await first.record(RECORDED_AT)
@@ -121,8 +123,8 @@ test('an empty history is filled from the chats first, the same rows when run tw
 
 test('a failed chat read records nothing, and the next run imports', async () => {
   let down = true
-  const archive: AttendanceArchive = {
-    getAnnouncements: async () => { if (down) throw new Error('MTProto down'); return [{ sentAt: new Date(TRAINING.getTime() - DAY_MS), thumbsUp: 6 }] }
+  const archive: Archive = {
+    getAnnouncements: async () => { if (down) throw new Error('MTProto down'); return [{ messageId: 1, sentAt: new Date(TRAINING.getTime() - DAY_MS), thumbsUp: 6 }] }
   }
   const { record, rows, announce } = await build({ archive })
   await announce(at(2027, 6, 13, 19, 0), 1)
@@ -139,12 +141,12 @@ test('an old announcement is the practice of the day after it; on a day without 
   const sunday = at(2027, 6, 13, 19, 0)
   const records = archivedAttendance(calendar, [
     // Re-sent by hand after the scheduled one: it wins, and still maps to the practice
-    { sentAt: at(2027, 6, 12, 21, 0), thumbsUp: 5 },
-    { sentAt: at(2027, 6, 12, 19, 0), thumbsUp: 1 },
+    { messageId: 4, sentAt: at(2027, 6, 12, 21, 0), thumbsUp: 5 },
+    { messageId: 3, sentAt: at(2027, 6, 12, 19, 0), thumbsUp: 1 },
     // A Thursday post: Friday has no practice
-    { sentAt: at(2027, 6, 10, 18, 0), thumbsUp: 3 },
+    { messageId: 2, sentAt: at(2027, 6, 10, 18, 0), thumbsUp: 3 },
     // Not started yet
-    { sentAt: at(2027, 6, 15, 19, 30), thumbsUp: 9 }
+    { messageId: 1, sentAt: at(2027, 6, 15, 19, 30), thumbsUp: 9 }
   ], at(2027, 6, 14))
 
   assert.deepEqual(records.map(({ trainingAt, thumbsUp }) => [trainingAt, thumbsUp]), [[sunday, 5], [at(2027, 6, 11, 18, 0), 3]])
@@ -154,7 +156,7 @@ test('an old announcement is the practice of the day after it; on a day without 
 test('an old announcement of an extra training is recorded with its own place', () => {
   const extra = { trainingAt: at(2027, 6, 11, 10, 15), location: { name: 'Beach' } }
 
-  const [record] = archivedAttendance(calendarOf(config, [], [extra]), [{ sentAt: at(2027, 6, 10, 10, 15), thumbsUp: 5 }], at(2027, 6, 14))
+  const [record] = archivedAttendance(calendarOf(config, [], [extra]), [{ messageId: 1, sentAt: at(2027, 6, 10, 10, 15), thumbsUp: 5 }], at(2027, 6, 14))
 
   assert.deepEqual([record.trainingAt, record.location], [extra.trainingAt, 'Beach'])
 })
