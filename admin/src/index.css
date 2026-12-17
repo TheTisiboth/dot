@@ -21,6 +21,8 @@
   /* The quiz chart's dots and bars: one quiz, behind the trend */
   --chart-quiz: #6b9c94;
   --tram: #f2d51c;
+  /* Under the selected one of a PillGroup */
+  --pill: var(--primary);
 }
 
 @theme inline {

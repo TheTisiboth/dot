@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useRouteContext } from '@tanstack/react-router'
 import { Bar, CartesianGrid, Cell, ComposedChart, Curve, type CurveProps, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea } from 'recharts'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { PillGroup } from '@/components/ui/pillGroup'
 import { WEEKDAYS, formatDay, formatPercent } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
@@ -90,10 +91,10 @@ export function AttendanceStats({ year, who }: { year: number; who: 'me' | undef
           {tabs.map(tab => <Link key={tab} to="/stats" search={{ year: tab, who }} className={buttonVariants({ variant: tab === year ? 'default' : 'ghost', size: 'sm' })}>{String(tab)}</Link>)}
         </nav>
         {myAttendance && (
-          <div role="group" aria-label="Whose attendance" className="flex gap-1 rounded-full bg-muted p-1">
-            <Button size="sm" variant={mine ? 'ghost' : 'default'} aria-pressed={!mine} onClick={() => navigate({ to: '/stats', search: { year } })}>Everyone</Button>
-            <Button size="sm" variant={mine ? 'default' : 'ghost'} aria-pressed={!!mine} onClick={() => navigate({ to: '/stats', search: { year, who: 'me' } })}>Just me</Button>
-          </div>
+          <PillGroup role="group" aria-label="Whose attendance" className="rounded-full bg-muted p-1">
+            <Button size="sm" variant="choice" aria-pressed={!mine} onClick={() => navigate({ to: '/stats', search: { year } })}>Everyone</Button>
+            <Button size="sm" variant="choice" aria-pressed={!!mine} onClick={() => navigate({ to: '/stats', search: { year, who: 'me' } })}>Just me</Button>
+          </PillGroup>
         )}
       </div>
       {records.length === 0
