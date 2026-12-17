@@ -92,7 +92,7 @@ export default tseslint.config(
     files: ['src/adapters/commands/**/*.ts', 'src/adapters/scheduler/**/*.ts', 'src/adapters/http/**/*.ts', 'src/adapters/api/**/*.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', {
-        patterns: [{ regex: '^#(training|quiz|panel)/(domain|data)(/|$)', allowTypeImports: true, message: 'inbound adapters call use cases: domain/ and data/ give them types only (DOT-001)' }],
+        patterns: [{ regex: '^#(training|quiz|tournament|panel)/(domain|data)(/|$)', allowTypeImports: true, message: 'inbound adapters call use cases: domain/ and data/ give them types only (DOT-001)' }],
       }],
     },
   },

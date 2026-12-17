@@ -298,7 +298,8 @@ export const contract = {
   tournaments: oc.output(z.array(tournament)),
   /** Who can be in charge of applying: whoever logged in to the panel; none for a guest. */
   tournamentMembers: oc.output(z.array(z.object({ id: z.number(), name: z.string(), /** Whether it is the one asking. */ mine: z.boolean() }))),
-  addTournament: oc.input(tournamentSchema).output(tournamentId),
+  /** `tellTeam`: post it in the tournament chat, if there is one and the tournament is not past. `failed`: it is saved, but not posted. */
+  addTournament: oc.input(z.object({ details: tournamentSchema, tellTeam: z.boolean() })).output(tournamentId.extend({ teamTold: z.enum(['told', 'notTold', 'failed']) })),
   /** Refused when someone edited it since `baseVersion`. */
   updateTournament: oc.input(tournamentId.extend({ baseVersion: z.number().int(), details: tournamentSchema })).output(tournamentId),
   /** Apart from the details: saving a form opened earlier must not put an old status back. */

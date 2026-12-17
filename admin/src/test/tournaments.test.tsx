@@ -7,6 +7,8 @@ import { clientWith, renderAt } from './render'
 const LIST = '/tournaments'
 const PAGE = '/tournaments/1'
 const EDIT_PAGE = '/tournaments/edit/1'
+const NEW_PAGE = '/tournaments/new'
+const POST = /^Post it in the tournament chat/
 const IN = 'I\'m in'
 const OUT = 'Can\'t join'
 const NAME = 'Summer Cup'
@@ -20,6 +22,13 @@ const names = () => screen.queryAllByRole('heading', { level: 2 }).map(heading =
 const recorder = () => {
   const calls: unknown[] = []
   return { calls, procedure: async (input: unknown) => { calls.push(input); return { id: 1 } } }
+}
+
+/** What a new tournament needs, whoever adds it applying. */
+const fillIn = async () => {
+  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
+  fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  fireEvent.change(screen.getByLabelText(/^Place/), { target: { value: 'Berlin' } })
 }
 
 test('the list shows the tournaments ahead, the last day included, and the past ones apart, latest first', async () => {
@@ -181,23 +190,47 @@ test('a guest sees how many play, is told why there are no names, and that nothi
   expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing changed/)
 })
 
-test('a new tournament is applied for by who adds it, lasts one day unless said, and opens once added', async () => {
+test('a new tournament is applied for by who adds it, lasts one day unless said, is posted to the team, and opens once added', async () => {
   const { calls, procedure } = recorder()
-  renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), '/tournaments/new')
+  renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), NEW_PAGE)
 
-  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
-  fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
-  fireEvent.change(screen.getByLabelText(/^Place/), { target: { value: 'Berlin' } })
+  await fillIn()
   fireEvent.change(screen.getByLabelText('Surface'), { target: { value: 'sand' } })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
-  expect(calls).toEqual([expect.objectContaining({ name: NAME, startDate: NEW_DAY, endDate: NEW_DAY, location: 'Berlin', surface: 'sand', applicantId: 2 })])
+  expect(calls).toEqual([{ tellTeam: true, details: expect.objectContaining({ name: NAME, startDate: NEW_DAY, endDate: NEW_DAY, location: 'Berlin', surface: 'sand', applicantId: 2 }) as object }])
+})
+
+test('unticking the post adds the tournament without one; editing never offers it', async () => {
+  const { calls, procedure } = recorder()
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), NEW_PAGE)
+
+  await fillIn()
+  fireEvent.click(screen.getByLabelText(POST))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ tellTeam: false })]) })
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER), EDIT_PAGE)
+  expect(await screen.findByLabelText('Name')).toBeInTheDocument()
+  expect(screen.queryByLabelText(POST)).not.toBeInTheDocument()
+})
+
+test('a tournament saved but not posted says so instead of the form, with the way to it', async () => {
+  renderAt(clientWith(async () => PLAYER, { addTournament: async () => ({ id: 1, teamTold: 'failed' }) }), NEW_PAGE)
+
+  await fillIn()
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/could not tell the team/)
+  expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Open the tournament/ })).toHaveAttribute('href', PAGE)
 })
 
 test('typing in a new tournament shows no error; Add sends nothing and shows what is missing, until it is filled in', async () => {
   const { calls, procedure } = recorder()
-  renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), '/tournaments/new')
+  renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), NEW_PAGE)
 
   fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()

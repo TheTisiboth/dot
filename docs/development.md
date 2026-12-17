@@ -79,7 +79,7 @@ One word per concept, one concept per word, in code, logs and docs.
 | Matching, FMP / MMP | Female-matching or male-matching player: whom someone plays against in mixed | "gender", "women", "men" |
 | Pickup | A player from outside the panel, added to a tournament by name | "guest" |
 | Flag | A player's complaint about a quiz question, with a reason | "report", "complaint" |
-| Team / trainer / rules / admin chat | A `ChatTarget` (chat id + optional topic) | bare `chatId` |
+| Team / trainer / rules / tournament / admin chat | A `ChatTarget` (chat id + optional topic) | bare `chatId` |
 | User / trainer / admin | The panel's roles: a member of the team, trainer or admin chat | "owner" as a role |
 | Guest | Whoever opened the panel by the guest link: sees what a trainer sees, saves nothing, shown as "Visitor"; of who plays a tournament, only counts, and not who applies | "visitor" in code |
 | Permission | What a role lets someone do on the panel (`reviewQuizChanges`); code checks these, not roles | |

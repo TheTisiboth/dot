@@ -26,7 +26,7 @@ src/
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── tournament/          # Tournament hexagon
-│   ├── domain/          # Tournaments, who can play them, the headcount
+│   ├── domain/          # Tournaments, who can play them, the headcount, the post about a new one
 │   ├── application/     # Add, edit, application status, delete, availability, pickups
 │   └── ports.ts         # TournamentStore
 ├── adapters/
@@ -146,6 +146,7 @@ end
 
 subgraph group_tournament_workflow["Tournaments"]
   node_tournaments["Tournaments<br/>[tournament/application/tournaments.ts]"]
+  node_tournament_templates["Tournament post<br/>[tournament/domain/templates.ts]"]
 end
 
 subgraph group_telegram_adapters["Telegram adapters"]
@@ -297,6 +298,8 @@ node_panel_routes -->|"usual time and place, add"| node_extra_trainings
 node_panel_routes -->|"attendance per year"| node_attendance_history
 node_panel_routes -->|"tournaments and who can play"| node_tournaments
 node_tournaments -->|"reads, stores"| node_tournament_rows
+node_tournaments -->|"formats a new one"| node_tournament_templates
+node_tournaments -.->|"posts a new one"| node_telegram_sender
 node_tournaments -->|"records each change, not the answers"| node_audit_log
 node_tournament_rows -->|"queries"| node_database
 node_panel_routes -->|"quiz bank, history, progress"| node_quiz_catalog
@@ -361,6 +364,7 @@ click node_attendance_history "https://github.com/thetisiboth/dot/blob/main/src/
 click node_attendance_backfill "https://github.com/thetisiboth/dot/blob/main/src/training/application/backfillAttendance.ts"
 click node_attendance_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/attendanceHistory.ts"
 click node_tournaments "https://github.com/thetisiboth/dot/blob/main/src/tournament/application/tournaments.ts"
+click node_tournament_templates "https://github.com/thetisiboth/dot/blob/main/src/tournament/domain/templates.ts"
 click node_tournament_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/tournaments.ts"
 click node_override_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/trainingOverrides.ts"
 click node_extra_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/extraTrainings.ts"
@@ -380,7 +384,7 @@ classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_extra_trainings,node_attendance_history,node_attendance_backfill,node_training_status toneAmber
 class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_flag,node_quiz_vote_recovery,node_quiz_data toneMint
-class node_tournaments toneMint
+class node_tournaments,node_tournament_templates toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose

@@ -32,12 +32,13 @@ const failureOf = (overrides: Record<string, string | undefined>): string => {
 }
 
 test('a valid environment loads into typed values', () => {
-  const config = load({ TEAM_CHAT_THREAD_ID: '5', WINTER_LOCATION: '[Hall](https://maps.example/hall)' })
+  const config = load({ TEAM_CHAT_THREAD_ID: '5', TOURNAMENT_CHAT_ID: '-500', TOURNAMENT_CHAT_THREAD_ID: '24', WINTER_LOCATION: '[Hall](https://maps.example/hall)' })
 
   assert.deepEqual(config.telegram.teamChat, { chatId: '-100', threadId: 5 })
   assert.deepEqual(config.team.seasons.winter.practices[0], { day: 2, time: { hour: 20, minute: 30 } })
   assert.deepEqual(config.team.seasons.winter.startDate, { month: 9, day: 15 })
   assert.deepEqual(config.team.seasons.winter.location, { name: 'Hall', url: 'https://maps.example/hall' })
+  assert.deepEqual(config.tournamentChat, { chatId: '-500', threadId: 24 })
   assert.equal(config.rulesChat, undefined)
 })
 
@@ -71,6 +72,7 @@ test('each invalid value is reported with its exact variable name', () => {
     ['SUMMER_THROWING_MINUTES_BEFORE', { SUMMER_THROWING_MINUTES_BEFORE: '-5' }],
     ['RULES_CHAT_ID', { RULES_QUIZ_ENABLED: 'true' }],
     ['RULES_CHAT_ID', { RULES_CHAT_ID: '12345' }],
+    ['TOURNAMENT_CHAT_ID', { TOURNAMENT_CHAT_ID: '12345' }],
     ['RULES_ANSWER_DELAY_MINUTES', { RULES_ANSWER_DELAY_MINUTES: '1.5' }]
   ]
   for (const [name, overrides] of cases) {
