@@ -18,7 +18,11 @@ import { Route as TrainingsRouteImport } from './routes/trainings'
 import { Route as QuizIndexRouteImport } from './routes/quiz/index'
 import { Route as QuizIdRouteImport } from './routes/quiz/$id'
 import { Route as QuizNewRouteImport } from './routes/quiz/new'
+import { Route as TournamentsIndexRouteImport } from './routes/tournaments/index'
+import { Route as TournamentsIdRouteImport } from './routes/tournaments/$id'
+import { Route as TournamentsNewRouteImport } from './routes/tournaments/new'
 import { Route as QuizEditIdRouteImport } from './routes/quiz/edit.$id'
+import { Route as TournamentsEditIdRouteImport } from './routes/tournaments/edit.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -65,9 +69,29 @@ const QuizNewRoute = QuizNewRouteImport.update({
   path: '/quiz/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
+  id: '/tournaments/',
+  path: '/tournaments/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsIdRoute = TournamentsIdRouteImport.update({
+  id: '/tournaments/$id',
+  path: '/tournaments/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsNewRoute = TournamentsNewRouteImport.update({
+  id: '/tournaments/new',
+  path: '/tournaments/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuizEditIdRoute = QuizEditIdRouteImport.update({
   id: '/quiz/edit/$id',
   path: '/quiz/edit/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TournamentsEditIdRoute = TournamentsEditIdRouteImport.update({
+  id: '/tournaments/edit/$id',
+  path: '/tournaments/edit/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -80,8 +104,12 @@ export interface FileRoutesByFullPath {
   '/trainings': typeof TrainingsRoute
   '/quiz/$id': typeof QuizIdRoute
   '/quiz/new': typeof QuizNewRoute
+  '/tournaments/$id': typeof TournamentsIdRoute
+  '/tournaments/new': typeof TournamentsNewRoute
   '/quiz/': typeof QuizIndexRoute
+  '/tournaments/': typeof TournamentsIndexRoute
   '/quiz/edit/$id': typeof QuizEditIdRoute
+  '/tournaments/edit/$id': typeof TournamentsEditIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -92,8 +120,12 @@ export interface FileRoutesByTo {
   '/trainings': typeof TrainingsRoute
   '/quiz/$id': typeof QuizIdRoute
   '/quiz/new': typeof QuizNewRoute
+  '/tournaments/$id': typeof TournamentsIdRoute
+  '/tournaments/new': typeof TournamentsNewRoute
   '/quiz': typeof QuizIndexRoute
+  '/tournaments': typeof TournamentsIndexRoute
   '/quiz/edit/$id': typeof QuizEditIdRoute
+  '/tournaments/edit/$id': typeof TournamentsEditIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -105,8 +137,12 @@ export interface FileRoutesById {
   '/trainings': typeof TrainingsRoute
   '/quiz/$id': typeof QuizIdRoute
   '/quiz/new': typeof QuizNewRoute
+  '/tournaments/$id': typeof TournamentsIdRoute
+  '/tournaments/new': typeof TournamentsNewRoute
   '/quiz/': typeof QuizIndexRoute
+  '/tournaments/': typeof TournamentsIndexRoute
   '/quiz/edit/$id': typeof QuizEditIdRoute
+  '/tournaments/edit/$id': typeof TournamentsEditIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -119,8 +155,12 @@ export interface FileRouteTypes {
     | '/trainings'
     | '/quiz/$id'
     | '/quiz/new'
+    | '/tournaments/$id'
+    | '/tournaments/new'
     | '/quiz/'
+    | '/tournaments/'
     | '/quiz/edit/$id'
+    | '/tournaments/edit/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -131,8 +171,12 @@ export interface FileRouteTypes {
     | '/trainings'
     | '/quiz/$id'
     | '/quiz/new'
+    | '/tournaments/$id'
+    | '/tournaments/new'
     | '/quiz'
+    | '/tournaments'
     | '/quiz/edit/$id'
+    | '/tournaments/edit/$id'
   id:
     | '__root__'
     | '/'
@@ -143,8 +187,12 @@ export interface FileRouteTypes {
     | '/trainings'
     | '/quiz/$id'
     | '/quiz/new'
+    | '/tournaments/$id'
+    | '/tournaments/new'
     | '/quiz/'
+    | '/tournaments/'
     | '/quiz/edit/$id'
+    | '/tournaments/edit/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -156,8 +204,12 @@ export interface RootRouteChildren {
   TrainingsRoute: typeof TrainingsRoute
   QuizIdRoute: typeof QuizIdRoute
   QuizNewRoute: typeof QuizNewRoute
+  TournamentsIdRoute: typeof TournamentsIdRoute
+  TournamentsNewRoute: typeof TournamentsNewRoute
   QuizIndexRoute: typeof QuizIndexRoute
+  TournamentsIndexRoute: typeof TournamentsIndexRoute
   QuizEditIdRoute: typeof QuizEditIdRoute
+  TournamentsEditIdRoute: typeof TournamentsEditIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -225,11 +277,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuizNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tournaments/': {
+      id: '/tournaments/'
+      path: '/tournaments'
+      fullPath: '/tournaments/'
+      preLoaderRoute: typeof TournamentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/$id': {
+      id: '/tournaments/$id'
+      path: '/tournaments/$id'
+      fullPath: '/tournaments/$id'
+      preLoaderRoute: typeof TournamentsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/new': {
+      id: '/tournaments/new'
+      path: '/tournaments/new'
+      fullPath: '/tournaments/new'
+      preLoaderRoute: typeof TournamentsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/quiz/edit/$id': {
       id: '/quiz/edit/$id'
       path: '/quiz/edit/$id'
       fullPath: '/quiz/edit/$id'
       preLoaderRoute: typeof QuizEditIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tournaments/edit/$id': {
+      id: '/tournaments/edit/$id'
+      path: '/tournaments/edit/$id'
+      fullPath: '/tournaments/edit/$id'
+      preLoaderRoute: typeof TournamentsEditIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -244,8 +324,12 @@ const rootRouteChildren: RootRouteChildren = {
   TrainingsRoute: TrainingsRoute,
   QuizIdRoute: QuizIdRoute,
   QuizNewRoute: QuizNewRoute,
+  TournamentsIdRoute: TournamentsIdRoute,
+  TournamentsNewRoute: TournamentsNewRoute,
   QuizIndexRoute: QuizIndexRoute,
+  TournamentsIndexRoute: TournamentsIndexRoute,
   QuizEditIdRoute: QuizEditIdRoute,
+  TournamentsEditIdRoute: TournamentsEditIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

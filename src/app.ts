@@ -57,6 +57,8 @@ import { panelAccess } from './panel/application/access'
 import { updateSettings } from './panel/application/settings'
 import { sessions } from './adapters/db/sessions'
 import { auditLog } from './adapters/db/auditLog'
+import { tournamentRows } from './adapters/db/tournaments'
+import { tournaments } from './tournament/application/tournaments'
 import { chatMembership } from './adapters/telegram/membership'
 import { telegramLogin } from './adapters/oidc/telegramLogin'
 import { panelRoutes } from './adapters/api/http'
@@ -162,7 +164,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   }), config.panel.url, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     attendance, announceOnce: config.database.primary ? trainingAnnouncer.announceOnce : undefined, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
-    quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version
+    quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version,
+    tournaments: tournaments({ store: tournamentRows(database), record: audit })
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const assets = staticFiles(ASSETS_DIR)

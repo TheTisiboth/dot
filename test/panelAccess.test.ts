@@ -40,7 +40,8 @@ const unused = async () => { throw new Error('not probed here') }
 const apiDeps = {
   config: testConfig(), settings: () => testConfig().team, status: unused, stateOf: () => 'regular' as const, trainingsAhead: () => [], attendance: { announcementSent: unused, liveCount: unused }, announceOnce: undefined,
   overrides: { cancel: unused, move: unused, undo: unused }, extras: { usualOn: () => { throw new Error('not read here') }, add: unused }, audit: unused, settingsStore: { current: () => testConfig().team }, updateSettings: unused, attendanceYear: unused, quizCatalog: { list: unused, question: unused, latest: unused, progress: unused }, quizEdits: { submit: unused, approve: unused, reject: unused, requests: unused, stored: unused }, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' as const },
-  historyReadable: () => true, dependencies: unused, startedAt: new Date(), version: '0.0.0'
+  historyReadable: () => true, dependencies: unused, startedAt: new Date(), version: '0.0.0',
+  tournaments: { all: unused, add: unused, update: unused, setStatus: unused, remove: unused, answer: unused, addPickup: unused, removePickup: unused }
 }
 
 const start = async ({ guestKey }: { guestKey?: string } = { guestKey: GUEST_KEY }) => {

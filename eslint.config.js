@@ -12,7 +12,7 @@ import pluginRouter from '@tanstack/eslint-plugin-router'
 const parentImports = { regex: '^\\.\\./', message: "imports across folders use the alias: '#shared/time', not '../shared/time'" }
 
 // The hexagons (DOT-001)
-const FEATURES = ['training', 'quiz', 'panel']
+const FEATURES = ['training', 'quiz', 'tournament', 'panel']
 
 export default tseslint.config(
   { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/src/routeTree.gen.ts'] },
@@ -51,13 +51,13 @@ export default tseslint.config(
       'import-x/no-restricted-paths': ['error', {
         zones: [
           { target: './src/shared', from: './src', except: ['./shared'], message: 'shared/ knows no feature (DOT-001)' },
-          { target: ['./src/training', './src/quiz', './src/panel'], from: './src/adapters', message: 'features reach adapters through their ports (DOT-001)' },
+          { target: FEATURES.map(feature => `./src/${feature}`), from: './src/adapters', message: 'features reach adapters through their ports (DOT-001)' },
           { target: ['./src/config', './src/shared'], from: './src/adapters', message: 'only app.ts and main.ts import adapters (DOT-001)' },
           { target: './src/adapters', from: ['./src/app.ts', './src/main.ts'], message: 'adapters are wired by app.ts, never the other way (DOT-001)' },
           ...FEATURES.map(feature => (
             { target: `./src/${feature}`, from: FEATURES.filter(other => other !== feature).map(other => `./src/${other}`), message: 'features never import each other (DOT-001)' }
           )),
-          ...['training', 'panel'].flatMap(feature => [
+          ...['training', 'tournament', 'panel'].flatMap(feature => [
             { target: `./src/${feature}/domain`, from: './src', except: [`./${feature}/domain`, './shared', './config'], message: 'domain/ imports its own domain, shared/ and config (DOT-001)' },
             { target: `./src/${feature}/application`, from: './src', except: [`./${feature}/domain`, `./${feature}/application`, `./${feature}/ports.ts`, './shared', './config'], message: 'application/ imports its own domain and ports, shared/ and config (DOT-001)' },
           ]),

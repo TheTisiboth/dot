@@ -1,0 +1,217 @@
+import { ORPCError } from '@orpc/client'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { expect, test } from 'vitest'
+import { PLAYER, TRAINER, dayIn, tournamentWith } from './fixtures'
+import { clientWith, renderAt } from './render'
+
+const LIST = '/tournaments'
+const PAGE = '/tournaments/1'
+const IN = 'I\'m in'
+const OUT = 'Can\'t join'
+const NAME = 'Summer Cup'
+const SUNDAY = 'only Sunday'
+const TODAY = 'Ends today'
+const NEW_DAY = '2027-07-03'
+const FMP = 'Female-matching (FMP)'
+const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, mine: true } as const
+
+const names = () => screen.queryAllByRole('heading', { level: 2 }).map(heading => heading.textContent)
+const recorder = () => {
+  const calls: unknown[] = []
+  return { calls, procedure: async (input: unknown) => { calls.push(input); return { id: 1 } } }
+}
+
+test('the list shows the tournaments ahead, the last day included, and the past ones apart, latest first', async () => {
+  const on = (id: number, name: string, start: number, end: number) => tournamentWith({ id, details: { name, startDate: dayIn(start), endDate: dayIn(end) } })
+  const tournaments = async () => [on(1, 'Long ago', -90, -89), on(2, 'Last week', -8, -7), on(3, TODAY, -1, 0), on(4, 'Next month', 30, 31)]
+
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments }), LIST)
+  await screen.findByText(TODAY)
+  expect(names()).toEqual([TODAY, 'Next month'])
+  expect(screen.getAllByRole('button', { name: IN })).toHaveLength(2)
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?when=past`)
+  await screen.findByText('Last week')
+  expect(names()).toEqual(['Last week', 'Long ago'])
+  expect(screen.queryByRole('button', { name: IN })).not.toBeInTheDocument()
+})
+
+test('the first answer asks what you play as, then is sent with the note', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { setAvailability: procedure }), LIST)
+
+  fireEvent.click(await screen.findByRole('button', { name: IN }))
+  expect(calls).toEqual([])
+  fireEvent.click(screen.getByLabelText(FMP))
+  fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'by car' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'in', matching: 'fmp', note: 'by car' }]) })
+})
+
+test('once you played as something, an answer is one tap, on another tournament too', async () => {
+  const { calls, procedure } = recorder()
+  const tournaments = async () => [tournamentWith({ players: [MINE] }), tournamentWith({ id: 2, details: { name: 'Other' }, players: [] })]
+  renderAt(clientWith(async () => PLAYER, { tournaments, setAvailability: procedure }), LIST)
+
+  fireEvent.click(within(await screen.findByRole('group', { name: /Other/ })).getByRole('button', { name: IN }))
+
+  await waitFor(() => { expect(calls).toEqual([{ id: 2, availability: 'in', matching: 'fmp', note: undefined }]) })
+})
+
+test('changing your answer keeps your note; who cannot join is never asked what they play as', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ players: [MINE] })], setAvailability: procedure }), LIST)
+
+  expect(await screen.findByRole('button', { name: 'Maybe' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByRole('button', { name: OUT }))
+
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'out', matching: 'fmp', note: SUNDAY }]) })
+})
+
+test('a deadline stands out when it is near and the team has not applied, and is left out once it has', async () => {
+  const applicationOf = async (tournament: ReturnType<typeof tournamentWith>) => {
+    const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournament] }), LIST)
+    const line = await screen.findByText(/Sam|nobody/)
+    const seen = { text: line.textContent, standsOut: line.className.includes('text-red') }
+    unmount()
+    return seen
+  }
+
+  expect(await applicationOf(tournamentWith({ details: { applyBy: dayIn(30) } }))).toEqual({ text: expect.stringContaining('in 30 days') as string, standsOut: false })
+  expect(await applicationOf(tournamentWith({ details: { applyBy: dayIn(5), applicant: null } }))).toEqual({ text: expect.stringContaining('nobody') as string, standsOut: true })
+  expect((await applicationOf(tournamentWith({ details: { applyBy: dayIn(-1) } }))).standsOut).toBe(true)
+  expect(await applicationOf(tournamentWith({ status: 'applied', details: { applyBy: dayIn(5) } }))).toEqual({ text: expect.not.stringContaining('days') as string, standsOut: false })
+})
+
+test('a tournament\'s page groups who joins and who may by matching, with both counts, then who cannot, and takes only pickups off', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { removePickup: procedure }), PAGE)
+
+  expect(await screen.findByRole('region', { name: /^FMP 1 joining 1 maybe/ })).toHaveTextContent(/Alex.*only Sunday.*Maybe.*Robin/)
+  const mmp = screen.getByRole('region', { name: /^MMP 1 joining/ })
+  expect(mmp).toHaveTextContent(/Anja.*added by Alex/)
+  expect(mmp).not.toHaveTextContent(/maybe/i)
+  expect(screen.getByRole('region', { name: /^Can't join 1/ })).toHaveTextContent(/Jo/)
+  const removals = screen.getAllByRole('button', { name: /^Remove/ })
+  expect(removals).toHaveLength(1)
+  fireEvent.click(removals[0] as HTMLElement)
+
+  await waitFor(() => { expect(calls).toEqual([{ playerId: 2 }]) })
+})
+
+test('a pickup is added by name, with what they play as', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { addPickup: procedure }), PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a pickup' }))
+  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Flo' } })
+  fireEvent.click(screen.getByLabelText('Male-matching (MMP)'))
+  fireEvent.click(screen.getByLabelText('Not sure yet'))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, name: 'Flo', availability: 'maybe', matching: 'mmp', note: '' }]) })
+})
+
+test('the application status changes on the page itself', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { setTournamentStatus: procedure }), PAGE)
+
+  fireEvent.change(await screen.findByLabelText('Our application'), { target: { value: 'confirmed' } })
+
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, status: 'confirmed' }]) })
+})
+
+test('only trainers see Delete, which asks for confirmation, then goes back to the list', async () => {
+  const { unmount } = renderAt(clientWith(async () => PLAYER), PAGE)
+  await screen.findByRole('heading', { name: NAME })
+  expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  unmount()
+
+  let tournaments = [tournamentWith()]
+  renderAt(clientWith(async () => TRAINER, { tournaments: async () => tournaments, deleteTournament: async () => { tournaments = []; return { id: 1 } } }), PAGE)
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  expect(tournaments).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  expect(await screen.findByText(/No tournament ahead/)).toBeInTheDocument()
+})
+
+test('a guest sees how many play, is told why there are no names, and that nothing was saved', async () => {
+  const refusal = new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' })
+  renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { tournaments: async () => [tournamentWith({ players: [] })], setAvailability: async () => { throw refusal } }), PAGE)
+
+  expect(await screen.findByText(/^FMP/)).toBeInTheDocument()
+  expect(screen.getAllByRole('img', { name: '1 joining' })).toHaveLength(2)
+  expect(screen.getByText(/Only the team sees/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: OUT }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing changed/)
+})
+
+test('a new tournament is applied for by who adds it, lasts one day unless said, and opens once added', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), '/tournaments/new')
+
+  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
+  fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  expect(screen.getByLabelText(/^Last day/)).toHaveValue(NEW_DAY)
+  fireEvent.change(screen.getByLabelText(/^Place/), { target: { value: 'Berlin' } })
+  fireEvent.change(screen.getByLabelText('Surface'), { target: { value: 'sand' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+  expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
+  expect(calls).toEqual([{ name: NAME, startDate: NEW_DAY, endDate: NEW_DAY, location: 'Berlin', surface: 'sand', applicant: PLAYER.name }])
+})
+
+test('typing in a new tournament shows no error; Add sends nothing and shows what is missing, until it is filled in', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), '/tournaments/new')
+
+  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  expect(await screen.findAllByRole('alert')).toHaveLength(3)
+  fireEvent.change(screen.getByLabelText(/^Place/), { target: { value: 'Berlin' } })
+  await waitFor(() => { expect(screen.getAllByRole('alert')).toHaveLength(2) })
+  expect(calls).toEqual([])
+
+  fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  await waitFor(() => { expect(screen.queryByRole('alert')).not.toBeInTheDocument() })
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  await waitFor(() => { expect(calls).toHaveLength(1) })
+})
+
+test('editing shows no error while typing; Save refuses a link that is not a web page', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { updateTournament: procedure }), '/tournaments/edit/1')
+
+  fireEvent.change(await screen.findByLabelText(/^Website/), { target: { value: 'ask Sam' } })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/must be a link/)
+  expect(calls).toEqual([])
+})
+
+test('an edit is sent with the version it was opened on, and a refused one keeps what was typed', async () => {
+  const calls: unknown[] = []
+  const refusal = new ORPCError('BAD_REQUEST', { message: 'Nothing changed: someone edited this tournament' })
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ version: 4 })], updateTournament: async (input: unknown) => { calls.push(input); throw refusal } }), '/tournaments/edit/1')
+
+  fireEvent.change(await screen.findByLabelText('Place'), { target: { value: 'Potsdam' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/someone edited/)
+  expect(screen.getByLabelText('Place')).toHaveValue('Potsdam')
+  expect(calls).toEqual([{ id: 1, baseVersion: 4, details: { ...tournamentWith().details, location: 'Potsdam' } }])
+})
+
+test('a tournament that is gone says so, with a way back', async () => {
+  renderAt(clientWith(async () => PLAYER), '/tournaments/99')
+
+  expect(await screen.findByText(/not there/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Back to the tournaments/ })).toHaveAttribute('href', LIST)
+})

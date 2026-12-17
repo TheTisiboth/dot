@@ -23,7 +23,7 @@ and on each other: four feature files import grammY's `Api`, the quiz history re
 messages, the training announcer and the quiz service import each other's types. Replacing
 MTProto with SQLite storage would touch feature code.
 
-**Decision:** each feature (training, quiz) follows the [hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (ports and adapters): it is a
+**Decision:** each feature (training, quiz, tournament) follows the [hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (ports and adapters): it is a
 hexagon. A feature owns its types and its user-facing text.
 - `domain/`: pure types and decisions (DOT-002).
 - `application/`: use cases. They call the domain and reach the outside only through ports.
@@ -323,6 +323,10 @@ Except the flags on its questions: each holds a Telegram user id, so that a pers
 when its question is edited, archived or unarchived, in the same transaction. The panel never shows the id.
 So is the attendance history (one row per training: 👍 count, players needed, outcome), which holds
 counts only, no Telegram user id: a chart across seasons needs it, and it protects no one's data.
+Tournaments are kept without expiry too, with who could play them: names, Telegram user ids, notes. It is
+the one place where they are: the team wants the record of who played, as its sheet kept it. A player's
+answer goes when the tournament is deleted, and the audit log never holds it (a pickup's name, it does).
+The API sends no Telegram id, and a guest no name (DOT-014).
 `TRAINING_PURGE_ENABLED` off makes the job a dry run that only counts.
 
 **Why:** less data is less to protect, and a rule in one place with time as an input is
@@ -380,7 +384,9 @@ which nothing outside the bot process can do. SQLite takes one writer.
 - A guest signs in with nothing: a link with a secret key (`PANEL_GUEST_KEY`) shows the panel to
   people outside the chats, to review all of it. They see exactly what a trainer sees, names and
   edit actions included, and can try each action, but the API refuses to save: a procedure admits
-  guests only when declared as one that reads (`readApiFor`). The browser keeps the key in a
+  guests only when declared as one that reads (`readApiFor`). One exception: of who plays a
+  tournament they get the counts, not the names nor the notes, which may be about someone's health
+  and are kept without expiry (DOT-012). The browser keeps the key in a
   cookie, checked at each call: a new key ends every guest's access. A member's role always wins.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.

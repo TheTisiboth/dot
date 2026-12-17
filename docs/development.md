@@ -71,10 +71,16 @@ One word per concept, one concept per word, in code, logs and docs.
 | Cancellation notice | Trainer-chat post when still below threshold | "cancellation message" |
 | Attendance check | The timed run that may send an attendance reminder or a cancellation notice, keyed by the post it sends | "reminder check", "cancellation check" |
 | Quiz question / answer | Rules quiz. "Poll" only means a Telegram poll | "rule" in command names |
+| Tournament | One the team may play, with its application; over two weekends, it is two | "event", "cup" |
+| Application status | Where the team's application to a tournament stands, from "Not applied" to "Accepted, confirmed" | bare "status" in docs |
+| Applicant | Who sends the team's application | "responsible", "coordinator" |
+| Availability | Whether someone can play a tournament: in, maybe or out | "attendance" (trainings) |
+| Matching, FMP / MMP | Female-matching or male-matching player: whom someone plays against in mixed | "gender", "women", "men" |
+| Pickup | A player from outside the panel, added to a tournament by name | "guest" |
 | Flag | A player's complaint about a quiz question, with a reason | "report", "complaint" |
 | Team / trainer / rules / admin chat | A `ChatTarget` (chat id + optional topic) | bare `chatId` |
 | User / trainer / admin | The panel's roles: a member of the team, trainer or admin chat | "owner" as a role |
-| Guest | Whoever opened the panel by the guest link: sees what a trainer sees, saves nothing, shown as "Visitor" | "visitor" in code |
+| Guest | Whoever opened the panel by the guest link: sees what a trainer sees, saves nothing, shown as "Visitor"; of who plays a tournament, only counts | "visitor" in code |
 | Permission | What a role lets someone do on the panel (`reviewQuizChanges`); code checks these, not roles | |
 | Owner | The person of `OWNER_TELEGRAM_ID`: an admin outside the chats too | |
 | Use case | One action a feature performs, in its `application/` | "handler" (that is the inbound adapter's part) |

@@ -1,0 +1,65 @@
+export type ApplicationStatus = 'notApplied' | 'applied' | 'waitingList' | 'acceptedNotReplied' | 'acceptedNotConfirmed' | 'confirmed' | 'notAccepted' | 'cancelled'
+type Availability = 'in' | 'maybe' | 'out'
+/** Female-matching or male-matching player. */
+type Matching = 'fmp' | 'mmp'
+
+/** What the team enters about a tournament; null is not known yet. Days are YYYY-MM-DD. */
+export interface TournamentDetails {
+  name: string;
+  startDate: string;
+  endDate: string;
+  location: string;
+  division: 'softMixed' | 'realMixed' | 'open' | 'women' | null;
+  /** Players a side: fives is 5v5. */
+  format: 'fours' | 'fives' | 'sixes' | 'sevens' | null;
+  surface: 'grass' | 'sand' | 'indoorHall' | 'indoorSand' | 'astroTurfLong' | 'astroTurfShort' | null;
+  level: 'low' | 'medium' | 'high' | 'all' | null;
+  teamFee: string | null;
+  playerFee: string | null;
+  /** The last day to apply. */
+  applyBy: string | null;
+  website: string | null;
+  telegramGroup: string | null;
+  /** Who sends the team's application. */
+  applicant: string | null;
+  notes: string | null;
+}
+
+/** What someone answers: whether they can play, and as what. */
+export interface Answer {
+  availability: Availability;
+  matching: Matching | null;
+  note: string | null;
+}
+
+/** A member who answered, or a pickup: a player from outside the panel, whom a member added by name. */
+export interface Player extends Answer {
+  id: number;
+  name: string;
+  /** None for a pickup. */
+  telegramId: string | null;
+  /** Who added the pickup. */
+  addedBy: string | null;
+}
+
+export interface Tournament {
+  id: number;
+  details: TournamentDetails;
+  status: ApplicationStatus;
+  /** Bumped at each edit of the details. */
+  version: number;
+  players: Player[];
+}
+
+export interface Headcount {
+  fmp: { in: number; maybe: number };
+  mmp: { in: number; maybe: number };
+  out: number;
+}
+
+export const headcount = (players: readonly Player[]): Headcount => {
+  const count = (availability: Availability, matching?: Matching) =>
+    players.filter(player => player.availability === availability && (matching === undefined || player.matching === matching)).length
+  const of = (matching: Matching) => ({ in: count('in', matching), maybe: count('maybe', matching) })
+  return { fmp: of('fmp'), mmp: of('mmp'), out: count('out') }
+}

@@ -34,6 +34,7 @@ function Layout() {
           <PillGroup className="flex-wrap [--pill:var(--tram)]">
             <Link to="/" className={MENU} activeOptions={{ exact: true }}>Overview</Link>
             {can('manageTrainings') && <Link to="/trainings" className={MENU}>Trainings</Link>}
+            <Link to="/tournaments" className={MENU}>Tournaments</Link>
             <Link to="/stats" className={MENU}>Stats</Link>
             <Link to="/quiz" className={MENU}>Quiz</Link>
             <Link to="/requests" className={MENU}>Quiz requests</Link>

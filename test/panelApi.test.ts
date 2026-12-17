@@ -15,6 +15,8 @@ import { type PanelUser, ROLES, type Role } from '#panel/domain/access'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { extraTrainings as extraRows } from '#adapters/db/extraTrainings'
+import { tournamentRows } from '#adapters/db/tournaments'
+import { tournaments } from '#tournament/application/tournaments'
 import { attendanceYear } from '#training/application/attendanceHistory'
 import { senderFor } from '#adapters/telegram/sender'
 import { announcer } from '#training/application/announcer'
@@ -59,7 +61,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, database
     settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ flagging: true, questions: [] }), question: async () => undefined, latest: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
-    dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9'
+    dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database) })
   })
   const context = as('admin')
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => text.includes(CHANGE_NOTICE_SIGNATURE))
@@ -358,6 +360,7 @@ test('an id the bank lacks is NOT_FOUND', async () => {
 
 const [QUESTION] = QUIZ_QUESTIONS
 const EXTRA = { date: '2027-06-11', time: '10:15', location: { name: 'Beach' } }
+const TOURNAMENT = { name: 'Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Berlin' }
 const ARCHIVE = { kind: 'archive' as const, id: QUESTION?.id ?? '', baseVersion: 1 }
 
 // The lowest role each procedure answers, whether a guest may call it too, and an input it takes: a procedure missing here does not compile
@@ -382,7 +385,15 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   trainingSettings: { needs: 'trainer', guest: true },
   updateTrainingSettings: { needs: 'trainer', input: config.team },
   botSettings: { needs: 'admin' },
-  updateBotSettings: { needs: 'admin', input: config.team }
+  updateBotSettings: { needs: 'admin', input: config.team },
+  tournaments: { needs: 'user', guest: true },
+  addTournament: { needs: 'user', input: TOURNAMENT },
+  updateTournament: { needs: 'user', input: { id: 1, baseVersion: 1, details: TOURNAMENT } },
+  setTournamentStatus: { needs: 'user', input: { id: 1, status: 'applied' } },
+  setAvailability: { needs: 'user', input: { id: 1, availability: 'out' } },
+  addPickup: { needs: 'user', input: { id: 1, name: 'Kim', availability: 'in', matching: 'fmp' } },
+  removePickup: { needs: 'user', input: { playerId: 1 } },
+  deleteTournament: { needs: 'trainer', input: { id: 1 } }
 }
 const ALLOWED: Record<Role, Role[]> = { user: ['user', 'trainer', 'admin'], trainer: ['trainer', 'admin'], admin: ['admin'] }
 const SIGNED_OUT: Caller = { context: { authentication: { refused: 'unauthenticated' } } }
