@@ -63,7 +63,6 @@ export const envVars = z.object({
     .min(50, 'looks truncated. Re-generate it with `npm run mtproto:login`'),
 
   DATABASE_URL: required.startsWith('file:', 'must be a SQLite file URL, e.g. file:./data/dot.db'),
-  DATABASE_PRIMARY: flag.default(false),
   TRAINING_PURGE_ENABLED: flag.default(false),
   TRAINING_RETENTION_DAYS: number.int().min(1).default(365),
 
@@ -89,8 +88,8 @@ export const envVars = z.object({
   SUMMER_THROWING_MINUTES_BEFORE: number.int().min(0).default(0),
 
   RULES_QUIZ_ENABLED: flag.default(false),
-  // The history is read through the MTProto user account, for which a private chat id with the
-  // bot is a different chat (its own Saved Messages): quizzes would never be found
+  // Past quizzes are imported through the MTProto user account, for which a private chat id with the
+  // bot is a different chat (its own Saved Messages): they would never be found
   RULES_CHAT_ID: groupId,
   RULES_CHAT_THREAD_ID: threadId,
   RULES_ANSWER_DELAY_MINUTES: number.int().nonnegative().default(60),
@@ -130,7 +129,7 @@ const configSchema = envVars
       adminChatId: env.ADMIN_CHAT_ID
     },
     mtproto: { apiId: env.TELEGRAM_API_ID, apiHash: env.TELEGRAM_API_HASH, session: env.TELEGRAM_SESSION },
-    database: { url: env.DATABASE_URL, primary: env.DATABASE_PRIMARY, purge: { enabled: env.TRAINING_PURGE_ENABLED, retentionDays: env.TRAINING_RETENTION_DAYS } },
+    database: { url: env.DATABASE_URL, purge: { enabled: env.TRAINING_PURGE_ENABLED, retentionDays: env.TRAINING_RETENTION_DAYS } },
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
     tournamentChat: env.TOURNAMENT_CHAT_ID === undefined ? undefined : { chatId: env.TOURNAMENT_CHAT_ID, threadId: env.TOURNAMENT_CHAT_THREAD_ID },

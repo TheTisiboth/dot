@@ -38,9 +38,9 @@ const provider: IdentityProvider = {
 const unused = async () => { throw new Error('not probed here') }
 // me needs none of them
 const apiDeps = {
-  config: testConfig(), settings: () => testConfig().team, status: unused, stateOf: () => 'regular' as const, trainingsAhead: () => [], attendance: { announcementSent: unused, liveCount: unused }, announceOnce: undefined,
+  config: testConfig(), settings: () => testConfig().team, status: unused, stateOf: () => 'regular' as const, trainingsAhead: () => [], attendance: { announcementSent: unused, liveCount: unused }, announceOnce: unused,
   overrides: { cancel: unused, move: unused, undo: unused }, extras: { usualOn: () => { throw new Error('not read here') }, add: unused }, audit: unused, settingsStore: { current: () => testConfig().team }, updateSettings: unused, attendanceYear: unused, quizCatalog: { list: unused, question: unused, latest: unused, progress: unused, card: unused }, quizEdits: { submit: unused, approve: unused, reject: unused, requests: unused, stored: unused }, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' as const },
-  historyReadable: () => true, dependencies: unused, startedAt: new Date(), version: '0.0.0',
+  dependencies: unused, startedAt: new Date(), version: '0.0.0',
   tournaments: { members: unused, all: unused, add: unused, update: unused, setStatus: unused, remove: unused, answer: unused, addPickup: unused, removePickup: unused, remindOfDeadlines: unused, card: unused }
 }
 

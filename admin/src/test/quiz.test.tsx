@@ -145,15 +145,6 @@ test('each filter narrows the questions, and "Any" lifts it', async () => {
   await pick('Search', 'STALL', [STALL_QUESTION])
 })
 
-test('with flagging off, the table has no flags, and a link to the flagged questions shows them all', async () => {
-  renderAt(clientWith(async () => ADMIN, { quizQuestions: async () => ({ ...CATALOG, flagging: false }) }), '/quiz?status=flagged')
-
-  await screen.findByRole('link', { name: PICK_UP_QUESTION })
-  expect(shownQuestions()).toEqual([PICK_UP_QUESTION, STALL_QUESTION, SIGNAL_QUESTION])
-  expect(screen.queryByText('Flags')).not.toBeInTheDocument()
-  expect(screen.queryByRole('option', { name: 'Flagged' })).not.toBeInTheDocument()
-})
-
 test('a filter the table does not have is left out of the URL\'s filters', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz?difficulty=impossible&mode=beach&signal=maybe')
 

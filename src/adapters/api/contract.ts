@@ -246,7 +246,6 @@ export const contract = {
   /** The question bank, archived questions too, with how often each was asked, and by how many people flagged. */
   quizQuestions: oc.output(z.object({
     /** Whether questions can be flagged: without it, the panel shows nothing about flags. */
-    flagging: z.boolean(),
     questions: z.array(z.object({ id: z.string(), difficulty, modes, signal: z.boolean(), ref: z.string().nullable(), question: z.string(), archived: z.boolean(), version: z.number(), asked: z.number(), lastAskedAt: z.date().nullable(), flags: z.number() }))
   })),
   /** One question as the bot posts it; NOT_FOUND for an id the bank lacks. */

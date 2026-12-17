@@ -7,8 +7,7 @@ import { type QuizBank, type QuizFlagStore, type QuizStore } from '#quiz/ports'
 interface CatalogDeps {
   bank: Pick<QuizBank, 'stored' | 'find'>;
   store: Pick<QuizStore, 'posts'>;
-  /** Undefined while flagging is off. */
-  flags: Pick<QuizFlagStore, 'flags'> | undefined;
+  flags: Pick<QuizFlagStore, 'flags'>;
   /** The rules chat: without one, nothing was asked. */
   chat: ChatTarget | undefined;
 }
@@ -19,13 +18,11 @@ const UNSHUFFLED = () => 0
 /** The bank as the panel lists it, archived questions too: each question with how often and when it was last asked, and how many people flagged it. */
 export const quizCatalog = ({ bank, store, flags, chat }: CatalogDeps) => {
   const posts = async () => chat ? await store.posts(chat) : []
-  const allFlags = async () => await flags?.flags() ?? []
 
   return {
     async list() {
-      const [questions, asked, flagged] = await Promise.all([bank.stored(), posts(), allFlags()])
+      const [questions, asked, flagged] = await Promise.all([bank.stored(), posts(), flags.flags()])
       return {
-        flagging: flags !== undefined,
         questions: questions.map(({ id, difficulty, modes, signal, ref, question, archived, version }) => {
           const ofQuestion = asked.filter(post => post.questionId === id)
           return { id, difficulty, modes, signal, ref: ref ?? null, question, archived, version, asked: ofQuestion.length, lastAskedAt: ofQuestion[0]?.postedAt ?? null, flags: flagged.filter(({ questionId }) => questionId === id).length }
@@ -65,7 +62,7 @@ export const quizCatalog = ({ bank, store, flags, chat }: CatalogDeps) => {
         answerHtml: buildAnswer(question, question.source),
         image: question.image ?? null, answerImage: question.answerImage ?? null,
         askedAt: (await posts()).filter(post => post.questionId === id).map(({ postedAt }) => postedAt),
-        flags: (await allFlags()).filter(({ questionId }) => questionId === id).map(({ reason, flaggedAt }) => ({ reason, flaggedAt }))
+        flags: (await flags.flags()).filter(({ questionId }) => questionId === id).map(({ reason, flaggedAt }) => ({ reason, flaggedAt }))
       }
     }
   }

@@ -26,8 +26,9 @@ reliably only to its admins.
 
 ## MTProto
 
-The Bot API cannot read reactions (*"Only users can use this method"*), so the bot also logs in
-as **your own Telegram account** to read reactions and chat history.
+The Bot API gives a bot neither its past messages nor the reactions already on them, so the bot also logs in
+as **your own Telegram account** to read what the database lacks: past quizzes and trainings on the first start,
+and who was in at past trainings (`/attendance_backfill`). Everything else runs without it.
 
 1. On [my.telegram.org](https://my.telegram.org), log in with the account that is in the team
    chat (the code arrives in the Telegram app), open **API development tools**, create an app
@@ -38,8 +39,7 @@ as **your own Telegram account** to read reactions and chat history.
 > ⚠️ `TELEGRAM_SESSION` grants **full access to your account**: treat it like a password, never
 > commit, log or paste it. Revoke it in Telegram → Settings → Devices.
 
-The account must be a member of the team chat (reactions), the trainer chat (sent cancellation
-notices) and the rules chat (asked questions); at startup the bot logs an error for each it
+The account must be a member of the team chat and the rules chat; at startup the bot logs an error for each it
 cannot see. Reactions must be on in the team chat, with 👍 available.
 
 ## Database
@@ -57,9 +57,7 @@ then the seed, then runs the bot; any failure stops the start.
   import has not succeeded, it is tried again at each start.
 - **Training posts:** each one sent (announcement, key and trainer requests, attendance reminder,
   cancellation notice) is written right after it goes out, however it was triggered; a crash in between
-  can send it once more. No import: posts sent before the database are only looked up in the chat.
-- `DATABASE_PRIMARY` picks which store the bot reads the history from, the other is checked against it
-  ([operations](operations.md#storage-comparison)).
+  can send it once more. Past announcements come from `/attendance_backfill` alone.
 - **Reactions:** each reaction to a training post in the team chat is kept as its member's latest one
   (whether it holds 👍), from the Bot API's updates ([team chat admin](#team-chat-admin)); the 👍 count is
   the rows that do. They go with their post when it is purged.

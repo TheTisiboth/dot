@@ -50,7 +50,7 @@ const build = ({ random }: { random?: () => number } = {}) => {
   const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher, nextTraining, history, timer, bank, store: makeFakeQuizStore() })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar })
   const commands: Command[] = [
-    ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable: () => true }),
+    ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance }),
     practiceCommand({ publisher, nextTraining, bank, random }),
     ...quizCommands(rulesQuiz, publisher)
   ]

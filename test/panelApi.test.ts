@@ -44,7 +44,7 @@ const TRAINING = SUMMER_TRAINING.at
 type Health = Record<string, { status: 'ok' | 'disabled' | 'down'; error?: string }>
 const HEALTHY: Health = { telegram: { status: 'ok' }, database: { status: 'ok' }, mtproto: { status: 'ok' } }
 
-const build = async ({ health = HEALTHY, announced = true, failingChat, databasePrimary = true }: { health?: Health; announced?: boolean; failingChat?: string; databasePrimary?: boolean } = {}) => {
+const build = async ({ health = HEALTHY, announced = true, failingChat, readCount = async () => ATTENDING, findAnnouncement }: { health?: Health; announced?: boolean; failingChat?: string; readCount?: () => Promise<number>; findAnnouncement?: () => Promise<number | undefined> } = {}) => {
   const bot = makeFakeBot({ failingChat })
   const database = await migratedDatabase()
   await seedQuizQuestions(database, QUIZ_QUESTIONS)
@@ -53,14 +53,14 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, database
   const calendar = trainingCalendar(() => config.team, store.all, extraStore.all)
   const posts = makeFakeTrainingStore()
   if (announced) await posts.recordSent(config.telegram.teamChat, { trainingAt: TRAINING, post: 'announcement', messageId: TRAINING_POST_ID, sentAt: beforeTraining(24 * HOUR_MS) })
-  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: { ...makeFakeTrainingHistory({ thumbsUp: ATTENDING }), findAnnouncement: posts.findAnnouncement }, store: posts })
+  const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: { ...makeFakeTrainingHistory(), getThumbsUpCount: readCount, findAnnouncement: findAnnouncement ?? posts.findAnnouncement }, store: posts })
   const { announceOnce } = announcer({ config, settings: () => config.team, messages: templateMessages(config), attendance, messenger: senderFor(bot.api), store: posts })
   const router = apiRouter({
-    config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce: databasePrimary ? announceOnce : undefined,
+    config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce,
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: async () => {} }), audit: auditLog(database),
-    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ flagging: true, questions: [] }), question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => quizProgress([], []) },
+    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ questions: [] }), question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
-    rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
+    rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), post: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') })
   })
   const context = as('admin')
@@ -93,21 +93,22 @@ test('before the announcement, the overview says when it is due and counts nothi
   assert.equal(overview.count, null)
 })
 
-test('an announcement that should be out but is not in the team chat is missing; with the chat unread, the overview cannot tell', async () => {
+test('an announcement that should be out but was not sent is missing; with the history unread, the overview cannot tell', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
-  const unread: Health = { ...HEALTHY, mtproto: { status: 'down' } }
+  mock.method(console, 'error', () => undefined)
 
   const read = await build({ announced: false })
-  const blind = await build({ announced: false, health: unread })
+  const blind = await build({ findAnnouncement: async () => { throw new Error('database locked') } })
 
   assert.deepEqual((await call(read.router.overview, undefined, read.context)).announcement, { state: 'missing' })
   assert.deepEqual((await call(blind.router.overview, undefined, blind.context)).announcement, { state: 'unreadable' })
 })
 
-test('a dependency down shows as down, MTProto down leaves the count unread, and the overview still answers', async () => {
+test('a dependency down shows as down, a failing read leaves the count out, and the overview still answers', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const health: Health = { ...HEALTHY, mtproto: { status: 'down', error: 'disconnected' } }
-  const { router, context } = await build({ health })
+  mock.method(console, 'error', () => undefined)
+  const { router, context } = await build({ health, readCount: async () => { throw new Error('database locked') } })
 
   const overview = await call(router.overview, undefined, context)
 
@@ -206,15 +207,6 @@ test('a failed announcement says so, keeps the requests back, is not audited, an
   bot.failingChat = undefined
   assert.equal((await call(router.trainings, undefined, context))[0]?.announceable, true)
   assert.equal((await call(router.announceTraining, { scheduledAt: TRAINING }, context)).announcement.status, 'sent')
-})
-
-test('while the chat history is the store the bot relies on, no training can be announced early', async () => {
-  startAt(beforeTraining(3 * DAY_MS))
-  const { router, context, bot } = await build({ announced: false, databasePrimary: false })
-
-  assert.ok((await call(router.trainings, undefined, context)).every(({ announceable }) => !announceable))
-  await assert.rejects(call(router.announceTraining, { scheduledAt: TRAINING }, context), refusedWith(/DATABASE_PRIMARY/))
-  assert.deepEqual(bot.sent, [])
 })
 
 test('a cancel from the panel tells the team on the announcement and is audited with who and what', async () => {

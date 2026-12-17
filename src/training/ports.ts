@@ -14,7 +14,7 @@ export interface ChatPoster {
 
 export type Messenger = (chat: ChatTarget) => ChatPoster
 
-/** What the training jobs read back from the chat history, so a restart loses nothing. */
+/** What the training jobs read back of their posts, so a restart loses nothing. */
 export interface TrainingHistory {
   getThumbsUpCount: (chat: ChatTarget, messageId: number) => Promise<number>;
   /** The training post, found again after a restart, when its id is no longer in memory. */

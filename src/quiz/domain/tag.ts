@@ -1,5 +1,5 @@
 // The question id rides in the poll text as zero-width characters: polls have no hidden field, and
-// the chat history is the quiz memory. Each id character is 3 base-4 digits, after an invisible marker.
+// past quizzes are imported from the chat. Each id character is 3 base-4 digits, after an invisible marker.
 const TAG_MARKER = '⁣'
 const ZERO_WIDTH = ['​', '‌', '‍', '⁠']
 const ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789_'

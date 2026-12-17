@@ -29,13 +29,13 @@ const shownAnnouncement = (announcement: AnnouncementStatus, chat: ChatTarget) =
 
 /** The procedures: each calls use cases, nothing else (DOT-014). One left out does not compile. */
 export const apiRouter = (deps: ApiDeps) => {
-  const { config, settings, status, stateOf, rulesQuiz, nextTraining, historyReadable, quizCatalog, dependencies, startedAt, version } = deps
+  const { config, settings, status, stateOf, rulesQuiz, nextTraining, quizCatalog, dependencies, startedAt, version } = deps
 
   return panelApi.router({
     me: panelApi.me.handler(({ context: { user } }) => ({ ...user, permissions: permissionsOf(user) })),
 
     overview: panelApi.overview.handler(async ({ context: { user } }) => {
-      const { training, announcement, count, checks } = await status(historyReadable(), new Date())
+      const { training, announcement, count, checks } = await status(new Date())
       return {
         training: shownTraining(training, stateOf),
         announcement: shownAnnouncement(announcement, config.telegram.teamChat),

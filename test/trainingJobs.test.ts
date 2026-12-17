@@ -37,10 +37,11 @@ const THRESHOLD = config.team.seasons.summer.minAttendance
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
   attendanceMonitor({ config, api: bot, history: reader })
 
+/** `history` scripts a training already announced, unless its `postId` is undefined; without one, only the rows of `store` tell. */
 const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), override }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'> & Pick<TrainingHistory, 'findAnnouncement'>; override?: (training: Training) => TrainingOverride } = {}) => {
   const botConfig = testConfig(env)
   const bot = makeFakeBot({ failingChat })
-  const reader = makeFakeTrainingHistory(history)
+  const reader = makeFakeTrainingHistory({ postId: history ? TRAINING_POST_ID : undefined, ...history }, store)
   const quiz = makeFakeRulesQuiz()
   const calendar = calendarWith(botConfig, override)
   const messages = templateMessages(botConfig)
@@ -281,7 +282,7 @@ test('a missing training post never sends a reminder or a cancellation', async (
 
 test('a restart after the reminder time catches the reminder up once', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
-  const { attendance, bot, reader } = build()
+  const { attendance, bot, reader } = build({ history: {} })
   attendance.armNextChecks(new Date())
   await advance(0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
@@ -295,7 +296,7 @@ test('a restart after the reminder time catches the reminder up once', async () 
 
 test('a restart after both boundaries catches each up once', async () => {
   startAt(beforeTraining(30 * MINUTE_MS))
-  const { attendance, bot, reader } = build()
+  const { attendance, bot, reader } = build({ history: {} })
   attendance.armNextChecks(new Date())
   await advance(0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
@@ -310,7 +311,7 @@ test('a restart after both boundaries catches each up once', async () => {
 
 test('re-arming replaces the pending checks instead of adding to them', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
-  const { attendance, bot } = build()
+  const { attendance, bot } = build({ history: {} })
   attendance.armNextChecks(new Date())
   attendance.armNextChecks(new Date())
 
@@ -322,7 +323,7 @@ test('re-arming replaces the pending checks instead of adding to them', async ()
 test('a training moved earlier that already started arms no check', async () => {
   // The next practice is still today's 19:30 one, but an override moved it to 18:00
   startAt(beforeTraining(HOUR_MS))
-  const { attendance, bot } = build({ override: movedTo({ hour: 18, minute: 0 }) })
+  const { attendance, bot } = build({ history: {}, override: movedTo({ hour: 18, minute: 0 }) })
   attendance.armNextChecks(new Date())
 
   await advance(HOUR_MS)
@@ -347,7 +348,7 @@ test('a moved training is announced to team and trainers with its new place and 
 
 test('the checks of a moved training fire relative to its new start and quote it', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
-  const { attendance, bot } = build({ override: MOVED })
+  const { attendance, bot } = build({ history: {}, override: MOVED })
   attendance.armNextChecks(new Date())
 
   // Regular 19:30 start: reminder due in 1h; moved to 20:15: in 1h45
@@ -456,7 +457,7 @@ test('the check states follow the timers: armed for their time, then fired', asy
 
 test('the checks of a cancelled training are skipped, and a training not announced yet has none armed', () => {
   startAt(beforeTraining(4 * HOUR_MS))
-  const { attendance } = build({ override: cancelled })
+  const { attendance } = build({ history: {}, override: cancelled })
   attendance.armNextChecks(new Date())
   const calendar = calendarOf(config)
   const training = calendar.nextTraining(new Date())
@@ -487,7 +488,7 @@ test('below the threshold both checks send, but trainer requests off keep the ca
 test('each check writes the row of the post it sends, in its chat, for its training', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const store = makeFakeTrainingStore()
-  const { attendance } = build({ store })
+  const { attendance } = build({ store, history: {} })
   attendance.armNextChecks(new Date())
   const trainingAt = calendarOf(config).nextTraining(new Date()).startsAt
 
@@ -512,7 +513,7 @@ test('a failed database write neither fails a post nor sends it again', async t 
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
 })
 
-test('with the database as history, a restart after each check sends nothing twice', async () => {
+test('a restart after each check sends nothing twice', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const bot = makeFakeBot()
   const stored = sentPosts(await migratedDatabase())
@@ -691,21 +692,6 @@ test('with practices on consecutive days, a restart between both announcements a
   assert.equal(first, 'armed')
   assert.equal(second, 'armed')
   assert.equal(third, undefined)
-})
-
-test('a check compares both stores; a reply and the panel read only the one the bot relies on', async () => {
-  startAt(beforeTraining(20 * HOUR_MS))
-  const reads: string[] = []
-  const reader = (name: string) => ({ ...makeFakeTrainingHistory(), getThumbsUpCount: async () => { reads.push(name); return 0 } })
-  const attendance = attendanceMonitor({ config, api: makeFakeBot().api, history: reader('compared'), liveHistory: reader('live') })
-
-  await attendance.liveCount(true, new Date())
-  await attendance.countNext(new Date())
-  assert.deepEqual(reads, ['live', 'live'])
-
-  attendance.armNextChecks(new Date())
-  await advance(17 * HOUR_MS)
-  assert.deepEqual(reads, ['live', 'live', 'compared'])
 })
 
 test('the tournament deadlines are checked each day at 10:00, not at startup', async () => {

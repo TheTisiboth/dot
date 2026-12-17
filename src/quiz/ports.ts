@@ -38,11 +38,11 @@ export interface LatestQuiz {
   answered: boolean;
 }
 
-/** The chat history is the quiz memory: what was asked, and whether the latest was answered. */
+/** The quiz memory: what was asked, and whether the latest was answered. */
 export interface QuizHistory {
   /** Ids of the quiz questions already posted, newest first. */
   getAskedQuizIds: (chat: ChatTarget) => Promise<string[]>;
-  /** The newest quiz poll, and whether the bot already replied to it (the answer). */
+  /** The newest quiz poll, and whether its answer followed. */
   getLatestQuiz: (chat: ChatTarget) => Promise<LatestQuiz | undefined>;
 }
 

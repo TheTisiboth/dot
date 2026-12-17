@@ -27,14 +27,11 @@ export interface TrainingDeps {
   stateOf: ReturnType<typeof trainingState>;
   trainingsAhead: ReturnType<typeof trainingsAhead>;
   attendance: Pick<AttendanceMonitor, 'announcementSent' | 'liveCount'>;
-  /** Undefined while the chat history is the store the bot relies on: it finds an announcement by its date, so one sent early could pass for another training's. */
-  announceOnce: Announcer['announceOnce'] | undefined;
+  announceOnce: Announcer['announceOnce'];
   overrides: Pick<TrainingOverrides, 'cancel' | 'move' | 'undo'>;
   extras: ExtraTrainings;
   audit: AuditLog;
   attendanceYear: ReturnType<typeof attendanceYear>;
-  /** Whether the team chat's history can be read: the live count needs it. */
-  historyReadable: () => boolean;
 }
 
 /** A training as the panel shows it. */
@@ -42,7 +39,7 @@ export const shownTraining = (training: Training, stateOf: TrainingDeps['stateOf
   scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
 })
 
-export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance, announceOnce, overrides, extras, audit, attendanceYear, historyReadable }: TrainingDeps) => {
+export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance, announceOnce, overrides, extras, audit, attendanceYear }: TrainingDeps) => {
   const shown = (training: Training) => shownTraining(training, stateOf)
 
   /** A change is audited, then shown. */
@@ -57,15 +54,14 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance
       const now = new Date()
       return await Promise.all(trainingsAhead(now, WEEKS_AHEAD).map(async training => {
         const id = await attendance.announcementSent(training)
-        if (id === undefined) return { ...shown(training), announced: null, announceable: announceOnce !== undefined && !training.cancelled }
-        const count = training.cancelled ? undefined : await attendance.liveCount(historyReadable(), now, training)
+        if (id === undefined) return { ...shown(training), announced: null, announceable: !training.cancelled }
+        const count = training.cancelled ? undefined : await attendance.liveCount(now, training)
         const announced = { link: messageUrl(config.telegram.teamChat, id), count: typeof count === 'object' ? count.count : undefined, threshold: training.minAttendance }
         return { ...shown(training), announced, announceable: false }
       }))
     }),
 
     announceTraining: trainingsApi.announceTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
-      if (!announceOnce) throw refusal('the bot cannot announce early yet (DATABASE_PRIMARY is off)')
       const now = new Date()
       const training = trainingsAhead(now, WEEKS_AHEAD).find(ahead => ahead.scheduledAt.getTime() === scheduledAt.getTime())
       if (!training) throw refusal(`there is no training then in the next ${WEEKS_AHEAD} weeks`)

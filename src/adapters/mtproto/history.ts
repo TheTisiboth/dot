@@ -3,15 +3,12 @@ import type { Api as BotApi } from 'grammy'
 import { type ChatTarget } from '#shared/chat'
 import { type MtprotoConnection } from './client'
 
-export const SEARCH_PAGE_SIZE = 100
+const SEARCH_PAGE_SIZE = 100
 const REACTIONS_PAGE_SIZE = 100
 
 /**
- * Reads the chat history through a user account (MTProto).
- *
- * The Bot API cannot read reactions at all: `messages.getMessagesReactions` and
- * `messages.getMessageReactionsList` are both documented "Only users can use this method".
- * So the bot writes, and this account reads.
+ * Reads the chat history through a user account (MTProto), for what the database lacks: the Bot API
+ * gives a bot neither its past messages nor the reactions already on them.
  */
 export class History {
   private readonly connection: MtprotoConnection
@@ -24,15 +21,12 @@ export class History {
   }
 
   /**
-   * The messages the bot sent in the chat, newest first, up to `maxMessages` and while `isRecent`.
+   * The messages the bot sent in the chat, newest first.
    * Filtered on the sender server-side, so discussion in the chat is never read and cannot push a
    * message out of reach, and paged until done. Built on messages.search directly: GramJS's
    * getMessages ignores the sender filter inside a forum topic.
    */
-  async searchBotMessages(
-    { chatId, threadId }: ChatTarget,
-    { maxMessages = Infinity, isRecent = () => true }: { maxMessages?: number; isRecent?: (message: Api.Message) => boolean } = {}
-  ): Promise<Api.Message[]> {
+  async searchBotMessages({ chatId, threadId }: ChatTarget): Promise<Api.Message[]> {
     const peer = await this.lookUpChat(chatId)
     // By username: the account may never have seen the bot's access hash, which the search needs
     const username = await this.getBotUsername()
@@ -42,8 +36,8 @@ export class History {
 
     do {
       page = await this.searchPage(peer, bot, threadId, page.at(-1)?.id ?? 0)
-      messages.push(...page.filter(isRecent))
-    } while (page.length > 0 && page.every(isRecent) && messages.length < maxMessages)
+      messages.push(...page)
+    } while (page.length > 0)
 
     return messages
   }
@@ -63,13 +57,6 @@ export class History {
 
   private async lookUpChat(chatId: string): Promise<Api.TypeInputPeer> {
     return await this.connection.request('chat lookup', client => client.getInputEntity(Number(chatId)))
-  }
-
-  async messagesByIds({ chatId }: ChatTarget, ids: number[]): Promise<Api.Message[]> {
-    return await this.connection.request('history read', async client => {
-      const entity = await client.getInputEntity(Number(chatId))
-      return await client.getMessages(entity, { ids })
-    })
   }
 
   /** Everyone who reacted to the message with `emoji`, paged until done. */

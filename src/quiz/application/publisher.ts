@@ -13,15 +13,15 @@ export interface QuizPublisher {
   preview: (chat: ChatTarget, question: BankQuestion, buttons?: Buttons) => Promise<void>;
 }
 
-/** Sends quiz questions and answers where it is told: what to send and when is the service's call. `flagButtons`, if any, go under each poll. */
-export const quizPublisher = (messenger: Messenger, flagButtons?: (questionId: string) => Buttons): QuizPublisher => {
+/** Sends quiz questions and answers where it is told: what to send and when is the service's call. `flagButtons` go under each poll. */
+export const quizPublisher = (messenger: Messenger, flagButtons: (questionId: string) => Buttons): QuizPublisher => {
   const post: QuizPublisher['post'] = async (chat, question) => {
     const { intro, poll, options, correctOptionId } = buildQuizPost(question)
     const to = messenger(chat)
 
     let replyTo = question.image ? await to.photo(question.image) : undefined
     if (intro) replyTo = await to.plain(intro, { replyTo })
-    return await to.poll(poll, options, { correctOptionId, replyTo, buttons: flagButtons?.(question.id) })
+    return await to.poll(poll, options, { correctOptionId, replyTo, buttons: flagButtons(question.id) })
   }
 
   const answer: QuizPublisher['answer'] = async (chat, question, quizMessageId, buttons) => {

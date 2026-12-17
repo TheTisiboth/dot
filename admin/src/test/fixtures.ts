@@ -58,7 +58,6 @@ export const ATTENDANCE: AttendanceYear = {
 export const SIGNAL_QUESTION = 'What does this signal mean?'
 export const OLD_QUESTION = 'What did the old rule say?'
 export const CATALOG: Catalog = {
-  flagging: true,
   questions: [
     { id: 'pick_up', difficulty: 'easy', modes: ['outdoor', 'indoor'], signal: false, ref: '9.1', question: PICK_UP_QUESTION, archived: false, version: 3, asked: 3, lastAskedAt: new Date(2027, 4, 5), flags: 0 },
     { id: 'stall_count', difficulty: 'hard', modes: ['outdoor'], signal: false, ref: null, question: STALL_QUESTION, archived: false, version: 1, asked: 0, lastAskedAt: null, flags: 2 },

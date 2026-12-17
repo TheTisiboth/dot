@@ -115,43 +115,38 @@ test('stop resolves within the deadline when the MTProto disconnect hangs', asyn
   assert.ok(stopped)
 })
 
-test('questions can be flagged only with the database primary: else no button under the poll, and a tap on an older one records nothing', async () => {
+test('each quiz poll carries the button that flags its question, and a tap records the flag', async () => {
   mock.method(console, 'log', () => {})
   const [{ id }] = QUIZ_QUESTIONS
   const from = { id: 11, is_bot: false, first_name: 'Kim' }
   const message = { message_id: 1, date: 0, chat: { id: from.id, type: 'private' as const, first_name: 'Kim' }, from }
+  const database = await migratedDatabase()
+  await seedQuizQuestions(database, QUIZ_QUESTIONS)
+  const bot = offlineBot()
+  const calls = new Map<string, Record<string, unknown>>()
+  bot.api.config.use(async (prev, method, payload, signal) => {
+    const result = await prev(method, payload, signal)
+    calls.set(method, payload)
+    return result
+  })
+  const app = buildApp(testConfig(), { bot, mtproto: fakeMtproto(), ollama: null, database }, 0, '0.0.0')
+  await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
 
-  for (const primary of [true, false]) {
-    const database = await migratedDatabase()
-    await seedQuizQuestions(database, QUIZ_QUESTIONS)
-    const bot = offlineBot()
-    const calls = new Map<string, Record<string, unknown>>()
-    bot.api.config.use(async (prev, method, payload, signal) => {
-      const result = await prev(method, payload, signal)
-      calls.set(method, payload)
-      return result
-    })
-    const app = buildApp(testConfig({ DATABASE_PRIMARY: String(primary) }), { bot, mtproto: fakeMtproto(), ollama: null, database }, 0, '0.0.0')
-    await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
+  await bot.handleUpdate({ update_id: 1, message: { ...message, text: '/quiz' } })
+  await until(() => calls.has('sendPoll'))
+  assert.ok(JSON.stringify(calls.get('sendPoll')).includes('quiz_flag'))
 
-    await bot.handleUpdate({ update_id: 1, message: { ...message, text: '/quiz' } })
-    await until(() => calls.has('sendPoll'))
-    assert.equal(JSON.stringify(calls.get('sendPoll')).includes('quiz_flag'), primary)
+  await bot.handleUpdate({ update_id: 2, callback_query: { id: 'tap', from, chat_instance: '1', data: `quiz_flag:${id}:typo`, message } })
+  await until(async () => await database.quizFlag.count() === 1)
 
-    await bot.handleUpdate({ update_id: 2, callback_query: { id: 'tap', from, chat_instance: '1', data: `quiz_flag:${id}:typo`, message } })
-    await until(async () => primary ? await database.quizFlag.count() === 1 : calls.has('answerCallbackQuery'))
-    await settle()
-    assert.equal(await database.quizFlag.count(), primary ? 1 : 0)
-
-    await app.stop()
-  }
+  await app.stop()
 })
 
-test('with the database primary, /training counts the players from it while MTProto is down', async () => {
+test('/training counts the players while MTProto is down', async () => {
   mock.method(console, 'log', () => {})
   // Every day, 11 to 12h from now: the next training is announced, its checks still hours away
   const practices = [0, 1, 2, 3, 4, 5, 6].map(day => `${day}:${(new Date().getHours() + 12) % 24}:00`).join()
-  const config = testConfig({ DATABASE_PRIMARY: 'true', SUMMER_PRACTICE_DAYS: practices, WINTER_PRACTICE_DAYS: practices })
+  const config = testConfig({ SUMMER_PRACTICE_DAYS: practices, WINTER_PRACTICE_DAYS: practices })
   const { teamChat } = config.telegram
   const { scheduledAt } = calendarOf(config).nextTraining(new Date())
   const database = await migratedDatabase()

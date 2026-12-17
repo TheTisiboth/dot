@@ -45,7 +45,7 @@ export const trainingMessages = (writer: TextWriter) => {
     async attendanceReminder(training: Training, attendance: Attendance): Promise<Written> {
       const message = await write('Attendance reminder', prompts.attendanceReminder(training, attendance), training, templates.attendanceReminder(training, attendance))
 
-      // The marker must never depend on the LLM: it is how we recognise our own attendance reminder in chat history
+      // The marker must never depend on the LLM, which does not always follow the prompt's emojis
       return message.html.startsWith(MARKERS.ATTENDANCE_REMINDER) ? message : { ...message, html: `${MARKERS.ATTENDANCE_REMINDER} ${message.html}` }
     }
   }
