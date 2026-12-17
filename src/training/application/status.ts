@@ -1,5 +1,9 @@
 import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type CheckStatuses } from '#training/domain/attendance'
+import { TRAINING_MS, trainingEvent } from '#training/domain/templates'
+import { type AttendanceStore } from '#training/ports'
+import { formatIsoDay } from '#shared/formatters'
+import { atTime } from '#shared/time'
 import { type AttendanceMonitor, type LiveCount } from './attendance'
 
 type TrainingState = 'regular' | 'extra' | 'moved' | 'cancelled'
@@ -32,6 +36,25 @@ export const trainingsAhead = (calendar: TrainingCalendar) => (now: Date, weeks:
   until.setDate(until.getDate() + 7 * weeks)
   return [...calendar.upcoming(now, PRACTICES_PER_WEEK_MAX * weeks).filter(({ scheduledAt }) => scheduledAt < until), ...calendar.extrasFrom(until)]
 }
+
+/** The trainings of `month` (YYYY-MM). The days before today as recorded: the weekly schedule may have changed since. */
+export const trainingsOfMonth = (calendar: TrainingCalendar, store: Pick<AttendanceStore, 'all'>) => async (month: string, now: Date): Promise<Array<Pick<Training, 'startsAt' | 'location' | 'cancelled'>>> => {
+  const today = atTime(now, { hour: 0, minute: 0 })
+  const recorded = (await store.all())
+    .filter(({ trainingAt }) => trainingAt < today && formatIsoDay(trainingAt).startsWith(month))
+    .map(({ trainingAt, location, outcome }) => ({ startsAt: trainingAt, location: { name: location }, cancelled: outcome === 'cancelled' }))
+
+  const [year, monthNumber] = month.split('-').map(Number)
+  const days = Array.from({ length: new Date(year, monthNumber, 0).getDate() }, (_, index) => new Date(year, monthNumber - 1, index + 1))
+  return [...recorded, ...days.filter(day => day >= today).flatMap(day => calendar.trainingOn(day) ?? [])]
+}
+
+// As far as the panel lists them
+const EVENT_WEEKS_AHEAD = 8
+
+/** The trainings the shared calendar holds at `now`, the one under way included: its event stays. */
+export const trainingEvents = (calendar: TrainingCalendar) => (now: Date) =>
+  trainingsAhead(calendar)(new Date(now.getTime() - TRAINING_MS), EVENT_WEEKS_AHEAD).map(trainingEvent)
 
 /** What `/status` and the panel's overview show of the next training: one reading, two renderings. */
 export const trainingStatus = (calendar: TrainingCalendar, attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>) =>

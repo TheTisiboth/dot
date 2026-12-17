@@ -5,6 +5,9 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric',
 // With the year: a chart may span several
 const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })
 
+const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' })
+
 const WHOLE_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export const formatDateTime = (date: Date): string => DATE_TIME.format(date)
@@ -12,6 +15,11 @@ export const formatDateTime = (date: Date): string => DATE_TIME.format(date)
 export const formatDay = (date: Date): string => DAY.format(date)
 
 export const formatShortDate = (date: Date): string => SHORT_DATE.format(date)
+
+export const formatTime = (date: Date): string => TIME.format(date)
+
+/** "June 2027" */
+export const formatMonth = (date: Date): string => MONTH.format(date)
 
 /** `rate` goes from 0 to 1. */
 export const formatPercent = (rate: number): string => `${Math.round(100 * rate)}%`

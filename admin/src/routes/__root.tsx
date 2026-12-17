@@ -33,6 +33,7 @@ function Layout() {
         <nav className="order-last w-full lg:order-none lg:-mx-3 lg:w-auto">
           <PillGroup className="flex-wrap [--pill:var(--tram)]">
             <Link to="/" className={MENU} activeOptions={{ exact: true }}>Overview</Link>
+            <Link to="/calendar" className={MENU}>Calendar</Link>
             {can('manageTrainings') && <Link to="/trainings" className={MENU}>Trainings</Link>}
             <Link to="/tournaments" className={MENU}>Tournaments</Link>
             <Link to="/stats" className={MENU}>Stats</Link>

@@ -54,8 +54,10 @@ const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), ove
   const recordAttendance = async (now: Date) => { recordings.push(now) }
   const deadlineChecks: Date[] = []
   const remindOfDeadlines = async (now: Date) => { deadlineChecks.push(now) }
-  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api), purgeTrainings, recordAttendance, remindOfDeadlines }) }
-  return { start, announceNext, announcer: trainingAnnouncer, calendar, attendance, bot, reader, quiz, purges, recordings, deadlineChecks }
+  const syncs: Date[] = []
+  const syncCalendar = async (now: Date) => { syncs.push(now) }
+  const start = () => { startSchedule({ config: botConfig, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz: quiz, messenger: senderFor(bot.api), purgeTrainings, recordAttendance, remindOfDeadlines, syncCalendar }) }
+  return { start, announceNext, announcer: trainingAnnouncer, calendar, attendance, bot, reader, quiz, purges, recordings, deadlineChecks, syncs }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -703,4 +705,15 @@ test('the tournament deadlines are checked each day at 10:00, not at startup', a
 
   await advance(MINUTE_MS)
   assert.deepEqual(deadlineChecks, [at(2027, 6, 9, 10, 0)])
+})
+
+test('the shared calendar is brought up to date at startup, then every 5 minutes', async () => {
+  startAt(at(2027, 6, 9, 9, 58))
+  const { start, syncs } = build()
+  start()
+  await advance(0)
+  assert.deepEqual(syncs, [at(2027, 6, 9, 9, 58)])
+
+  await advance(2 * MINUTE_MS)
+  assert.deepEqual(syncs.slice(1), [at(2027, 6, 9, 10, 0)])
 })

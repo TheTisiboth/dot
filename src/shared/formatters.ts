@@ -20,6 +20,9 @@ export const formatDay = (date: Date): string => `${getDayName(date.getDay())}, 
 
 const twoDigits = (value: number) => String(value).padStart(2, '0')
 
+/** YYYY-MM-DD */
+export const formatIsoDay = (date: Date): string => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
+
 /** HH:MM */
 export const formatTime = ({ hour, minute }: TimeOfDay): string => `${twoDigits(hour)}:${twoDigits(minute)}`
 

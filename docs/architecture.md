@@ -29,11 +29,16 @@ src/
 │   ├── domain/          # Tournaments, who can play them, the headcount, when a deadline needs a reminder, the posts
 │   ├── application/     # Add, edit, application status, delete, availability, pickups, deadline reminders
 │   └── ports.ts         # TournamentStore
+├── sharedCalendar/      # Shared calendar hexagon
+│   ├── domain/          # An event, its iCalendar file, what changed since it was written
+│   ├── application/     # The sync: writes what changed, removes what is gone
+│   └── ports.ts         # SharedCalendar
 ├── adapters/
 │   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls; inbound: reactions, quiz votes
 │   ├── mtproto/         # Outbound: MTProto client and chat history, the past trainings and quizzes read from it
 │   ├── ollama/          # Outbound: LLM writer
 │   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, tournaments, panel sessions and members, audit log; client generated in generated/
+│   ├── caldav/          # Outbound: the Nextcloud calendar the bot writes trainings and tournaments to
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status and health
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
@@ -63,7 +68,7 @@ subgraph group_inbound["Inbound adapters"]
   node_http["http/"]
 end
 
-subgraph group_feature["Feature hexagon: training, quiz, tournament"]
+subgraph group_feature["Feature hexagon: training, quiz, tournament, shared calendar"]
   node_application["Use cases<br/>[application/]"]
   node_domain["Pure decisions<br/>[domain/]"]
   node_ports["Interfaces<br/>[ports.ts]"]
@@ -74,6 +79,7 @@ subgraph group_outbound["Outbound adapters"]
   node_mtproto["mtproto/"]
   node_ollama["ollama/"]
   node_db["db/"]
+  node_caldav["caldav/"]
 end
 
 node_main -->|"builds clients, starts"| node_app
@@ -89,7 +95,7 @@ classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 class node_main,node_app,node_commands,node_scheduler,node_http toneBlue
 class node_application,node_domain,node_ports toneAmber
-class node_telegram,node_mtproto,node_ollama,node_db toneRose
+class node_telegram,node_mtproto,node_ollama,node_db,node_caldav toneRose
 ```
 
 ## Flows
@@ -150,6 +156,11 @@ subgraph group_tournament_workflow["Tournaments"]
   node_tournament_templates["Tournament posts<br/>[tournament/domain/templates.ts]"]
 end
 
+subgraph group_shared_calendar["Shared calendar"]
+  node_calendar_sync["Calendar sync<br/>[sharedCalendar/application/sync.ts]"]
+  node_nextcloud_calendar["Nextcloud calendar<br/>[caldav/nextcloudCalendar.ts]"]
+end
+
 subgraph group_telegram_adapters["Telegram adapters"]
   node_scheduler["Daily scheduler<br/>[schedule.ts]"]
   node_telegram_sender["Telegram sender<br/>[sender.ts]"]
@@ -187,6 +198,7 @@ node_admin_actor(("Team admin"))
 node_telegram_oidc["Telegram login (OIDC)"]
 node_telegram_service["Telegram service"]
 node_ollama_service["Ollama service"]
+node_nextcloud_service["Nextcloud"]
 node_database["SQLite database"]
 
 node_main_entry -->|"builds app"| node_app_composition
@@ -305,6 +317,12 @@ node_tournaments -.->|"posts a new one, deadline reminders"| node_telegram_sende
 node_scheduler -->|"checks deadlines daily"| node_tournaments
 node_tournaments -->|"records each change, not the answers"| node_audit_log
 node_tournament_rows -->|"queries"| node_database
+node_scheduler -->|"every 5 minutes and at start"| node_calendar_sync
+node_calendar_sync -.->|"trainings ahead"| node_training_status
+node_calendar_sync -.->|"tournaments, but those not played"| node_tournaments
+node_calendar_sync -.->|"writes what changed"| node_nextcloud_calendar
+node_nextcloud_calendar -.->|"CalDAV"| node_nextcloud_service
+node_panel_routes -->|"trainings of a month"| node_training_status
 node_panel_routes -->|"quiz bank, history, progress"| node_quiz_catalog
 node_quiz_catalog -->|"questions"| node_quiz_bank
 node_quiz_catalog -->|"times asked, votes"| node_quiz_posts
@@ -368,6 +386,8 @@ click node_attendance_backfill "https://github.com/thetisiboth/dot/blob/main/src
 click node_attendance_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/attendanceHistory.ts"
 click node_tournaments "https://github.com/thetisiboth/dot/blob/main/src/tournament/application/tournaments.ts"
 click node_tournament_templates "https://github.com/thetisiboth/dot/blob/main/src/tournament/domain/templates.ts"
+click node_calendar_sync "https://github.com/thetisiboth/dot/blob/main/src/sharedCalendar/application/sync.ts"
+click node_nextcloud_calendar "https://github.com/thetisiboth/dot/blob/main/src/adapters/caldav/nextcloudCalendar.ts"
 click node_tournament_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/tournaments.ts"
 click node_override_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/trainingOverrides.ts"
 click node_extra_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/extraTrainings.ts"
@@ -387,11 +407,11 @@ classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_extra_trainings,node_attendance_history,node_attendance_backfill,node_training_status toneAmber
 class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_flag,node_quiz_vote_recovery,node_quiz_data toneMint
-class node_tournaments,node_tournament_templates toneMint
+class node_tournaments,node_tournament_templates,node_calendar_sync toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files,node_link_cards toneRose
 class node_panel_spa toneTeal
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_attendance_archive,node_quiz_archive,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
-class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_database toneIndigo
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_attendance_archive,node_quiz_archive,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server,node_nextcloud_calendar toneRose
+class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_nextcloud_service,node_database toneIndigo
 ```

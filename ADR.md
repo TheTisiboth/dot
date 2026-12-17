@@ -23,7 +23,7 @@ and on each other: four feature files import grammY's `Api`, the quiz history re
 messages, the training announcer and the quiz service import each other's types. Replacing
 MTProto with SQLite storage would touch feature code.
 
-**Decision:** each feature (training, quiz, tournament) follows the [hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (ports and adapters): it is a
+**Decision:** each feature (training, quiz, tournament, shared calendar) follows the [hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/) (ports and adapters): it is a
 hexagon. A feature owns its types and its user-facing text.
 - `domain/`: pure types and decisions (DOT-002).
 - `application/`: use cases. They call the domain and reach the outside only through ports.
@@ -31,7 +31,7 @@ hexagon. A feature owns its types and its user-facing text.
 
 Everything that touches the outside world is an adapter in `src/adapters/`, one folder per
 technology. Inbound adapters (commands, scheduler, HTTP) call use cases; outbound adapters
-(Telegram, MTProto, Ollama, the database) implement ports. `main.ts` is the entry point (environment, real
+(Telegram, MTProto, Ollama, the database, CalDAV) implement ports. `main.ts` is the entry point (environment, real
 clients, process signals), and `seed.ts` the one that fills the database; `app.ts` is the composition root
 that plugs adapters into ports. Only these import adapters. Features never import each other: what one needs from another comes
 through a port (quiz gets the season mode through `NextTraining`). `shared/` knows no domain.
@@ -394,6 +394,11 @@ which nothing outside the bot process can do. SQLite takes one writer.
   or guesses the address reads it, so it holds only a tournament's name, dates, place, division,
   format and surface, or a question with its photo: no person, count, status, deadline, fee, note
   or group link, and no answer. Telegram keeps a card for a while, so nothing in it may change often.
+- The events the bot writes to the shared calendar (Nextcloud) are as public as a link card: whoever has the
+  calendar's link reads them. They hold when and where, with the map link; a training's throwing start or
+  that it is cancelled; a tournament's division, format, surface, level, website and time plan, which its organisers
+  publish, and the link to its panel page. Nothing else: no person, count, status, deadline, fee, note or group link. A tournament the team does not play is only taken out.
+  The panel and the database are the source: the calendar is written, never read for anything but the bot's own events.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.
 - The API alone protects: every procedure is declared for a permission (`apiFor` in
