@@ -6,12 +6,13 @@ import { INPUT, Labelled } from '@/components/ui/labelled'
 import { PillGroup } from '@/components/ui/pillGroup'
 import { errorText } from '@/errors'
 import { AVAILABILITY_LABELS, MATCHING_LABELS } from '@/format'
-import { type Tournament } from './tournamentSummary'
+import { AvailabilityIcon, type Tournament } from './tournamentSummary'
 
 type Player = Tournament['players'][number]
 type Availability = Player['availability']
 type Matching = NonNullable<Player['matching']>
 
+const ANSWERED: Record<Availability, string> = { in: 'You\'re in', maybe: 'You may join', out: 'You can\'t join' }
 const AVAILABILITIES = Object.keys(AVAILABILITY_LABELS) as Availability[]
 
 /** What I played as in the latest tournament I answered for. */
@@ -48,11 +49,22 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
   const shown = editing ?? (answer.isPending ? answer.variables.availability : mine?.availability)
 
   const pick = (availability: Availability) => {
-    const note = mine?.note
-    if (availability === 'out') answer.mutate({ id, availability, matching, note })
-    else if (matching) answer.mutate({ id, availability, matching, note })
+    // Changing an answer: Save sends it, with the note being typed
+    if (mine && editing) setEditing(availability)
+    else if (availability === 'out') answer.mutate({ id, availability, matching })
+    else if (matching) answer.mutate({ id, availability, matching })
     else setEditing(availability)
   }
+
+  // Answered: one line, so that the card shows the tournament first
+  if (mine && !editing) return (
+    <p className="flex flex-wrap items-center gap-x-2">
+      <AvailabilityIcon availability={mine.availability} />
+      {[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}
+      {mine.note && <span className="text-muted-foreground">{mine.note}</span>}
+      <button type="button" className="py-1 underline" onClick={() => { setEditing(mine.availability) }}>Change</button>
+    </p>
+  )
 
   return (
     <div className="flex flex-col items-start gap-2">
@@ -62,12 +74,6 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
           <Button key={availability} size="sm" variant="choice" aria-pressed={shown === availability} disabled={answer.isPending} onClick={() => { pick(availability) }}>{AVAILABILITY_LABELS[availability]}</Button>
         ))}
       </PillGroup>
-      {mine && !editing && (
-        <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-          {[mine.matching && `You play as ${MATCHING_LABELS[mine.matching]}`, mine.note].filter(Boolean).join(' · ')}
-          <Button variant="ghost" size="sm" onClick={() => { setEditing(mine.availability) }}>Change</Button>
-        </p>
-      )}
       {editing && (
         <form
           onSubmit={event => {

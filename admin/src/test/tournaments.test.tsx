@@ -58,17 +58,36 @@ test('once you played as something, an answer is one tap, on another tournament 
 
   fireEvent.click(within(await screen.findByRole('group', { name: /Other/ })).getByRole('button', { name: IN }))
 
-  await waitFor(() => { expect(calls).toEqual([{ id: 2, availability: 'in', matching: 'fmp', note: undefined }]) })
+  await waitFor(() => { expect(calls).toEqual([{ id: 2, availability: 'in', matching: 'fmp' }]) })
 })
 
-test('changing your answer keeps your note; who cannot join is never asked what they play as', async () => {
+test('once answered, the buttons make way for one line; Change brings them back, and Back leaves the answer as it was', async () => {
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ players: [MINE] })] }), LIST)
+
+  expect(await screen.findByText(/You may join as FMP/)).toHaveTextContent(SUNDAY)
+  expect(screen.queryByRole('button', { name: OUT })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+  expect(screen.getByRole('button', { name: 'Maybe' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+
+  expect(screen.getByText(/You may join as FMP/)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: OUT })).not.toBeInTheDocument()
+})
+
+test('changing your answer is saved whole, with the note being typed; who cannot join is never asked what they play as', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ players: [MINE] })], setAvailability: procedure }), LIST)
 
-  expect(await screen.findByRole('button', { name: 'Maybe' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
+  expect(screen.getByLabelText(/^Note/)).toHaveValue(SUNDAY)
+  fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'on holiday' } })
   fireEvent.click(screen.getByRole('button', { name: OUT }))
+  expect(screen.queryByLabelText(FMP)).not.toBeInTheDocument()
+  expect(calls).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-  await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'out', matching: 'fmp', note: SUNDAY }]) })
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'out', matching: 'fmp', note: 'on holiday' }]) })
+  expect(await screen.findByRole('button', { name: 'Change' })).toBeInTheDocument()
 })
 
 test('a deadline stands out when it is near, says when it is not known, and is left out once the team has applied', async () => {

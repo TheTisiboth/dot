@@ -64,14 +64,18 @@ const COUNTS = {
   out: { icon: CircleX, label: 'can\'t join', color: 'text-muted-foreground' }
 }
 
+export function AvailabilityIcon({ availability }: { availability: keyof typeof COUNTS }) {
+  const { icon: Icon, color } = COUNTS[availability]
+  return <Icon aria-hidden className={`size-4 shrink-0 ${color}`} />
+}
+
 /** An icon and a number, its meaning as the tooltip and for screen readers. */
 export function Count({ availability, count }: { availability: keyof typeof COUNTS; count: number }) {
-  const { icon: Icon, label, color } = COUNTS[availability]
-  const meaning = `${count} ${label}`
+  const meaning = `${count} ${COUNTS[availability].label}`
   return (
     // The end: the tooltip grows to the left, never past a phone's right edge
     <span role="img" aria-label={meaning} className="group relative ml-1 inline-flex items-center justify-end gap-1 align-bottom">
-      <Icon aria-hidden className={`size-4 ${color}`} />
+      <AvailabilityIcon availability={availability} />
       {count}
       <Tooltip>{meaning}</Tooltip>
     </span>
@@ -109,8 +113,8 @@ export function TournamentSummary({ tournament }: { tournament: Tournament }) {
   const played = [division && DIVISION_LABELS[division], format && FORMAT_LABELS[format], surface && SURFACE_LABELS[surface], level && LEVEL_LABELS[level]].filter(Boolean)
   return (
     <>
-      <Line icon={CalendarDays}>{formatDays(startDate, endDate)}</Line>
-      <Line icon={MapPin}>{location}</Line>
+      <Line icon={CalendarDays} className="font-medium">{formatDays(startDate, endDate)}</Line>
+      <Line icon={MapPin} className="font-medium">{location}</Line>
       {played.length > 0 && <Line icon={Disc3}>{played.join(' · ')}</Line>}
       <Deadline tournament={tournament} />
       {applicant && <Applicant {...applicant} />}
