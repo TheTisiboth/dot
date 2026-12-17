@@ -7,6 +7,7 @@ import { type TrainingPost } from '#training/domain/posts'
 import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
 import { describeReport, hasFailure } from '#shared/report'
 import { type AttendanceMonitor } from '#training/application/attendance'
+import { type AttendanceBackfill } from '#training/application/backfillAttendance'
 import type { Settings } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDate } from '#shared/formatters'
@@ -138,3 +139,22 @@ ${EMOJIS.CLOCK} Reminder ${reminderHoursBefore}h before, cancellation notice ${c
     }
   ]
 }
+
+/** Reads who was in back from the team chat, for the trainings announced before the bot kept the 👍. */
+export const attendanceBackfillCommand = (backfill: AttendanceBackfill): Command => ({
+  name: 'attendance_backfill',
+  description: 'Read who was in at past trainings back from the team chat',
+  adminOnly: true,
+  run: async ({ reply }) => {
+    await reply.plain('Reading the past announcements back: about a second each.')
+    const { filled, failed, notFound } = await backfill(new Date())
+    const total = filled + failed + notFound
+    await reply.plain(total === 0
+      ? `${EMOJIS.CHECK_MARK} Nothing to fill in: every training kept has its ${EMOJIS.THUMBS_UP}.`
+      : [
+          `${failed === 0 ? EMOJIS.CHECK_MARK : EMOJIS.WARNING} Filled in: ${filled} of ${total} trainings.`,
+          ...failed ? [`Failed: ${failed}. The log has the details, /attendance_backfill tries them again.`] : [],
+          ...notFound ? [`No announcement left in the team chat: ${notFound}.`] : []
+        ].join('\n'))
+  }
+})

@@ -1,8 +1,9 @@
-import type { Api } from 'telegram'
+import { Api, utils } from 'telegram'
 import { type History, isRealReply, reactionCount, repliesTo, sentAt } from './history'
 import { EMOJIS } from '#shared/emojis'
 import { hoursBefore } from '#shared/time'
 import { CANCELLATION_SIGNATURE, CHANGE_NOTICE_SIGNATURE, isKeyRequest } from '#training/domain/markers'
+import { memberActor } from '#training/domain/reaction'
 import { type AttendanceArchive, type TrainingHistory } from '#training/ports'
 import { type ChatTarget } from '#shared/chat'
 
@@ -58,10 +59,17 @@ export const trainingHistory = (history: History): TrainingHistory => ({
   }
 })
 
-/** The whole chat read back, once, to fill an empty attendance history. */
+/** As the Bot API names the same actors: an anonymous admin reacts as the group. */
+const actorOf = (peer: Api.TypePeer): string => peer instanceof Api.PeerUser ? memberActor(String(peer.userId)) : `chat:${utils.getPeerId(peer)}`
+
+/** The whole chat read back, to fill what the attendance history lacks. */
 export const attendanceArchive = (history: History): AttendanceArchive => ({
   async getAnnouncements(chat) {
     const messages = await history.searchBotMessages(chat)
-    return messages.filter(isAnnouncement(chat)).map(message => ({ sentAt: sentAt(message), thumbsUp: reactionCount(message, EMOJIS.THUMBS_UP) }))
+    return messages.filter(isAnnouncement(chat)).map(message => ({ messageId: message.id, sentAt: sentAt(message), thumbsUp: reactionCount(message, EMOJIS.THUMBS_UP) }))
+  },
+
+  async getThumbsUpActors(chat, messageId) {
+    return (await history.reactors(chat, messageId, EMOJIS.THUMBS_UP)).map(actorOf)
   }
 })

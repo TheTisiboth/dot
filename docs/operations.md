@@ -60,6 +60,11 @@ The panel's Stats page shows them for everyone or, with **Just me**, whether you
 announcement. The rows hold counts only, so this goes back as far as the reactions do: to the bot's first database
 release, and at most `TRAINING_RETENTION_DAYS` while the purge is on. Older trainings show as "No data".
 
+`/attendance_backfill` in the admin chat fills the trainings from before that release, once: it finds their announcements
+in the team chat and reads who gave 👍 through MTProto, about a second each. It goes back `TRAINING_RETENTION_DAYS`, posts
+nothing and leaves the recorded counts as they are. Its reply counts those that failed (sent again, it tries only these)
+and those whose announcement is no longer in the chat.
+
 ## Panel audit log
 
 Each change made from the admin panel (announce, cancel, move, undo, settings, quiz edits and approvals) adds one

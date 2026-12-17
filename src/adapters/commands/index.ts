@@ -5,6 +5,7 @@ import { type Announcer } from '#training/application/announcer'
 import { type TrainingOverrides } from '#training/application/overrides'
 import { trainingStatus } from '#training/application/status'
 import { type AttendanceMonitor } from '#training/application/attendance'
+import { type AttendanceBackfill } from '#training/application/backfillAttendance'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
 import { type QuizEdits } from '#quiz/application/edits'
@@ -13,7 +14,7 @@ import { type NextTraining, type QuizBank } from '#quiz/ports'
 import { publicCommands } from './public'
 import { practiceCommand, quizCommands, quizVotesCommand } from './quiz'
 import { type Dependencies, healthCommand, statusCommand } from './status'
-import { trainingCommands } from './training'
+import { attendanceBackfillCommand, trainingCommands } from './training'
 import { overrideCommands } from './overrides'
 import { quizRequestCommand } from './quizRequests'
 import { type Command } from './registry'
@@ -26,6 +27,7 @@ interface CommandDeps {
   announcer: Announcer;
   overrides: TrainingOverrides;
   attendance: AttendanceMonitor;
+  backfillAttendance: AttendanceBackfill;
   rulesQuiz: RulesQuizService;
   publisher: QuizPublisher;
   nextTraining: NextTraining;
@@ -42,10 +44,11 @@ interface CommandDeps {
 }
 
 /** Every command the bot has, in the order /help lists them: the one place that says which exist. */
-export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank, quizReview, recoverVotes, llmEnabled, historyReadable, dependencies, startedAt, version }: CommandDeps): Command[] => [
+export const allCommands = ({ config, settings, calendar, messages, announcer, overrides, attendance, backfillAttendance, rulesQuiz, publisher, nextTraining, bank, quizReview, recoverVotes, llmEnabled, historyReadable, dependencies, startedAt, version }: CommandDeps): Command[] => [
   ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance, historyReadable }),
   practiceCommand({ publisher, nextTraining, bank }),
   ...trainingCommands({ settings, calendar, messages, announcer, rulesQuiz, attendance, llmEnabled }),
+  attendanceBackfillCommand(backfillAttendance),
   ...overrideCommands({ calendar, overrides }),
   ...quizCommands(rulesQuiz, publisher),
   ...recoverVotes ? [quizVotesCommand(rulesQuiz, recoverVotes)] : [],

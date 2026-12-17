@@ -4,6 +4,7 @@ import { type ChatTarget } from '#shared/chat'
 import { type MtprotoConnection } from './client'
 
 export const SEARCH_PAGE_SIZE = 100
+const REACTIONS_PAGE_SIZE = 100
 
 /**
  * Reads the chat history through a user account (MTProto).
@@ -69,6 +70,23 @@ export class History {
       const entity = await client.getInputEntity(Number(chatId))
       return await client.getMessages(entity, { ids })
     })
+  }
+
+  /** Everyone who reacted to the message with `emoji`, paged until done. */
+  async reactors({ chatId }: ChatTarget, messageId: number, emoji: string): Promise<Api.TypePeer[]> {
+    const peer = await this.lookUpChat(chatId)
+    const reactors: Api.TypePeer[] = []
+    let offset: string | undefined
+
+    do {
+      const page = await this.connection.request('reactions read', client => client.invoke(new Api.messages.GetMessageReactionsList({
+        peer, id: messageId, reaction: new Api.ReactionEmoji({ emoticon: emoji }), offset, limit: REACTIONS_PAGE_SIZE
+      })))
+      reactors.push(...page.reactions.map(({ peerId }) => peerId))
+      offset = page.nextOffset
+    } while (offset)
+
+    return reactors
   }
 
   /** Fetched once; a failure is not cached, so the next search retries it. */

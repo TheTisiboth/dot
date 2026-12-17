@@ -70,9 +70,11 @@ export const memberAttendance = (records: readonly MemberAttendanceRecord[]): Me
 }
 
 /** An announcement read back from the team chat: when it went out, and its 👍. */
-export interface ArchivedAnnouncement { sentAt: Date; thumbsUp: number }
+export interface ArchivedAnnouncement { messageId: number; sentAt: Date; thumbsUp: number }
 
 const MINUTE_MS = 60_000
+
+const dayAfter = (sentAt: Date): Date => new Date(Math.round((sentAt.getTime() + DAY_MS) / MINUTE_MS) * MINUTE_MS)
 
 /**
  * The attendance of the trainings announced in the chat's past, read with today's schedule. The
@@ -84,10 +86,14 @@ export const archivedAttendance = (
 ): AttendanceRecord[] => {
   const records = new Map<number, AttendanceRecord>()
   for (const { sentAt, thumbsUp } of announcements) {
-    const dayAfter = new Date(Math.round((sentAt.getTime() + DAY_MS) / MINUTE_MS) * MINUTE_MS)
-    const trainingAt = calendar.trainingOn(dayAfter)?.scheduledAt ?? dayAfter
+    const day = dayAfter(sentAt)
+    const trainingAt = calendar.trainingOn(day)?.scheduledAt ?? day
     if (trainingAt > startedBy || records.has(trainingAt.getTime())) continue
     records.set(trainingAt.getTime(), attendanceRecord(calendar.pastTrainingAt(trainingAt), thumbsUp))
   }
   return [...records.values()]
 }
+
+/** The announcement of a recorded training among the chat's, newest first: by day, so a schedule changed since does not matter. */
+export const announcementOf = (trainingAt: Date, announcements: readonly ArchivedAnnouncement[]): ArchivedAnnouncement | undefined =>
+  announcements.find(({ sentAt }) => dayAfter(sentAt).toDateString() === trainingAt.toDateString())

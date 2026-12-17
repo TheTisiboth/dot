@@ -14,7 +14,7 @@ interface AttendanceHistoryDeps {
   calendar: TrainingCalendar;
   overrides: Pick<OverrideStore, 'all'>;
   store: AttendanceStore;
-  archive: AttendanceArchive;
+  archive: Pick<AttendanceArchive, 'getAnnouncements'>;
 }
 
 /**

@@ -46,6 +46,7 @@ import { extraTrainings as extraRows } from './adapters/db/extraTrainings'
 import { settingsConflict, trainingOverrides } from './training/application/overrides'
 import { extraTrainings } from './training/application/extraTrainings'
 import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
+import { attendanceBackfill } from './training/application/backfillAttendance'
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
 import { flagButtons, quizFlagButtons } from './adapters/commands/quizFlags'
@@ -114,6 +115,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const storedQuizzes = quizPosts(database)
   const storedPosts = sentPosts(database)
   const attendanceRecords = attendanceHistory(database)
+  const archive = attendanceArchive(history)
   const audit = auditLog(database)
   const check = shadowCheck(config, messenger)
   const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings, publisher, nextTraining, history: comparedQuizHistory(config, chatQuizzes, storedQuizzes, check), timer, bank, store: storedQuizzes })
@@ -126,7 +128,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const historyReadable = () => config.database.primary || mtproto.isConnected()
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
-  const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceRecords, archive: attendanceArchive(history) })
+  const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceRecords, archive })
   const dependencies = { api: bot.api, teamChatId: teamChat.chatId, reader: mtproto, llm, database: { ping: () => pingDatabase(database) } }
   const probeDependencies = () => checkDependencies(dependencies, PROBE_TIMEOUT_MS)
   const startedAt = new Date()
@@ -167,6 +169,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await assets(...route) || await files(...route))
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
+    backfillAttendance: attendanceBackfill({ teamChat, retentionDays: config.database.purge.retentionDays, attendance: attendanceRecords, posts: storedPosts, archive }),
     quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
     recoverVotes: flags && votesRecovery({ chat: config.rulesChat, store: storedQuizzes, readVotes: votesReader(bot.api), buttonsOf: flagButtons }),
     llmEnabled: llm.enabled, historyReadable,

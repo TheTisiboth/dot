@@ -56,6 +56,7 @@ Admin only:
 /send_to_team - Post the announcement to the team chat
 /send_to_all - Post the announcement, requests and quiz question now
 /attendance - Show how many players are in so far
+/attendance_backfill - Read who was in at past trainings back from the team chat
 /cancel - Cancel one of the next trainings
 /move <YYYY-MM-DD> <HH:MM|-> [location] - Move one training to a new time or place, the same day
 /overrides - List the changed trainings, with Undo
