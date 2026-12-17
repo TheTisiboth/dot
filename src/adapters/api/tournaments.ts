@@ -18,7 +18,7 @@ export const tournamentProcedures = ({ tournaments }: TournamentDeps) => ({
   // No Telegram id leaves the bot, and a guest, from outside the team, gets no one's name (DOT-014)
   tournaments: readApi.tournaments.handler(async ({ context: { user } }) => (await tournaments.all()).map(tournament => ({
     ...tournament,
-    applicant: readsOnly(user) ? null : tournament.applicant,
+    applicants: readsOnly(user) ? [] : tournament.applicants,
     players: readsOnly(user) ? [] : tournament.players.map(({ telegramId, ...player }) => ({ ...player, mine: telegramId === user.telegramId }))
   }))),
 

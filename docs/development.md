@@ -73,7 +73,8 @@ One word per concept, one concept per word, in code, logs and docs.
 | Quiz question / answer | Rules quiz. "Poll" only means a Telegram poll | "rule" in command names |
 | Tournament | One the team may play, with its application; over two weekends, it is two | "event", "cup" |
 | Application status | Where the team's application to a tournament stands, from "Not applied yet" to "Confirmed, we're going" | bare "status" in docs |
-| Applicant | The panel member in charge of the team's application; "In charge of applying" on the panel | "responsible", "coordinator" |
+| Applicant | A panel member in charge of the team's application to a tournament, which has one or more; "In charge of applying" on the panel | "responsible", "coordinator" |
+| Time plan | When each game of a tournament is played: a link, often known late | "schedule" (trainings) |
 | Panel member | Whoever logged in to the panel, remembered with their Telegram username | |
 | Deadline reminder | Tournament-chat post a week before an application deadline, while the status is "Not applied yet"; one per deadline, as a reply to the post about the tournament when there is one | "reminder" alone |
 | Link card | What Telegram shows under a link to a tournament or a quiz question on the panel; public, so only what anyone may read | "preview" alone |

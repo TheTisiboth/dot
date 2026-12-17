@@ -1,4 +1,5 @@
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form'
+import { X } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { Button } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
@@ -83,18 +84,31 @@ function OptionalSelectField({ label, labels }: { label: string; labels: Record<
   )
 }
 
-/** One of the `members`, the field holding their id. */
-function MemberField({ label, members }: { label: string; members: ReadonlyArray<{ id: number; name: string }> }) {
-  const field = useFieldContext<number | undefined>()
+/** Some of the `members`, the field holding their ids: the picked ones, each with its Remove, then a select to add one. */
+function MembersField({ label, members }: { label: string; members: ReadonlyArray<{ id: number; name: string }> }) {
+  const field = useFieldContext<number[]>()
+  const ids = field.state.value
+  const picked = members.filter(({ id }) => ids.includes(id))
   return (
-    <Labelled label={label}>
-      <select name={field.name} value={field.state.value ?? ''} onChange={event => { field.handleChange(Number(event.target.value)) }} onBlur={field.handleBlur} className={INPUT}>
-        {field.state.value === undefined && <option value="">Pick someone</option>}
-        {members.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+    <fieldset className="flex flex-col gap-1 text-sm">
+      <legend className="mb-1">{label}</legend>
+      {picked.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {picked.map(({ id, name }) => (
+            <li key={id} className="flex items-center gap-1 rounded-full bg-muted py-1 pl-3 pr-1">
+              {name}
+              <Button variant="ghost" size="icon" className="size-6 rounded-full" aria-label={`Remove ${name}`} onClick={() => { field.handleChange(ids.filter(other => other !== id)) }}><X aria-hidden className="size-4" /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <select name={field.name} aria-label="Add someone" value="" onChange={event => { field.handleChange([...ids, Number(event.target.value)]) }} onBlur={field.handleBlur} className={INPUT}>
+        <option value="">{picked.length > 0 ? 'Add someone else' : 'Pick someone'}</option>
+        {members.filter(({ id }) => !ids.includes(id)).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </select>
       <Hint>Not in the list? They need to log in to the panel once.</Hint>
       <Errors />
-    </Labelled>
+    </fieldset>
   )
 }
 
@@ -214,6 +228,6 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { Errors, NumberField, TextField, SelectField, OptionalSelectField, MemberField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
+  fieldComponents: { Errors, NumberField, TextField, SelectField, OptionalSelectField, MembersField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
   formComponents: { Form, SubmitButton, SavedForm }
 })

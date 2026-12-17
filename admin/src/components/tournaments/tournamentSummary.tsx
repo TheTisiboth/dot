@@ -1,5 +1,5 @@
 import { CalendarClock, CalendarDays, CircleCheck, CircleQuestionMark, CircleX, Disc3, type LucideIcon, MapPin, TriangleAlert, User } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCHING_LABELS, SURFACE_LABELS, dayStart, daysUntil, formatDay, formatDays } from '@/format'
 import { type ApiOutputs } from '@/orpc'
@@ -48,12 +48,17 @@ function Deadline({ tournament }: { tournament: Tournament }) {
   return <Line icon={near ? TriangleAlert : CalendarClock} className={near ? 'font-medium text-red-700' : ''}>{deadlineText(applyBy)}</Line>
 }
 
-/** Their name, which opens their Telegram chat when they have a username. */
-function Applicant({ name, username }: NonNullable<Tournament['applicant']>) {
+/** Their names, each opening their Telegram chat when they have a username. */
+function Applicants({ applicants }: Pick<Tournament, 'applicants'>) {
   return (
     <Line icon={User}>
       {'In charge of applying: '}
-      {username === null ? name : <a href={`https://t.me/${username}`} target="_blank" rel="noreferrer" title="Open their Telegram chat" className="underline">{name}</a>}
+      {applicants.map(({ id, name, username }, index) => (
+        <Fragment key={id}>
+          {index > 0 && ', '}
+          {username === null ? name : <a href={`https://t.me/${username}`} target="_blank" rel="noreferrer" title="Open their Telegram chat" className="underline">{name}</a>}
+        </Fragment>
+      ))}
     </Line>
   )
 }
@@ -109,15 +114,15 @@ export function Headcount({ headcount }: Pick<Tournament, 'headcount'>) {
 
 /** When, where, how it is played, and the application. */
 export function TournamentSummary({ tournament }: { tournament: Tournament }) {
-  const { details: { startDate, endDate, location, division, format, surface, level }, applicant } = tournament
+  const { details: { startDate, endDate, location, locationUrl, division, format, surface, level }, applicants } = tournament
   const played = [division && DIVISION_LABELS[division], format && FORMAT_LABELS[format], surface && SURFACE_LABELS[surface], level && LEVEL_LABELS[level]].filter(Boolean)
   return (
     <>
       <Line icon={CalendarDays} className="font-medium">{formatDays(startDate, endDate)}</Line>
-      <Line icon={MapPin} className="font-medium">{location}</Line>
+      <Line icon={MapPin} className="font-medium">{locationUrl ? <a href={locationUrl} target="_blank" rel="noreferrer" title="Open the map" className="underline">{location}</a> : location}</Line>
       {played.length > 0 && <Line icon={Disc3}>{played.join(' · ')}</Line>}
       <Deadline tournament={tournament} />
-      {applicant && <Applicant {...applicant} />}
+      {applicants.length > 0 && <Applicants applicants={applicants} />}
     </>
   )
 }

@@ -176,6 +176,7 @@ export const tournamentSchema = z.object({
   startDate: day,
   endDate: orUnknown(day),
   location: shortText,
+  locationUrl: orUnknown(webLink),
   division: orUnknown(division),
   format: orUnknown(format),
   surface: orUnknown(surface),
@@ -185,16 +186,17 @@ export const tournamentSchema = z.object({
   applyBy: orUnknown(day),
   website: orUnknown(webLink),
   telegramGroup: orUnknown(webLink),
-  applicantId: z.number('pick who applies').int(),
+  timePlan: orUnknown(webLink),
+  applicantIds: z.array(z.number().int()).min(1, 'pick who applies'),
   notes: orUnknown(z.string().trim().max(LONG_TEXT_MAX, `at most ${LONG_TEXT_MAX} characters`))
 }).transform(({ endDate, ...details }) => ({ ...details, endDate: endDate ?? details.startDate })).refine(({ startDate, endDate }) => endDate >= startDate, { path: ['endDate'], message: 'must not be before the first day' })
 
 // Read back as stored, unchecked: a row older than today's limits must still load
 const storedTournament = z.object({
-  name: z.string(), startDate: z.string(), endDate: z.string(), location: z.string(),
+  name: z.string(), startDate: z.string(), endDate: z.string(), location: z.string(), locationUrl: z.string().nullable(),
   division: division.nullable(), format: format.nullable(), surface: surface.nullable(), level: level.nullable(),
   teamFee: z.string().nullable(), playerFee: z.string().nullable(), applyBy: z.string().nullable(),
-  website: z.string().nullable(), telegramGroup: z.string().nullable(), applicantId: z.number(), notes: z.string().nullable()
+  website: z.string().nullable(), telegramGroup: z.string().nullable(), timePlan: z.string().nullable(), applicantIds: z.array(z.number()), notes: z.string().nullable()
 })
 
 const matchingCount = z.object({ in: z.number(), maybe: z.number() })
@@ -202,8 +204,8 @@ const matchingCount = z.object({ in: z.number(), maybe: z.number() })
 const tournament = z.object({
   id: z.number(),
   details: storedTournament,
-  /** Who is in charge of applying; null for a guest. The username, when they have one, leads to their Telegram chat. */
-  applicant: z.object({ name: z.string(), username: z.string().nullable() }).nullable(),
+  /** Who is in charge of applying, by name; none for a guest. The username, when they have one, leads to their Telegram chat. */
+  applicants: z.array(z.object({ id: z.number(), name: z.string(), username: z.string().nullable() })),
   status: applicationStatus,
   /** What an edit of the details is made on. */
   version: z.number(),

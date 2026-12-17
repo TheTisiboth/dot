@@ -10,7 +10,7 @@ import { type ApiClient, type ApiOutputs } from '@/orpc'
 
 type Added = Parameters<ApiClient['addTournament']>[0]
 /** `tellTeam` is asked when adding only: an edit posts nothing. */
-type Draft = Omit<Added['details'], 'applicantId'> & { applicantId?: number; tellTeam?: boolean }
+type Draft = Added['details'] & { tellTeam?: boolean }
 type Saved = Pick<ApiOutputs['addTournament'], 'id'> & Partial<ApiOutputs['addTournament']>
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -56,10 +56,11 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
             <form.AppField name="endDate">{field => <field.TextField label="Last day" type="date" optional hint="Empty if it lasts one day" />}</form.AppField>
           </div>
           <p className="text-sm text-muted-foreground">Two weekends? Add it twice, so each has its own players.</p>
-          <form.AppField name="location">{field => <field.TextField label="Place" />}</form.AppField>
+          <form.AppField name="location">{field => <field.TextField label="City" />}</form.AppField>
+          <form.AppField name="locationUrl">{field => <field.TextField label="Map link" optional />}</form.AppField>
         </Group>
         <Group title="Our application">
-          <form.AppField name="applicantId">{field => <field.MemberField label="In charge of applying" members={members} />}</form.AppField>
+          <form.AppField name="applicantIds">{field => <field.MembersField label="In charge of applying" members={members} />}</form.AppField>
           <form.AppField name="applyBy">{field => <field.TextField label="Apply by" type="date" optional hint="Empty if not announced yet" />}</form.AppField>
         </Group>
         <Group title="Details, if you know them already">
@@ -73,6 +74,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
           </div>
           <form.AppField name="website">{field => <field.TextField label="Website" optional />}</form.AppField>
           <form.AppField name="telegramGroup">{field => <field.TextField label="Link to its Telegram group" optional />}</form.AppField>
+          <form.AppField name="timePlan">{field => <field.TextField label="Link to its time plan" optional hint="When each game is played" />}</form.AppField>
           <form.AppField name="notes">{field => <field.TextField label="More info" optional multiline />}</form.AppField>
         </Group>
         {!stored && <form.AppField name="tellTeam">{field => <field.CheckboxField label="Post it in the tournament chat" hint="Untick if the team already knows" />}</form.AppField>}

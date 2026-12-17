@@ -360,7 +360,7 @@ test('an id the bank lacks is NOT_FOUND', async () => {
 
 const [QUESTION] = QUIZ_QUESTIONS
 const EXTRA = { date: '2027-06-11', time: '10:15', location: { name: 'Beach' } }
-const TOURNAMENT = { name: 'Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Berlin', applicantId: 1 }
+const TOURNAMENT = { name: 'Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Berlin', applicantIds: [1] }
 const ARCHIVE = { kind: 'archive' as const, id: QUESTION?.id ?? '', baseVersion: 1 }
 
 // The lowest role each procedure answers, whether a guest may call it too, and an input it takes: a procedure missing here does not compile
