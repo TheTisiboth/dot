@@ -1,7 +1,7 @@
 import { EMOJIS } from '#shared/emojis'
+import { daysUntil } from '#shared/formatters'
 import { escapeHtml, link } from '#shared/html'
-import { atTime } from '#shared/time'
-import { type TournamentDetails } from './tournament'
+import { type Tournament, type TournamentDetails, dayStart, headcount } from './tournament'
 
 const LABELS: Record<NonNullable<TournamentDetails['division' | 'format' | 'surface' | 'level']>, string> = {
   softMixed: 'Soft mixed', realMixed: 'Real mixed', open: 'Open', women: 'Women',
@@ -12,10 +12,9 @@ const LABELS: Record<NonNullable<TournamentDetails['division' | 'format' | 'surf
 
 const DAYS = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
 
-const dayStart = (day: string) => new Date(`${day}T00:00`)
+const applicantLine = (name: string) => `${EMOJIS.MEMO} In charge of applying: ${escapeHtml(name)}`
 
-/** Whether its last day is over. */
-export const isPast = ({ endDate }: TournamentDetails, now: Date): boolean => dayStart(endDate) < atTime(now, { hour: 0, minute: 0 })
+const answerLine = (url: URL) => `Can you play? ${link(url.href, 'Answer on the panel')}`
 
 /** Tells the team of a new tournament, as HTML; `url` is its panel page, where they answer. */
 export const addedPost = ({ name, startDate, endDate, location, division, format, surface, level, applyBy }: TournamentDetails, applicant: string, url: URL): string => {
@@ -27,8 +26,26 @@ export const addedPost = ({ name, startDate, endDate, location, division, format
     `${EMOJIS.LOCATION} ${escapeHtml(location)}`,
     ...played ? [`${EMOJIS.RUNNER} ${played}`] : [],
     ...applyBy === null ? [] : [`${EMOJIS.CLOCK} Apply by ${DAYS.format(dayStart(applyBy))}`],
-    `${EMOJIS.MEMO} In charge of applying: ${escapeHtml(applicant)}`,
+    applicantLine(applicant),
     '',
-    `Can you play? ${link(url.href, 'Answer on the panel')}`
+    answerLine(url)
+  ].join('\n')
+}
+
+const daysLeft = (days: number): string => days === 0 ? 'last day' : days === 1 ? '1 day left' : `${days} days left`
+
+/** Reminds the team to apply by `applyBy`, as HTML, with who can play so far. */
+export const deadlineReminder = ({ details: { name }, applicant, players }: Tournament, applyBy: string, url: URL, now: Date): string => {
+  const { fmp, mmp } = headcount(players)
+  const deadline = dayStart(applyBy)
+  return [
+    `${EMOJIS.CLOCK} <b>${escapeHtml(name)}: ${daysLeft(daysUntil(deadline, now))} to apply</b>`,
+    '',
+    `${EMOJIS.CALENDAR} We have not applied yet, the deadline is ${DAYS.format(deadline)}`,
+    applicantLine(applicant.name),
+    `${EMOJIS.RUNNER} FMP: ${fmp.in} joining, ${fmp.maybe} maybe`,
+    `${EMOJIS.RUNNER} MMP: ${mmp.in} joining, ${mmp.maybe} maybe`,
+    '',
+    answerLine(url)
   ].join('\n')
 }

@@ -26,8 +26,8 @@ src/
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── tournament/          # Tournament hexagon
-│   ├── domain/          # Tournaments, who can play them, the headcount, the post about a new one
-│   ├── application/     # Add, edit, application status, delete, availability, pickups
+│   ├── domain/          # Tournaments, who can play them, the headcount, when a deadline needs a reminder, the posts
+│   ├── application/     # Add, edit, application status, delete, availability, pickups, deadline reminders
 │   └── ports.ts         # TournamentStore
 ├── adapters/
 │   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls; inbound: reactions, quiz votes
@@ -146,7 +146,7 @@ end
 
 subgraph group_tournament_workflow["Tournaments"]
   node_tournaments["Tournaments<br/>[tournament/application/tournaments.ts]"]
-  node_tournament_templates["Tournament post<br/>[tournament/domain/templates.ts]"]
+  node_tournament_templates["Tournament posts<br/>[tournament/domain/templates.ts]"]
 end
 
 subgraph group_telegram_adapters["Telegram adapters"]
@@ -298,8 +298,9 @@ node_panel_routes -->|"usual time and place, add"| node_extra_trainings
 node_panel_routes -->|"attendance per year"| node_attendance_history
 node_panel_routes -->|"tournaments and who can play"| node_tournaments
 node_tournaments -->|"reads, stores"| node_tournament_rows
-node_tournaments -->|"formats a new one"| node_tournament_templates
-node_tournaments -.->|"posts a new one"| node_telegram_sender
+node_tournaments -->|"formats posts"| node_tournament_templates
+node_tournaments -.->|"posts a new one, deadline reminders"| node_telegram_sender
+node_scheduler -->|"checks deadlines daily"| node_tournaments
 node_tournaments -->|"records each change, not the answers"| node_audit_log
 node_tournament_rows -->|"queries"| node_database
 node_panel_routes -->|"quiz bank, history, progress"| node_quiz_catalog

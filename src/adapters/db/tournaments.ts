@@ -7,7 +7,7 @@ const withPeople = { include: { players: { orderBy: { id: 'asc' } }, applicant: 
 
 const toPlayer = ({ tournamentId: _, ...player }: PlayerRow) => player
 
-const toTournament = ({ id, status, version, players, applicant, ...details }: Row & { players: PlayerRow[]; applicant: Tournament['applicant'] }) => ({ id, details, applicant, status, version, players: players.map(toPlayer) })
+const toTournament = ({ id, status, remindedFor, version, players, applicant, ...details }: Row & { players: PlayerRow[]; applicant: Tournament['applicant'] }) => ({ id, details, applicant, status, remindedFor, version, players: players.map(toPlayer) })
 
 /** The Tournament and TournamentPlayer tables, kept without expiry (DOT-012). */
 export const tournamentRows = (database: Database): TournamentStore => ({
@@ -29,6 +29,10 @@ export const tournamentRows = (database: Database): TournamentStore => ({
 
   async setStatus(id, status) {
     await database.tournament.update({ where: { id }, data: { status } })
+  },
+
+  async setRemindedFor(id, remindedFor) {
+    await database.tournament.update({ where: { id }, data: { remindedFor } })
   },
 
   // The foreign key cascades to its players

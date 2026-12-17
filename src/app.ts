@@ -156,7 +156,12 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     rulesChat: config.rulesChat
   })
   const toTournamentChat = config.tournamentChat && messenger(config.tournamentChat)
-  const api = config.panel && panelRoutes(panelAccess({
+  const teamTournaments = config.panel && tournaments({
+    store: tournamentRows(database), record: audit, report: toAdmins, panelUrl: config.panel.url,
+    // No preview: it would show the login page
+    post: toTournamentChat && (html => toTournamentChat.text(html, { linkPreview: false }))
+  })
+  const api = config.panel && teamTournaments && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
     sessions: sessions(database),
     isChatMember: chatMembership(bot.api),
@@ -167,11 +172,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     attendance, announceOnce: config.database.primary ? trainingAnnouncer.announceOnce : undefined, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
     quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version,
-    tournaments: tournaments({
-      store: tournamentRows(database), record: audit, report: toAdmins, panelUrl: config.panel.url,
-      // No preview: it would show the login page
-      post: toTournamentChat && (html => toTournamentChat.text(html, { linkPreview: false }))
-    })
+    tournaments: teamTournaments
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const assets = staticFiles(ASSETS_DIR)
@@ -233,7 +234,8 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     schedule = startSchedule({
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
       purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purge),
-      recordAttendance: recordStartedTrainings
+      recordAttendance: recordStartedTrainings,
+      remindOfDeadlines: async now => { await teamTournaments?.remindOfDeadlines(now) }
     })
 
     await new Promise<void>(resolve => {

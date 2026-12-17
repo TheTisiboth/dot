@@ -1,3 +1,6 @@
+import { daysUntil } from '#shared/formatters'
+import { atTime } from '#shared/time'
+
 export type ApplicationStatus = 'notApplied' | 'applied' | 'waitingList' | 'acceptedNotReplied' | 'acceptedNotConfirmed' | 'confirmed' | 'notAccepted' | 'cancelled'
 type Availability = 'in' | 'maybe' | 'out'
 /** Female-matching or male-matching player. */
@@ -48,6 +51,8 @@ export interface Tournament {
   /** Who `applicantId` is; no username when they have none. */
   applicant: { name: string; username: string | null };
   status: ApplicationStatus;
+  /** The deadline the team was last reminded of, or did not have to be. */
+  remindedFor: string | null;
   /** Bumped at each edit of the details. */
   version: number;
   players: Player[];
@@ -65,3 +70,20 @@ export const headcount = (players: readonly Player[]): Headcount => {
   const of = (matching: Matching) => ({ in: count('in', matching), maybe: count('maybe', matching) })
   return { fmp: of('fmp'), mmp: of('mmp'), out: count('out') }
 }
+
+export const dayStart = (day: string) => new Date(`${day}T00:00`)
+
+/** Whether its last day is over. */
+export const isPast = ({ endDate }: TournamentDetails, now: Date): boolean => dayStart(endDate) < atTime(now, { hour: 0, minute: 0 })
+
+const REMINDER_DAYS_BEFORE = 7
+
+/** Whether a deadline is close enough for a reminder, and not over: its own day still counts. */
+export const isDeadlineNear = (applyBy: string, now: Date): boolean => {
+  const days = daysUntil(dayStart(applyBy), now)
+  return days >= 0 && days <= REMINDER_DAYS_BEFORE
+}
+
+/** The deadline to remind the team of now: near, not applied for, and not reminded of yet. */
+export const deadlineToRemind = ({ details: { applyBy }, status, remindedFor }: Tournament, now: Date): string | undefined =>
+  applyBy !== null && status === 'notApplied' && applyBy !== remindedFor && isDeadlineNear(applyBy, now) ? applyBy : undefined

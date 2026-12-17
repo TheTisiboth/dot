@@ -58,7 +58,7 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
   const trainingAnnouncer = announcer({ config, settings: store.current, messages, attendance, messenger: senderFor(bot.api), store: posts })
   const schedule = startSchedule({
     config, calendar, announcer: trainingAnnouncer, attendance,
-    rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}
+    rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}, remindOfDeadlines: async () => {}
   })
   const save = updateSettings({
     store, audit: auditLog(database), conflict: settingsConflict({ calendar, store: overrideStore, extras: extraStore, attendance }),

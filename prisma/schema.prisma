@@ -332,6 +332,8 @@ model Tournament {
   applicantId   Int
   notes         String?
   status        ApplicationStatus   @default(notApplied)
+  /// The deadline (applyBy) the team was last reminded of: one reminder each, and again once it moves
+  remindedFor   String?
   /// Bumped at each edit: one made on an older version is refused
   version       Int                 @default(1)
   players       TournamentPlayer[]
