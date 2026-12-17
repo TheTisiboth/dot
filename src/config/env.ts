@@ -63,7 +63,7 @@ export const envVars = z.object({
   DATABASE_URL: required.startsWith('file:', 'must be a SQLite file URL, e.g. file:./data/dot.db'),
   DATABASE_PRIMARY: flag.default(false),
   TRAINING_PURGE_ENABLED: flag.default(false),
-  TRAINING_RETENTION_DAYS: number.int().min(1).default(14),
+  TRAINING_RETENTION_DAYS: number.int().min(1).default(365),
 
   OLLAMA_ENABLED: flag.default(false),
   OLLAMA_HOST: z.url('must be a valid URL').default('http://localhost:11434'),

@@ -5,10 +5,12 @@ import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { seedQuizQuestions } from '#adapters/db/quizBank'
 import { quizFlags } from '#adapters/db/quizFlags'
 import { quizPosts } from '#adapters/db/quizPosts'
+import { sentPosts } from '#adapters/db/sentPosts'
 import { sessions } from '#adapters/db/sessions'
 import { SESSION_TTL_MS } from '#panel/domain/access'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 import { DAY_MS, HOUR_MS } from '#shared/time'
+import { memberActor } from '#training/domain/reaction'
 import { fakeMtproto } from './fakes/mtproto'
 import { testConfig } from './fixtures/config'
 import { migratedDatabase } from './helpers/database'
@@ -83,10 +85,17 @@ if (rulesChat) {
   for (const [index, [voters, correct]] of sampleVotes.entries()) await store.recordVotes({ pollId: `poll-${index}`, voters, correct })
 }
 const SAMPLE_THUMBS_UP = [12, 9, 6, 14, 3, 10, 8, 11]
-await attendanceHistory(database).record(SAMPLE_THUMBS_UP.map((thumbsUp, weeksAgo) => ({
-  trainingAt: new Date(Date.now() - (weeksAgo + 1) * 7 * DAY_MS), season: 'winter', location: 'Hall', thumbsUp, needed: 8,
-  outcome: thumbsUp >= 8 ? 'held' : thumbsUp > 5 ? 'lowAttendance' : 'cancelled'
-})))
+const sampleTrainings = SAMPLE_THUMBS_UP.map((thumbsUp, weeksAgo) => ({
+  trainingAt: new Date(Date.now() - (weeksAgo + 1) * 7 * DAY_MS), season: 'winter' as const, location: 'Hall', thumbsUp, needed: 8,
+  outcome: thumbsUp >= 8 ? 'held' as const : thumbsUp > 5 ? 'lowAttendance' as const : 'cancelled' as const
+}))
+await attendanceHistory(database).record(sampleTrainings)
+// The oldest one's announcement is gone: whether you were in is not known
+for (const [index, { trainingAt }] of sampleTrainings.slice(0, -1).entries()) {
+  const messageId = index + 1
+  await sentPosts(database).recordSent(config.telegram.teamChat, { trainingAt, post: 'announcement', messageId, sentAt: new Date(trainingAt.getTime() - DAY_MS) })
+  for (const [at, { telegramId }] of PEOPLE.entries()) await sentPosts(database).recordReaction(config.telegram.teamChat, { messageId, actor: memberActor(telegramId), thumbsUp: (index + at) % 3 !== 1 })
+}
 
 await buildApp(config, { bot, mtproto: fakeMtproto(), ollama: null, database }, APP_PORT, 'demo')
   .start(error => { console.error('Polling stopped', error) })

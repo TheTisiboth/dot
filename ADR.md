@@ -305,15 +305,18 @@ that breaks it fixes it.
 **Status:** Accepted
 
 **Context:** the training rows of the database (sent posts, the reactions to them with
-Telegram user ids, the changes to single trainings, the extra trainings) only matter around their
-training. Neither SQLite nor PostgreSQL expires rows by itself.
+Telegram user ids, the changes to single trainings, the extra trainings) matter around their training, and the
+reactions for a year more: the panel shows each player their own attendance. Neither SQLite nor
+PostgreSQL expires rows by itself.
 
 **Decision:** training rows are deleted once their training started more than
-`TRAINING_RETENTION_DAYS` (default 14) days ago, by the training's start, not by when the row
+`TRAINING_RETENTION_DAYS` (default 365) days ago, by the training's start, not by when the row
 was written. A weekly job deletes them (Monday 04:30, and once at startup for a run missed while
 down), so a row lives up to a week past its retention; the cutoff is a pure function of `now`
-and the retention. A longer retention (a year to look back on attendance) is a setting, not a
-code change; it also keeps the Telegram user ids of the reactions that long. Rows tied to a row being
+and the retention. The default was 14 days until players could see their own attendance: a year is
+how far back they look, and how long the Telegram user ids of their reactions are kept. The API only
+ever reads those of whoever is logged in. A shorter retention is a setting, not a code change: the
+panel then has no data for the older trainings. Rows tied to a row being
 deleted go with it through a foreign key with `onDelete: Cascade`. Everything about the rules
 quiz is kept without expiry: it is tied to no training, and the rotation needs its full history.
 Except the flags on its questions: each holds a Telegram user id, so that a person counts once, and goes
@@ -326,7 +329,7 @@ counts only, no Telegram user id: a chart across seasons needs it, and it protec
 testable. Rejected: SQLite triggers (the rule hides in SQL and uses the database clock),
 deleting old rows inside each write (the rule ends up in every store).
 
-**Consequence:** backups keep the rows the purge deleted, so they keep a short retention.
+**Consequence:** backups keep the rows the purge deleted, so they keep a short retention of their own.
 
 **Enforced by:** test (cutoff, purge on and off, adapter), review.
 

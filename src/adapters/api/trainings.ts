@@ -1,3 +1,4 @@
+import { readsOnly } from '#panel/application/permissions'
 import { type PanelUser } from '#panel/domain/access'
 import { type AuditLog } from '#panel/ports'
 import { type Announcer } from '#training/application/announcer'
@@ -105,6 +106,7 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance
       return { training }
     }),
 
-    attendance: panelApi.attendance.handler(async ({ input: { year } }) => await attendanceYear(year))
+    // Only ever the caller's own: no input names a member, and a guest is none
+    attendance: panelApi.attendance.handler(async ({ input: { year }, context: { user } }) => await attendanceYear(year, readsOnly(user) ? undefined : user.telegramId))
   }
 }

@@ -16,6 +16,8 @@
   /* The attendance chart's bars, by outcome: the jersey's green and its tram's yellow */
   --chart-held: var(--primary);
   --chart-low: #e4cc24;
+  /* The outline of the trainings you were not in */
+  --chart-absent: #94886a;
   /* The quiz chart's dots and bars: one quiz, behind the trend */
   --chart-quiz: #6b9c94;
   --tram: #f2d51c;

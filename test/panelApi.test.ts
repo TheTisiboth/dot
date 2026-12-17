@@ -13,6 +13,7 @@ import { quizProgress } from '#quiz/domain/progress'
 import { type Authentication } from '#panel/application/access'
 import { type PanelUser, ROLES, type Role } from '#panel/domain/access'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
+import { sentPosts } from '#adapters/db/sentPosts'
 import { extraTrainings as extraRows } from '#adapters/db/extraTrainings'
 import { attendanceYear } from '#training/application/attendanceHistory'
 import { senderFor } from '#adapters/telegram/sender'
@@ -55,7 +56,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, database
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce: databasePrimary ? announceOnce : undefined,
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: async () => {} }), audit: auditLog(database),
-    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database)), quizCatalog: { list: async () => ({ flagging: true, questions: [] }), question: async () => undefined, latest: async () => undefined, progress: async () => quizProgress([], []) },
+    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ flagging: true, questions: [] }), question: async () => undefined, latest: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' }, historyReadable: () => health.mtproto?.status === 'ok',
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9'
@@ -63,7 +64,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, database
   const context = as('admin')
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => text.includes(CHANGE_NOTICE_SIGNATURE))
   const audited = async () => await database.auditEntry.findMany({ orderBy: { id: 'asc' } })
-  return { router, context, bot, teamNotices, audited, attendance: attendanceHistory(database) }
+  return { router, context, bot, teamNotices, audited, attendance: attendanceHistory(database), storedPosts: sentPosts(database) }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -328,6 +329,24 @@ test('a year of attendance has one point per record, its summary, and the years 
   assert.deepEqual(year.summary, { held: 1, lowAttendance: 1, cancelled: 1, average: 5, byWeekday: [{ weekday: 3, trainings: 2, average: 5 }] })
   assert.equal(empty.records.length, 0)
   assert.equal(empty.summary.average, null)
+})
+
+test('everyone gets their own attendance only, and a guest none', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, attendance, storedPosts } = await build()
+  const { teamChat } = config.telegram
+  const trainingAt = at(2027, 6, 2, 19, 30)
+  await attendance.record([{ trainingAt, season: 'summer', location: 'Park', thumbsUp: 1, needed: 8, outcome: 'lowAttendance' }])
+  await storedPosts.recordSent(teamChat, { trainingAt, post: 'announcement', messageId: 900, sentAt: at(2027, 6, 1, 19, 30) })
+  await storedPosts.recordReaction(teamChat, { messageId: 900, actor: 'user:7', thumbsUp: true })
+  const joinedOf = async (caller: Caller) => {
+    const { mine, records } = await call(router.attendance, { year: 2027 }, caller)
+    return [mine?.joined, ...records.map(({ joined }) => joined)]
+  }
+
+  assert.deepEqual(await joinedOf(as('user', '7')), [1, true])
+  assert.deepEqual(await joinedOf(as('admin', '8')), [0, false])
+  assert.deepEqual(await joinedOf(as('guest', 'guest')), [undefined, null])
 })
 
 test('an id the bank lacks is NOT_FOUND', async () => {

@@ -52,6 +52,23 @@ export const attendanceSummary = (records: readonly AttendanceRecord[]): Attenda
   }
 }
 
+/** A record, with whether one member gave 👍; null when the bot does not have their reactions to it. */
+export interface MemberAttendanceRecord extends AttendanceRecord { joined: boolean | null }
+
+/** How many trainings a member joined, of those not cancelled whose reactions are known, per weekday too. */
+export interface MemberAttendance {
+  trainings: number;
+  joined: number;
+  byWeekday: Array<{ weekday: number; trainings: number; joined: number }>;
+}
+
+export const memberAttendance = (records: readonly MemberAttendanceRecord[]): MemberAttendance => {
+  const known = records.filter(({ outcome, joined }) => outcome !== 'cancelled' && joined !== null)
+  const tally = (trainings: readonly MemberAttendanceRecord[]) => ({ trainings: trainings.length, joined: trainings.filter(({ joined }) => joined).length })
+  const weekdays = [...new Set(known.map(({ trainingAt }) => trainingAt.getDay()))].sort((a, b) => a - b)
+  return { ...tally(known), byWeekday: weekdays.map(weekday => ({ weekday, ...tally(known.filter(({ trainingAt }) => trainingAt.getDay() === weekday)) })) }
+}
+
 /** An announcement read back from the team chat: when it went out, and its 👍. */
 export interface ArchivedAnnouncement { sentAt: Date; thumbsUp: number }
 

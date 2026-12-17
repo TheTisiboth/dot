@@ -74,6 +74,8 @@ export interface AttendanceStore {
   unrecorded: (teamChat: ChatTarget, before: Date) => Promise<Array<{ trainingAt: Date; thumbsUp: number }>>;
   /** Every record, oldest first. */
   all: () => Promise<AttendanceRecord[]>;
+  /** Whether the member gave 👍, by training start in ms; none for a training whose announcement is purged or was never stored. */
+  joinedBy: (teamChat: ChatTarget, telegramId: string) => Promise<Map<number, boolean>>;
 }
 
 /** The team chat read back once, to fill an empty attendance history. */

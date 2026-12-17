@@ -48,10 +48,11 @@ export const PROGRESS: QuizProgress = {
 export const ATTENDANCE: AttendanceYear = {
   years: [2026, 2027],
   records: [
-    { trainingAt: new Date(2026, 5, 3, 19, 30), season: 'summer', location: PLACE.name, thumbsUp: 9, needed: 8, outcome: 'held' },
-    { trainingAt: new Date(2026, 5, 7, 19, 0), season: 'summer', location: PLACE.name, thumbsUp: 0, needed: 8, outcome: 'cancelled' }
+    { trainingAt: new Date(2026, 5, 3, 19, 30), season: 'summer', location: PLACE.name, thumbsUp: 9, needed: 8, outcome: 'held', joined: true },
+    { trainingAt: new Date(2026, 5, 7, 19, 0), season: 'summer', location: PLACE.name, thumbsUp: 0, needed: 8, outcome: 'cancelled', joined: false }
   ],
-  summary: { held: 1, lowAttendance: 0, cancelled: 1, average: 9, byWeekday: [{ weekday: 3, trainings: 1, average: 9 }] }
+  summary: { held: 1, lowAttendance: 0, cancelled: 1, average: 9, byWeekday: [{ weekday: 3, trainings: 1, average: 9 }] },
+  mine: { trainings: 1, joined: 1, byWeekday: [{ weekday: 3, trainings: 1, joined: 1 }] }
 }
 export const SIGNAL_QUESTION = 'What does this signal mean?'
 export const OLD_QUESTION = 'What did the old rule say?'
