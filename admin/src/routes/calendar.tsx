@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { type Tournament } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
 import { APPLICATION_LABELS, WEEKDAYS, dayStart, formatDay, formatMonth, formatTime } from '@/format'
@@ -17,7 +17,8 @@ export const Route = createFileRoute('/calendar')({
   loader: async ({ context: { orpc, queryClient }, deps: { month } }) => {
     await Promise.all([
       queryClient.ensureQueryData(orpc.monthTrainings.queryOptions({ input: { month } })),
-      queryClient.ensureQueryData(orpc.tournaments.queryOptions())
+      queryClient.ensureQueryData(orpc.tournaments.queryOptions()),
+      queryClient.ensureQueryData(orpc.sharedCalendarLink.queryOptions())
     ])
   },
   component: Calendar
@@ -77,6 +78,7 @@ function Calendar() {
   const { month } = Route.useLoaderDeps()
   const { data: trainings } = useSuspenseQuery(orpc.monthTrainings.queryOptions({ input: { month } }))
   const { data: tournaments } = useSuspenseQuery(orpc.tournaments.queryOptions())
+  const { data: sharedCalendarLink } = useSuspenseQuery(orpc.sharedCalendarLink.queryOptions())
 
   const firstDay = dayStart(`${month}-01`)
   const inMonth = (months: number, day: number) => new Date(firstDay.getFullYear(), firstDay.getMonth() + months, day)
@@ -90,14 +92,23 @@ function Calendar() {
     }
   })
   const arrow = buttonVariants({ variant: 'ghost', size: 'icon' })
+  const action = buttonVariants({ variant: 'ghost', size: 'sm' })
 
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Link to="/calendar" search={{ month: monthOf(inMonth(-1, 1)) }} aria-label="Previous month" className={arrow}><ChevronLeft aria-hidden className="size-4" /></Link>
         <Link to="/calendar" search={{ month: monthOf(inMonth(1, 1)) }} aria-label="Next month" className={arrow}><ChevronRight aria-hidden className="size-4" /></Link>
         <h1 className="px-1 text-base font-semibold">{formatMonth(firstDay)}</h1>
-        {month !== monthOf(new Date()) && <Link to="/calendar" className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ml-auto' })}>This month</Link>}
+        <div className="ml-auto flex items-center gap-1">
+          {month !== monthOf(new Date()) && <Link to="/calendar" className={action}>This month</Link>}
+          {sharedCalendarLink && (
+            <a href={sharedCalendarLink} target="_blank" rel="noreferrer" title="Open it, or subscribe to it in your own calendar" className={action}>
+              Shared calendar
+              <ExternalLink aria-hidden className="size-4" />
+            </a>
+          )}
+        </div>
       </div>
       <div aria-hidden className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground max-sm:hidden">
         {WEEK.map(weekday => <span key={weekday}>{weekday.slice(0, 3)}</span>)}

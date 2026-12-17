@@ -19,7 +19,7 @@ import { migratedDatabase } from './helpers/database'
 const TRAINING = 'dot-training-2027-06-09.ics'
 const CUP = 'dot-tournament-1.ics'
 const BY_HAND = 'picnic.ics'
-const PICNIC: CalendarEvent = { id: '', title: 'Picnic', when: { firstDay: '2027-08-01', lastDay: '2027-08-01' }, location: 'Park', description: '', cancelled: false }
+const PICNIC: CalendarEvent = { id: '', category: 'Tournament', title: 'Picnic', when: { firstDay: '2027-08-01', lastDay: '2027-08-01' }, location: 'Park', description: '', cancelled: false }
 const USER = { telegramId: '11', name: 'Robin' }
 const utc = (date: Date) => date.toISOString().replace(/[-:]|\.\d+/g, '')
 
@@ -61,6 +61,16 @@ test('the trainings of the next weeks are written in UTC with their place, and a
 
   await sync(new Date(now.getTime() + HOUR_MS))
   assert.deepEqual(nextcloud.written(), [])
+})
+
+test('trainings and tournaments are told apart by their category', async t => {
+  const { nextcloud, cups, sync } = await build(t)
+  const now = beforeTraining(DAY_MS)
+  await cups.add(DETAILS, false, USER, now)
+
+  await sync(now)
+
+  assert.deepEqual([nextcloud.event(TRAINING).CATEGORIES, nextcloud.event(CUP).CATEGORIES], ['Training', 'Tournament'])
 })
 
 test('a training moved, cancelled then put back changes its one event, and no other', async t => {

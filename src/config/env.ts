@@ -90,6 +90,7 @@ export const envVars = z.object({
   CALENDAR_URL: z.url({ protocol: /^https$/, error: 'must be the calendar\'s https CalDAV link, not its public link' }).transform(url => new URL(url.endsWith('/') ? url : `${url}/`)).optional(),
   CALENDAR_USER: z.string().optional(),
   CALENDAR_PASSWORD: z.string().optional(),
+  CALENDAR_PUBLIC_URL: z.url({ protocol: /^https$/, error: 'must be the calendar\'s https public link' }).optional(),
 
   // The admin panel: off until its URL and the bot's Log in with Telegram credentials (BotFather) are all set
   PANEL_URL: z.url({ protocol: /^https?$/, error: 'must be the panel\'s https URL' }).optional(),
@@ -132,6 +133,7 @@ const configSchema = envVars
     sharedCalendar: env.CALENDAR_URL === undefined || env.CALENDAR_USER === undefined || env.CALENDAR_PASSWORD === undefined
       ? undefined
       : { url: env.CALENDAR_URL, user: env.CALENDAR_USER, password: env.CALENDAR_PASSWORD },
+    sharedCalendarLink: env.CALENDAR_PUBLIC_URL,
     panel: env.PANEL_URL === undefined || env.PANEL_OIDC_CLIENT_ID === undefined || env.PANEL_OIDC_CLIENT_SECRET === undefined
       ? undefined
       : { url: new URL(env.PANEL_URL), clientId: env.PANEL_OIDC_CLIENT_ID, clientSecret: env.PANEL_OIDC_CLIENT_SECRET, ownerTelegramId: env.OWNER_TELEGRAM_ID, guestKey: env.PANEL_GUEST_KEY },

@@ -115,6 +115,8 @@ settings is in the calendar within 5 minutes; a change made to the bot's events 
    `CALENDAR_PASSWORD`. Their user name is `CALENDAR_USER`.
 3. In the Calendar app, edit the calendar and copy its internal link, for `CALENDAR_URL`
    (`https://<nextcloud>/remote.php/dav/calendars/<user>/<calendar>/`). The public link is read-only.
+4. Optional: share the calendar by link and copy that public link, for `CALENDAR_PUBLIC_URL`. The panel's Calendar
+   page then links to it, guests included.
 
 - Only the bot's own events are touched (their UID starts with `dot-`). One deleted by hand comes back; delete by
   hand those it replaces, such as a tournament someone typed in before.
@@ -122,6 +124,7 @@ settings is in the calendar within 5 minutes; a change made to the bot's events 
 - An event has its place, with the map link in its description when there is one. A training also tells when throwing starts;
   it shows as 2 hours long, the panel only has its start. A tournament: division, format, surface, level, website,
   time plan and the link to its panel page, those that are filled in.
+- An event's category is `Training` or `Tournament`, for a website that shows only one of them.
 - Anyone with the calendar's link reads it, so an event holds no person, count, status, deadline, fee, note or group link
   ([ADR DOT-014](../ADR.md#dot-014-admin-panel-architecture)).
 - One calendar per bot: a second bot on the same one, a local run included, would undo the first one's events.
