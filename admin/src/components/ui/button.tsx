@@ -9,8 +9,10 @@ export const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         ghost: 'hover:bg-muted',
-        /** On the green of the page; the link to the open page is the tram's yellow, or the menu's yellow pill glides under it. */
-        menu: 'hover:bg-white/15 data-[status=active]:text-foreground data-[status=active]:[anchor-name:--open-page] data-[status=active]:not-supports-[anchor-name:--open-page]:bg-tram'
+        /** In a PillGroup on the green of the page, for links. */
+        menu: 'hover:bg-white/15 data-[status=active]:text-foreground',
+        /** In a PillGroup on a light background, for buttons with `aria-pressed`. */
+        choice: 'hover:bg-foreground/5 aria-pressed:text-primary-foreground'
       },
       size: { default: 'h-9 px-4 py-2', sm: 'h-8 px-3', icon: 'group relative size-8' }
     },
