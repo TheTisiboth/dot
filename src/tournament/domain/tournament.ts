@@ -20,8 +20,8 @@ export interface TournamentDetails {
   applyBy: string | null;
   website: string | null;
   telegramGroup: string | null;
-  /** Who sends the team's application. */
-  applicant: string | null;
+  /** The panel member in charge of the team's application. */
+  applicantId: number;
   notes: string | null;
 }
 
@@ -45,6 +45,8 @@ export interface Player extends Answer {
 export interface Tournament {
   id: number;
   details: TournamentDetails;
+  /** Who `applicantId` is; no username when they have none. */
+  applicant: { name: string; username: string | null };
   status: ApplicationStatus;
   /** Bumped at each edit of the details. */
   version: number;

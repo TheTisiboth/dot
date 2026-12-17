@@ -5,7 +5,7 @@ import { MatchingChoice, matchingIn, noteIn } from '@/components/tournaments/myA
 import { Button } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
 import { errorText } from '@/errors'
-import { Count, MatchingCounts, type Tournament } from './tournamentSummary'
+import { Count, Headcount, MatchingCounts, type Tournament } from './tournamentSummary'
 
 type Player = Tournament['players'][number]
 
@@ -38,7 +38,7 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
   const titleId = useId()
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
-      <h2 id={titleId}>{title}</h2>
+      <h3 id={titleId}>{title}</h3>
       {children}
     </section>
   )
@@ -80,11 +80,21 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
   const [adding, setAdding] = useState(false)
   const { fmp, mmp, out } = headcount
   // Counted but not listed: the API keeps the names from a guest
-  if (players.length === 0 && fmp.in + fmp.maybe + mmp.in + mmp.maybe + out > 0) return <p className="text-muted-foreground">Only the team sees who the players are.</p>
+  if (players.length === 0 && fmp.in + fmp.maybe + mmp.in + mmp.maybe + out > 0) return (
+    <div className="flex flex-col gap-2">
+      <Headcount headcount={headcount} />
+      <p className="text-muted-foreground">Only the team sees who the players are.</p>
+    </div>
+  )
   const who = (availability: Player['availability']) => players.filter(player => player.availability === availability)
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid items-start gap-3 sm:grid-cols-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Players</h2>
+        {!adding && <Button size="sm" onClick={() => { setAdding(true) }}>Add a pickup</Button>}
+      </div>
+      {adding && <AddPickup id={id} onDone={() => { setAdding(false) }} />}
+      <div className="grid gap-3 sm:grid-cols-2">
         {(['fmp', 'mmp'] as const).map(matching => {
           const maybe = who('maybe').filter(player => player.matching === matching)
           return (
@@ -92,7 +102,7 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
               <Names players={who('in').filter(player => player.matching === matching)} />
               {maybe.length > 0 && (
                 <div className="border-t border-border pt-2">
-                  <h3 className="font-medium">Maybe</h3>
+                  <h4 className="font-medium">Maybe</h4>
                   <Names players={maybe} />
                 </div>
               )}
@@ -112,7 +122,6 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
           <Names players={who('out')} />
         </Section>
       )}
-      {adding ? <AddPickup id={id} onDone={() => { setAdding(false) }} /> : <Button variant="ghost" size="sm" className="self-start" onClick={() => { setAdding(true) }}>Add a pickup</Button>}
     </div>
   )
 }

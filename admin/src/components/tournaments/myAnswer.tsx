@@ -56,6 +56,7 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
 
   return (
     <div className="flex flex-col items-start gap-2">
+      <p className="font-medium">Can you play?</p>
       <PillGroup role="group" aria-label={`Can you play ${name}?`} className="rounded-full bg-muted p-1">
         {AVAILABILITIES.map(availability => (
           <Button key={availability} size="sm" variant="choice" aria-pressed={shown === availability} disabled={answer.isPending} onClick={() => { pick(availability) }}>{AVAILABILITY_LABELS[availability]}</Button>

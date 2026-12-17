@@ -1,4 +1,5 @@
-import { CircleCheck, CircleQuestionMark, CircleX, TriangleAlert } from 'lucide-react'
+import { CalendarClock, CalendarDays, CircleCheck, CircleQuestionMark, CircleX, Disc3, type LucideIcon, MapPin, TriangleAlert, User } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { Tooltip } from '@/components/ui/tooltip'
 import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCHING_LABELS, SURFACE_LABELS, dayStart, daysUntil, formatDay, formatDays } from '@/format'
 import { type ApiOutputs } from '@/orpc'
@@ -29,16 +30,31 @@ const deadlineText = (applyBy: string): string => {
   return `Apply by ${day} (${days === 1 ? 'tomorrow' : `in ${days} days`})`
 }
 
-/** Until the team has applied: by when, and who does it. After: who did. */
-function Application({ tournament }: { tournament: Tournament }) {
-  const { status, details: { applyBy, applicant } } = tournament
-  if (status !== 'notApplied' || isPast(tournament)) return applicant && <p>{`Application: ${applicant}`}</p>
-  const near = applyBy !== null && daysUntil(applyBy) <= DEADLINE_NEAR_DAYS
+function Line({ icon: Icon, className = '', children }: { icon: LucideIcon; className?: string; children: ReactNode }) {
   return (
-    <p className={near ? 'flex items-center gap-1 font-medium text-red-700' : undefined}>
-      {near && <TriangleAlert aria-hidden className="size-4 shrink-0" />}
-      {`${applyBy === null ? 'Deadline not announced' : deadlineText(applyBy)} · ${applicant === null ? 'nobody applies yet' : `${applicant} applies`}`}
+    <p className={`flex items-center gap-2 ${className}`}>
+      <Icon aria-hidden className="size-4 shrink-0" />
+      <span>{children}</span>
     </p>
+  )
+}
+
+/** By when to apply, while the team still can. */
+function Deadline({ tournament }: { tournament: Tournament }) {
+  const { status, details: { applyBy } } = tournament
+  if (status !== 'notApplied' || isPast(tournament)) return null
+  if (applyBy === null) return <Line icon={CalendarClock}>Application deadline not announced yet</Line>
+  const near = daysUntil(applyBy) <= DEADLINE_NEAR_DAYS
+  return <Line icon={near ? TriangleAlert : CalendarClock} className={near ? 'font-medium text-red-700' : ''}>{deadlineText(applyBy)}</Line>
+}
+
+/** Their name, which opens their Telegram chat when they have a username. */
+function Applicant({ name, username }: NonNullable<Tournament['applicant']>) {
+  return (
+    <Line icon={User}>
+      {'In charge of applying: '}
+      {username === null ? name : <a href={`https://t.me/${username}`} target="_blank" rel="noreferrer" title="Open their Telegram chat" className="underline">{name}</a>}
+    </Line>
   )
 }
 
@@ -76,20 +92,28 @@ export function MatchingCounts({ matching, headcount }: { matching: 'fmp' | 'mmp
   )
 }
 
-/** When, where, how it is played, the application and how many can play. */
+/** How many can play, and cannot. */
+export function Headcount({ headcount }: Pick<Tournament, 'headcount'>) {
+  return (
+    <ul className="flex flex-wrap gap-x-5">
+      <li><MatchingCounts matching="fmp" headcount={headcount} /></li>
+      <li><MatchingCounts matching="mmp" headcount={headcount} /></li>
+      {headcount.out > 0 && <li><Count availability="out" count={headcount.out} /></li>}
+    </ul>
+  )
+}
+
+/** When, where, how it is played, and the application. */
 export function TournamentSummary({ tournament }: { tournament: Tournament }) {
-  const { details: { startDate, endDate, location, division, format, surface, level }, headcount } = tournament
+  const { details: { startDate, endDate, location, division, format, surface, level }, applicant } = tournament
   const played = [division && DIVISION_LABELS[division], format && FORMAT_LABELS[format], surface && SURFACE_LABELS[surface], level && LEVEL_LABELS[level]].filter(Boolean)
   return (
     <>
-      <p>{`${formatDays(startDate, endDate)} · ${location}`}</p>
-      {played.length > 0 && <p className="text-muted-foreground">{played.join(' · ')}</p>}
-      <Application tournament={tournament} />
-      <ul className="flex flex-wrap gap-x-5">
-        <li><MatchingCounts matching="fmp" headcount={headcount} /></li>
-        <li><MatchingCounts matching="mmp" headcount={headcount} /></li>
-        {headcount.out > 0 && <li><Count availability="out" count={headcount.out} /></li>}
-      </ul>
+      <Line icon={CalendarDays}>{formatDays(startDate, endDate)}</Line>
+      <Line icon={MapPin}>{location}</Line>
+      {played.length > 0 && <Line icon={Disc3}>{played.join(' · ')}</Line>}
+      <Deadline tournament={tournament} />
+      {applicant && <Applicant {...applicant} />}
     </>
   )
 }

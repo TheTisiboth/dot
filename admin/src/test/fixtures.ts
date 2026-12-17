@@ -103,12 +103,14 @@ export const dayIn = (days: number): string => {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days)
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
+export const MEMBERS: ApiOutputs['tournamentMembers'] = [{ id: 1, name: 'Sam', mine: false }, { id: 2, name: PLAYER.name, mine: true }]
 export const tournamentWith = ({ details, ...rest }: Partial<Omit<Tournament, 'details'>> & { details?: Partial<Tournament['details']> } = {}): Tournament => ({
   id: 1,
   details: {
     name: 'Summer Cup', startDate: dayIn(60), endDate: dayIn(61), location: 'Berlin', division: 'softMixed', format: 'fives', surface: 'sand', level: 'all',
-    teamFee: '200€', playerFee: null, applyBy: dayIn(30), website: 'https://cup.example', telegramGroup: null, applicant: 'Sam', notes: null, ...details
+    teamFee: '200€', playerFee: null, applyBy: dayIn(30), website: 'https://cup.example', telegramGroup: null, applicantId: 1, notes: null, ...details
   },
+  applicant: { name: 'Sam', username: 'sam_ultimate' },
   status: 'notApplied',
   version: 1,
   headcount: { fmp: { in: 1, maybe: 1 }, mmp: { in: 1, maybe: 0 }, out: 1 },

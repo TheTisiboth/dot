@@ -170,11 +170,11 @@ const level = z.enum(['low', 'medium', 'high', 'all'])
 const applicationStatus = z.enum(['notApplied', 'applied', 'waitingList', 'acceptedNotReplied', 'acceptedNotConfirmed', 'confirmed', 'notAccepted', 'cancelled'])
 const matching = z.enum(['fmp', 'mmp'])
 
-/** A tournament as the panel edits it: its name, days and place are needed, the rest may come later. */
+/** A tournament as the panel edits it: its name, first day, place and who applies are needed, the rest may come later. */
 export const tournamentSchema = z.object({
   name: shortText,
   startDate: day,
-  endDate: day,
+  endDate: orUnknown(day),
   location: shortText,
   division: orUnknown(division),
   format: orUnknown(format),
@@ -185,16 +185,16 @@ export const tournamentSchema = z.object({
   applyBy: orUnknown(day),
   website: orUnknown(webLink),
   telegramGroup: orUnknown(webLink),
-  applicant: orUnknown(remark),
+  applicantId: z.number('pick who applies').int(),
   notes: orUnknown(z.string().trim().max(LONG_TEXT_MAX, `at most ${LONG_TEXT_MAX} characters`))
-}).refine(({ startDate, endDate }) => endDate >= startDate, { path: ['endDate'], message: 'must not be before the first day' })
+}).transform(({ endDate, ...details }) => ({ ...details, endDate: endDate ?? details.startDate })).refine(({ startDate, endDate }) => endDate >= startDate, { path: ['endDate'], message: 'must not be before the first day' })
 
 // Read back as stored, unchecked: a row older than today's limits must still load
 const storedTournament = z.object({
   name: z.string(), startDate: z.string(), endDate: z.string(), location: z.string(),
   division: division.nullable(), format: format.nullable(), surface: surface.nullable(), level: level.nullable(),
   teamFee: z.string().nullable(), playerFee: z.string().nullable(), applyBy: z.string().nullable(),
-  website: z.string().nullable(), telegramGroup: z.string().nullable(), applicant: z.string().nullable(), notes: z.string().nullable()
+  website: z.string().nullable(), telegramGroup: z.string().nullable(), applicantId: z.number(), notes: z.string().nullable()
 })
 
 const matchingCount = z.object({ in: z.number(), maybe: z.number() })
@@ -202,6 +202,8 @@ const matchingCount = z.object({ in: z.number(), maybe: z.number() })
 const tournament = z.object({
   id: z.number(),
   details: storedTournament,
+  /** Who is in charge of applying; null for a guest. The username, when they have one, leads to their Telegram chat. */
+  applicant: z.object({ name: z.string(), username: z.string().nullable() }).nullable(),
   status: applicationStatus,
   /** What an edit of the details is made on. */
   version: z.number(),
@@ -294,6 +296,8 @@ export const contract = {
   updateBotSettings: oc.input(botSettingsSchema).output(botSettingsSchema),
   /** Every tournament, soonest first, past ones included. */
   tournaments: oc.output(z.array(tournament)),
+  /** Who can be in charge of applying: whoever logged in to the panel; none for a guest. */
+  tournamentMembers: oc.output(z.array(z.object({ id: z.number(), name: z.string(), /** Whether it is the one asking. */ mine: z.boolean() }))),
   addTournament: oc.input(tournamentSchema).output(tournamentId),
   /** Refused when someone edited it since `baseVersion`. */
   updateTournament: oc.input(tournamentId.extend({ baseVersion: z.number().int(), details: tournamentSchema })).output(tournamentId),

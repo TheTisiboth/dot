@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
-import { StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
+import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
 
 export const Route = createFileRoute('/tournaments/')({
@@ -19,7 +19,11 @@ function TournamentCard({ tournament }: { tournament: Tournament }) {
         <StatusBadge status={status} />
       </div>
       <TournamentSummary tournament={tournament} />
-      {!isPast(tournament) && <MyAnswer tournament={tournament} />}
+      <div className="mt-auto flex flex-col items-start gap-2 border-t border-border pt-3">
+        <Headcount {...tournament} />
+        {!isPast(tournament) && <MyAnswer tournament={tournament} />}
+        <Link to="/tournaments/$id" params={{ id: String(id) }} aria-label={`See players and details of ${name}`} className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'border border-border' })}>See players and details</Link>
+      </div>
     </li>
   )
 }
@@ -41,7 +45,7 @@ function Tournaments() {
       </div>
       {shown.length === 0
         ? <p className="py-6 text-center text-muted-foreground">{when === 'past' ? 'No past tournament.' : 'No tournament ahead. Add the next one!'}</p>
-        : <ul className="grid items-start gap-3 lg:grid-cols-2">{shown.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>}
+        : <ul className="grid gap-3 lg:grid-cols-2">{shown.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>}
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { clientWith, renderAt } from './render'
 
 const LIST = '/tournaments'
 const PAGE = '/tournaments/1'
+const EDIT_PAGE = '/tournaments/edit/1'
 const IN = 'I\'m in'
 const OUT = 'Can\'t join'
 const NAME = 'Summer Cup'
@@ -70,19 +71,30 @@ test('changing your answer keeps your note; who cannot join is never asked what 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'out', matching: 'fmp', note: SUNDAY }]) })
 })
 
-test('a deadline stands out when it is near and the team has not applied, and is left out once it has', async () => {
-  const applicationOf = async (tournament: ReturnType<typeof tournamentWith>) => {
+test('a deadline stands out when it is near, says when it is not known, and is left out once the team has applied', async () => {
+  const deadlineOf = async (tournament: ReturnType<typeof tournamentWith>) => {
     const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournament] }), LIST)
-    const line = await screen.findByText(/Sam|nobody/)
-    const seen = { text: line.textContent, standsOut: line.className.includes('text-red') }
+    await screen.findByText(NAME)
+    const line = screen.queryByText(/deadline|Apply/)
+    const seen = line && { text: line.textContent, standsOut: line.closest('p')?.className.includes('text-red') }
     unmount()
     return seen
   }
 
-  expect(await applicationOf(tournamentWith({ details: { applyBy: dayIn(30) } }))).toEqual({ text: expect.stringContaining('in 30 days') as string, standsOut: false })
-  expect(await applicationOf(tournamentWith({ details: { applyBy: dayIn(5), applicant: null } }))).toEqual({ text: expect.stringContaining('nobody') as string, standsOut: true })
-  expect((await applicationOf(tournamentWith({ details: { applyBy: dayIn(-1) } }))).standsOut).toBe(true)
-  expect(await applicationOf(tournamentWith({ status: 'applied', details: { applyBy: dayIn(5) } }))).toEqual({ text: expect.not.stringContaining('days') as string, standsOut: false })
+  expect(await deadlineOf(tournamentWith({ details: { applyBy: dayIn(30) } }))).toEqual({ text: expect.stringContaining('in 30 days') as string, standsOut: false })
+  expect((await deadlineOf(tournamentWith({ details: { applyBy: dayIn(5) } })))?.standsOut).toBe(true)
+  expect((await deadlineOf(tournamentWith({ details: { applyBy: dayIn(-1) } })))?.standsOut).toBe(true)
+  expect(await deadlineOf(tournamentWith({ details: { applyBy: null } }))).toEqual({ text: expect.stringContaining('not announced') as string, standsOut: false })
+  expect(await deadlineOf(tournamentWith({ status: 'applied', details: { applyBy: dayIn(5) } }))).toBeNull()
+})
+
+test('the name of who applies opens their Telegram chat, and is only a name without a username', async () => {
+  const tournaments = async () => [tournamentWith(), tournamentWith({ id: 2, applicant: { name: 'Robin', username: null } })]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), LIST)
+
+  expect(await screen.findByRole('link', { name: 'Sam' })).toHaveAttribute('href', 'https://t.me/sam_ultimate')
+  expect(screen.getByText(/Robin/)).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Robin' })).not.toBeInTheDocument()
 })
 
 test('a tournament\'s page groups who joins and who may by matching, with both counts, then who cannot, and takes only pickups off', async () => {
@@ -156,13 +168,12 @@ test('a new tournament is applied for by who adds it, lasts one day unless said,
 
   fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
   fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
-  expect(screen.getByLabelText(/^Last day/)).toHaveValue(NEW_DAY)
   fireEvent.change(screen.getByLabelText(/^Place/), { target: { value: 'Berlin' } })
   fireEvent.change(screen.getByLabelText('Surface'), { target: { value: 'sand' } })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
-  expect(calls).toEqual([{ name: NAME, startDate: NEW_DAY, endDate: NEW_DAY, location: 'Berlin', surface: 'sand', applicant: PLAYER.name }])
+  expect(calls).toEqual([expect.objectContaining({ name: NAME, startDate: NEW_DAY, endDate: NEW_DAY, location: 'Berlin', surface: 'sand', applicantId: 2 })])
 })
 
 test('typing in a new tournament shows no error; Add sends nothing and shows what is missing, until it is filled in', async () => {
@@ -173,9 +184,9 @@ test('typing in a new tournament shows no error; Add sends nothing and shows wha
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-  expect(await screen.findAllByRole('alert')).toHaveLength(3)
+  expect(await screen.findAllByRole('alert')).toHaveLength(2)
   fireEvent.change(screen.getByLabelText(/^Place/), { target: { value: 'Berlin' } })
-  await waitFor(() => { expect(screen.getAllByRole('alert')).toHaveLength(2) })
+  await waitFor(() => { expect(screen.getAllByRole('alert')).toHaveLength(1) })
   expect(calls).toEqual([])
 
   fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
@@ -186,7 +197,7 @@ test('typing in a new tournament shows no error; Add sends nothing and shows wha
 
 test('editing shows no error while typing; Save refuses a link that is not a web page', async () => {
   const { calls, procedure } = recorder()
-  renderAt(clientWith(async () => PLAYER, { updateTournament: procedure }), '/tournaments/edit/1')
+  renderAt(clientWith(async () => PLAYER, { updateTournament: procedure }), EDIT_PAGE)
 
   fireEvent.change(await screen.findByLabelText(/^Website/), { target: { value: 'ask Sam' } })
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -199,7 +210,7 @@ test('editing shows no error while typing; Save refuses a link that is not a web
 test('an edit is sent with the version it was opened on, and a refused one keeps what was typed', async () => {
   const calls: unknown[] = []
   const refusal = new ORPCError('BAD_REQUEST', { message: 'Nothing changed: someone edited this tournament' })
-  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ version: 4 })], updateTournament: async (input: unknown) => { calls.push(input); throw refusal } }), '/tournaments/edit/1')
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ version: 4 })], updateTournament: async (input: unknown) => { calls.push(input); throw refusal } }), EDIT_PAGE)
 
   fireEvent.change(await screen.findByLabelText('Place'), { target: { value: 'Potsdam' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -207,6 +218,18 @@ test('an edit is sent with the version it was opened on, and a refused one keeps
   expect(await screen.findByRole('alert')).toHaveTextContent(/someone edited/)
   expect(screen.getByLabelText('Place')).toHaveValue('Potsdam')
   expect(calls).toEqual([{ id: 1, baseVersion: 4, details: { ...tournamentWith().details, location: 'Potsdam' } }])
+})
+
+test('moving the first day of a one-day tournament moves it whole; someone else can be put in charge', async () => {
+  const { calls, procedure } = recorder()
+  const tournaments = async () => [tournamentWith({ details: { startDate: dayIn(60), endDate: dayIn(60) } })]
+  renderAt(clientWith(async () => PLAYER, { tournaments, updateTournament: procedure }), EDIT_PAGE)
+
+  fireEvent.change(await screen.findByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  fireEvent.change(screen.getByLabelText(/^In charge/), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY, applicantId: 2 }) as object }]) })
 })
 
 test('a tournament that is gone says so, with a way back', async () => {

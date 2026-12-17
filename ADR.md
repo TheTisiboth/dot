@@ -326,6 +326,8 @@ counts only, no Telegram user id: a chart across seasons needs it, and it protec
 Tournaments are kept without expiry too, with who could play them: names, Telegram user ids, notes. It is
 the one place where they are: the team wants the record of who played, as its sheet kept it. A player's
 answer goes when the tournament is deleted, and the audit log never holds it (a pickup's name, it does).
+So is whoever logged in to the panel (name, Telegram user id and username, as of their last login): they are
+who can be put in charge of an application, and their username is how the team reaches them.
 The API sends no Telegram id, and a guest no name (DOT-014).
 `TRAINING_PURGE_ENABLED` off makes the job a dry run that only counts.
 
@@ -385,7 +387,7 @@ which nothing outside the bot process can do. SQLite takes one writer.
   people outside the chats, to review all of it. They see exactly what a trainer sees, names and
   edit actions included, and can try each action, but the API refuses to save: a procedure admits
   guests only when declared as one that reads (`readApiFor`). One exception: of who plays a
-  tournament they get the counts, not the names nor the notes, which may be about someone's health
+  tournament they get the counts, not the names nor the notes, nor who applies, which may be about someone's health
   and are kept without expiry (DOT-012). The browser keeps the key in a
   cookie, checked at each call: a new key ends every guest's access. A member's role always wins.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.

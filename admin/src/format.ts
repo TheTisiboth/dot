@@ -45,12 +45,12 @@ export const SURFACE_LABELS = { grass: 'Grass', sand: 'Sand', indoorHall: 'Indoo
 export const LEVEL_LABELS = { low: 'Low level', medium: 'Medium level', high: 'High level', all: 'All levels' }
 
 export const APPLICATION_LABELS = {
-  notApplied: 'Not applied',
-  applied: 'Applied, pending',
+  notApplied: 'Not applied yet',
+  applied: 'Applied, waiting for an answer',
   waitingList: 'Waiting list',
-  acceptedNotReplied: 'Accepted, not replied yet',
-  acceptedNotConfirmed: 'Accepted, not confirmed',
-  confirmed: 'Accepted, confirmed',
+  acceptedNotReplied: 'Accepted, we must reply',
+  acceptedNotConfirmed: 'We replied, waiting for confirmation',
+  confirmed: 'Confirmed, we\'re going',
   notAccepted: 'Not accepted',
   cancelled: 'Cancelled'
 }

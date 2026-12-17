@@ -16,5 +16,7 @@ function EditTournament() {
     </p>
   )
   const { id, version, details } = tournament
-  return <TournamentForm draft={details} stored={{ id, version }} />
+  // One day is an empty last day, so that moving the first day moves the tournament
+  const endDate = details.endDate === details.startDate ? undefined : details.endDate
+  return <TournamentForm draft={{ ...details, endDate }} stored={{ id, version }} />
 }

@@ -40,7 +40,7 @@ function NumberField({ label, unit, hint }: { label: string; unit?: string; hint
 }
 
 /** Text, on several lines when `multiline`, or a day as YYYY-MM-DD; blank means none when `optional`. */
-function TextField({ label, optional = false, multiline = false, type = 'text' }: { label: string; optional?: boolean; multiline?: boolean; type?: 'text' | 'date' }) {
+function TextField({ label, hint, optional = false, multiline = false, type = 'text' }: { label: string; hint?: string; optional?: boolean; multiline?: boolean; type?: 'text' | 'date' }) {
   const field = useFieldContext<string | null | undefined>()
   const control = {
     name: field.name,
@@ -53,6 +53,7 @@ function TextField({ label, optional = false, multiline = false, type = 'text' }
       {multiline
         ? <textarea {...control} rows={3} className="rounded-md border border-border bg-card p-2 text-base sm:text-sm" />
         : <input {...control} type={type} className={INPUT} />}
+      <Hint>{hint}</Hint>
       <Errors />
     </Labelled>
   )
@@ -78,6 +79,21 @@ function OptionalSelectField({ label, labels }: { label: string; labels: Record<
         <option value="">Not known yet</option>
         {Object.entries(labels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
+    </Labelled>
+  )
+}
+
+/** One of the `members`, the field holding their id. */
+function MemberField({ label, members }: { label: string; members: ReadonlyArray<{ id: number; name: string }> }) {
+  const field = useFieldContext<number | undefined>()
+  return (
+    <Labelled label={label}>
+      <select name={field.name} value={field.state.value ?? ''} onChange={event => { field.handleChange(Number(event.target.value)) }} onBlur={field.handleBlur} className={INPUT}>
+        {field.state.value === undefined && <option value="">Pick someone</option>}
+        {members.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+      </select>
+      <Hint>Not in the list? They need to log in to the panel once.</Hint>
+      <Errors />
     </Labelled>
   )
 }
@@ -198,6 +214,6 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { Errors, NumberField, TextField, SelectField, OptionalSelectField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
+  fieldComponents: { Errors, NumberField, TextField, SelectField, OptionalSelectField, MemberField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
   formComponents: { Form, SubmitButton, SavedForm }
 })

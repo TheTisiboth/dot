@@ -5,6 +5,8 @@ export interface TournamentStore {
   /** Soonest first. */
   all: () => Promise<Tournament[]>;
   find: (id: number) => Promise<Tournament | undefined>;
+  /** Who can be in charge of an application: whoever logged in to the panel, by name. */
+  members: () => Promise<Array<{ id: number; telegramId: string; name: string }>>;
   /** Resolves to the new tournament's id. */
   add: (details: TournamentDetails) => Promise<number>;
   /** False, changing nothing, when the tournament is no longer at `baseVersion`. */

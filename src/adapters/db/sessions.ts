@@ -6,11 +6,13 @@ import { type SessionStore } from '#panel/ports'
 const SESSION_ID_BYTES = 32
 
 export const sessions = (database: Database): SessionStore => ({
-  async create(session, now) {
+  async create({ username = null, ...session }, now) {
+    const { telegramId, name } = session
     const id = randomBytes(SESSION_ID_BYTES).toString('base64url')
     await database.$transaction([
       database.session.deleteMany({ where: { expiresAt: { lte: now } } }),
-      database.session.create({ data: { id, ...session } })
+      database.session.create({ data: { id, ...session } }),
+      database.panelMember.upsert({ where: { telegramId }, create: { telegramId, name, username }, update: { name, username } })
     ])
     return id
   },

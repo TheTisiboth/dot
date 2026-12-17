@@ -33,7 +33,7 @@ src/
 │   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls; inbound: reactions, quiz votes
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups, attendance archive
 │   ├── ollama/          # Outbound: LLM writer
-│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, tournaments, panel sessions, audit log; client generated in generated/
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, tournaments, panel sessions and members, audit log; client generated in generated/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status and health
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)

@@ -50,7 +50,7 @@ function MoreInfo({ details: { teamFee, playerFee, website, telegramGroup, notes
   return (
     <>
       {teamFee && <p>{`Team fee: ${teamFee}`}</p>}
-      {playerFee && <p>{`Fee per player: ${playerFee}`}</p>}
+      {playerFee && <p>{`Player fee: ${playerFee}`}</p>}
       {(website ?? telegramGroup) && (
         <p className="flex gap-4">
           {website && <a href={website} target="_blank" rel="noreferrer" className="underline">Website</a>}
@@ -84,10 +84,10 @@ function TournamentPage() {
         <StatusBadge status={tournament.status} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Edit</Link>
+        <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'border border-border' })}>Edit</Link>
         {can('deleteTournaments') && (deleting
           ? <DeleteTournament id={tournament.id} onBack={() => { setDeleting(false) }} />
-          : <Button variant="ghost" size="sm" onClick={() => { setDeleting(true) }}>Delete</Button>)}
+          : <Button variant="ghost" size="sm" className="border border-border" onClick={() => { setDeleting(true) }}>Delete</Button>)}
       </div>
       <section aria-label="About" className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
         <TournamentSummary tournament={tournament} />

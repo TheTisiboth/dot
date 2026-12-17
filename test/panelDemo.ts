@@ -33,12 +33,12 @@ const config = testConfig({
 })
 const { teamChat: { chatId: team }, trainerChat: { chatId: trainers }, adminChatId: admins } = config.telegram
 
-interface Person { telegramId: string; name: string; chats: string[] }
+interface Person { telegramId: string; name: string; username?: string; chats: string[] }
 
 const PEOPLE: Person[] = [
   { telegramId: '11', name: 'User', chats: [team] },
   { telegramId: '12', name: 'Second user', chats: [team] },
-  { telegramId: '13', name: 'Trainer', chats: [team, trainers] },
+  { telegramId: '13', name: 'Trainer', username: 'telegram', chats: [team, trainers] },
   { telegramId: '14', name: 'Admin', chats: [team, trainers, admins] },
   OWNER,
   { telegramId: '16', name: 'Stranger', chats: [] }
@@ -100,13 +100,15 @@ for (const [index, { trainingAt }] of sampleTrainings.slice(0, -1).entries()) {
 }
 
 const dayIn = (days: number) => new Date(Date.now() + days * DAY_MS).toLocaleDateString('en-CA')
-const UNKNOWN = { division: null, format: null, surface: null, level: null, teamFee: null, playerFee: null, applyBy: null, website: null, telegramGroup: null, applicant: null, notes: null }
+const UNKNOWN = { division: null, format: null, surface: null, level: null, teamFee: null, playerFee: null, applyBy: null, website: null, telegramGroup: null, notes: null }
+// The sample applicants' ids are their places in PEOPLE, counted from 1; the stranger never got in
+await database.panelMember.createMany({ data: PEOPLE.slice(0, -1).map(({ telegramId, name, username }) => ({ telegramId, name, username })) })
 const sampleTournaments: Array<[TournamentDetails, ApplicationStatus]> = [
-  [{ ...UNKNOWN, name: 'Goose Cup', startDate: dayIn(40), endDate: dayIn(41), location: 'Göttingen', division: 'softMixed', format: 'fives', surface: 'indoorHall', level: 'all', teamFee: '200€', applyBy: dayIn(5), website: 'https://example.com', telegramGroup: 'https://t.me/example', applicant: 'Trainer', notes: 'At least 2 FMP on the field.\nParty on Saturday.' }, 'notApplied'],
-  [{ ...UNKNOWN, name: 'Our beach tournament', startDate: dayIn(100), endDate: dayIn(101), location: 'Müggelsee', division: 'realMixed', format: 'fives', surface: 'sand', level: 'all' }, 'confirmed'],
-  [{ ...UNKNOWN, name: 'Mixed championship, weekend 1', startDate: dayIn(160), endDate: dayIn(161), location: 'TBA', division: 'realMixed', format: 'sevens', surface: 'grass', level: 'high', applicant: 'Second user' }, 'waitingList'],
-  [{ ...UNKNOWN, name: 'Beach camp', startDate: dayIn(200), endDate: dayIn(202), location: 'Stendal' }, 'notApplied'],
-  [{ ...UNKNOWN, name: 'Autumn Cup', startDate: dayIn(-60), endDate: dayIn(-59), location: 'Lübeck', division: 'softMixed', format: 'fives', surface: 'indoorHall', level: 'all', applicant: 'Admin' }, 'confirmed']
+  [{ ...UNKNOWN, name: 'Goose Cup', startDate: dayIn(40), endDate: dayIn(41), location: 'Göttingen', division: 'softMixed', format: 'fives', surface: 'indoorHall', level: 'all', teamFee: '200€', applyBy: dayIn(5), website: 'https://example.com', telegramGroup: 'https://t.me/example', applicantId: 3, notes: 'At least 2 FMP on the field.\nParty on Saturday.' }, 'notApplied'],
+  [{ ...UNKNOWN, name: 'Our beach tournament', startDate: dayIn(100), endDate: dayIn(101), location: 'Müggelsee', division: 'realMixed', format: 'fives', surface: 'sand', level: 'all', applicantId: 1 }, 'confirmed'],
+  [{ ...UNKNOWN, name: 'Mixed championship, weekend 1', startDate: dayIn(160), endDate: dayIn(161), location: 'TBA', division: 'realMixed', format: 'sevens', surface: 'grass', level: 'high', applicantId: 2 }, 'waitingList'],
+  [{ ...UNKNOWN, name: 'Beach camp', startDate: dayIn(200), endDate: dayIn(202), location: 'Stendal', applicantId: 5 }, 'acceptedNotReplied'],
+  [{ ...UNKNOWN, name: 'Autumn Cup', startDate: dayIn(-60), endDate: dayIn(-59), location: 'Lübeck', division: 'softMixed', format: 'fives', surface: 'indoorHall', level: 'all', applicantId: 4 }, 'confirmed']
 ]
 const tournamentStore = tournamentRows(database)
 for (const [index, [details, status]] of sampleTournaments.entries()) {
@@ -127,9 +129,9 @@ const pickerFor = (to: string) => `<!doctype html><meta charset="utf-8"><title>D
   PEOPLE.map(({ telegramId, name, chats }) => `<li style="margin:.5rem 0"><a href="/auth/as/${telegramId}?to=${encodeURIComponent(to)}">${name}</a> (${chats.map(chat => CHAT_NAMES.get(chat)).join(', ') || 'in no chat'})</li>`).join('')
 }<li style="margin:.5rem 0"><a href="/auth/guest?key=${GUEST_KEY}">Visitor</a> (the guest link)</li></ul>`
 
-const signIn = async ({ telegramId, name }: Person, to: string, res: ServerResponse) => {
+const signIn = async ({ telegramId, name, username }: Person, to: string, res: ServerResponse) => {
   const now = new Date()
-  const id = await sessions(database).create({ telegramId, name, expiresAt: new Date(now.getTime() + SESSION_TTL_MS) }, now)
+  const id = await sessions(database).create({ telegramId, name, username, expiresAt: new Date(now.getTime() + SESSION_TTL_MS) }, now)
   res.writeHead(302, { 'Location': to, 'Set-Cookie': `dot_session=${id}; Path=/; HttpOnly; SameSite=Lax` }).end()
 }
 

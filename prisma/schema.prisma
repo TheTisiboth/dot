@@ -190,6 +190,16 @@ model Session {
   expiresAt  DateTime
 }
 
+/// Whoever logged in to the panel, as of their last login: who can be in charge of a tournament's application. Kept without expiry (ADR DOT-012)
+model PanelMember {
+  id          Int          @id @default(autoincrement())
+  telegramId  String       @unique
+  name        String
+  /// The public Telegram username, when they have one
+  username    String?
+  tournaments Tournament[]
+}
+
 /// What an admin changed from the panel, and who: one row per write
 model AuditEntry {
   id         Int      @id @default(autoincrement())
@@ -318,13 +328,14 @@ model Tournament {
   applyBy       String?
   website       String?
   telegramGroup String?
-  /// Who sends the team's application
-  applicant     String?
+  /// The member in charge of the team's application
+  applicantId   Int
   notes         String?
   status        ApplicationStatus   @default(notApplied)
   /// Bumped at each edit: one made on an older version is refused
   version       Int                 @default(1)
   players       TournamentPlayer[]
+  applicant     PanelMember         @relation(fields: [applicantId], references: [id])
 }
 
 enum Availability {

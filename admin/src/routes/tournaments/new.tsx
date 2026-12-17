@@ -1,11 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useMe } from '@/auth'
 import { TournamentForm } from '@/components/tournaments/tournamentForm'
 
-export const Route = createFileRoute('/tournaments/new')({ component: NewTournament })
+export const Route = createFileRoute('/tournaments/new')({
+  loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.tournamentMembers.queryOptions()),
+  component: NewTournament
+})
 
 function NewTournament() {
-  const { name } = useMe()
+  const members = Route.useLoaderData()
   // Whoever adds it applies, unless they say otherwise
-  return <TournamentForm draft={{ name: '', startDate: '', endDate: '', location: '', applicant: name }} />
+  return <TournamentForm draft={{ name: '', startDate: '', location: '', applicantId: members.find(({ mine }) => mine)?.id }} />
 }
