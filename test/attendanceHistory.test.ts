@@ -2,7 +2,7 @@ import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { archivedAttendance, attendanceSummary } from '#training/domain/attendanceHistory'
-import { recordAttendance } from '#training/application/attendanceHistory'
+import { attendanceYear, recordAttendance } from '#training/application/attendanceHistory'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { type AttendanceArchive } from '#training/ports'
@@ -165,6 +165,32 @@ test('the weekdays of a summary come most attended first, whatever the order of 
   const { byWeekday } = attendanceSummary([record(at(2027, 6, 13), 9), record(at(2027, 6, 14), 12), record(at(2027, 6, 16), 15)])
 
   assert.deepEqual(byWeekday.map(({ weekday, average }) => [weekday, average]), [[3, 15], [1, 12], [0, 9]])
+})
+
+test('a member was in when the newest announcement holds their 👍; cancelled trainings and purged 👍 do not count', async () => {
+  const me = 'user:me'
+  const [purged, resent, withdrawn, missed, cancelled, joined] = [2, 6, 9, 13, 16, 20].map(day => at(2027, 6, day, 19, 0))
+  const { posts, history } = await build()
+  const record = (trainingAt: Date) => ({ trainingAt, season: 'summer' as const, location: 'Park', thumbsUp: 9, needed: NEEDED, outcome: trainingAt === cancelled ? 'cancelled' as const : 'held' as const })
+  await history.record([purged, resent, withdrawn, missed, cancelled, joined].map(record))
+  const react = async (trainingAt: Date, messageId: number, ...reactions: Array<[actor: string, thumbsUp: boolean]>) => {
+    await posts.recordSent(teamChat, { trainingAt, post: 'announcement', messageId, sentAt: new Date(trainingAt.getTime() - DAY_MS + messageId) })
+    for (const [actor, thumbsUp] of reactions) await posts.recordReaction(teamChat, { messageId, actor, thumbsUp })
+  }
+  await react(purged, 1, [me, true])
+  await react(resent, 2, [me, true])
+  await react(resent, 3)
+  await react(withdrawn, 4, [me, true], [me, false])
+  await react(missed, 5, ['user:other', true])
+  await react(cancelled, 6, [me, true])
+  await react(joined, 7, [me, true])
+  await posts.deleteTrainingsBefore(at(2027, 6, 3))
+
+  const { records, mine } = await attendanceYear(history, teamChat)(2027, 'me')
+
+  assert.deepEqual(records.map(record => record.joined), [null, false, false, false, true, true])
+  // Sundays 6, 13 and 20 June, Wednesday 9
+  assert.deepEqual(mine, { trainings: 4, joined: 1, byWeekday: [{ weekday: 0, trainings: 3, joined: 1 }, { weekday: 3, trainings: 1, joined: 0 }] })
 })
 
 test('a training is still recorded when the weekly schedule changed right after it', async () => {

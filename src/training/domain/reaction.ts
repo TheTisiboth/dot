@@ -5,3 +5,5 @@ export interface ReactionUpdate {
   actor: string;
   emojis: string[];
 }
+
+export const memberActor = (telegramId: number | string): string => `user:${telegramId}`

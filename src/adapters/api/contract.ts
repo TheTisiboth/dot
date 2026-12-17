@@ -101,14 +101,16 @@ const place = z.object({
 const attendanceYear = z.object({
   /** The years with at least one record, oldest first. */
   years: z.array(z.number()),
-  records: z.array(z.object({ trainingAt: z.date(), season, location: z.string(), thumbsUp: z.number(), needed: z.number(), outcome: z.enum(['held', 'lowAttendance', 'cancelled']) })),
+  records: z.array(z.object({ trainingAt: z.date(), season, location: z.string(), thumbsUp: z.number(), needed: z.number(), outcome: z.enum(['held', 'lowAttendance', 'cancelled']), joined: z.boolean().nullable() })),
   summary: z.object({
     held: z.number(),
     lowAttendance: z.number(),
     cancelled: z.number(),
     average: z.number().nullable(),
     byWeekday: z.array(z.object({ weekday: z.number(), trainings: z.number(), average: z.number() }))
-  })
+  }),
+  /** What the one asking joined, of the trainings not cancelled whose reactions are known; null for a guest. */
+  mine: z.object({ trainings: z.number(), joined: z.number(), byWeekday: z.array(z.object({ weekday: z.number(), trainings: z.number(), joined: z.number() })) }).nullable()
 })
 
 const votes = { voters: z.number(), correct: z.number() }
@@ -216,7 +218,7 @@ export const contract = {
     z.object({ id: z.number().int(), decision: z.literal('approve') }),
     z.object({ id: z.number().int(), decision: z.literal('reject'), reason: z.string().trim().min(1, 'say why, the requester sees it') })
   ])).output(z.object({ status: z.enum(['approved', 'rejected']) })),
-  /** One year of the attendance history, for the chart. */
+  /** One year of the attendance history, for the chart, and which trainings the one asking joined. */
   attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
   /** Seasons and attendance checks. Validated with the bot's own schema, so a refusal reads as the bot's. */
   trainingSettings: oc.output(trainingSettingsSchema),

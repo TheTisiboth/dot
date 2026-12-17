@@ -1,6 +1,7 @@
 import { type TrainingCalendar } from '#training/domain/calendar'
-import { archivedAttendance, attendanceRecord, attendanceSummary } from '#training/domain/attendanceHistory'
+import { archivedAttendance, attendanceRecord, attendanceSummary, memberAttendance } from '#training/domain/attendanceHistory'
 import type { BotConfig } from '#config/env'
+import { type ChatTarget } from '#shared/chat'
 import { log } from '#shared/logger'
 import { hoursBefore } from '#shared/time'
 import { type AttendanceArchive, type AttendanceStore, type OverrideStore } from '#training/ports'
@@ -48,9 +49,15 @@ export const recordAttendance = ({ config, calendar, overrides, store, archive }
   }
 }
 
-/** The attendance of `year` for the panel's chart: its records, its summary, and which years have any. */
-export const attendanceYear = (store: Pick<AttendanceStore, 'all'>) => async (year: number) => {
+/** The attendance of `year` for the panel's chart: its records, its summary, and which years have any; with `telegramId`, what that member joined too. */
+export const attendanceYear = (store: Pick<AttendanceStore, 'all' | 'joinedBy'>, teamChat: ChatTarget) => async (year: number, telegramId?: string) => {
   const all = await store.all()
-  const records = all.filter(({ trainingAt }) => trainingAt.getFullYear() === year)
-  return { years: [...new Set(all.map(({ trainingAt }) => trainingAt.getFullYear()))], records, summary: attendanceSummary(records) }
+  const joined = telegramId === undefined ? undefined : await store.joinedBy(teamChat, telegramId)
+  const records = all
+    .filter(({ trainingAt }) => trainingAt.getFullYear() === year)
+    .map(record => ({ ...record, joined: joined?.get(record.trainingAt.getTime()) ?? null }))
+  return {
+    years: [...new Set(all.map(({ trainingAt }) => trainingAt.getFullYear()))], records,
+    summary: attendanceSummary(records), mine: joined ? memberAttendance(records) : null
+  }
 }

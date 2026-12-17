@@ -61,7 +61,7 @@ then the seed, then runs the bot; any failure stops the start.
 - **Reactions:** each reaction to a training post in the team chat is kept as its member's latest one
   (whether it holds 👍), from the Bot API's updates ([team chat admin](#team-chat-admin)); the 👍 count is
   the rows that do. They go with their post when it is purged.
-- **Retention:** training rows are deleted `TRAINING_RETENTION_DAYS` (14) after their training, by a job at startup and each
+- **Retention:** training rows are deleted `TRAINING_RETENTION_DAYS` (365) after their training, by a job at startup and each
   Monday 04:30; quiz rows are kept ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)).
   While `TRAINING_PURGE_ENABLED` is off, the job only logs how many rows it would delete.
 - **Schema change:** edit `prisma/schema.prisma`, then `npx prisma migrate dev --name <change>`, and commit
@@ -100,12 +100,12 @@ Who may do what comes from the chats, the highest role winning; leaving a chat e
 
 | | User: team chat | Trainer: trainer chat | Admin: admin chat, or `OWNER_TELEGRAM_ID` |
 |---|---|---|---|
-| Overview, attendance, quiz questions | yes | yes | yes, with the health |
+| Overview, attendance (the team's and their own), quiz questions | yes | yes | yes, with the health |
 | Quiz changes | proposes, sees their own requests | applies, reviews all requests | same |
 | Trainings, training settings | no | yes | yes |
 | Bot settings | no | no | yes |
 
-A [guest](#guest-link) sees what a trainer sees, and saves nothing.
+A [guest](#guest-link) sees what a trainer sees, and saves nothing; having no attendance, only the team's.
 
 The trainer chat has to be a group of its own: membership is per group, so as a topic of the team
 chat it would make everyone a trainer. `npm run panel:demo` shows each role

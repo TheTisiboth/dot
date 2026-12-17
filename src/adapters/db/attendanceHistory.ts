@@ -1,4 +1,5 @@
 import { type Database, inChat } from './database'
+import { memberActor } from '#training/domain/reaction'
 import { type AttendanceStore } from '#training/ports'
 
 /** The TrainingAttendance table: one row per past training, never purged (DOT-012). */
@@ -11,6 +12,16 @@ export const attendanceHistory = (database: Database): AttendanceStore => {
     isEmpty: async () => await database.trainingAttendance.count() === 0,
 
     all: async () => await database.trainingAttendance.findMany({ orderBy: { trainingAt: 'asc' } }),
+
+    async joinedBy(teamChat, telegramId) {
+      const announcements = await database.trainingMessage.findMany({
+        where: { ...inChat(teamChat), post: 'announcement' },
+        // Newest last, so a re-sent announcement wins, as in `unrecorded`
+        orderBy: { sentAt: 'asc' },
+        select: { trainingAt: true, reactions: { where: { actor: memberActor(telegramId), thumbsUp: true }, select: { actor: true } } }
+      })
+      return new Map(announcements.map(({ trainingAt, reactions }) => [trainingAt.getTime(), reactions.length > 0]))
+    },
 
     async record(records) {
       const recorded = await recordedAmong(records.map(({ trainingAt }) => trainingAt))
