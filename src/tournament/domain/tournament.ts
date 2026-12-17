@@ -11,7 +11,10 @@ export interface TournamentDetails {
   name: string;
   startDate: string;
   endDate: string;
+  /** The city. */
   location: string;
+  /** Where it is on the map. */
+  locationUrl: string | null;
   division: 'softMixed' | 'realMixed' | 'open' | 'women' | null;
   /** Players a side: fives is 5v5. */
   format: 'fours' | 'fives' | 'sixes' | 'sevens' | null;
@@ -23,8 +26,10 @@ export interface TournamentDetails {
   applyBy: string | null;
   website: string | null;
   telegramGroup: string | null;
-  /** The panel member in charge of the team's application. */
-  applicantId: number;
+  /** Link to the schedule of its games. */
+  timePlan: string | null;
+  /** The panel members in charge of the team's application, at least one. */
+  applicantIds: number[];
   notes: string | null;
 }
 
@@ -48,8 +53,8 @@ export interface Player extends Answer {
 export interface Tournament {
   id: number;
   details: TournamentDetails;
-  /** Who `applicantId` is; no username when they have none. */
-  applicant: { name: string; username: string | null };
+  /** Who `applicantIds` are, by name; no username when they have none. */
+  applicants: Array<{ id: number; name: string; username: string | null }>;
   status: ApplicationStatus;
   /** The message that told the team of it; none when nothing was posted. */
   postId: number | null;

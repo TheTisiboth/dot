@@ -16,7 +16,7 @@ import { startAt } from './helpers/clock'
 import { migratedDatabase } from './helpers/database'
 
 // Leo applies: the first to log in
-const CUP = { name: 'Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Berlin', applicantId: 1 }
+const CUP = { name: 'Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Berlin', applicantIds: [1] }
 const LEO: PanelUser = { telegramId: '11', name: 'Leo', role: 'user' }
 const KIM: PanelUser = { telegramId: '12', name: 'Kim', role: 'user' }
 const TRAINER: PanelUser = { telegramId: '13', name: 'Sam', role: 'trainer' }
@@ -93,22 +93,39 @@ test('without a last day, a tournament lasts one day', async () => {
 
 test('the team sees who applies, with their Telegram username as of their last login; a guest sees neither', async () => {
   const { only, logIn } = await build()
-  assert.deepEqual((await only(KIM)).applicant, { name: 'Leo', username: 'leo_ultimate' })
+  assert.deepEqual((await only(KIM)).applicants, [{ id: 1, name: 'Leo', username: 'leo_ultimate' }])
 
   await logIn({ ...LEO, name: 'Leo J' })
 
-  assert.deepEqual((await only(KIM)).applicant, { name: 'Leo J', username: null })
-  assert.equal((await only(GUEST)).applicant, null)
+  assert.deepEqual((await only(KIM)).applicants, [{ id: 1, name: 'Leo J', username: null }])
+  assert.deepEqual((await only(GUEST)).applicants, [])
+})
+
+test('two captains are in charge together, named in the post and the reminder; an edit replaces them, a refused one does not', async () => {
+  const { api, add, list, posts, checkDaily } = await build()
+  const pair = { ...CUP, applyBy: DEADLINE, applicantIds: [1, 2] }
+  const { id } = await add(pair)
+  const inCharge = async () => (await list()).find(tournament => tournament.id === id)?.applicants.map(({ name }) => name)
+  assert.deepEqual(await inCharge(), ['Kim', 'Leo'])
+
+  await checkDaily(may(24), may(24))
+  assert.equal(posts.length, 2)
+  for (const post of posts) assert.ok(post.includes('Kim') && post.includes('Leo'))
+
+  await call(api.updateTournament, { id, baseVersion: 1, details: { ...pair, applicantIds: [2] } }, as(LEO))
+  assert.deepEqual(await inCharge(), ['Kim'])
+  await assert.rejects(call(api.updateTournament, { id, baseVersion: 1, details: pair }, as(LEO)), refusedWith(/reload/))
+  assert.deepEqual(await inCharge(), ['Kim'])
 })
 
 test('only someone who logged in to the panel can be in charge of applying', async () => {
   const { api, add, posts, only, id } = await build()
-  const nobody = { ...CUP, applicantId: 99 }
+  const nobody = { ...CUP, applicantIds: [1, 99] }
 
   await assert.rejects(add(nobody), refusedWith(/logged in/))
   await assert.rejects(call(api.updateTournament, { id, baseVersion: 1, details: nobody }, as(LEO)), refusedWith(/logged in/))
 
-  assert.equal((await only()).details.applicantId, CUP.applicantId)
+  assert.deepEqual((await only()).details.applicantIds, CUP.applicantIds)
   assert.deepEqual(posts, [])
 })
 
@@ -134,8 +151,10 @@ test('a last day before the first, a day that does not exist and a link that is 
   assert.ok(!valid({ startDate: '2027-02-30' }))
   assert.ok(!valid({ website: 'javascript:alert(1)' }))
   assert.ok(!valid({ telegramGroup: 'ask Leo' }))
+  assert.ok(!valid({ locationUrl: 'javascript:alert(1)' }))
+  assert.ok(!valid({ timePlan: 'javascript:alert(1)' }))
   assert.ok(!valid({ name: '  ' }))
-  assert.ok(!valid({ applicantId: undefined }))
+  assert.ok(!valid({ applicantIds: [] }))
 })
 
 test('anyone on the team edits a tournament, and clears what they blank', async () => {
@@ -276,6 +295,15 @@ test('what is not known yet is left out of the post', async () => {
 
   assert.equal(posts.length, 1)
   assert.doesNotMatch(posts.join(), /Apply by|null|undefined/)
+})
+
+test('the post links the city to the map when the link is known', async () => {
+  const { add, posts, only } = await build()
+  assert.equal((await only()).details.locationUrl, null)
+
+  await add({ locationUrl: 'https://maps.app.goo.gl/abc' })
+
+  assert.ok(posts[0]?.includes('<a href="https://maps.app.goo.gl/abc">Berlin</a>'))
 })
 
 test('the post escapes what people typed', async () => {

@@ -46,15 +46,16 @@ function DeleteTournament({ id, onBack }: { id: number; onBack: () => void }) {
   )
 }
 
-function MoreInfo({ details: { teamFee, playerFee, website, telegramGroup, notes } }: Tournament) {
+function MoreInfo({ details: { teamFee, playerFee, website, telegramGroup, timePlan, notes } }: Tournament) {
   return (
     <>
       {teamFee && <p>{`Team fee: ${teamFee}`}</p>}
       {playerFee && <p>{`Player fee: ${playerFee}`}</p>}
-      {(website ?? telegramGroup) && (
-        <p className="flex gap-4">
+      {(website ?? telegramGroup ?? timePlan) && (
+        <p className="flex flex-wrap gap-x-4">
           {website && <a href={website} target="_blank" rel="noreferrer" className="underline">Website</a>}
           {telegramGroup && <a href={telegramGroup} target="_blank" rel="noreferrer" className="underline">Telegram group</a>}
+          {timePlan && <a href={timePlan} target="_blank" rel="noreferrer" className="underline">Time plan</a>}
         </p>
       )}
       {notes && <p className="whitespace-pre-line">{notes}</p>}

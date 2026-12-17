@@ -32,13 +32,17 @@ export const tournaments = ({ store, record, post, report, panelUrl }: Tournamen
     await report(text).catch((error: unknown) => { log.error('Reporting a tournament post that failed', error) })
   }
 
-  const memberWith = async (id: number) => (await store.members()).find(member => member.id === id)
+  /** Who they are, by name; undefined when one of them is no member. */
+  const membersWith = async (ids: readonly number[]): Promise<Array<{ name: string }> | undefined> => {
+    const members = await store.members()
+    return ids.every(id => members.some(member => member.id === id)) ? members.filter(({ id }) => ids.includes(id)) : undefined
+  }
 
   /** Never throws: the tournament is stored already. */
-  const tell = async (id: number, details: TournamentDetails, applicant: string): Promise<TeamTold> => {
+  const tell = async (id: number, details: TournamentDetails, applicants: Array<{ name: string }>): Promise<TeamTold> => {
     if (!post) return 'notTold'
     try {
-      const postId = await post(addedPost(details, applicant, pageOf(id)))
+      const postId = await post(addedPost(details, applicants, pageOf(id)))
       // The team is told: without it, the reminder is only not a reply
       await store.setPostId(id, postId).catch((error: unknown) => { log.error(`Keeping the post of tournament ${id}`, error) })
       return 'told'
@@ -75,19 +79,19 @@ export const tournaments = ({ store, record, post, report, panelUrl }: Tournamen
 
     /** Posts it in the tournament chat if `tellTeam`, unless it is already past. */
     async add(details: TournamentDetails, tellTeam: boolean, user: Member, now: Date): Promise<{ id: number; teamTold: TeamTold } | { refused: string }> {
-      const applicant = await memberWith(details.applicantId)
-      if (!applicant) return NOBODY
+      const applicants = await membersWith(details.applicantIds)
+      if (!applicants) return NOBODY
       const id = await store.add(details)
       await record({ at: now, user, action: 'addTournament', before: undefined, after: { id, ...details } })
       // Its own post just said it, or the team knew already
       if (details.applyBy !== null && isDeadlineNear(details.applyBy, now)) await store.setRemindedFor(id, details.applyBy)
-      return { id, teamTold: tellTeam && !isPast(details, now) ? await tell(id, details, applicant.name) : 'notTold' }
+      return { id, teamTold: tellTeam && !isPast(details, now) ? await tell(id, details, applicants) : 'notTold' }
     },
 
     async update(id: number, baseVersion: number, details: TournamentDetails, user: Member, now: Date): Promise<Outcome> {
       const tournament = await store.find(id)
       if (!tournament) return MISSING
-      if (!await memberWith(details.applicantId)) return NOBODY
+      if (!await membersWith(details.applicantIds)) return NOBODY
       if (!await store.update(id, baseVersion, details)) return { refused: 'someone edited this tournament since you opened it: reload the page to edit it as it is now' }
       await record({ at: now, user, action: 'updateTournament', before: { id, ...tournament.details }, after: { id, ...details } })
       return { id }

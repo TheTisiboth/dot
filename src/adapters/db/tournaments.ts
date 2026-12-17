@@ -1,13 +1,18 @@
-import { type Tournament } from '#tournament/domain/tournament'
+import { type Tournament, type TournamentDetails } from '#tournament/domain/tournament'
 import { type TournamentStore } from '#tournament/ports'
 import { type Database } from './database'
 import { type Tournament as Row, type TournamentPlayer as PlayerRow } from './generated/client'
 
-const withPeople = { include: { players: { orderBy: { id: 'asc' } }, applicant: { select: { name: true, username: true } } } } as const
+const withPeople = { include: { players: { orderBy: { id: 'asc' } }, applicants: { select: { id: true, name: true, username: true }, orderBy: { name: 'asc' } } } } as const
 
 const toPlayer = ({ tournamentId: _, ...player }: PlayerRow) => player
 
-const toTournament = ({ id, status, postId, remindedFor, version, players, applicant, ...details }: Row & { players: PlayerRow[]; applicant: Tournament['applicant'] }) => ({ id, details, applicant, status, postId, remindedFor, version, players: players.map(toPlayer) })
+const toTournament = ({ id, status, postId, remindedFor, version, players, applicants, ...details }: Row & { players: PlayerRow[]; applicants: Tournament['applicants'] }): Tournament => ({
+  id, details: { ...details, applicantIds: applicants.map(applicant => applicant.id) }, applicants, status, postId, remindedFor, version, players: players.map(toPlayer)
+})
+
+/** The details' own columns, and the applicants to link. */
+const toRow = ({ applicantIds, ...columns }: TournamentDetails) => ({ columns, applicants: applicantIds.map(id => ({ id })) })
 
 /** The Tournament and TournamentPlayer tables, kept without expiry (DOT-012). */
 export const tournamentRows = (database: Database): TournamentStore => ({
@@ -20,11 +25,19 @@ export const tournamentRows = (database: Database): TournamentStore => ({
 
   members: async () => await database.panelMember.findMany({ select: { id: true, telegramId: true, name: true }, orderBy: { name: 'asc' } }),
 
-  add: async details => (await database.tournament.create({ data: details })).id,
+  async add(details) {
+    const { columns, applicants } = toRow(details)
+    return (await database.tournament.create({ data: { ...columns, applicants: { connect: applicants } } })).id
+  },
 
   async update(id, baseVersion, details) {
-    const { count } = await database.tournament.updateMany({ where: { id, version: baseVersion }, data: { ...details, version: baseVersion + 1 } })
-    return count === 1
+    const { columns, applicants } = toRow(details)
+    return await database.$transaction(async tx => {
+      const { count } = await tx.tournament.updateMany({ where: { id, version: baseVersion }, data: { ...columns, version: baseVersion + 1 } })
+      if (count === 0) return false
+      await tx.tournament.update({ where: { id }, data: { applicants: { set: applicants } } })
+      return true
+    })
   },
 
   async setStatus(id, status) {

@@ -316,7 +316,10 @@ model Tournament {
   /// Whole days, as YYYY-MM-DD: a tournament has no start time, so no time zone either
   startDate     String
   endDate       String
+  /// The city
   location      String
+  /// Links the city to the map, when set
+  locationUrl   String?
   division      TournamentDivision?
   format        TournamentFormat?
   surface       TournamentSurface?
@@ -328,8 +331,8 @@ model Tournament {
   applyBy       String?
   website       String?
   telegramGroup String?
-  /// The member in charge of the team's application
-  applicantId   Int
+  /// Link to the schedule of its games
+  timePlan      String?
   notes         String?
   status        ApplicationStatus   @default(notApplied)
   /// The message that told the team of it, in the tournament chat: reminders reply to it
@@ -339,7 +342,8 @@ model Tournament {
   /// Bumped at each edit: one made on an older version is refused
   version       Int                 @default(1)
   players       TournamentPlayer[]
-  applicant     PanelMember         @relation(fields: [applicantId], references: [id])
+  /// The members in charge of the team's application, at least one
+  applicants    PanelMember[]
 }
 
 enum Availability {

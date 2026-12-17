@@ -25,8 +25,8 @@ const PANEL_URL = new URL('https://panel.example')
 const NOW = new Date(2027, 2, 1)
 const LEO = { telegramId: '11', name: 'Leo Secret' }
 const CUP: TournamentDetails = {
-  name: 'Goose Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Göttingen', division: 'realMixed', format: 'fives', surface: 'indoorHall', level: null,
-  teamFee: '1400 PLN', playerFee: '15 EUR', applyBy: '2027-05-31', website: 'https://cup.example', telegramGroup: 'https://t.me/+secret', applicantId: 1, notes: 'Kim is injured'
+  name: 'Goose Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Göttingen', locationUrl: 'https://maps.example/secret-hall', division: 'realMixed', format: 'fives', surface: 'indoorHall', level: null,
+  teamFee: '1400 PLN', playerFee: '15 EUR', applyBy: '2027-05-31', website: 'https://cup.example', telegramGroup: 'https://t.me/+secret', timePlan: 'https://cup.example/secret-plan', applicantIds: [1], notes: 'Kim is injured'
 }
 
 /** The page as Telegram gets it, without any login. */
@@ -66,7 +66,7 @@ test('a tournament link shows its name, dates, place and format, in the page\'s 
   assert.ok(page.indexOf('og:title') < page.indexOf('</head>'))
 })
 
-test('a tournament link tells nobody who applies or plays, how many, the status, the deadline, the fees, the notes or the group link', async () => {
+test('a tournament link tells nobody who applies or plays, how many, the status, the deadline, the fees, the notes or any of its links', async () => {
   const { open, id } = await build()
 
   const page = await open(`/tournaments/${id}`)
