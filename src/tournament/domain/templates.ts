@@ -47,6 +47,26 @@ export const tournamentCard = (details: TournamentDetails): { title: string; des
   }
 }
 
+/** The tournament in the shared calendar, as plain text; `url` is its panel page. Public: what its organisers publish, nothing of the team (DOT-014). */
+export const tournamentEvent = (id: number, details: TournamentDetails, url: URL) => {
+  const { name, startDate, endDate, location, locationUrl, division, format, surface, level, website, timePlan } = details
+  const played = labelled(division, format, surface, level)
+  return {
+    id: `tournament-${id}`,
+    title: name,
+    when: { firstDay: startDate, lastDay: endDate },
+    location,
+    description: [
+      ...played ? [played] : [],
+      ...locationUrl ? [`Map: ${locationUrl}`] : [],
+      ...website ? [`Website: ${website}`] : [],
+      ...timePlan ? [`Time plan: ${timePlan}`] : [],
+      `Can you play? ${url.href}`
+    ].join('\n'),
+    cancelled: false
+  }
+}
+
 const daysLeft = (days: number): string => days === 0 ? 'last day' : days === 1 ? '1 day left' : `${days} days left`
 
 /** Reminds the team to apply by `applyBy`, as HTML, with who can play so far. */

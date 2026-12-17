@@ -83,6 +83,9 @@ export const dayStart = (day: string) => new Date(`${day}T00:00`)
 /** Whether its last day is over. */
 export const isPast = ({ endDate }: TournamentDetails, now: Date): boolean => dayStart(endDate) < atTime(now, { hour: 0, minute: 0 })
 
+/** Whether the team does not play it, for sure. */
+export const isOff = (status: ApplicationStatus): boolean => status === 'notAccepted' || status === 'cancelled'
+
 const REMINDER_DAYS_BEFORE = 7
 
 /** Whether a deadline is close enough for a reminder, and not over: its own day still counts. */

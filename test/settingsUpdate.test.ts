@@ -58,14 +58,14 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
   const trainingAnnouncer = announcer({ config, settings: store.current, messages, attendance, messenger: senderFor(bot.api), store: posts })
   const schedule = startSchedule({
     config, calendar, announcer: trainingAnnouncer, attendance,
-    rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}, remindOfDeadlines: async () => {}
+    rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}, remindOfDeadlines: async () => {}, syncCalendar: async () => {}
   })
   const save = updateSettings({
     store, audit: auditLog(database), conflict: settingsConflict({ calendar, store: overrideStore, extras: extraStore, attendance }),
     rearm: async now => { await schedule.practiceTimesChanged(); await attendance.armNextChecks(now) }, rulesChat: withRulesChat ? config.rulesChat : undefined
   })
   const router = apiRouter({
-    config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce: trainingAnnouncer.announceOnce,
+    config, settings: store.current, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: async () => { throw new Error('not read here') }, attendance, announceOnce: trainingAnnouncer.announceOnce,
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: schedule.practiceTimesChanged }), audit: auditLog(database),
     settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => { throw new Error('not read here') } },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },

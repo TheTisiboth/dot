@@ -1,8 +1,9 @@
 import { type Training } from './calendar'
 import { EMOJIS } from '#shared/emojis'
 import { CHANGE_NOTICE_SIGNATURE, MARKERS, CANCELLATION_SIGNATURE } from './markers'
-import { formatClock, ofDay, onDay } from '#shared/formatters'
+import { formatClock, formatIsoDay, ofDay, onDay } from '#shared/formatters'
 import { escapeHtml, locationLink } from '#shared/html'
+import { HOUR_MS } from '#shared/time'
 import { type Attendance } from './attendance'
 
 const startTimeText = ({ startsAt, throwingAt }: Training): string =>
@@ -44,3 +45,17 @@ export const cancellationNotice = (training: Training, { count, threshold }: Att
 
 ${EMOJIS.RUNNER} ${formatClock(training.startsAt)} at ${escapeHtml(training.location.name)}
 ${EMOJIS.THUMBS_UP} <b>${count}</b> of the <b>${threshold}</b> needed, ${cancelHoursBefore}h before the start`
+
+/** How long a training lasts in the shared calendar: the team only sets its start. */
+export const TRAINING_MS = 2 * HOUR_MS
+
+/** The training in the shared calendar, as plain text. Public: no count, no name (DOT-014). */
+export const trainingEvent = ({ scheduledAt, startsAt, throwingAt, location: { name, url }, cancelled }: Training) => ({
+  // Its day, not its time: no season has two a day, and a new practice time must not make a second event
+  id: `training-${formatIsoDay(scheduledAt)}`,
+  title: cancelled ? 'Training cancelled' : 'Training',
+  when: { start: startsAt, end: new Date(startsAt.getTime() + TRAINING_MS) },
+  location: name,
+  description: cancelled ? '' : [...throwingAt ? [`Throwing at ${formatClock(throwingAt)}`] : [], ...url ? [`Map: ${url}`] : []].join('\n'),
+  cancelled
+})

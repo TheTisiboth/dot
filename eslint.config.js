@@ -12,7 +12,7 @@ import pluginRouter from '@tanstack/eslint-plugin-router'
 const parentImports = { regex: '^\\.\\./', message: "imports across folders use the alias: '#shared/time', not '../shared/time'" }
 
 // The hexagons (DOT-001)
-const FEATURES = ['training', 'quiz', 'tournament', 'panel']
+const FEATURES = ['training', 'quiz', 'tournament', 'panel', 'sharedCalendar']
 
 export default tseslint.config(
   { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/src/routeTree.gen.ts'] },
@@ -57,14 +57,14 @@ export default tseslint.config(
           ...FEATURES.map(feature => (
             { target: `./src/${feature}`, from: FEATURES.filter(other => other !== feature).map(other => `./src/${other}`), message: 'features never import each other (DOT-001)' }
           )),
-          ...['training', 'tournament', 'panel'].flatMap(feature => [
+          ...['training', 'tournament', 'panel', 'sharedCalendar'].flatMap(feature => [
             { target: `./src/${feature}/domain`, from: './src', except: [`./${feature}/domain`, './shared', './config'], message: 'domain/ imports its own domain, shared/ and config (DOT-001)' },
             { target: `./src/${feature}/application`, from: './src', except: [`./${feature}/domain`, `./${feature}/application`, `./${feature}/ports.ts`, './shared', './config'], message: 'application/ imports its own domain and ports, shared/ and config (DOT-001)' },
           ]),
           { target: './src/quiz/domain', from: './src', except: ['./quiz/domain', './shared', './config'], message: 'domain/ imports its own domain, shared/ and config (DOT-001)' },
           { target: './src/quiz/data', from: './src', except: ['./quiz/data', './quiz/domain'], message: 'data/ imports only its domain types (DOT-001)' },
           { target: './src/quiz/application', from: './src', except: ['./quiz/domain', './quiz/data', './quiz/application', './quiz/ports.ts', './shared', './config'], message: 'application/ imports its own domain, data and ports, shared/ and config (DOT-001)' },
-          ...['telegram', 'mtproto', 'ollama', 'db', 'commands', 'scheduler', 'http', 'api', 'oidc'].map(adapter => (
+          ...['telegram', 'mtproto', 'ollama', 'db', 'commands', 'scheduler', 'http', 'api', 'oidc', 'caldav'].map(adapter => (
             { target: `./src/adapters/${adapter}`, from: './src/adapters', except: [`./${adapter}`], message: 'adapters never import each other (DOT-001)' }
           )),
         ],
