@@ -12,6 +12,8 @@ export interface TournamentStore {
   /** False, changing nothing, when the tournament is no longer at `baseVersion`. */
   update: (id: number, baseVersion: number, details: TournamentDetails) => Promise<boolean>;
   setStatus: (id: number, status: ApplicationStatus) => Promise<void>;
+  /** Keeps the message that told the team of it. */
+  setPostId: (id: number, postId: number) => Promise<void>;
   /** The team was reminded of this deadline, or need not be. */
   setRemindedFor: (id: number, applyBy: string) => Promise<void>;
   /** With its players. */

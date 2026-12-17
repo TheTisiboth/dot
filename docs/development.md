@@ -75,7 +75,7 @@ One word per concept, one concept per word, in code, logs and docs.
 | Application status | Where the team's application to a tournament stands, from "Not applied yet" to "Confirmed, we're going" | bare "status" in docs |
 | Applicant | The panel member in charge of the team's application; "In charge of applying" on the panel | "responsible", "coordinator" |
 | Panel member | Whoever logged in to the panel, remembered with their Telegram username | |
-| Deadline reminder | Tournament-chat post a week before an application deadline, while the status is "Not applied yet"; one per deadline | "reminder" alone |
+| Deadline reminder | Tournament-chat post a week before an application deadline, while the status is "Not applied yet"; one per deadline, as a reply to the post about the tournament when there is one | "reminder" alone |
 | Availability | Whether someone can play a tournament: in, maybe or out | "attendance" (trainings) |
 | Matching, FMP / MMP | Female-matching or male-matching player: whom someone plays against in mixed | "gender", "women", "men" |
 | Pickup | A player from outside the panel, added to a tournament by name | "guest" |

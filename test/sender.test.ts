@@ -36,6 +36,14 @@ test('text goes as HTML to the topic, replying, without link preview when asked,
   }])
 })
 
+test('a reply to a message that may be gone asks Telegram to send it all the same', async () => {
+  const { api, calls } = makeApi()
+
+  await senderFor(api)(TOPIC).text('hi', { replyIfThere: 3 })
+
+  assert.deepEqual(calls, [{ method: 'sendMessage', args: ['-100', 'hi', { parse_mode: 'HTML', message_thread_id: 7, reply_parameters: { message_id: 3, allow_sending_without_reply: true } }] }])
+})
+
 test('text Telegram cannot parse is replaced by its fallback, same options', async () => {
   const { api, calls } = makeApi({ rejectParse: true })
 

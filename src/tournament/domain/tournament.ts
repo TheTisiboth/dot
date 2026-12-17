@@ -51,6 +51,8 @@ export interface Tournament {
   /** Who `applicantId` is; no username when they have none. */
   applicant: { name: string; username: string | null };
   status: ApplicationStatus;
+  /** The message that told the team of it; none when nothing was posted. */
+  postId: number | null;
   /** The deadline the team was last reminded of, or did not have to be. */
   remindedFor: string | null;
   /** Bumped at each edit of the details. */

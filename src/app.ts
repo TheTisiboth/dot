@@ -159,7 +159,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const teamTournaments = config.panel && tournaments({
     store: tournamentRows(database), record: audit, report: toAdmins, panelUrl: config.panel.url,
     // No preview: it would show the login page
-    post: toTournamentChat && (html => toTournamentChat.text(html, { linkPreview: false }))
+    post: toTournamentChat && ((html, replyIfThere) => toTournamentChat.text(html, { linkPreview: false, replyIfThere }))
   })
   const api = config.panel && teamTournaments && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),

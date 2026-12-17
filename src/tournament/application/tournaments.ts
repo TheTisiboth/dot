@@ -9,8 +9,8 @@ interface TournamentsDeps {
   store: TournamentStore;
   /** Records who changed what, for the audit log. */
   record: (change: { at: Date; user: Member; action: string; before: unknown; after: unknown }) => Promise<void>;
-  /** Posts HTML in the tournament chat; none without one. */
-  post: ((html: string) => Promise<unknown>) | undefined;
+  /** Posts HTML in the tournament chat, as a reply to `replyTo` if that message is still there, and resolves to its message id; none without a chat. */
+  post: ((html: string, replyTo?: number) => Promise<number>) | undefined;
   /** Tells the operators a post failed. */
   report: (text: string) => Promise<unknown>;
   panelUrl: URL;
@@ -38,7 +38,9 @@ export const tournaments = ({ store, record, post, report, panelUrl }: Tournamen
   const tell = async (id: number, details: TournamentDetails, applicant: string): Promise<TeamTold> => {
     if (!post) return 'notTold'
     try {
-      await post(addedPost(details, applicant, pageOf(id)))
+      const postId = await post(addedPost(details, applicant, pageOf(id)))
+      // The team is told: without it, the reminder is only not a reply
+      await store.setPostId(id, postId).catch((error: unknown) => { log.error(`Keeping the post of tournament ${id}`, error) })
       return 'told'
     } catch (error) {
       log.error(`Telling the team of tournament ${id}`, error)
@@ -49,9 +51,10 @@ export const tournaments = ({ store, record, post, report, panelUrl }: Tournamen
 
   /** Never throws: the other tournaments have their reminder too. */
   const remind = async (tournament: Tournament, applyBy: string, sendTo: NonNullable<typeof post>, now: Date): Promise<void> => {
-    const { id, details: { name } } = tournament
+    const { id, postId, details: { name } } = tournament
     try {
-      await sendTo(deadlineReminder(tournament, applyBy, pageOf(id), now))
+      // shortcut: the id holds in one chat, keep the chat with it if TOURNAMENT_CHAT_ID ever changes
+      await sendTo(deadlineReminder(tournament, applyBy, pageOf(id), now), postId ?? undefined)
       await store.setRemindedFor(id, applyBy)
     } catch (error) {
       log.error(`Reminding the team of the deadline of tournament ${id}`, error)

@@ -26,6 +26,7 @@ const as = (user: PanelUser) => ({ context: { authentication: { user } } })
 const refusedWith = (why: RegExp) => (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST' && why.test(error.message)
 
 const PANEL_URL = new URL('https://panel.example')
+const FIRST_POST_ID = 70
 
 /** `chat`: what becomes of a post in the tournament chat, or that there is none. `chatIs` changes it. */
 const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
@@ -35,12 +36,14 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   await logIn(LEO, 'leo_ultimate')
   await logIn(KIM)
   const posts: string[] = []
+  const repliesTo: Array<number | undefined> = []
   const reports: string[] = []
   let state = chat
   const chatIs = (next: typeof chat) => { state = next }
-  const post = async (html: string) => {
+  const post = async (html: string, replyTo?: number) => {
     if (state === 'down') throw new Error('Telegram is down')
-    posts.push(html)
+    repliesTo.push(replyTo)
+    return FIRST_POST_ID - 1 + posts.push(html)
   }
   const useCases = tournaments({ store: tournamentRows(database), record: auditLog(database), post: chat === 'none' ? undefined : post, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
   const api = tournamentProcedures({ tournaments: useCases })
@@ -57,7 +60,7 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   const actions = async () => (await database.auditEntry.findMany({ orderBy: { id: 'asc' } })).map(({ action }) => action)
   /** The daily checks from one day to another, both included. */
   const checkDaily = async (from: Date, to: Date) => { for (const day = new Date(from); day <= to; day.setDate(day.getDate() + 1)) await useCases.remindOfDeadlines(new Date(day)) }
-  return { api, database, logIn, add, posts, reports, chatIs, checkDaily, list, only, answer, id, actions }
+  return { api, database, logIn, add, posts, repliesTo, reports, chatIs, checkDaily, list, only, answer, id, actions }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -417,4 +420,17 @@ test('without a tournament chat, no reminder and no error', async () => {
   await checkDaily(may(24), may(31))
 
   assert.deepEqual([posts, reports], [[], []])
+})
+
+test('a reminder replies to the post about its tournament; without one, it is a message of its own', async () => {
+  const { add, posts, repliesTo, checkDaily } = await build()
+  await add({ name: 'Unposted', applyBy: DEADLINE }, false)
+  await add({ name: 'Other' })
+  await add({ name: 'Posted', applyBy: DEADLINE })
+  assert.deepEqual(repliesTo, [undefined, undefined])
+
+  await checkDaily(may(24), may(24))
+
+  const reminders = posts.slice(2).map((text, index) => [/Unposted|Posted/.exec(text)?.[0], repliesTo[index + 2]])
+  assert.deepEqual(new Map(reminders as Array<[string, number | undefined]>), new Map([['Unposted', undefined], ['Posted', FIRST_POST_ID + 1]]))
 })
