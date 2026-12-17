@@ -1,15 +1,17 @@
 import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { useNavigate, useRouteContext } from '@tanstack/react-router'
+import { Link, useNavigate, useRouteContext } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { tournamentSchema } from '#contract'
 import { useAppForm } from '@/components/form'
 import { errorText } from '@/errors'
 import { DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS } from '@/format'
-import { type ApiClient } from '@/orpc'
+import { type ApiClient, type ApiOutputs } from '@/orpc'
 
-type Details = Parameters<ApiClient['addTournament']>[0]
-type Draft = Omit<Details, 'applicantId'> & { applicantId?: number }
+type Added = Parameters<ApiClient['addTournament']>[0]
+/** `tellTeam` is asked when adding only: an edit posts nothing. */
+type Draft = Omit<Added['details'], 'applicantId'> & { applicantId?: number; tellTeam?: boolean }
+type Saved = Pick<ApiOutputs['addTournament'], 'id'> & Partial<ApiOutputs['addTournament']>
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -26,16 +28,23 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
   const navigate = useNavigate()
   const { data: members } = useSuspenseQuery(orpc.tournamentMembers.queryOptions())
   const save = useMutation({
-    mutationFn: async (details: Details) => stored ? await orpc.updateTournament.call({ id: stored.id, baseVersion: stored.version, details }) : await orpc.addTournament.call(details),
-    onSuccess: async ({ id }) => { await navigate({ to: '/tournaments/$id', params: { id: String(id) } }) }
+    mutationFn: async ({ details, tellTeam }: Added): Promise<Saved> => stored ? await orpc.updateTournament.call({ id: stored.id, baseVersion: stored.version, details }) : await orpc.addTournament.call({ details, tellTeam }),
+    onSuccess: async ({ id, teamTold }) => { if (teamTold !== 'failed') await navigate({ to: '/tournaments/$id', params: { id: String(id) } }) }
   })
   const form = useAppForm({
     defaultValues: draft,
     // Errors wait for the first Add or Save, then go as each field is fixed
     validationLogic: revalidateLogic(),
     validators: { onDynamic: tournamentSchema },
-    onSubmit: async ({ value }) => { await save.mutateAsync(tournamentSchema.parse(value)) }
+    onSubmit: async ({ value }) => { await save.mutateAsync({ details: tournamentSchema.parse(value), tellTeam: value.tellTeam === true }) }
   })
+
+  if (save.data?.teamTold === 'failed') return (
+    <div className="flex flex-col items-start gap-2 text-sm">
+      <p role="alert" className="text-red-700">Saved, but the bot could not tell the team: write to them in the tournament chat.</p>
+      <Link to="/tournaments/$id" params={{ id: String(save.data.id) }} className="underline">Open the tournament</Link>
+    </div>
+  )
 
   return (
     <form.AppForm>
@@ -66,6 +75,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
           <form.AppField name="telegramGroup">{field => <field.TextField label="Link to its Telegram group" optional />}</form.AppField>
           <form.AppField name="notes">{field => <field.TextField label="More info" optional multiline />}</form.AppField>
         </Group>
+        {!stored && <form.AppField name="tellTeam">{field => <field.CheckboxField label="Post it in the tournament chat" hint="Untick if the team already knows" />}</form.AppField>}
         <form.SubmitButton>{stored ? 'Save' : 'Add'}</form.SubmitButton>
         {save.error && <p role="alert" className="text-sm text-red-700">{errorText(save.error)}</p>}
       </form.Form>

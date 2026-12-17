@@ -28,6 +28,7 @@ const GUEST_KEY = 'demo-guest-key-only-on-this-machine'
 const OWNER = { telegramId: '15', name: 'Owner', chats: [] }
 
 const config = testConfig({
+  TOURNAMENT_CHAT_ID: '-500', TOURNAMENT_CHAT_THREAD_ID: '24',
   DATABASE_PRIMARY: 'true',
   PANEL_URL, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId, PANEL_GUEST_KEY: GUEST_KEY
 })
@@ -43,7 +44,7 @@ const PEOPLE: Person[] = [
   OWNER,
   { telegramId: '16', name: 'Stranger', chats: [] }
 ]
-const CHAT_NAMES = new Map([[team, 'team chat'], [trainers, 'trainer chat'], [admins, 'admin chat'], [config.rulesChat?.chatId, 'rules chat'], [OWNER.telegramId, 'owner, in private']])
+const CHAT_NAMES = new Map([[team, 'team chat'], [trainers, 'trainer chat'], [admins, 'admin chat'], [config.rulesChat?.chatId, 'rules chat'], [config.tournamentChat?.chatId, 'tournament chat'], [OWNER.telegramId, 'owner, in private']])
 
 // Above the sample quiz polls' ids
 let nextMessageId = 1000

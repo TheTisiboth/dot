@@ -1,5 +1,5 @@
 import './helpers/testEnv'
-import { test } from 'node:test'
+import { afterEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { type contract, tournamentSchema } from '#adapters/api/contract'
 import { tournamentProcedures } from '#adapters/api/tournaments'
@@ -9,9 +9,11 @@ import { tournamentRows } from '#adapters/db/tournaments'
 import { type PanelUser } from '#panel/domain/access'
 import { HOUR_MS } from '#shared/time'
 import { tournaments } from '#tournament/application/tournaments'
-import { type Player, headcount } from '#tournament/domain/tournament'
+import { isPast } from '#tournament/domain/templates'
+import { type Player, type TournamentDetails, headcount } from '#tournament/domain/tournament'
 import { type InferContractRouterInputs } from '@orpc/contract'
 import { type ORPCError, call } from '@orpc/server'
+import { startAt } from './helpers/clock'
 import { migratedDatabase } from './helpers/database'
 
 // Leo applies: the first to log in
@@ -24,12 +26,25 @@ const GUEST: PanelUser = { telegramId: 'guest', name: 'Visitor', role: 'guest' }
 const as = (user: PanelUser) => ({ context: { authentication: { user } } })
 const refusedWith = (why: RegExp) => (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST' && why.test(error.message)
 
-const build = async () => {
+const PANEL_URL = new URL('https://panel.example')
+
+/** `chat`: what becomes of a post in the tournament chat, or that there is none. */
+const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
+  startAt(new Date(2027, 2, 1))
   const database = await migratedDatabase()
   const logIn = async ({ telegramId, name }: PanelUser, username?: string) => { await sessions(database).create({ telegramId, name, username, expiresAt: new Date(Date.now() + HOUR_MS) }, new Date()) }
   await logIn(LEO, 'leo_ultimate')
   await logIn(KIM)
-  const api = tournamentProcedures({ tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database) }) })
+  const posts: string[] = []
+  const reports: string[] = []
+  const post = async (html: string) => {
+    if (chat === 'down') throw new Error('Telegram is down')
+    posts.push(html)
+  }
+  const api = tournamentProcedures({
+    tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), post: chat === 'none' ? undefined : post, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
+  })
+  const add = async (details: object = {}, tellTeam = true) => await call(api.addTournament, { details: { ...CUP, ...details }, tellTeam }, as(LEO))
   const list = async (user = LEO) => await call(api.tournaments, undefined, as(user))
   const only = async (user = LEO) => {
     const [tournament, ...others] = await list(user)
@@ -38,10 +53,12 @@ const build = async () => {
     return tournament
   }
   const answer = async (user: PanelUser, input: InferContractRouterInputs<typeof contract>['setAvailability']) => await call(api.setAvailability, input, as(user))
-  const { id } = await call(api.addTournament, CUP, as(LEO))
+  const { id } = await add({}, false)
   const actions = async () => (await database.auditEntry.findMany({ orderBy: { id: 'asc' } })).map(({ action }) => action)
-  return { api, database, logIn, list, only, answer, id, actions }
+  return { api, database, logIn, add, posts, reports, list, only, answer, id, actions }
 }
+
+afterEach(() => { mock.timers.reset() })
 
 const player = (availability: Player['availability'], matching: Player['matching']): Player => ({ id: 0, name: 'Kim', telegramId: null, addedBy: null, note: null, availability, matching })
 
@@ -80,13 +97,14 @@ test('the team sees who applies, with their Telegram username as of their last l
 })
 
 test('only someone who logged in to the panel can be in charge of applying', async () => {
-  const { api, only, id } = await build()
+  const { api, add, posts, only, id } = await build()
   const nobody = { ...CUP, applicantId: 99 }
 
-  await assert.rejects(call(api.addTournament, nobody, as(LEO)), refusedWith(/logged in/))
+  await assert.rejects(add(nobody), refusedWith(/logged in/))
   await assert.rejects(call(api.updateTournament, { id, baseVersion: 1, details: nobody }, as(LEO)), refusedWith(/logged in/))
 
   assert.equal((await only()).details.applicantId, CUP.applicantId)
+  assert.deepEqual(posts, [])
 })
 
 test('whoever logged in can be picked to apply, each seeing which one they are, without a Telegram id; a guest sees nobody', async () => {
@@ -97,8 +115,8 @@ test('whoever logged in can be picked to apply, each seeing which one they are, 
 })
 
 test('the list goes from the soonest to the latest, whatever the order they were added in', async () => {
-  const { api, list } = await build()
-  await call(api.addTournament, { ...CUP, name: 'Earlier', startDate: '2027-03-06', endDate: '2027-03-07' }, as(LEO))
+  const { add, list } = await build()
+  await add({ name: 'Earlier', startDate: '2027-03-06', endDate: '2027-03-07' })
 
   assert.deepEqual((await list()).map(({ details }) => details.name), ['Earlier', 'Cup'])
 })
@@ -233,4 +251,73 @@ test('each change is audited, a member\'s own answer is not', async () => {
   await call(api.deleteTournament, { id }, as(TRAINER))
 
   assert.deepEqual(await actions(), ['addTournament', 'updateTournament', 'setTournamentStatus', 'addPickup', 'removePickup', 'deleteTournament'])
+})
+
+test('a new tournament is posted once, with what is known of it and the link to its page', async () => {
+  const { add, posts, reports } = await build()
+
+  const { id, teamTold } = await add({ surface: 'sand', applyBy: '2027-05-31' })
+
+  assert.equal(teamTold, 'told')
+  assert.equal(posts.length, 1)
+  for (const part of ['Cup', 'Jul 3', '2027', 'Berlin', 'Sand', 'May 31', 'Leo', `href="https://panel.example/tournaments/${id}"`]) assert.ok(posts[0]?.includes(part), part)
+  assert.deepEqual(reports, [])
+})
+
+test('what is not known yet is left out of the post', async () => {
+  const { add, posts } = await build()
+
+  await add()
+
+  assert.equal(posts.length, 1)
+  assert.doesNotMatch(posts.join(), /Apply by|null|undefined/)
+})
+
+test('the post escapes what people typed', async () => {
+  const { add, posts } = await build()
+
+  await add({ name: '<b>Cup</b> & co', location: 'a < b' })
+
+  assert.ok(posts[0]?.includes('&lt;b&gt;Cup&lt;/b&gt; &amp; co'))
+  assert.ok(posts[0]?.includes('a &lt; b'))
+})
+
+test('nothing is posted when whoever adds it says so, when it is already past, or without a tournament chat', async () => {
+  const { add, posts, list } = await build()
+  assert.equal((await add({}, false)).teamTold, 'notTold')
+  assert.equal((await add({ startDate: '2027-02-06', endDate: '2027-02-07' })).teamTold, 'notTold')
+  assert.equal((await list()).length, 3)
+  assert.deepEqual(posts, [])
+  mock.timers.reset()
+
+  const withoutChat = await build('none')
+  assert.equal((await withoutChat.add()).teamTold, 'notTold')
+  assert.deepEqual([withoutChat.posts, withoutChat.reports], [[], []])
+})
+
+test('a tournament on its last day is not past, the next day it is', () => {
+  const details = { endDate: '2027-07-04' } as TournamentDetails
+
+  assert.equal(isPast(details, new Date(2027, 6, 4, 23, 59)), false)
+  assert.equal(isPast(details, new Date(2027, 6, 5, 0, 1)), true)
+})
+
+test('editing a tournament or changing its status posts nothing', async () => {
+  const { api, posts, id } = await build()
+
+  await call(api.updateTournament, { id, baseVersion: 1, details: { ...CUP, location: 'Potsdam' } }, as(LEO))
+  await call(api.setTournamentStatus, { id, status: 'applied' }, as(LEO))
+
+  assert.deepEqual(posts, [])
+})
+
+test('a tournament whose post fails is kept; who adds it and the operators know the team was not told', async () => {
+  const { add, reports, list } = await build('down')
+
+  const { teamTold } = await add({ name: 'Unposted' })
+
+  assert.equal(teamTold, 'failed')
+  assert.ok((await list()).some(({ details }) => details.name === 'Unposted'))
+  assert.equal(reports.length, 1)
+  assert.ok(reports[0]?.includes('Unposted'))
 })

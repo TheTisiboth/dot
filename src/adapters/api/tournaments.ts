@@ -8,7 +8,7 @@ const deleteApi = apiFor('deleteTournaments')
 
 export interface TournamentDeps { tournaments: Tournaments }
 
-const unlessRefused = async (outcome: Promise<{ id: number } | { refused: string }>) => {
+const unlessRefused = async <Done extends { id: number }>(outcome: Promise<Done | { refused: string }>) => {
   const result = await outcome
   if ('refused' in result) throw refusal(result.refused)
   return result
@@ -25,7 +25,7 @@ export const tournamentProcedures = ({ tournaments }: TournamentDeps) => ({
   tournamentMembers: readApi.tournamentMembers.handler(async ({ context: { user } }) =>
     readsOnly(user) ? [] : (await tournaments.members()).map(({ telegramId, ...member }) => ({ ...member, mine: telegramId === user.telegramId }))),
 
-  addTournament: api.addTournament.handler(async ({ input, context: { user } }) => await unlessRefused(tournaments.add(input, user, new Date()))),
+  addTournament: api.addTournament.handler(async ({ input: { details, tellTeam }, context: { user } }) => await unlessRefused(tournaments.add(details, tellTeam, user, new Date()))),
 
   updateTournament: api.updateTournament.handler(async ({ input: { id, baseVersion, details }, context: { user } }) => await unlessRefused(tournaments.update(id, baseVersion, details, user, new Date()))),
 

@@ -9,5 +9,5 @@ export const Route = createFileRoute('/tournaments/new')({
 function NewTournament() {
   const members = Route.useLoaderData()
   // Whoever adds it applies, unless they say otherwise
-  return <TournamentForm draft={{ name: '', startDate: '', location: '', applicantId: members.find(({ mine }) => mine)?.id }} />
+  return <TournamentForm draft={{ name: '', startDate: '', location: '', applicantId: members.find(({ mine }) => mine)?.id, tellTeam: true }} />
 }

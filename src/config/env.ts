@@ -38,6 +38,8 @@ export function parseLocation(raw: string): TrainingLocation {
 
 const location = required.trim().min(1, 'must not be blank').transform(parseLocation).pipe(locationSchema)
 
+const groupId = z.string().startsWith('-', 'must be a group or channel (its id starts with "-"), not a private chat with the bot').optional()
+
 const threadId = z.coerce.number({ error: 'must be a topic id' }).int().positive().optional()
 
 const MTPROTO_HELP = 'Get api_id/api_hash from https://my.telegram.org (API development tools), then run `npm run mtproto:login`'
@@ -89,10 +91,13 @@ export const envVars = z.object({
   RULES_QUIZ_ENABLED: flag.default(false),
   // The history is read through the MTProto user account, for which a private chat id with the
   // bot is a different chat (its own Saved Messages): quizzes would never be found
-  RULES_CHAT_ID: z.string().startsWith('-', 'must be a group or channel (its id starts with "-"), not a private chat with the bot').optional(),
+  RULES_CHAT_ID: groupId,
   RULES_CHAT_THREAD_ID: threadId,
   RULES_ANSWER_DELAY_MINUTES: number.int().nonnegative().default(60),
   RULES_SIGNALS_EVERY_OTHER: flag.default(false),
+
+  TOURNAMENT_CHAT_ID: groupId,
+  TOURNAMENT_CHAT_THREAD_ID: threadId,
 
   // The admin panel: off until its URL and the bot's Log in with Telegram credentials (BotFather) are all set
   PANEL_URL: z.url({ protocol: /^https?$/, error: 'must be the panel\'s https URL' }).optional(),
@@ -128,6 +133,7 @@ const configSchema = envVars
     database: { url: env.DATABASE_URL, primary: env.DATABASE_PRIMARY, purge: { enabled: env.TRAINING_PURGE_ENABLED, retentionDays: env.TRAINING_RETENTION_DAYS } },
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
+    tournamentChat: env.TOURNAMENT_CHAT_ID === undefined ? undefined : { chatId: env.TOURNAMENT_CHAT_ID, threadId: env.TOURNAMENT_CHAT_THREAD_ID },
     panel: env.PANEL_URL === undefined || env.PANEL_OIDC_CLIENT_ID === undefined || env.PANEL_OIDC_CLIENT_SECRET === undefined
       ? undefined
       : { url: new URL(env.PANEL_URL), clientId: env.PANEL_OIDC_CLIENT_ID, clientSecret: env.PANEL_OIDC_CLIENT_SECRET, ownerTelegramId: env.OWNER_TELEGRAM_ID, guestKey: env.PANEL_GUEST_KEY },

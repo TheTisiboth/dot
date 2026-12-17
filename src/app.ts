@@ -108,6 +108,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
   const history = new History(bot.api, mtproto)
   const { teamChat, trainerChat, adminChatId } = config.telegram
   const messenger = senderFor(bot.api)
+  const toAdmins = (text: string) => messenger({ chatId: adminChatId }).plain(text)
   // Flags are in the database alone: off until it is the one the bot relies on (epic #177)
   const flags = config.database.primary ? quizFlags(database) : undefined
   const publisher = quizPublisher(messenger, flags && flagButtons)
@@ -141,7 +142,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     record: audit,
     // Without the panel, nothing makes requests
     notices: config.panel ? requestNotices({ settings, messenger, trainerChat, panelUrl: config.panel.url, ownerTelegramId }) : [],
-    report: text => messenger({ chatId: adminChatId }).plain(text)
+    report: toAdmins
   })
   const practiceTimesChanged = async () => { await schedule?.practiceTimesChanged() }
   const saveSettings = updateSettings({
@@ -154,6 +155,7 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     },
     rulesChat: config.rulesChat
   })
+  const toTournamentChat = config.tournamentChat && messenger(config.tournamentChat)
   const api = config.panel && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
     sessions: sessions(database),
@@ -165,7 +167,11 @@ export const buildApp = (config: BotConfig, { bot, mtproto: mtprotoClient, ollam
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
     attendance, announceOnce: config.database.primary ? trainingAnnouncer.announceOnce : undefined, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
     quizCatalog: quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat }), quizEdits: edits, rulesQuiz, nextTraining, historyReadable, dependencies: probeDependencies, startedAt, version,
-    tournaments: tournaments({ store: tournamentRows(database), record: audit })
+    tournaments: tournaments({
+      store: tournamentRows(database), record: audit, report: toAdmins, panelUrl: config.panel.url,
+      // No preview: it would show the login page
+      post: toTournamentChat && (html => toTournamentChat.text(html, { linkPreview: false }))
+    })
   })
   const files = staticFiles(PANEL_DIST_DIR)
   const assets = staticFiles(ASSETS_DIR)
