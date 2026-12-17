@@ -1,5 +1,5 @@
 import { log } from '#shared/logger'
-import { addedPost, deadlineReminder } from '#tournament/domain/templates'
+import { addedPost, deadlineReminder, tournamentCard } from '#tournament/domain/templates'
 import { type Answer, type ApplicationStatus, type Tournament, type TournamentDetails, deadlineToRemind, headcount, isDeadlineNear, isPast } from '#tournament/domain/tournament'
 import { type TournamentStore } from '#tournament/ports'
 
@@ -66,6 +66,12 @@ export const tournaments = ({ store, record, post, report, panelUrl }: Tournamen
     members: () => store.members(),
 
     all: async () => (await store.all()).map(tournament => ({ ...tournament, headcount: headcount(tournament.players) })),
+
+    /** What a link to its page shows; undefined if there is no such tournament. */
+    async card(id: number) {
+      const tournament = await store.find(id)
+      return tournament && tournamentCard(tournament.details)
+    },
 
     /** Posts it in the tournament chat if `tellTeam`, unless it is already past. */
     async add(details: TournamentDetails, tellTeam: boolean, user: Member, now: Date): Promise<{ id: number; teamTold: TeamTold } | { refused: string }> {

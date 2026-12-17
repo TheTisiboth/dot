@@ -10,19 +10,24 @@ const LABELS: Record<NonNullable<TournamentDetails['division' | 'format' | 'surf
   low: 'Low level', medium: 'Medium level', high: 'High level', all: 'All levels'
 }
 
+const labelled = (...values: Array<keyof typeof LABELS | null>) => values.filter(value => value !== null).map(value => LABELS[value]).join(' · ')
+
 const DAYS = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+
+const datesLine = ({ startDate, endDate }: TournamentDetails) => `${EMOJIS.CALENDAR} ${DAYS.formatRange(dayStart(startDate), dayStart(endDate))}`
 
 const applicantLine = (name: string) => `${EMOJIS.MEMO} In charge of applying: ${escapeHtml(name)}`
 
 const answerLine = (url: URL) => `Can you play? ${link(url.href, 'Answer on the panel')}`
 
 /** Tells the team of a new tournament, as HTML; `url` is its panel page, where they answer. */
-export const addedPost = ({ name, startDate, endDate, location, division, format, surface, level, applyBy }: TournamentDetails, applicant: string, url: URL): string => {
-  const played = [division, format, surface, level].filter(value => value !== null).map(value => LABELS[value]).join(' · ')
+export const addedPost = (details: TournamentDetails, applicant: string, url: URL): string => {
+  const { name, location, division, format, surface, level, applyBy } = details
+  const played = labelled(division, format, surface, level)
   return [
     `${EMOJIS.FRISBEE} <b>New tournament: ${escapeHtml(name)}</b>`,
     '',
-    `${EMOJIS.CALENDAR} ${DAYS.formatRange(dayStart(startDate), dayStart(endDate))}`,
+    datesLine(details),
     `${EMOJIS.LOCATION} ${escapeHtml(location)}`,
     ...played ? [`${EMOJIS.RUNNER} ${played}`] : [],
     ...applyBy === null ? [] : [`${EMOJIS.CLOCK} Apply by ${DAYS.format(dayStart(applyBy))}`],
@@ -30,6 +35,16 @@ export const addedPost = ({ name, startDate, endDate, location, division, format
     '',
     answerLine(url)
   ].join('\n')
+}
+
+/** What a link to its page shows in a chat, as plain text. Public: no name, count, status, fee, note or group link (DOT-014). */
+export const tournamentCard = (details: TournamentDetails): { title: string; description: string } => {
+  const { name, location, division, format, surface } = details
+  const played = labelled(division, format, surface)
+  return {
+    title: name,
+    description: [datesLine(details), `${EMOJIS.LOCATION} ${location}`, ...played ? [`${EMOJIS.RUNNER} ${played}`] : []].join('\n')
+  }
 }
 
 const daysLeft = (days: number): string => days === 0 ? 'last day' : days === 1 ? '1 day left' : `${days} days left`

@@ -24,17 +24,24 @@ const decoded = (path: string): string | undefined => {
 
 /**
  * The panel's built files under `dir`; any other path gets its index.html, so a deep link loads its
- * page (the router draws the 404). Vite fingerprints `assets/`: those are cached for good.
+ * page (the router draws the 404), with `headTags` of that path in its head. Vite fingerprints `assets/`: those are cached for good.
  */
-export const staticFiles = (dir: string): Routes => {
+export const staticFiles = (dir: string, headTags?: (path: string) => Promise<string>): Routes => {
   const root = resolve(dir)
   const read = (file: string) => readFile(file).then(body => ({ body, file }), () => undefined)
+
+  const page = async (path: string) => {
+    const index = await read(join(root, 'index.html'))
+    const tags = index && await headTags?.(path)
+    // A function: in a string, replace() would expand a `$&` someone typed in a name
+    return tags ? { ...index, body: index.body.toString().replace('</head>', () => `${tags}</head>`) } : index
+  }
 
   return async (req, res, path) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return false
     const wanted = decoded(path)
     const file = wanted === undefined ? undefined : join(root, wanted)
-    const found = (file?.startsWith(root + sep) ? await read(file) : undefined) ?? await read(join(root, 'index.html'))
+    const found = (file?.startsWith(root + sep) ? await read(file) : undefined) ?? await page(wanted ?? '')
     if (!found) return false
 
     res.writeHead(200, {

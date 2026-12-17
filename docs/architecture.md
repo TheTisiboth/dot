@@ -131,6 +131,7 @@ subgraph group_panel["Admin panel"]
   node_audit_log["Audit log<br/>[db/auditLog.ts]"]
   node_membership["Chat membership<br/>[telegram/membership.ts]"]
   node_panel_files["Panel files<br/>[http/staticFiles.ts]"]
+  node_link_cards["Link cards<br/>[http/linkCards.ts]"]
   node_panel_spa["Panel SPA<br/>[admin/]"]
 end
 
@@ -280,6 +281,9 @@ node_admin_actor -.->|"signs in, calls the API"| node_health_server
 node_health_server -->|"serves /auth and /rpc"| node_panel_routes
 node_health_server -->|"serves any other path"| node_panel_files
 node_panel_files -->|"admin/dist, index.html for deep links"| node_panel_spa
+node_panel_files -->|"head tags of a deep link"| node_link_cards
+node_link_cards -->|"a tournament's public details"| node_tournaments
+node_link_cards -->|"a question, without its answer"| node_quiz_catalog
 node_panel_spa -.->|"calls through the contract"| node_panel_routes
 node_panel_routes -->|"overview"| node_training_status
 node_status_commands -->|"/status"| node_training_status
@@ -388,7 +392,7 @@ class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,no
 class node_tournaments,node_tournament_templates toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal
-class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
+class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files,node_link_cards toneRose
 class node_panel_spa toneTeal
 class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_database toneIndigo

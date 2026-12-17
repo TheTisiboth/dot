@@ -390,6 +390,11 @@ which nothing outside the bot process can do. SQLite takes one writer.
   tournament they get the counts, not the names nor the notes, nor who applies, which may be about someone's health
   and are kept without expiry (DOT-012). The browser keeps the key in a
   cookie, checked at each call: a new key ends every guest's access. A member's role always wins.
+- One exception to signing in: the page of a tournament or of a quiz question carries a link card
+  (`src/adapters/http/linkCards.ts`), because Telegram reads a link without a session. Whoever has
+  or guesses the address reads it, so it holds only a tournament's name, dates, place, division,
+  format and surface, or a question with its photo: no person, count, status, deadline, fee, note
+  or group link, and no answer. Telegram keeps a card for a while, so nothing in it may change often.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.
 - The API alone protects: every procedure is declared for a permission (`apiFor` in

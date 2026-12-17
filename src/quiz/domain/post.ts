@@ -25,6 +25,10 @@ const shuffle = <T>(items: T[], random: Random): T[] =>
 const quizHeader = (q: QuizQuestion): string =>
   `${LEVELS[q.difficulty]} · ${q.modes.map(m => MODES[m]).join(' & ')}${quizTag(q.id)}`
 
+/** What a link to its page shows in a chat, as plain text. Public: the question, never its answer nor the answer's photo (DOT-014). */
+export const questionCard = ({ difficulty, question, image }: QuizQuestion): { title: string; description: string; image?: string } =>
+  ({ title: `Rules quiz · ${LEVELS[difficulty]}`, description: question, image })
+
 export function buildQuizPost(q: QuizQuestion, random: Random = Math.random): QuizPost {
   const header = quizHeader(q)
   const options = shuffle([q.answer, ...q.wrong], random)
