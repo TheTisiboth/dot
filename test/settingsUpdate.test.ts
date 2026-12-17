@@ -5,6 +5,8 @@ import { type ORPCError, call } from '@orpc/server'
 import { apiRouter } from '#adapters/api/router'
 import { auditLog } from '#adapters/db/auditLog'
 import { extraTrainings as extraRows } from '#adapters/db/extraTrainings'
+import { tournamentRows } from '#adapters/db/tournaments'
+import { tournaments } from '#tournament/application/tournaments'
 import { quizChanges } from '#adapters/db/quizChanges'
 import { quizEdits } from '#quiz/application/edits'
 import { teamSettings } from '#adapters/db/teamSettings'
@@ -67,7 +69,7 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: schedule.practiceTimesChanged }), audit: auditLog(database),
     settingsStore: store, updateSettings: save, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined, progress: async () => { throw new Error('not read here') } },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
-    historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9'
+    historyReadable: () => true, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database) })
   })
   const announcements = () => bot.sentTo(TEAM_CHAT).filter(({ text }) => text.includes(EMOJIS.THUMBS_UP) && !isKeyRequest(text))
   return { router, store, calendar, attendance, schedule, announcements, audited: async () => await database.auditEntry.findMany() }

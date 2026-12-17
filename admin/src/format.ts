@@ -5,6 +5,8 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric',
 // With the year: a chart may span several
 const SHORT_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })
 
+const WHOLE_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
 export const formatDateTime = (date: Date): string => DATE_TIME.format(date)
 
 export const formatDay = (date: Date): string => DAY.format(date)
@@ -22,3 +24,37 @@ export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday',
 export const FLAG_REASON_LABELS = { wrongAnswer: 'Wrong answer', unclear: 'Unclear', typo: 'Typo', other: 'Something else' }
 
 export const TRAINING_STATE_LABELS = { regular: 'As scheduled', extra: 'Extra', moved: 'Time or place changed', cancelled: 'Cancelled' }
+
+/** A whole day, YYYY-MM-DD, as the date it starts on here. */
+export const dayStart = (day: string) => new Date(`${day}T00:00`)
+
+/** "7–8 Mar 2027", or one day alone. */
+export const formatDays = (start: string, end: string): string => WHOLE_DATE.formatRange(dayStart(start), dayStart(end))
+
+const DAY_MS = 24 * 60 * 60_000
+
+/** Negative once it is past; rounded, as a clock change makes one day 23 or 25 hours long. */
+export const daysUntil = (day: string): number => Math.round((dayStart(day).getTime() - new Date().setHours(0, 0, 0, 0)) / DAY_MS)
+
+export const DIVISION_LABELS = { softMixed: 'Soft mixed', realMixed: 'Real mixed', open: 'Open', women: 'Women' }
+
+export const FORMAT_LABELS = { fours: '4v4', fives: '5v5', sixes: '6v6', sevens: '7v7' }
+
+export const SURFACE_LABELS = { grass: 'Grass', sand: 'Sand', indoorHall: 'Indoor hall', indoorSand: 'Indoor sand', astroTurfLong: 'Astro turf, long', astroTurfShort: 'Astro turf, short' }
+
+export const LEVEL_LABELS = { low: 'Low level', medium: 'Medium level', high: 'High level', all: 'All levels' }
+
+export const APPLICATION_LABELS = {
+  notApplied: 'Not applied yet',
+  applied: 'Applied, waiting for an answer',
+  waitingList: 'Waiting list',
+  acceptedNotReplied: 'Accepted, we must reply',
+  acceptedNotConfirmed: 'We replied, waiting for confirmation',
+  confirmed: 'Confirmed, we\'re going',
+  notAccepted: 'Not accepted',
+  cancelled: 'Cancelled'
+}
+
+export const AVAILABILITY_LABELS = { in: 'I\'m in', maybe: 'Maybe', out: 'Can\'t join' }
+
+export const MATCHING_LABELS = { fmp: 'FMP', mmp: 'MMP' }

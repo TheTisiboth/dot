@@ -1,4 +1,5 @@
 import { Archive, ArchiveRestore, Ban, CalendarClock, Eye, Megaphone, Pencil, Undo2 } from 'lucide-react'
+import { Tooltip } from './tooltip'
 
 const ACTIONS = {
   announce: { icon: Megaphone, label: 'Announce now' },
@@ -17,9 +18,7 @@ export function ActionIcon({ action }: { action: keyof typeof ACTIONS }) {
   return (
     <>
       <Icon aria-hidden className="size-4" />
-      <span className="pointer-events-none absolute bottom-full z-10 mb-1 rounded-md bg-primary px-2 py-1 text-xs whitespace-nowrap text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-        {label}
-      </span>
+      <Tooltip>{label}</Tooltip>
     </>
   )
 }

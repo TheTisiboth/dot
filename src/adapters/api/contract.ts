@@ -16,7 +16,7 @@ const modes = z.array(mode)
 const flagReason = z.enum(['wrongAnswer', 'unclear', 'typo', 'other'])
 
 const role = z.enum(['guest', 'user', 'trainer', 'admin'])
-const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'editBotSettings', 'seeBotHealth'])
+const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments', 'editBotSettings', 'seeBotHealth'])
 
 // Room left in the message for the level, modes and hidden id before the question
 const HEADER_ROOM = 300
@@ -153,6 +153,74 @@ const overview = z.object({
   }).nullable()
 })
 
+const SHORT_TEXT_MAX = 100
+const LONG_TEXT_MAX = 2000
+const remark = z.string().trim().max(SHORT_TEXT_MAX, `at most ${SHORT_TEXT_MAX} characters`)
+const shortText = remark.min(1, NOT_BLANK)
+// Anyone on the team types it and everyone may click it: never a javascript: link
+const webLink = z.url({ protocol: /^https?$/, error: 'must be a link, like https://example.com' })
+const day = z.iso.date('pick a day')
+/** Left out, or only spaces: not known yet, which is null. */
+const orUnknown = <Schema extends z.ZodType>(schema: Schema) => schema.nullish().transform(value => value === undefined || value === '' ? null : value)
+
+const division = z.enum(['softMixed', 'realMixed', 'open', 'women'])
+const format = z.enum(['fours', 'fives', 'sixes', 'sevens'])
+const surface = z.enum(['grass', 'sand', 'indoorHall', 'indoorSand', 'astroTurfLong', 'astroTurfShort'])
+const level = z.enum(['low', 'medium', 'high', 'all'])
+const applicationStatus = z.enum(['notApplied', 'applied', 'waitingList', 'acceptedNotReplied', 'acceptedNotConfirmed', 'confirmed', 'notAccepted', 'cancelled'])
+const matching = z.enum(['fmp', 'mmp'])
+
+/** A tournament as the panel edits it: its name, first day, place and who applies are needed, the rest may come later. */
+export const tournamentSchema = z.object({
+  name: shortText,
+  startDate: day,
+  endDate: orUnknown(day),
+  location: shortText,
+  division: orUnknown(division),
+  format: orUnknown(format),
+  surface: orUnknown(surface),
+  level: orUnknown(level),
+  teamFee: orUnknown(remark),
+  playerFee: orUnknown(remark),
+  applyBy: orUnknown(day),
+  website: orUnknown(webLink),
+  telegramGroup: orUnknown(webLink),
+  applicantId: z.number('pick who applies').int(),
+  notes: orUnknown(z.string().trim().max(LONG_TEXT_MAX, `at most ${LONG_TEXT_MAX} characters`))
+}).transform(({ endDate, ...details }) => ({ ...details, endDate: endDate ?? details.startDate })).refine(({ startDate, endDate }) => endDate >= startDate, { path: ['endDate'], message: 'must not be before the first day' })
+
+// Read back as stored, unchecked: a row older than today's limits must still load
+const storedTournament = z.object({
+  name: z.string(), startDate: z.string(), endDate: z.string(), location: z.string(),
+  division: division.nullable(), format: format.nullable(), surface: surface.nullable(), level: level.nullable(),
+  teamFee: z.string().nullable(), playerFee: z.string().nullable(), applyBy: z.string().nullable(),
+  website: z.string().nullable(), telegramGroup: z.string().nullable(), applicantId: z.number(), notes: z.string().nullable()
+})
+
+const matchingCount = z.object({ in: z.number(), maybe: z.number() })
+
+const tournament = z.object({
+  id: z.number(),
+  details: storedTournament,
+  /** Who is in charge of applying; null for a guest. The username, when they have one, leads to their Telegram chat. */
+  applicant: z.object({ name: z.string(), username: z.string().nullable() }).nullable(),
+  status: applicationStatus,
+  /** What an edit of the details is made on. */
+  version: z.number(),
+  headcount: z.object({ fmp: matchingCount, mmp: matchingCount, out: z.number() }),
+  /** Who answered, in the order they did; none for a guest, who only gets the headcount. */
+  players: z.array(z.object({
+    id: z.number(), name: z.string(), availability: z.enum(['in', 'maybe', 'out']), matching: matching.nullable(), note: z.string().nullable(),
+    /** The member who added a pickup; null for a member, who answered for themselves. */
+    addedBy: z.string().nullable(),
+    /** Whether it is the answer of the one asking. */
+    mine: z.boolean()
+  }))
+})
+
+const tournamentId = z.object({ id: z.number().int() })
+const note = orUnknown(remark)
+
 // Which permission each procedure needs is the router's
 export const contract = {
   /** Who is signed in, and what they may do. The panel hides the rest; the API is what refuses it. */
@@ -225,5 +293,25 @@ export const contract = {
   updateTrainingSettings: oc.input(trainingSettingsSchema).output(trainingSettingsSchema),
   /** Feature toggles and the quiz. */
   botSettings: oc.output(botSettingsSchema),
-  updateBotSettings: oc.input(botSettingsSchema).output(botSettingsSchema)
+  updateBotSettings: oc.input(botSettingsSchema).output(botSettingsSchema),
+  /** Every tournament, soonest first, past ones included. */
+  tournaments: oc.output(z.array(tournament)),
+  /** Who can be in charge of applying: whoever logged in to the panel; none for a guest. */
+  tournamentMembers: oc.output(z.array(z.object({ id: z.number(), name: z.string(), /** Whether it is the one asking. */ mine: z.boolean() }))),
+  addTournament: oc.input(tournamentSchema).output(tournamentId),
+  /** Refused when someone edited it since `baseVersion`. */
+  updateTournament: oc.input(tournamentId.extend({ baseVersion: z.number().int(), details: tournamentSchema })).output(tournamentId),
+  /** Apart from the details: saving a form opened earlier must not put an old status back. */
+  setTournamentStatus: oc.input(tournamentId.extend({ status: applicationStatus })).output(tournamentId),
+  /** Its players go with it. */
+  deleteTournament: oc.input(tournamentId).output(tournamentId),
+  /** Whether the one asking can play, replacing what they said before. */
+  setAvailability: oc.input(z.discriminatedUnion('availability', [
+    tournamentId.extend({ availability: z.enum(['in', 'maybe']), matching, note }),
+    tournamentId.extend({ availability: z.literal('out'), matching: orUnknown(matching), note })
+  ])).output(tournamentId),
+  /** Adds a player from outside the panel, by name. */
+  addPickup: oc.input(tournamentId.extend({ name: shortText, availability: z.enum(['in', 'maybe']), matching, note })).output(tournamentId),
+  /** Takes a pickup off the list, never a member's answer. */
+  removePickup: oc.input(z.object({ playerId: z.number().int() })).output(tournamentId)
 }

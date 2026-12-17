@@ -11,9 +11,10 @@ type Catalog = ApiOutputs['quizQuestions']
 type Question = ApiOutputs['quizQuestion']
 type Draft = ApiOutputs['quizDraft']
 type Requests = ApiOutputs['quizRequests']
+type Tournament = ApiOutputs['tournaments'][number]
 
 export const PLAYER: Me = { telegramId: '3', name: 'Kim', role: 'user', permissions: ['usePanel'] }
-export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges'] }
+export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments'] }
 export const ADMIN: Me = { telegramId: '2', name: 'Alex', role: 'admin', permissions: [...TRAINER.permissions, 'editBotSettings', 'seeBotHealth'] }
 export const PLACE = { name: 'Beach Courts' }
 export const POST_LINK = 'https://t.me/c/1234/42'
@@ -94,3 +95,30 @@ export const TRAININGS: Trainings = [
   { scheduledAt: NEXT, startsAt: NEXT, location: PLACE, season: 'summer', state: 'regular', announced: { link: POST_LINK, count: 5, threshold: 8 }, announceable: false },
   { scheduledAt: new Date(2027, 5, 13, 19, 0), startsAt: new Date(2027, 5, 13, 19, 0), location: PLACE, season: 'summer', state: 'cancelled', announced: null, announceable: false }
 ]
+
+const pad = (value: number) => String(value).padStart(2, '0')
+/** The day this many days from today, as YYYY-MM-DD. */
+export const dayIn = (days: number): string => {
+  const now = new Date()
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days)
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
+}
+export const MEMBERS: ApiOutputs['tournamentMembers'] = [{ id: 1, name: 'Sam', mine: false }, { id: 2, name: PLAYER.name, mine: true }]
+export const tournamentWith = ({ details, ...rest }: Partial<Omit<Tournament, 'details'>> & { details?: Partial<Tournament['details']> } = {}): Tournament => ({
+  id: 1,
+  details: {
+    name: 'Summer Cup', startDate: dayIn(60), endDate: dayIn(61), location: 'Berlin', division: 'softMixed', format: 'fives', surface: 'sand', level: 'all',
+    teamFee: '200€', playerFee: null, applyBy: dayIn(30), website: 'https://cup.example', telegramGroup: null, applicantId: 1, notes: null, ...details
+  },
+  applicant: { name: 'Sam', username: 'sam_ultimate' },
+  status: 'notApplied',
+  version: 1,
+  headcount: { fmp: { in: 1, maybe: 1 }, mmp: { in: 1, maybe: 0 }, out: 1 },
+  players: [
+    { id: 1, name: 'Alex', availability: 'in', matching: 'fmp', note: 'only Sunday', addedBy: null, mine: false },
+    { id: 2, name: 'Anja', availability: 'in', matching: 'mmp', note: null, addedBy: 'Alex', mine: false },
+    { id: 3, name: 'Robin', availability: 'maybe', matching: 'fmp', note: null, addedBy: null, mine: false },
+    { id: 4, name: 'Jo', availability: 'out', matching: null, note: null, addedBy: null, mine: false }
+  ],
+  ...rest
+})

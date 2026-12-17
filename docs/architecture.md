@@ -25,11 +25,15 @@ src/
 │   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, votes and their recovery, history import and comparison, catalog and edits for the panel
 │   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
 │   └── data/            # Question bank fixture, loaded by the seed
+├── tournament/          # Tournament hexagon
+│   ├── domain/          # Tournaments, who can play them, the headcount
+│   ├── application/     # Add, edit, application status, delete, availability, pickups
+│   └── ports.ts         # TournamentStore
 ├── adapters/
 │   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls; inbound: reactions, quiz votes
 │   ├── mtproto/         # Outbound: MTProto client and history, training and quiz history lookups, attendance archive
 │   ├── ollama/          # Outbound: LLM writer
-│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, panel sessions, audit log; client generated in generated/
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, tournaments, panel sessions and members, audit log; client generated in generated/
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status and health
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
@@ -59,7 +63,7 @@ subgraph group_inbound["Inbound adapters"]
   node_http["http/"]
 end
 
-subgraph group_feature["Feature hexagon: training, quiz"]
+subgraph group_feature["Feature hexagon: training, quiz, tournament"]
   node_application["Use cases<br/>[application/]"]
   node_domain["Pure decisions<br/>[domain/]"]
   node_ports["Interfaces<br/>[ports.ts]"]
@@ -140,6 +144,10 @@ subgraph group_quiz_workflow["Rules quiz"]
   node_quiz_data["Quiz bank fixture"]
 end
 
+subgraph group_tournament_workflow["Tournaments"]
+  node_tournaments["Tournaments<br/>[tournament/application/tournaments.ts]"]
+end
+
 subgraph group_telegram_adapters["Telegram adapters"]
   node_scheduler["Daily scheduler<br/>[schedule.ts]"]
   node_telegram_sender["Telegram sender<br/>[sender.ts]"]
@@ -159,6 +167,7 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_override_rows["Override rows<br/>[trainingOverrides.ts]"]
   node_extra_rows["Extra training rows<br/>[db/extraTrainings.ts]"]
   node_attendance_rows["Attendance rows<br/>[db/attendanceHistory.ts]"]
+  node_tournament_rows["Tournament rows<br/>[db/tournaments.ts]"]
   node_command_registry["Command registry<br/>[registry.ts]"]
   node_command_bundle["Command bundle<br/>[index.ts]"]
   node_training_commands["Training commands<br/>[training.ts]"]
@@ -286,6 +295,10 @@ node_panel_routes -->|"announces now (with DATABASE_PRIMARY)"| node_training_ann
 node_panel_routes -->|"announcements and counts"| node_attendance_checks
 node_panel_routes -->|"usual time and place, add"| node_extra_trainings
 node_panel_routes -->|"attendance per year"| node_attendance_history
+node_panel_routes -->|"tournaments and who can play"| node_tournaments
+node_tournaments -->|"reads, stores"| node_tournament_rows
+node_tournaments -->|"records each change, not the answers"| node_audit_log
+node_tournament_rows -->|"queries"| node_database
 node_panel_routes -->|"quiz bank, history, progress"| node_quiz_catalog
 node_quiz_catalog -->|"questions"| node_quiz_bank
 node_quiz_catalog -->|"times asked, votes"| node_quiz_posts
@@ -347,6 +360,8 @@ click node_team_settings "https://github.com/thetisiboth/dot/blob/main/src/adapt
 click node_attendance_history "https://github.com/thetisiboth/dot/blob/main/src/training/application/attendanceHistory.ts"
 click node_attendance_backfill "https://github.com/thetisiboth/dot/blob/main/src/training/application/backfillAttendance.ts"
 click node_attendance_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/attendanceHistory.ts"
+click node_tournaments "https://github.com/thetisiboth/dot/blob/main/src/tournament/application/tournaments.ts"
+click node_tournament_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/tournaments.ts"
 click node_override_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/trainingOverrides.ts"
 click node_extra_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/extraTrainings.ts"
 click node_override_commands "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/overrides.ts"
@@ -365,10 +380,11 @@ classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_extra_trainings,node_attendance_history,node_attendance_backfill,node_training_status toneAmber
 class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_flag,node_quiz_vote_recovery,node_quiz_data toneMint
+class node_tournaments toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files toneRose
 class node_panel_spa toneTeal
-class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
+class node_scheduler,node_telegram_sender,node_mtproto_client,node_mtproto_history,node_training_history,node_quiz_history,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_database toneIndigo
 ```

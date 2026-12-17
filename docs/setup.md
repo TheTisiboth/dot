@@ -115,7 +115,8 @@ chat it would make everyone a trainer. `npm run panel:demo` shows each role
 
 To show the panel to someone outside the team, without a Telegram login: set `PANEL_GUEST_KEY` to the output of
 `openssl rand -hex 32`, redeploy, and send them `<PANEL_URL>/auth/guest?key=<the key>`. They see what a
-trainer sees, the names of who asked for quiz changes included, and can try every edit, but saving is refused.
+trainer sees, the names of who asked for quiz changes included, and can try every edit, but saving is refused. Of a
+tournament's players they see how many, not who, and they do not see who applies.
 
 Whoever has the link gets in, so treat it as a password. It opens the panel for 7 days in that browser, then it has to
 be opened again. A new key ends the access of every guest at once, an empty one closes the link. A team member who

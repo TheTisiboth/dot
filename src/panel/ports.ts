@@ -10,6 +10,8 @@ export interface LoginCheck {
 interface TelegramIdentity {
   telegramId: string;
   name: string;
+  /** Their public Telegram username, when they have one. */
+  username?: string;
   /** Their Telegram profile photo's URL, when Telegram shares one. */
   picture?: string;
 }
@@ -28,7 +30,7 @@ interface Session extends TelegramIdentity {
 
 /** Panel sessions, kept in the database so a restart signs no one out (DOT-006). */
 export interface SessionStore {
-  /** Resolves to the new session's id, random and unguessable. Expired sessions are deleted on the way. */
+  /** Resolves to the new session's id, random and unguessable. Expired sessions are deleted on the way, and the user is remembered as a panel member. */
   create: (session: Session, now: Date) => Promise<string>;
   find: (id: string) => Promise<Session | undefined>;
   delete: (id: string) => Promise<void>;

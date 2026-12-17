@@ -190,6 +190,16 @@ model Session {
   expiresAt  DateTime
 }
 
+/// Whoever logged in to the panel, as of their last login: who can be in charge of a tournament's application. Kept without expiry (ADR DOT-012)
+model PanelMember {
+  id          Int          @id @default(autoincrement())
+  telegramId  String       @unique
+  name        String
+  /// The public Telegram username, when they have one
+  username    String?
+  tournaments Tournament[]
+}
+
 /// What an admin changed from the panel, and who: one row per write
 model AuditEntry {
   id         Int      @id @default(autoincrement())
@@ -254,4 +264,106 @@ model QuizChangeRequest {
   reviewedAt    DateTime?
 
   @@index([status])
+}
+
+enum TournamentDivision {
+  softMixed
+  realMixed
+  open
+  women
+}
+
+/// Players a side: fives is 5v5
+enum TournamentFormat {
+  fours
+  fives
+  sixes
+  sevens
+}
+
+enum TournamentSurface {
+  grass
+  sand
+  indoorHall
+  indoorSand
+  astroTurfLong
+  astroTurfShort
+}
+
+enum TournamentLevel {
+  low
+  medium
+  high
+  all
+}
+
+/// Where the team's application stands
+enum ApplicationStatus {
+  notApplied
+  applied
+  waitingList
+  acceptedNotReplied
+  acceptedNotConfirmed
+  confirmed
+  notAccepted
+  cancelled
+}
+
+/// A tournament the team may play, added by any member. One over two weekends is two rows, each with its own players
+model Tournament {
+  id            Int                 @id @default(autoincrement())
+  name          String
+  /// Whole days, as YYYY-MM-DD: a tournament has no start time, so no time zone either
+  startDate     String
+  endDate       String
+  location      String
+  division      TournamentDivision?
+  format        TournamentFormat?
+  surface       TournamentSurface?
+  level         TournamentLevel?
+  /// Free text: currencies and extras vary
+  teamFee       String?
+  playerFee     String?
+  /// The last day to apply, as YYYY-MM-DD
+  applyBy       String?
+  website       String?
+  telegramGroup String?
+  /// The member in charge of the team's application
+  applicantId   Int
+  notes         String?
+  status        ApplicationStatus   @default(notApplied)
+  /// Bumped at each edit: one made on an older version is refused
+  version       Int                 @default(1)
+  players       TournamentPlayer[]
+  applicant     PanelMember         @relation(fields: [applicantId], references: [id])
+}
+
+enum Availability {
+  in
+  maybe
+  out
+}
+
+/// Female-matching or male-matching player
+enum Matching {
+  fmp
+  mmp
+}
+
+/// Whether someone can play a tournament. Holds names and Telegram user ids, kept without expiry: the team's record of who played (ADR DOT-012)
+model TournamentPlayer {
+  id           Int          @id @default(autoincrement())
+  tournamentId Int
+  /// None for a pickup, whom a member added by name
+  telegramId   String?
+  name         String
+  availability Availability
+  /// None when they cannot join and never said
+  matching     Matching?
+  note         String?
+  /// The member who added a pickup
+  addedBy      String?
+  tournament   Tournament   @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, telegramId])
 }
