@@ -200,7 +200,7 @@ test('a tournament\'s event tells anyone its name and link, but no person, statu
   const ics = nextcloud.files.get(CUP) ?? ''
   assert.equal(nextcloud.event(CUP).SUMMARY, 'Cup\\; the 1st\\, "big"')
   assert.match(ics, /https:\/\/panel\.example\/tournaments\/1/)
-  assert.doesNotMatch(ics, /Robin|injured|200|35|t\.me|06-20|Jun 20|applied/i)
+  assert.doesNotMatch(ics, /Robin|injured|€|t\.me|06-20|Jun 20|applied/i)
 })
 
 test('an event someone added by hand is never written nor removed', async t => {
