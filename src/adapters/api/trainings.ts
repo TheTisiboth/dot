@@ -6,7 +6,7 @@ import { type AttendanceMonitor } from '#training/application/attendance'
 import { type attendanceYear } from '#training/application/attendanceHistory'
 import { type ExtraTrainings } from '#training/application/extraTrainings'
 import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
-import { type TrainingStatusReader, type trainingState, type trainingsAhead } from '#training/application/status'
+import { type TrainingStatusReader, type trainingState, type trainingsAhead, type trainingsOfMonth } from '#training/application/status'
 import { type Training } from '#training/domain/calendar'
 import type { BotConfig } from '#config/env'
 import { messageUrl } from '#shared/chat'
@@ -26,6 +26,7 @@ export interface TrainingDeps {
   status: TrainingStatusReader;
   stateOf: ReturnType<typeof trainingState>;
   trainingsAhead: ReturnType<typeof trainingsAhead>;
+  trainingsOfMonth: ReturnType<typeof trainingsOfMonth>;
   attendance: Pick<AttendanceMonitor, 'announcementSent' | 'liveCount'>;
   announceOnce: Announcer['announceOnce'];
   overrides: Pick<TrainingOverrides, 'cancel' | 'move' | 'undo'>;
@@ -39,7 +40,7 @@ export const shownTraining = (training: Training, stateOf: TrainingDeps['stateOf
   scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
 })
 
-export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance, announceOnce, overrides, extras, audit, attendanceYear }: TrainingDeps) => {
+export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsOfMonth, attendance, announceOnce, overrides, extras, audit, attendanceYear }: TrainingDeps) => {
   const shown = (training: Training) => shownTraining(training, stateOf)
 
   /** A change is audited, then shown. */
@@ -60,6 +61,8 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, attendance
         return { ...shown(training), announced, announceable: false }
       }))
     }),
+
+    monthTrainings: panelApi.monthTrainings.handler(async ({ input: { month } }) => await trainingsOfMonth(month, new Date())),
 
     announceTraining: trainingsApi.announceTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
       const now = new Date()

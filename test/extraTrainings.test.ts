@@ -55,7 +55,7 @@ const startBot = async (database: Database) => {
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: posts })
   const schedule = startSchedule({
     config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
-    purgeTrainings: async () => {}, recordAttendance: async () => {}, remindOfDeadlines: async () => {}
+    purgeTrainings: async () => {}, recordAttendance: async () => {}, remindOfDeadlines: async () => {}, syncCalendar: async () => {}
   })
   const extras = extraTrainings({ calendar, store: extraStore, practiceTimesChanged: schedule.practiceTimesChanged })
   const status = trainingStatus(calendar, attendance)

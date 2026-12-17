@@ -31,6 +31,8 @@ interface ScheduleDeps {
   recordAttendance: (now: Date) => Promise<void>;
   /** Reminds the team of the tournaments to apply for soon; never throws. */
   remindOfDeadlines: (now: Date) => Promise<void>;
+  /** Brings the shared calendar up to date; never throws. */
+  syncCalendar: (now: Date) => Promise<void>;
 }
 
 // Monday 04:30 in TZ: nothing else runs then
@@ -39,6 +41,8 @@ const PURGE_CRON = '30 4 * * 1'
 const ATTENDANCE_CRON = '0 * * * *'
 // Not at startup too: a deployment at night would write to the team
 const DEADLINE_CRON = '0 10 * * *'
+// Often, rather than after each change: the panel, the commands and the settings all move trainings
+const CALENDAR_CRON = '*/5 * * * *'
 
 /** The running schedule: `practiceTimesChanged` registers the crons anew after a settings save or an added training. */
 export interface Schedule {
@@ -47,7 +51,7 @@ export interface Schedule {
 }
 
 /** Registers a daily cron per practice time, and re-arms on startup what a restart would drop. */
-export const startSchedule = ({ config, calendar, announcer, attendance, rulesQuiz, messenger, purgeTrainings, recordAttendance, remindOfDeadlines }: ScheduleDeps): Schedule => {
+export const startSchedule = ({ config, calendar, announcer, attendance, rulesQuiz, messenger, purgeTrainings, recordAttendance, remindOfDeadlines, syncCalendar }: ScheduleDeps): Schedule => {
   const toAdmin = messenger({ chatId: config.telegram.adminChatId })
   let retryTimer: NodeJS.Timeout | undefined
 
@@ -113,12 +117,14 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
   const purge = cron.schedule(PURGE_CRON, async () => { await purgeTrainings(new Date()) })
   const recording = cron.schedule(ATTENDANCE_CRON, async () => { await recordAttendance(new Date()) })
   const reminding = cron.schedule(DEADLINE_CRON, async () => { await remindOfDeadlines(new Date()) })
+  const syncing = cron.schedule(CALENDAR_CRON, async () => { await syncCalendar(new Date()) }, { noOverlap: true })
 
   // Re-arm on startup: a restart must not silently drop an attendance check or a quiz answer
   void attendance.armNextChecks(new Date())
   void rulesQuiz.armAnswer(new Date())
   // Also at startup: a run missed while the bot was down
   void recordAttendance(new Date()).then(() => purgeTrainings(new Date()))
+  void syncCalendar(new Date())
   logNextAnnouncement()
 
   return {
@@ -131,7 +137,7 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
     },
     stop: async () => {
       clearTimeout(retryTimer)
-      await Promise.all([...tasks, purge, recording, reminding].map(task => task.destroy()))
+      await Promise.all([...tasks, purge, recording, reminding, syncing].map(task => task.destroy()))
     }
   }
 }

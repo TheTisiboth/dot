@@ -112,3 +112,14 @@ test('the admin panel is off until its URL and both OIDC credentials are set, an
   assert.match(failureOf({ OWNER_TELEGRAM_ID: '@leo' }), /OWNER_TELEGRAM_ID:/)
   assert.match(failureOf({ PANEL_GUEST_KEY: 'guessable' }), /PANEL_GUEST_KEY:/)
 })
+
+test('the shared calendar is off until its link, user and password are all set, and takes an https link with or without a final slash', () => {
+  assert.equal(load({}).sharedCalendar, undefined)
+  const credentials = { CALENDAR_USER: 'dot', CALENDAR_PASSWORD: 'app-password' }
+  for (const link of ['https://cloud.example/dav/team', 'https://cloud.example/dav/team/']) {
+    assert.equal(load({ ...credentials, CALENDAR_URL: link }).sharedCalendar?.url.href, 'https://cloud.example/dav/team/')
+  }
+  assert.match(failureOf(credentials), /CALENDAR_URL:/)
+  assert.match(failureOf({ CALENDAR_URL: 'https://cloud.example/dav/team' }), /CALENDAR_URL:/)
+  assert.match(failureOf({ ...credentials, CALENDAR_URL: 'http://cloud.example/dav/team' }), /CALENDAR_URL:/)
+})

@@ -44,7 +44,7 @@ import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
 import { flagButtons, quizFlagButtons } from './adapters/commands/quizFlags'
 import { requestNotices } from './adapters/commands/quizRequests'
-import { trainingState, trainingStatus, trainingsAhead } from './training/application/status'
+import { trainingEvents, trainingState, trainingStatus, trainingsAhead, trainingsOfMonth } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
 import { panelAccess } from './panel/application/access'
 import { updateSettings } from './panel/application/settings'
@@ -52,6 +52,8 @@ import { sessions } from './adapters/db/sessions'
 import { auditLog } from './adapters/db/auditLog'
 import { tournamentRows } from './adapters/db/tournaments'
 import { tournaments } from './tournament/application/tournaments'
+import { nextcloudCalendar } from './adapters/caldav/nextcloudCalendar'
+import { calendarSync } from './sharedCalendar/application/sync'
 import { chatMembership } from './adapters/telegram/membership'
 import { telegramLogin } from './adapters/oidc/telegramLogin'
 import { panelRoutes } from './adapters/api/http'
@@ -138,6 +140,11 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     // No preview: its card would repeat the post
     post: toTournamentChat && ((html, replyIfThere) => toTournamentChat.text(html, { linkPreview: false, replyIfThere }))
   })
+  const syncCalendar = config.sharedCalendar && calendarSync({
+    calendar: nextcloudCalendar(config.sharedCalendar),
+    events: async now => [...trainingEvents(calendar)(now), ...await teamTournaments?.events() ?? []],
+    report: toAdmins
+  })
   const catalog = quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat })
   const api = config.panel && teamTournaments && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
@@ -147,7 +154,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     ownerTelegramId: config.panel.ownerTelegramId,
     guestKey: config.panel.guestKey
   }), config.panel.url, {
-    config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar),
+    config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceRecords),
     attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
     quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
     tournaments: teamTournaments
@@ -182,7 +189,8 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
       purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purge),
       recordAttendance: recordStartedTrainings,
-      remindOfDeadlines: async now => { await teamTournaments?.remindOfDeadlines(now) }
+      remindOfDeadlines: async now => { await teamTournaments?.remindOfDeadlines(now) },
+      syncCalendar: async now => { await syncCalendar?.(now) }
     })
 
     await new Promise<void>(resolve => {

@@ -81,7 +81,7 @@ Who may do what comes from the chats, the highest role winning; leaving a chat e
 
 | | User: team chat | Trainer: trainer chat | Admin: admin chat, or `OWNER_TELEGRAM_ID` |
 |---|---|---|---|
-| Overview, attendance (the team's and their own), quiz questions | yes | yes | yes, with the health |
+| Overview, calendar, attendance (the team's and their own), quiz questions | yes | yes | yes, with the health |
 | Quiz changes | proposes, sees their own requests | applies, reviews all requests | same |
 | Trainings, training settings | no | yes | yes |
 | Bot settings | no | no | yes |
@@ -102,6 +102,30 @@ tournament's players they see how many, not who, and they do not see who applies
 Whoever has the link gets in, so treat it as a password. It opens the panel for 7 days in that browser, then it has to
 be opened again. A new key ends the access of every guest at once, an empty one closes the link. A team member who
 opens it keeps their own role.
+
+## Shared calendar
+
+Optional. The bot keeps the trainings of the next 8 weeks, extra ones after that, and the tournaments in a Nextcloud
+calendar, which people subscribe to with its public link. One way: a change on the panel, by command or in the
+settings is in the calendar within 5 minutes; a change made to the bot's events in Nextcloud does not come back.
+
+1. Best with a Nextcloud user for the bot alone: share the calendar with them, **can edit**. An app password opens
+   the whole account it belongs to.
+2. As that user, **Personal settings > Security**: create an app password, without access to the files, for
+   `CALENDAR_PASSWORD`. Their user name is `CALENDAR_USER`.
+3. In the Calendar app, edit the calendar and copy its internal link, for `CALENDAR_URL`
+   (`https://<nextcloud>/remote.php/dav/calendars/<user>/<calendar>/`). The public link is read-only.
+
+- Only the bot's own events are touched (their UID starts with `dot-`). One deleted by hand comes back; delete by
+  hand those it replaces, such as a tournament someone typed in before.
+- Cancelled training: its event stays, marked as cancelled. Tournament not accepted, cancelled or deleted: its event goes.
+- An event has its place, with the map link in its description when there is one. A training also tells when throwing starts;
+  it shows as 2 hours long, the panel only has its start. A tournament: division, format, surface, level, website,
+  time plan and the link to its panel page, those that are filled in.
+- Anyone with the calendar's link reads it, so an event holds no person, count, status, deadline, fee, note or group link
+  ([ADR DOT-014](../ADR.md#dot-014-admin-panel-architecture)).
+- One calendar per bot: a second bot on the same one, a local run included, would undo the first one's events.
+- When it cannot be updated for 3 runs, the admin chat is told once, and the bot keeps trying.
 
 ## Release
 

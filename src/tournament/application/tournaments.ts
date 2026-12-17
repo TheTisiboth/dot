@@ -1,6 +1,6 @@
 import { log } from '#shared/logger'
-import { addedPost, deadlineReminder, tournamentCard } from '#tournament/domain/templates'
-import { type Answer, type ApplicationStatus, type Tournament, type TournamentDetails, deadlineToRemind, headcount, isDeadlineNear, isPast } from '#tournament/domain/tournament'
+import { addedPost, deadlineReminder, tournamentCard, tournamentEvent } from '#tournament/domain/templates'
+import { type Answer, type ApplicationStatus, type Tournament, type TournamentDetails, deadlineToRemind, headcount, isDeadlineNear, isOff, isPast } from '#tournament/domain/tournament'
 import { type TournamentStore } from '#tournament/ports'
 
 interface Member { telegramId: string; name: string }
@@ -76,6 +76,9 @@ export const tournaments = ({ store, record, post, report, panelUrl }: Tournamen
       const tournament = await store.find(id)
       return tournament && tournamentCard(tournament.details)
     },
+
+    /** Those the shared calendar holds, past ones included: all but the ones the team does not play. */
+    events: async () => (await store.all()).filter(({ status }) => !isOff(status)).map(({ id, details }) => tournamentEvent(id, details, pageOf(id))),
 
     /** Posts it in the tournament chat if `tellTeam`, unless it is already past. */
     async add(details: TournamentDetails, tellTeam: boolean, user: Member, now: Date): Promise<{ id: number; teamTold: TeamTold } | { refused: string }> {

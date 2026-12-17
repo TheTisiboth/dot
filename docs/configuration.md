@@ -43,6 +43,10 @@ and changing the variable changes nothing.
 | **Tournaments** | | |
 | `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, unless whoever adds it unticks the post, and where the team is reminded at 10:00, a week before an application deadline, if it has not applied. No post without it |
 | `TOURNAMENT_CHAT_THREAD_ID` | | Tournament chat topic |
+| **Shared calendar** ([setup](setup.md#shared-calendar)) | | Off unless all three are set together |
+| `CALENDAR_URL` | | The Nextcloud calendar's private CalDAV link (https), where the bot writes trainings and tournaments |
+| `CALENDAR_USER` | | A Nextcloud user who may edit it |
+| `CALENDAR_PASSWORD` | | Secret: an app password of that user |
 | **Admin panel** | | Off unless the first three are set together |
 | `PANEL_URL` | | The panel's https origin, routed to the bot's port 3004 |
 | `PANEL_OIDC_CLIENT_ID` | | BotFather, the bot, Login Widget: Client ID. Allowed URLs there: `<PANEL_URL>/auth/callback` |

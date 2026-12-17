@@ -86,6 +86,11 @@ export const envVars = z.object({
   TOURNAMENT_CHAT_ID: groupId,
   TOURNAMENT_CHAT_THREAD_ID: threadId,
 
+  // The shared calendar, off until all three are set. https only: the password goes with each call
+  CALENDAR_URL: z.url({ protocol: /^https$/, error: 'must be the calendar\'s https CalDAV link, not its public link' }).transform(url => new URL(url.endsWith('/') ? url : `${url}/`)).optional(),
+  CALENDAR_USER: z.string().optional(),
+  CALENDAR_PASSWORD: z.string().optional(),
+
   // The admin panel: off until its URL and the bot's Log in with Telegram credentials (BotFather) are all set
   PANEL_URL: z.url({ protocol: /^https?$/, error: 'must be the panel\'s https URL' }).optional(),
   PANEL_OIDC_CLIENT_ID: z.string().optional(),
@@ -109,6 +114,10 @@ const configSchema = envVars
     path: ['PANEL_URL'],
     message: 'PANEL_URL, PANEL_OIDC_CLIENT_ID and PANEL_OIDC_CLIENT_SECRET go together: set all three for the admin panel, or none'
   })
+  .refine(env => [env.CALENDAR_USER, env.CALENDAR_PASSWORD].every(value => (value === undefined) === (env.CALENDAR_URL === undefined)), {
+    path: ['CALENDAR_URL'],
+    message: 'CALENDAR_URL, CALENDAR_USER and CALENDAR_PASSWORD go together: set all three for the shared calendar, or none'
+  })
   .transform(env => ({
     telegram: {
       token: env.TELEGRAM_BOT_TOKEN,
@@ -120,6 +129,9 @@ const configSchema = envVars
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
     tournamentChat: env.TOURNAMENT_CHAT_ID === undefined ? undefined : { chatId: env.TOURNAMENT_CHAT_ID, threadId: env.TOURNAMENT_CHAT_THREAD_ID },
+    sharedCalendar: env.CALENDAR_URL === undefined || env.CALENDAR_USER === undefined || env.CALENDAR_PASSWORD === undefined
+      ? undefined
+      : { url: env.CALENDAR_URL, user: env.CALENDAR_USER, password: env.CALENDAR_PASSWORD },
     panel: env.PANEL_URL === undefined || env.PANEL_OIDC_CLIENT_ID === undefined || env.PANEL_OIDC_CLIENT_SECRET === undefined
       ? undefined
       : { url: new URL(env.PANEL_URL), clientId: env.PANEL_OIDC_CLIENT_ID, clientSecret: env.PANEL_OIDC_CLIENT_SECRET, ownerTelegramId: env.OWNER_TELEGRAM_ID, guestKey: env.PANEL_GUEST_KEY },

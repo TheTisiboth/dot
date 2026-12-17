@@ -77,6 +77,7 @@ One word per concept, one concept per word, in code, logs and docs.
 | Time plan | When each game of a tournament is played: a link, often known late | "schedule" (trainings) |
 | Panel member | Whoever logged in to the panel, remembered with their Telegram username | |
 | Deadline reminder | Tournament-chat post a week before an application deadline, while the status is "Not applied yet"; one per deadline, as a reply to the post about the tournament when there is one | "reminder" alone |
+| Shared calendar | The Nextcloud calendar the bot writes trainings and tournaments to, for people to subscribe to; public, like a link card. The panel's Calendar page shows the same from the bot's own data | "training calendar" (the schedule) |
 | Link card | What Telegram shows under a link to a tournament or a quiz question on the panel; public, so only what anyone may read | "preview" alone |
 | Availability | Whether someone can play a tournament: in, maybe or out | "attendance" (trainings) |
 | Matching, FMP / MMP | Female-matching or male-matching player: whom someone plays against in mixed | "gender", "women", "men" |

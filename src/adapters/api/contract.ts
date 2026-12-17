@@ -231,6 +231,8 @@ export const contract = {
   overview: oc.output(overview),
   /** The trainings of the next 8 weeks, and the extra ones after. */
   trainings: oc.output(z.array(training.extend({ announced, /** Whether `announceTraining` would take it. */ announceable: z.boolean() }))),
+  /** The trainings of a month, for whoever uses the panel: past days as they were recorded, then as planned now. */
+  monthTrainings: oc.input(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM') })).output(z.array(z.object({ startsAt: z.date(), location, cancelled: z.boolean() }))),
   /** Sends now what goes out the day before, quiz aside; only once per training. A failed announcement keeps the others back, and can be tried again. */
   announceTraining: oc.input(trainingAt).output(z.object({ announcement: post, keyRequest: post, trainerRequest: post })),
   cancelTraining: oc.input(trainingAt).output(changed),

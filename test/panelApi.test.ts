@@ -22,7 +22,7 @@ import { senderFor } from '#adapters/telegram/sender'
 import { announcer } from '#training/application/announcer'
 import { extraTrainings } from '#training/application/extraTrainings'
 import { trainingOverrides } from '#training/application/overrides'
-import { trainingState, trainingStatus, trainingsAhead } from '#training/application/status'
+import { trainingState, trainingStatus, trainingsAhead, trainingsOfMonth } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
 import { isChangeNotice, isKeyRequest } from './helpers/posts'
 import { makeFakeBot } from './fakes/bot'
@@ -56,7 +56,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, readCoun
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: { ...makeFakeTrainingHistory(), getThumbsUpCount: readCount, findAnnouncement: findAnnouncement ?? posts.findAnnouncement }, store: posts })
   const { announceOnce } = announcer({ config, settings: () => config.team, messages: templateMessages(config), attendance, messenger: senderFor(bot.api), store: posts })
   const router = apiRouter({
-    config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), attendance, announceOnce,
+    config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceHistory(database)), attendance, announceOnce,
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: async () => {} }), audit: auditLog(database),
     settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ questions: [] }), question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
@@ -325,6 +325,23 @@ test('a year of attendance has one point per record, its summary, and the years 
   assert.equal(empty.summary.average, null)
 })
 
+test('a month\'s trainings are those recorded before today, then the planned ones, cancelled and extra ones included', async () => {
+  startAt(at(2027, 6, 9, 12))
+  const { router, context, attendance } = await build()
+  // Held on a Friday, when the schedule was another one; the planned Sunday 2027-06-06 has no record
+  const record = { season: 'summer' as const, location: 'Old park', thumbsUp: 9, needed: 8, outcome: 'held' as const }
+  await attendance.record([{ ...record, trainingAt: at(2027, 5, 28, 18, 0) }, { ...record, trainingAt: at(2027, 6, 4, 18, 0) }])
+  await call(router.cancelTraining, { scheduledAt: LATER }, context)
+  await call(router.addTraining, { date: '2027-06-18', time: '17:00', location: { name: 'Lake' } }, context)
+
+  const june = await call(router.monthTrainings, { month: '2027-06' }, as('user'))
+
+  assert.deepEqual(june.map(({ startsAt }) => startsAt.getDate()), [4, 9, 13, 16, 18, 20, 23, 27, 30])
+  assert.deepEqual(june.filter(({ cancelled }) => cancelled).map(({ startsAt }) => startsAt), [LATER])
+  assert.deepEqual([june[0].location.name, june[4].location.name], ['Old park', 'Lake'])
+  await assert.rejects(call(router.monthTrainings, { month: '2027-13' }, as('user')))
+})
+
 test('everyone gets their own attendance only, and a guest none', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { router, attendance, storedPosts } = await build()
@@ -373,6 +390,7 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   moveTraining: { needs: 'trainer', input: { scheduledAt: TRAINING, time: '20:15' } },
   undoOverride: { needs: 'trainer', input: { scheduledAt: TRAINING } },
   usualTraining: { needs: 'trainer', guest: true, input: { date: '2027-06-11' } },
+  monthTrainings: { needs: 'user', guest: true, input: { month: '2027-06' } },
   addTraining: { needs: 'trainer', input: EXTRA },
   trainingSettings: { needs: 'trainer', guest: true },
   updateTrainingSettings: { needs: 'trainer', input: config.team },
