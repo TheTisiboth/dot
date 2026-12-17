@@ -54,7 +54,7 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
         const form = new FormData(event.currentTarget)
         add.mutate({ id, name: String(form.get('name')), availability: form.get('maybe') === null ? 'in' : 'maybe', matching: matchingIn(form), note: noteIn(form) })
       }}
-      className="flex flex-wrap items-end gap-3 rounded-md bg-muted p-3"
+      className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3"
     >
       <p className="w-full font-medium">Add a player who is not on the panel. Teammates answer for themselves.</p>
       <Labelled label="Name">

@@ -62,7 +62,7 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
       <AvailabilityIcon availability={mine.availability} />
       {[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}
       {mine.note && <span className="text-muted-foreground">{mine.note}</span>}
-      <button type="button" className="py-1 underline" onClick={() => { setEditing(mine.availability) }}>Change</button>
+      <button type="button" className="py-1 underline hover:no-underline" onClick={() => { setEditing(mine.availability) }}>Change</button>
     </p>
   )
 
@@ -81,7 +81,7 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
             const form = new FormData(event.currentTarget)
             answer.mutate(editing === 'out' ? { id, availability: editing, matching, note: noteIn(form) } : { id, availability: editing, matching: matchingIn(form), note: noteIn(form) })
           }}
-          className="flex flex-wrap items-end gap-3 rounded-md bg-muted p-3"
+          className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3"
         >
           {editing !== 'out' && <MatchingChoice legend="You play as" picked={matching ?? undefined} />}
           <Labelled label="Note (optional)">
