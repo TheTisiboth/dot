@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { DIFFICULTIES, MODES } from '#contract'
-import { INPUT } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Labelled } from '@/components/ui/labelled'
+import { type Option, Select } from '@/components/ui/select'
 import { type ApiOutputs } from '@/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]
@@ -28,17 +29,13 @@ export const matchesFilters = ({ q = '', difficulty, mode, signal, status }: Fil
   && (signal === undefined || question.signal === signal)
   && (status !== 'flagged' || question.flags > 0)
 
-type Option = readonly [value: string, text: string]
-
 const ANY: Option = ['', 'Any']
 const sameText = (value: string): Option => [value, value]
 
 function FilterSelect({ label, value, options, onPick }: { label: string; value: string; options: Option[]; onPick: (value: string) => void }) {
   return (
     <Labelled label={label}>
-      <select value={value} onChange={event => { onPick(event.target.value) }} className={INPUT}>
-        {options.map(([option, text]) => <option key={option} value={option}>{text}</option>)}
-      </select>
+      <Select value={value} options={options} onPick={onPick} className="w-36" />
     </Labelled>
   )
 }
@@ -48,7 +45,7 @@ export function QuizFilters({ filters, onChange }: { filters: Filters; onChange:
   return (
     <div className="flex flex-wrap items-end gap-3 text-sm">
       <Labelled label="Search">
-        <input type="search" value={q} onChange={event => { onChange({ q: event.target.value || undefined }) }} className={INPUT} />
+        <Input type="search" value={q} onChange={event => { onChange({ q: event.target.value || undefined }) }} />
       </Labelled>
       <FilterSelect label="Level" value={difficulty} options={[ANY, ...DIFFICULTIES.map(sameText)]} onPick={value => { onChange({ difficulty: difficultyOf.parse(value) }) }} />
       <FilterSelect label="Indoor / outdoor" value={mode} options={[ANY, ...MODES.map(sameText)]} onPick={value => { onChange({ mode: modeOf.parse(value) }) }} />

@@ -1,5 +1,5 @@
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { type ApiClient, orpcFor } from '@/orpc'
 import { createAppRouter } from '@/router'
 import { ATTENDANCE, BOT_SETTINGS, CATALOG, DRAFT, MEMBERS, type Me, OVERVIEW, PROGRESS, QUESTION, REQUESTS, TRAININGS, TRAINING_SETTINGS, USUAL, tournamentWith } from './fixtures'
@@ -15,4 +15,15 @@ export const renderAt = (client: ApiClient, path = '/') =>
 export const pick = async (select: HTMLElement, option: string | RegExp) => {
   fireEvent.click(select)
   fireEvent.click(await screen.findByRole('option', { name: option }))
+}
+
+/** Opens the date picker and picks `day`, YYYY-MM-DD, month by month from the one it opens on. */
+export const pickDay = async (picker: HTMLElement, day: string) => {
+  fireEvent.click(picker)
+  const calendar = await screen.findByRole('dialog')
+  const cell = () => calendar.querySelector(`[data-day="${day}"]:not([data-outside]) button`)
+  const shown = calendar.querySelector('[data-day]:not([data-outside])')?.getAttribute('data-day') ?? day
+  const step = within(calendar).getByRole('button', { name: day < shown ? /previous month/i : /next month/i })
+  for (let month = 0; month < 24 && !cell(); month++) fireEvent.click(step)
+  fireEvent.click(cell() ?? calendar)
 }

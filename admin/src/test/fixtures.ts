@@ -68,7 +68,7 @@ export const CATALOG: Catalog = {
 export const RIGHT_OPTION = 'Any offensive player'
 export const RIGHT_LABEL = 'Right option'
 export const WRONG_OPTION = 'The marker'
-export const REJECTED_ROW = 'Rejected: Still asked'
+export const REJECTED_REASON = 'Still asked'
 export const QUESTION: Question = {
   id: 'pick_up', difficulty: 'easy', modes: ['outdoor'], signal: false, intro: null, poll: '🟢 Easy · 🌳 Outdoor\n\nWho picks up the disc?',
   options: [RIGHT_OPTION, WRONG_OPTION], correctOptionId: 0, answerHtml: `<b>Answer</b>\n<tg-spoiler>✅ ${RIGHT_OPTION}</tg-spoiler>`,
@@ -82,7 +82,7 @@ export const DRAFT: Draft = { ...DRAFT_QUESTION, archived: false, version: 3 }
 const EFFECT = { stale: false, changes: [{ field: 'Wrong options', removed: [WRONG_OPTION], added: ['The thrower'] }] }
 export const REQUESTS: Requests = [
   { id: 7, kind: 'update', questionId: 'pick_up', question: PICK_UP_QUESTION, answer: RIGHT_OPTION, effect: EFFECT, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
-  { id: 6, kind: 'archive', questionId: 'stall_count', question: STALL_QUESTION, answer: null, effect: null, requester: 'Alex', status: 'rejected', reason: 'Still asked', createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
+  { id: 6, kind: 'archive', questionId: 'stall_count', question: STALL_QUESTION, answer: null, effect: null, requester: 'Alex', status: 'rejected', reason: REJECTED_REASON, createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
 ]
 export const TRAINING_SETTINGS: TrainingSettings = {
   attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },

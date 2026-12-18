@@ -5,6 +5,8 @@ import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
 import { useAppForm } from '@/components/form'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Pill } from '@/components/ui/pill'
 import { formatDateTime } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -18,6 +20,7 @@ type Request = ApiOutputs['quizRequests'][number]
 
 const KIND_LABELS = { create: 'New', update: 'Edit', archive: 'Archive', unarchive: 'Unarchive' }
 const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' }
+const STATUS_TONES = { pending: 'warning', approved: 'success', rejected: 'danger' } as const
 
 /** A reviewer's Approve, unless it could only fail, and Reject with the reason the requester will read. */
 function Review({ id, stale }: { id: number; stale: boolean }) {
@@ -29,7 +32,7 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
       <form.Form className="flex flex-wrap items-center gap-2">
         {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
         <form.Field name="reason">
-          {field => <input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border bg-card px-2 text-base max-sm:order-first max-sm:w-full sm:text-sm" />}
+          {field => <Input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="max-sm:order-first max-sm:w-full" />}
         </form.Field>
         <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
         <Refusal error={review.error} className="w-full" />
@@ -39,6 +42,15 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
 }
 
 const statusText = ({ status, reason }: Request): string => reason ? `${STATUS_LABELS[status]}: ${reason}` : STATUS_LABELS[status]
+
+function Status({ status, reason }: Request) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Pill tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Pill>
+      {reason && <span className="max-w-xs text-muted-foreground">{reason}</span>}
+    </div>
+  )
+}
 
 function WaitingReview({ id, status, effect }: Request) {
   const can = useCan()
@@ -81,7 +93,7 @@ const columns = column.columns([
   column.accessor('createdAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.createdAt) }),
   column.accessor('requester', { header: 'By', sortFn: 'text' }),
   column.display({ id: 'change', header: 'Change', cell: ({ row }) => <ChangeText {...row.original} /> }),
-  column.accessor(statusText, { id: 'status', header: 'Status', sortFn: 'text' }),
+  column.accessor(statusText, { id: 'status', header: 'Status', sortFn: 'text', cell: ({ row }) => <Status {...row.original} /> }),
   column.display({ id: 'review', header: () => <span className="sr-only">Review</span>, cell: ({ row }) => <WaitingReview {...row.original} /> })
 ])
 

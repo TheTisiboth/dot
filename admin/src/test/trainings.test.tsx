@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_PAGE, USUAL } from './fixtures'
-import { clientWith, renderAt } from './render'
+import { clientWith, pick, pickDay, renderAt } from './render'
 
 const LATER = new Date(2027, 5, 16, 19, 0)
 const MOVE = 'Change time or place'
@@ -141,7 +141,7 @@ test('a guest sees Announce, and is told that nothing was sent', async () => {
 
 const pickDate = async (date: string) => {
   fireEvent.click(await screen.findByRole('button', { name: ADD }))
-  fireEvent.change(screen.getByLabelText('Date'), { target: { value: date } })
+  await pickDay(screen.getByRole('combobox', { name: 'Date' }), date)
   return await screen.findByLabelText('Place')
 }
 
@@ -163,10 +163,10 @@ test('a training is added on the date picked, from the usual time and place unle
 
   expect(await pickDate(FRIDAY)).toHaveValue(USUAL.location.name)
   expect(asked).toEqual([{ date: FRIDAY }])
-  expect(screen.getByLabelText('Start time')).toHaveValue(USUAL.time)
+  expect(screen.getByRole('combobox', { name: 'Start time' })).toHaveTextContent(USUAL.time)
   // Added too late for the automatic announcement
   expect(screen.getByText(new RegExp(ANNOUNCE))).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '10:15' } })
+  await pick(screen.getByRole('combobox', { name: 'Start time' }), '10:15')
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByRole('cell', { name: 'Extra' })).toBeInTheDocument()

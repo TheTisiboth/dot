@@ -517,4 +517,5 @@ components (no isolation, no states to switch, in the production bundle).
 **Consequence:** Storybook and Radix Select are dev dependencies of the panel; a page that needs a piece
 the design system lacks adds it there first.
 
-**Enforced by:** test (each component has stories, each story renders), review.
+**Enforced by:** lint (no `input`, `select` nor `textarea` element outside `components/ui/`), test (each
+component has stories, each story renders), review.

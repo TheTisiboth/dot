@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ADMIN, DRAFT, DRAFT_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, REJECTED_ROW, RIGHT_LABEL, RIGHT_OPTION, TRAINER } from './fixtures'
+import { ADMIN, DRAFT, DRAFT_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, REJECTED_REASON, RIGHT_LABEL, RIGHT_OPTION, TRAINER } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const EDIT_PAGE = '/quiz/edit/pick_up'
@@ -15,7 +15,7 @@ test('a user\'s edit is sent with the version it was made on, and goes to review
   fireEvent.change(await screen.findByLabelText(RIGHT_LABEL), { target: { value: 'Any player of the offence' } })
   fireEvent.click(screen.getByRole('button', { name: 'Send for review' }))
 
-  expect(await screen.findByText(REJECTED_ROW)).toBeInTheDocument()
+  expect(await screen.findByText(REJECTED_REASON)).toBeInTheDocument()
   expect(changes).toEqual([{ kind: 'update', question: { ...DRAFT_QUESTION, answer: 'Any player of the offence' }, baseVersion: 3 }])
 })
 
@@ -37,7 +37,7 @@ test('a user proposes a new question from the quiz page, asked for no id, then l
   await fillNewQuestion()
   fireEvent.click(screen.getByRole('button', { name: 'Send for review' }))
 
-  expect(await screen.findByText(REJECTED_ROW)).toBeInTheDocument()
+  expect(await screen.findByText(REJECTED_REASON)).toBeInTheDocument()
   expect(changes.map(({ kind, question }) => [kind, 'id' in question])).toEqual([['create', false]])
 })
 

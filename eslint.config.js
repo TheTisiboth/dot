@@ -130,4 +130,15 @@ export default tseslint.config(
       }],
     },
   },
+  // The panel's pages take their fields from the design system, which alone wraps the browser's (DOT-017)
+  {
+    files: ['admin/src/**/*.tsx'],
+    ignores: ['admin/src/components/ui/**'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'JSXOpeningElement[name.name=/^(input|select|textarea)$/]',
+        message: 'Use the design system in components/ui (Input, Select, DatePicker, TimePicker, Checkbox…), never the browser\'s field (DOT-017)',
+      }],
+    },
+  },
 )

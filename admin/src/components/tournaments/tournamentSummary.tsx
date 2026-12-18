@@ -1,5 +1,6 @@
 import { CalendarClock, CalendarDays, CircleCheck, CircleQuestionMark, CircleX, Disc3, type LucideIcon, MapPin, TriangleAlert, User } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
+import { Pill } from '@/components/ui/pill'
 import { Tooltip } from '@/components/ui/tooltip'
 import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCHING_LABELS, SURFACE_LABELS, dayStart, daysUntil, formatDay, formatDays } from '@/format'
 import { type ApiOutputs } from '@/orpc'
@@ -9,17 +10,15 @@ export type Tournament = ApiOutputs['tournaments'][number]
 // From here on, an application not sent yet stands out
 const DEADLINE_NEAR_DAYS = 14
 
-const WAITING = 'bg-tram/50'
-const LOST = 'bg-red-100 text-red-800'
-const STATUS_COLORS: Record<Tournament['status'], string> = {
-  notApplied: 'bg-muted', applied: WAITING, waitingList: WAITING, acceptedNotReplied: WAITING, acceptedNotConfirmed: WAITING,
-  confirmed: 'bg-primary text-primary-foreground', notAccepted: LOST, cancelled: LOST
-}
+const STATUS_TONES = {
+  notApplied: 'neutral', applied: 'warning', waitingList: 'warning', acceptedNotReplied: 'warning', acceptedNotConfirmed: 'warning',
+  confirmed: 'success', notAccepted: 'danger', cancelled: 'danger'
+} as const satisfies Record<Tournament['status'], string>
 
 export const isPast = ({ details: { endDate } }: Tournament) => daysUntil(endDate) < 0
 
 export function StatusBadge({ status }: { status: Tournament['status'] }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[status]}`}>{APPLICATION_LABELS[status]}</span>
+  return <Pill tone={STATUS_TONES[status]}>{APPLICATION_LABELS[status]}</Pill>
 }
 
 const deadlineText = (applyBy: string): string => {

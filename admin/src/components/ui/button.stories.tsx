@@ -11,6 +11,8 @@ export const Primary: Story = {}
 
 export const Ghost: Story = { args: { variant: 'ghost', children: 'Back' } }
 
+export const Outline: Story = { args: { variant: 'outline', children: 'Edit' } }
+
 export const Small: Story = { args: { size: 'sm', children: 'Confirm' } }
 
 export const Icon: Story = { args: { variant: 'ghost', size: 'icon', children: <ActionIcon action="edit" /> } }
