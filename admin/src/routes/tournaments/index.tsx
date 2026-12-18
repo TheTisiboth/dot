@@ -8,7 +8,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { CARD } from '@/components/ui/card'
 import { Labelled } from '@/components/ui/labelled'
 import { type Option, Select } from '@/components/ui/select'
-import { AVAILABILITY_LABELS } from '@/format'
+import { AVAILABILITY_LABELS, dayStart, formatMonth } from '@/format'
 import { useOrpc } from '@/orpc'
 
 const searchSchema = z.object({
@@ -38,12 +38,21 @@ const toAnswer = (tournament: Tournament): boolean => {
 const answered = (answer: Answer) => (tournament: Tournament): boolean =>
   answer === undefined || (answer === 'open' ? toAnswer(tournament) : myAnswer(tournament) === answer)
 
+/** Consecutive tournaments that start in the same month, under it. */
+const byMonth = (tournaments: Tournament[]) => tournaments.reduce<{ month: string; tournaments: Tournament[] }[]>((groups, tournament) => {
+  const month = formatMonth(dayStart(tournament.details.startDate))
+  const last = groups.at(-1)
+  if (last?.month === month) last.tournaments.push(tournament)
+  else groups.push({ month, tournaments: [tournament] })
+  return groups
+}, [])
+
 function TournamentCard({ tournament }: { tournament: Tournament }) {
   const { id, status, details: { name } } = tournament
   return (
     <li className={`${CARD} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold"><Link to="/tournaments/$id" params={{ id: String(id) }} className="hover:underline">{name}</Link></h2>
+        <h3 className="text-base font-semibold"><Link to="/tournaments/$id" params={{ id: String(id) }} className="hover:underline">{name}</Link></h3>
         <StatusBadge status={status} />
       </div>
       <TournamentSummary tournament={tournament} />
@@ -94,7 +103,12 @@ function Tournaments() {
               {inTab.length > 0 && <Link from={Route.fullPath} search={previous => ({ ...previous, answer: undefined })} className="underline">Show all</Link>}
             </p>
           )
-        : <ul className="grid gap-3 lg:grid-cols-2">{shown.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>}
+        : byMonth(shown).map(({ month, tournaments: inMonth }) => (
+            <section key={month} className="flex flex-col gap-2">
+              <h2 className="font-semibold text-muted-foreground">{month}</h2>
+              <ul className="grid gap-3 lg:grid-cols-2">{inMonth.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>
+            </section>
+          ))}
     </div>
   )
 }
