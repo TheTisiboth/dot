@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { APPLICATION_LABELS, SURFACE_LABELS } from '@/format'
+import { APPLICATION_LABELS, SURFACE_LABELS, formatMonth } from '@/format'
 import { type Tournament } from '@/components/tournaments/tournamentSummary'
 import { PLAYER, TRAINER, dayIn, tournamentWith } from './fixtures'
 import { clientWith, pick, pickDay, renderAt } from './render'
@@ -23,7 +23,9 @@ const SHOW_WAITING = /^Show (them|it)$/
 const refused = async () => { throw new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' }) }
 const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, mine: true } as const
 
-const names = () => screen.queryAllByRole('heading', { level: 2 }).map(heading => heading.textContent)
+const headings = (level: number) => () => screen.queryAllByRole('heading', { level }).map(heading => heading.textContent)
+const names = headings(3)
+const months = headings(2)
 const recorder = () => {
   const calls: unknown[] = []
   return { calls, procedure: async (input: unknown) => { calls.push(input); return { id: 1 } } }
@@ -50,6 +52,22 @@ test('the list shows the tournaments ahead, the last day included, and the past 
   await screen.findByText('Last week')
   expect(names()).toEqual(['Last week', 'Long ago'])
   expect(screen.queryByRole('button', { name: IN })).not.toBeInTheDocument()
+})
+
+test('the tournaments are grouped under the month they start in, soonest first ahead and latest first in the past', async () => {
+  const on = (id: number, startDate: string) => tournamentWith({ id, details: { name: `Cup ${id}`, startDate, endDate: startDate } })
+  const tournaments = async () => [on(1, '2001-01-05'), on(2, '2001-02-05'), on(3, '2001-02-20'), on(4, '2099-03-10'), on(5, '2099-03-20'), on(6, '2099-05-01')]
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments }), LIST)
+
+  await screen.findByText('Cup 4')
+  expect(months()).toEqual([formatMonth(new Date(2099, 2)), formatMonth(new Date(2099, 4))])
+  expect(names()).toEqual(['Cup 4', 'Cup 5', 'Cup 6'])
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?when=past`)
+  await screen.findByText('Cup 3')
+  expect(months()).toEqual([formatMonth(new Date(2001, 1)), formatMonth(new Date(2001, 0))])
+  expect(names()).toEqual(['Cup 3', 'Cup 2', 'Cup 1'])
 })
 
 test('the answer filter keeps those still to answer, a Maybe included and those the team no longer plays left out, or those answered as picked, on the past ones too', async () => {
