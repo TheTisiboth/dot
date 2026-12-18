@@ -42,6 +42,23 @@ test('a tournament shows on all its days, across months too, and leads to its pa
   expect(screen.queryByText('Called off')).not.toBeInTheDocument()
 })
 
+test('a tournament shows my answer, a different one for each, and nothing until I answer', async () => {
+  const day = '2027-06-15'
+  const answering = (id: number, name: string, availability?: 'in' | 'maybe' | 'out') => tournamentWith({
+    id, details: { name, startDate: day, endDate: day },
+    players: availability ? [{ id: 9, name: PLAYER.name, availability, matching: 'fmp', note: null, addedBy: null, mine: true }] : []
+  })
+  const tournaments = async () => [answering(1, 'Going', 'in'), answering(2, 'Unsure', 'maybe'), answering(3, 'Skipping', 'out'), answering(4, 'Unanswered')]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), JUNE)
+
+  const answerIn = (name: string) => within(screen.getAllByRole('link', { name: new RegExp(name) })[0]!).queryByRole('img')?.getAttribute('aria-label')
+  await screen.findAllByRole('link', { name: /Going/ })
+  const answers = ['Going', 'Unsure', 'Skipping'].map(answerIn)
+  expect(new Set(answers).size).toBe(3)
+  expect(answers).not.toContain(undefined)
+  expect(answerIn('Unanswered')).toBeUndefined()
+})
+
 test('the arrows go to the month before and after, over new year too, each asked of the API', async () => {
   const asked: unknown[] = []
   const monthTrainings = async (input: unknown) => { asked.push(input); return [] }
