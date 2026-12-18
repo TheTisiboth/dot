@@ -1,6 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useOptimistic, useState, useTransition } from 'react'
 import { useCan } from '@/auth'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { PlayerLists } from '@/components/tournaments/playerLists'
@@ -32,10 +32,20 @@ const STATUSES = Object.keys(APPLICATION_LABELS) as Tournament['status'][]
 function StatusSelect({ id, status }: { id: number; status: Tournament['status'] }) {
   const orpc = useOrpc()
   const change = useMutation(orpc.setTournamentStatus.mutationOptions())
+  const [pending, startTransition] = useTransition()
+  // Shown at once, before the server says so
+  const [shown, setShown] = useOptimistic(status)
+  const pick = (picked: Tournament['status']) => {
+    startTransition(async () => {
+      setShown(picked)
+      // Refused: the mutation's error, shown below, says why
+      await change.mutateAsync({ id, status: picked }).catch(() => undefined)
+    })
+  }
   return (
     <div className="flex flex-col gap-1">
       <Labelled label="Our application">
-        <select value={change.isPending ? change.variables.status : status} disabled={change.isPending} onChange={({ target: { value } }) => { change.mutate({ id, status: value as Tournament['status'] }) }} className={`${INPUT} self-start`}>
+        <select value={shown} disabled={pending} onChange={({ target: { value } }) => { pick(value as Tournament['status']) }} className={`${INPUT} self-start`}>
           {STATUSES.map(value => <option key={value} value={value}>{APPLICATION_LABELS[value]}</option>)}
         </select>
       </Labelled>

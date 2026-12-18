@@ -40,14 +40,15 @@ function NumberField({ label, unit, hint }: { label: string; unit?: string; hint
   )
 }
 
-/** Text, on several lines when `multiline`, or a day as YYYY-MM-DD; blank means none when `optional`. */
-function TextField({ label, hint, optional = false, multiline = false, type = 'text' }: { label: string; hint?: string; optional?: boolean; multiline?: boolean; type?: 'text' | 'date' }) {
+/** Text, on several lines when `multiline`, or of the input `type`; blank means none when `optional`. */
+function TextField({ label, hint, placeholder, optional = false, multiline = false, type = 'text' }: { label: string; hint?: string; placeholder?: string; optional?: boolean; multiline?: boolean; type?: 'text' | 'date' | 'time' | 'url' }) {
   const field = useFieldContext<string | null | undefined>()
   const control = {
     name: field.name,
     value: field.state.value ?? '',
     onChange: ({ target: { value } }: { target: { value: string } }) => { field.handleChange(optional && value === '' ? undefined : value) },
-    onBlur: field.handleBlur
+    onBlur: field.handleBlur,
+    placeholder
   }
   return (
     <Labelled label={optional ? `${label} (optional)` : label}>
@@ -68,6 +69,23 @@ function SelectField({ label, options }: { label: string; options: readonly stri
         {options.map(option => <option key={option} value={option}>{option}</option>)}
       </select>
     </Labelled>
+  )
+}
+
+/** One of the `labels`' keys, a radio each: none is picked at first, and one must be. */
+function RadioField({ legend, labels }: { legend: string; labels: Record<string, string> }) {
+  const field = useFieldContext<string | null | undefined>()
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend>{legend}</legend>
+      {Object.entries(labels).map(([value, text]) => (
+        <label key={value} className="flex items-center gap-2">
+          <input type="radio" name={field.name} value={value} required checked={field.state.value === value} onChange={() => { field.handleChange(value) }} onBlur={field.handleBlur} />
+          {text}
+        </label>
+      ))}
+      <Errors />
+    </fieldset>
   )
 }
 
@@ -189,7 +207,7 @@ function Form({ className, children }: { className: string; children: ReactNode 
   const form = useFormContext()
   return (
     <form
-      className={`flex flex-col ${className}`}
+      className={className}
       onSubmit={event => {
         event.preventDefault()
         // Refused by the server: the mutation's error, shown by the page, says why
@@ -214,7 +232,7 @@ function SubmitButton({ children }: { children: string }) {
 /** A form saved as a whole: its fields, then Save and what came of it. */
 function SavedForm({ saved, refused, children }: { saved: boolean; refused: string | undefined; children: ReactNode }) {
   return (
-    <Form className="gap-4">
+    <Form className="flex flex-col gap-4">
       {children}
       <div className="flex items-center gap-3">
         <SubmitButton>Save</SubmitButton>
@@ -228,6 +246,6 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { Errors, NumberField, TextField, SelectField, OptionalSelectField, MembersField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
+  fieldComponents: { Errors, NumberField, TextField, SelectField, RadioField, OptionalSelectField, MembersField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
   formComponents: { Form, SubmitButton, SavedForm }
 })

@@ -2,6 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
 import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
+import { useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/errors'
 import { formatDateTime } from '@/format'
@@ -22,19 +23,18 @@ const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', rejected: 'Rej
 function Review({ id, stale }: { id: number; stale: boolean }) {
   const orpc = useOrpc()
   const review = useMutation(orpc.reviewQuizRequest.mutationOptions())
+  const form = useAppForm({ defaultValues: { reason: '' }, onSubmit: async ({ value: { reason } }) => { await review.mutateAsync({ id, decision: 'reject', reason }) } })
   return (
-    <form
-      onSubmit={event => {
-        event.preventDefault()
-        review.mutate({ id, decision: 'reject', reason: String(new FormData(event.currentTarget).get('reason') ?? '') })
-      }}
-      className="flex flex-wrap items-center gap-2"
-    >
-      {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
-      <input name="reason" aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border bg-card px-2 text-base max-sm:order-first max-sm:w-full sm:text-sm" />
-      <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
-      {review.error && <p role="alert" className="w-full text-red-700">{errorText(review.error)}</p>}
-    </form>
+    <form.AppForm>
+      <form.Form className="flex flex-wrap items-center gap-2">
+        {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
+        <form.Field name="reason">
+          {field => <input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border bg-card px-2 text-base max-sm:order-first max-sm:w-full sm:text-sm" />}
+        </form.Field>
+        <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
+        {review.error && <p role="alert" className="w-full text-red-700">{errorText(review.error)}</p>}
+      </form.Form>
+    </form.AppForm>
   )
 }
 

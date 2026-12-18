@@ -16,6 +16,8 @@ const SUNDAY = 'only Sunday'
 const TODAY = 'Ends today'
 const NEW_DAY = '2027-07-03'
 const FMP = 'Female-matching (FMP)'
+const STATUS = 'Our application'
+const refused = async () => { throw new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' }) }
 const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, mine: true } as const
 
 const names = () => screen.queryAllByRole('heading', { level: 2 }).map(heading => heading.textContent)
@@ -161,14 +163,14 @@ test('a pickup is added by name, with what they play as', async () => {
   fireEvent.click(screen.getByLabelText('Not sure yet'))
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
-  await waitFor(() => { expect(calls).toEqual([{ id: 1, name: 'Flo', availability: 'maybe', matching: 'mmp', note: '' }]) })
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, name: 'Flo', availability: 'maybe', matching: 'mmp', note: null }]) })
 })
 
 test('the application status changes on the page itself', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { setTournamentStatus: procedure }), PAGE)
 
-  fireEvent.change(await screen.findByLabelText('Our application'), { target: { value: 'confirmed' } })
+  fireEvent.change(await screen.findByLabelText(STATUS), { target: { value: 'confirmed' } })
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, status: 'confirmed' }]) })
 })
@@ -189,8 +191,7 @@ test('only trainers see Delete, which asks for confirmation, then goes back to t
 })
 
 test('a guest sees how many play, is told why there are no names, and that nothing was saved', async () => {
-  const refusal = new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' })
-  renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { tournaments: async () => [tournamentWith({ players: [] })], setAvailability: async () => { throw refusal } }), PAGE)
+  renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { tournaments: async () => [tournamentWith({ players: [] })], setAvailability: refused }), PAGE)
 
   expect(await screen.findByText(/^FMP/)).toBeInTheDocument()
   expect(screen.getAllByRole('img', { name: '1 joining' })).toHaveLength(2)
@@ -343,7 +344,28 @@ test('a tournament deleted while its page is open says it is gone', async () => 
   const tournaments = async () => reads++ === 0 ? [tournamentWith()] : []
   renderAt(clientWith(async () => TRAINER, { tournaments }), PAGE)
 
-  fireEvent.change(await screen.findByLabelText('Our application'), { target: { value: 'confirmed' } })
+  fireEvent.change(await screen.findByLabelText(STATUS), { target: { value: 'confirmed' } })
 
   expect(await screen.findByText(/not there/)).toBeInTheDocument()
+})
+
+test('a refused status change goes back to the status saved, and says why', async () => {
+  renderAt(clientWith(async () => PLAYER, { setTournamentStatus: refused }), PAGE)
+
+  const status = await screen.findByLabelText(STATUS)
+  fireEvent.change(status, { target: { value: 'confirmed' } })
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
+  await waitFor(() => { expect(status).toHaveValue(tournamentWith().status) })
+})
+
+test('a refused answer leaves none picked, and says why', async () => {
+  const tournaments = async () => [tournamentWith({ players: [MINE] }), tournamentWith({ id: 2, details: { name: 'Other' }, players: [] })]
+  renderAt(clientWith(async () => PLAYER, { tournaments, setAvailability: refused }), LIST)
+
+  const answers = within(await screen.findByRole('group', { name: /Other/ }))
+  fireEvent.click(answers.getByRole('button', { name: IN }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
+  await waitFor(() => { expect(answers.getByRole('button', { name: IN })).toHaveAttribute('aria-pressed', 'false') })
 })
