@@ -1,23 +1,17 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { botSettingsSchema } from '#contract'
-import { useAppForm } from '@/components/form'
 import { Group } from '@/components/settings/group'
-import { fieldErrorsText } from '@/errors'
+import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { useOrpc } from '@/orpc'
 
 export function BotSettings() {
   const orpc = useOrpc()
   const { data: settings } = useSuspenseQuery(orpc.botSettings.queryOptions())
   const save = useMutation(orpc.updateBotSettings.mutationOptions())
-  const form = useAppForm({
-    defaultValues: settings,
-    validators: { onChange: botSettingsSchema },
-    listeners: { onChange: () => { save.reset() } },
-    onSubmit: async ({ value }) => { await save.mutateAsync(value) }
-  })
+  const { form, outcome } = useSettingsForm(settings, botSettingsSchema, save)
   return (
     <form.AppForm>
-      <form.SavedForm saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
+      <form.SavedForm {...outcome}>
         <Group title="Messages">
           <form.AppField name="enableTrainerMessages">{field => <field.CheckboxField label="Write to the trainer chat" hint="Who can coach, too few players, quiz requests." />}</form.AppField>
           <form.AppField name="llmEnabled">{field => <field.CheckboxField label="Let AI write the messages" hint="Off: the bot uses its fixed texts." />}</form.AppField>

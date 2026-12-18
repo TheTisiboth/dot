@@ -1,13 +1,14 @@
 import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { useOptimistic, useState, useTransition } from 'react'
+import { useState } from 'react'
 import { availabilitySchema } from '#contract'
 import { useAppForm } from '@/components/form'
+import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { PillGroup } from '@/components/ui/pillGroup'
-import { errorText } from '@/errors'
 import { AVAILABILITY_LABELS, MATCHING_LABELS } from '@/format'
 import { type ApiClient, useOrpc } from '@/orpc'
+import { useOptimisticSave } from '@/useOptimisticSave'
 import { AvailabilityIcon, type Tournament } from './tournamentSummary'
 
 type Player = Tournament['players'][number]
@@ -69,19 +70,10 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
   /** The answer the form opens with, while it is open. */
   const [editing, setEditing] = useState<Availability>()
   const answer = useMutation(orpc.setAvailability.mutationOptions({ onSuccess: () => { setEditing(undefined) } }))
-  const [sending, startTransition] = useTransition()
   const mine = players.find(player => player.mine)
-  // Shown at once, before the server says so
-  const [sent, setSent] = useOptimistic(mine?.availability)
+  const { shown: sent, pending: sending, save: send } = useOptimisticSave(mine?.availability, answer.mutateAsync, input => input.availability)
   const matching = mine?.matching ?? lastMatching
 
-  const send = (input: Answer) => {
-    startTransition(async () => {
-      setSent(input.availability)
-      // Refused: the mutation's error, shown below, says why
-      await answer.mutateAsync(input).catch(() => undefined)
-    })
-  }
   const pick = (availability: Availability) => {
     if (availability === 'out') send({ id, availability, matching })
     else if (matching) send({ id, availability, matching })
@@ -104,7 +96,7 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
       {editing
         ? <AnswerForm name={name} draft={{ id, availability: editing, matching, note: mine?.note }} first={!mine} sending={sending} onSend={send} onBack={() => { setEditing(undefined) }} />
         : <Choices name={name} shown={sent} disabled={sending} onPick={pick} />}
-      {answer.error && <p role="alert" className="text-red-700">{errorText(answer.error)}</p>}
+      <Refusal error={answer.error} />
     </div>
   )
 }

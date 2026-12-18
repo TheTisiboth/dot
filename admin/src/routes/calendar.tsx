@@ -4,13 +4,17 @@ import { z } from 'zod'
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { type Tournament } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
-import { APPLICATION_LABELS, WEEKDAYS, dayStart, formatDay, formatMonth, formatTime } from '@/format'
+import { APPLICATION_LABELS, WEEKDAYS, dayStart, formatDay, formatMonth, formatTime, twoDigits } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
-
-const twoDigits = (value: number) => String(value).padStart(2, '0')
 
 /** YYYY-MM, as the search params and the API name a month. */
 const monthOf = (date: Date) => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}`
+
+/** Day `day` of the month `by` months after `month`; day 0 is the last of the month before, as `Date` counts. */
+const dayOfMonth = (month: string, by: number, day: number) => {
+  const first = dayStart(`${month}-01`)
+  return new Date(first.getFullYear(), first.getMonth() + by, day)
+}
 
 export const Route = createFileRoute('/calendar')({
   validateSearch: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().catch(undefined) }),
@@ -27,6 +31,18 @@ type Training = ApiOutputs['monthTrainings'][number]
 
 // The team's week starts on Monday
 const WEEK = [...WEEKDAYS.slice(1), WEEKDAYS[0]]
+
+/** Each day of `month`, with its trainings and the tournaments on it that are still on. */
+const monthDays = (month: string, trainings: Training[], tournaments: Tournament[]) =>
+  Array.from({ length: dayOfMonth(month, 1, 0).getDate() }, (_, index) => {
+    const day = dayOfMonth(month, 0, index + 1)
+    const isoDay = `${month}-${twoDigits(index + 1)}`
+    return {
+      day,
+      trainings: trainings.filter(({ startsAt }) => startsAt.toDateString() === day.toDateString()),
+      tournaments: tournaments.filter(({ status, details: { startDate, endDate } }) => status !== 'notAccepted' && status !== 'cancelled' && startDate <= isoDay && isoDay <= endDate)
+    }
+  })
 const ENTRY = 'rounded-md px-2 py-1 text-xs wrap-anywhere'
 
 function TrainingEntry({ training: { startsAt, location: { name, url }, cancelled } }: { training: Training }) {
@@ -79,26 +95,16 @@ function Calendar() {
   const { data: tournaments } = useSuspenseQuery(orpc.tournaments.queryOptions())
   const { data: sharedCalendarLink } = useSuspenseQuery(orpc.sharedCalendarLink.queryOptions())
 
-  const firstDay = dayStart(`${month}-01`)
-  const inMonth = (months: number, day: number) => new Date(firstDay.getFullYear(), firstDay.getMonth() + months, day)
-  const days = Array.from({ length: inMonth(1, 0).getDate() }, (_, index) => {
-    const day = inMonth(0, index + 1)
-    const isoDay = `${month}-${twoDigits(index + 1)}`
-    return {
-      day,
-      trainings: trainings.filter(({ startsAt }) => startsAt.toDateString() === day.toDateString()),
-      tournaments: tournaments.filter(({ status, details: { startDate, endDate } }) => status !== 'notAccepted' && status !== 'cancelled' && startDate <= isoDay && isoDay <= endDate)
-    }
-  })
+  const days = monthDays(month, trainings, tournaments)
   const arrow = buttonVariants({ variant: 'ghost', size: 'icon' })
   const action = buttonVariants({ variant: 'ghost', size: 'sm' })
 
   return (
     <div className="flex flex-col gap-3 text-sm">
       <div className="flex flex-wrap items-center gap-1">
-        <Link to="/calendar" search={{ month: monthOf(inMonth(-1, 1)) }} aria-label="Previous month" className={arrow}><ChevronLeft aria-hidden className="size-4" /></Link>
-        <Link to="/calendar" search={{ month: monthOf(inMonth(1, 1)) }} aria-label="Next month" className={arrow}><ChevronRight aria-hidden className="size-4" /></Link>
-        <h1 className="px-1 text-base font-semibold">{formatMonth(firstDay)}</h1>
+        <Link to="/calendar" search={{ month: monthOf(dayOfMonth(month, -1, 1)) }} aria-label="Previous month" className={arrow}><ChevronLeft aria-hidden className="size-4" /></Link>
+        <Link to="/calendar" search={{ month: monthOf(dayOfMonth(month, 1, 1)) }} aria-label="Next month" className={arrow}><ChevronRight aria-hidden className="size-4" /></Link>
+        <h1 className="px-1 text-base font-semibold">{formatMonth(dayOfMonth(month, 0, 1))}</h1>
         <div className="ml-auto flex items-center gap-1">
           {month !== monthOf(new Date()) && <Link to="/calendar" className={action}>This month</Link>}
           {sharedCalendarLink && (

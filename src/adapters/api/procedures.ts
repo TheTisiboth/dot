@@ -21,3 +21,9 @@ export const apiFor = (permission: Permission) => readApiFor(permission)
 
 /** A use case's refusal: a 400 naming it. */
 export const refusal = (why: string) => new ORPCError('BAD_REQUEST', { message: `Nothing changed: ${why}` })
+
+/** A use case's result, unless it refused: then its refusal. */
+export const unlessRefused = <Done extends object>(result: Done | { refused: string }): Done => {
+  if ('refused' in result) throw refusal(result.refused)
+  return result
+}

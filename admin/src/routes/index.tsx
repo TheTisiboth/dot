@@ -71,52 +71,86 @@ function Announcement({ announcement }: { announcement: OverviewData['announceme
   }
 }
 
-function Overview() {
+function TrainingCard() {
   const orpc = useOrpc()
-  const { data: { training, announcement, count, checks, quiz, bot } } = useSuspenseQuery(orpc.overview.queryOptions())
-  const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
-  const { data: { questions } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
-  const waiting = requests.filter(({ status }) => status === 'pending').length
-  const flagged = questions.filter(matchesFilters(FLAGGED)).length
+  const { data: training } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ training }) => training }))
+  return (
+    <Card title="Next training" icon={CalendarDays} color="bg-tram">
+      <p className="text-xl font-bold">{formatDateTime(training.startsAt)}</p>
+      <p>{training.location.url ? <a className="underline" href={training.location.url}>{training.location.name}</a> : training.location.name}</p>
+      <p>{`${training.season === 'winter' ? 'Winter' : 'Summer'} season · ${TRAINING_STATE_LABELS[training.state]}`}</p>
+    </Card>
+  )
+}
+
+function AnnouncementCard() {
+  const orpc = useOrpc()
+  const { data: { announcement, count, checks } } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ announcement, count, checks }) => ({ announcement, count, checks }) }))
+  return (
+    <Card title="Announcement" icon={Megaphone} color="bg-[#f08a3c]">
+      <Announcement announcement={announcement} />
+      {count && <PlayersIn count={count.count} needed={count.threshold} />}
+      <p>{`Reminder to the team: ${checkText(checks.attendanceReminder, 'if players are missing')}`}</p>
+      <p>{`Alert to the trainers: ${checkText(checks.cancellationNotice, 'if players are still missing')}`}</p>
+    </Card>
+  )
+}
+
+function QuizCard() {
+  const orpc = useOrpc()
+  const { data: quiz } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ quiz }) => quiz }))
+  return (
+    <Card title="Rules quiz" icon={CircleQuestionMark} color="bg-[#8cbf5a]">
+      <p>{quiz.enabled ? `An ${quiz.mode} question goes out the day before each training` : 'Off'}</p>
+      {quiz.latest && (
+        <>
+          <p>{`Last asked ${formatDateTime(quiz.latest.askedAt)}:`}</p>
+          <Link to="/quiz/$id" params={{ id: quiz.latest.questionId }} className="line-clamp-2 underline">{quiz.latest.question ?? quiz.latest.questionId}</Link>
+          <p>{[votesText(quiz.latest.votes), answerText(quiz.enabled ? quiz.answerDue : null, quiz.latest.answered)].filter(Boolean).join(' · ')}</p>
+        </>
+      )}
+    </Card>
+  )
+}
+
+function ReviewCard() {
+  const orpc = useOrpc()
+  const { data: waiting } = useSuspenseQuery(orpc.quizRequests.queryOptions({ select: requests => requests.filter(({ status }) => status === 'pending').length }))
+  const { data: flagged } = useSuspenseQuery(orpc.quizQuestions.queryOptions({ select: ({ questions }) => questions.filter(matchesFilters(FLAGGED)).length }))
+  return (
+    <Card title="Quiz review" icon={ClipboardCheck} color="bg-[#f4a6bd]">
+      <Link to="/requests" className="underline">{`${counted(waiting, 'change')} waiting for a review`}</Link>
+      <Link to="/quiz" search={FLAGGED} className="underline">{counted(flagged, 'flagged question')}</Link>
+    </Card>
+  )
+}
+
+/** Only for whoever may see how the bot runs. */
+function HealthCard() {
+  const orpc = useOrpc()
+  const { data: bot } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ bot }) => bot }))
+  return bot && (
+    <Card title="Bot health" icon={HeartPulse} color="bg-[#7fc4cc]">
+      <ul>
+        {Object.entries(bot.health).map(([name, { status, error }]) => (
+          <li key={name} title={error} className={status === 'down' ? 'text-red-700' : undefined}>
+            {`${DEPENDENCY_NAMES[name] ?? name}: ${HEALTH_LABELS[status]}`}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-muted-foreground">{`Version ${bot.version}, running since ${formatDateTime(bot.startedAt)}`}</p>
+    </Card>
+  )
+}
+
+function Overview() {
   return (
     <div className="flex flex-wrap gap-4">
-      <Card title="Next training" icon={CalendarDays} color="bg-tram">
-        <p className="text-xl font-bold">{formatDateTime(training.startsAt)}</p>
-        <p>{training.location.url ? <a className="underline" href={training.location.url}>{training.location.name}</a> : training.location.name}</p>
-        <p>{`${training.season === 'winter' ? 'Winter' : 'Summer'} season · ${TRAINING_STATE_LABELS[training.state]}`}</p>
-      </Card>
-      <Card title="Announcement" icon={Megaphone} color="bg-[#f08a3c]">
-        <Announcement announcement={announcement} />
-        {count && <PlayersIn count={count.count} needed={count.threshold} />}
-        <p>{`Reminder to the team: ${checkText(checks.attendanceReminder, 'if players are missing')}`}</p>
-        <p>{`Alert to the trainers: ${checkText(checks.cancellationNotice, 'if players are still missing')}`}</p>
-      </Card>
-      <Card title="Rules quiz" icon={CircleQuestionMark} color="bg-[#8cbf5a]">
-        <p>{quiz.enabled ? `An ${quiz.mode} question goes out the day before each training` : 'Off'}</p>
-        {quiz.latest && (
-          <>
-            <p>{`Last asked ${formatDateTime(quiz.latest.askedAt)}:`}</p>
-            <Link to="/quiz/$id" params={{ id: quiz.latest.questionId }} className="line-clamp-2 underline">{quiz.latest.question ?? quiz.latest.questionId}</Link>
-            <p>{[votesText(quiz.latest.votes), answerText(quiz.enabled ? quiz.answerDue : null, quiz.latest.answered)].filter(Boolean).join(' · ')}</p>
-          </>
-        )}
-      </Card>
-      <Card title="Quiz review" icon={ClipboardCheck} color="bg-[#f4a6bd]">
-        <Link to="/requests" className="underline">{`${counted(waiting, 'change')} waiting for a review`}</Link>
-        <Link to="/quiz" search={FLAGGED} className="underline">{counted(flagged, 'flagged question')}</Link>
-      </Card>
-      {bot && (
-        <Card title="Bot health" icon={HeartPulse} color="bg-[#7fc4cc]">
-          <ul>
-            {Object.entries(bot.health).map(([name, { status, error }]) => (
-              <li key={name} title={error} className={status === 'down' ? 'text-red-700' : undefined}>
-                {`${DEPENDENCY_NAMES[name] ?? name}: ${HEALTH_LABELS[status]}`}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-muted-foreground">{`Version ${bot.version}, running since ${formatDateTime(bot.startedAt)}`}</p>
-        </Card>
-      )}
+      <TrainingCard />
+      <AnnouncementCard />
+      <QuizCard />
+      <ReviewCard />
+      <HealthCard />
     </div>
   )
 }

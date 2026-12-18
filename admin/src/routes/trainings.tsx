@@ -8,9 +8,9 @@ import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
 import { useAppForm } from '@/components/form'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
+import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
-import { errorText } from '@/errors'
 import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -22,6 +22,11 @@ export const Route = createFileRoute('/trainings')({
 
 type Training = ApiOutputs['trainings'][number]
 type Action = 'cancel' | 'move' | 'undo'
+
+/** Opened under a training's row, or above the table: a question, its fields and its buttons. */
+const PANEL = 'flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm'
+/** What came of it, in place of the panel, until closed. */
+const OUTCOME = 'flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm'
 
 const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or place of this training?', undo: 'Put this training back to the schedule?' }
 
@@ -46,7 +51,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
   const form = useAppForm({ defaultValues: NO_MOVE, onSubmit: async ({ value }) => { await change.mutateAsync(value) } })
   if (change.data?.teamTold === 'failed') {
     return (
-      <div className="flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm">
+      <div className={OUTCOME}>
         <p role="alert" className="text-red-700">Saved, but the bot could not tell the team: write to them in the team chat.</p>
         <Button variant="ghost" size="sm" onClick={onDone}>Close</Button>
       </div>
@@ -54,7 +59,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
   }
   return (
     <form.AppForm>
-      <form.Form className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
+      <form.Form className={PANEL}>
         <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
         {action === 'move' && (
           <>
@@ -66,7 +71,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
         )}
         <Button type="submit" size="sm" disabled={change.isPending}>Confirm</Button>
         <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-        {change.error && <p role="alert" className="w-full text-red-700">{errorText(change.error)}</p>}
+        <Refusal error={change.error} className="w-full" />
       </form.Form>
     </form.AppForm>
   )
@@ -84,7 +89,7 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
   if (posts) {
     const names = Object.keys(POSTS) as (keyof Posts)[]
     return (
-      <div className="flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm">
+      <div className={OUTCOME}>
         <ul>{names.map(name => <li key={name}>{`${POSTS[name]}: ${postText(posts[name])}`}</li>)}</ul>
         {names.some(name => posts[name].status === 'failed') && (
           <p role="alert" className="text-red-700">
@@ -96,11 +101,11 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
     )
   }
   return (
-    <div className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
+    <div className={PANEL}>
       <p className="w-full font-medium">{`Announce this training now? ${formatDateTime(startsAt)}. The team and the trainers get now what the bot sends the day before.`}</p>
       <Button size="sm" disabled={announce.isPending} onClick={() => { announce.mutate({ scheduledAt }) }}>{announce.isPending ? 'Sending…' : 'Confirm'}</Button>
       <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-      {announce.error && <p role="alert" className="w-full text-red-700">{errorText(announce.error)}</p>}
+      <Refusal error={announce.error} className="w-full" />
     </div>
   )
 }
@@ -131,7 +136,7 @@ function ExtraTraining({ date, usual, onDone }: { date: string; usual: ApiOutput
         <p className="w-full text-muted-foreground">The bot announces it 24h before. If it starts sooner than that, use "Announce now" in the list.</p>
         <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add</Button>
         <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-        {add.error && <p role="alert" className="w-full text-red-700">{errorText(add.error)}</p>}
+        <Refusal error={add.error} className="w-full" />
       </form.Form>
     </form.AppForm>
   )
@@ -142,14 +147,14 @@ function AddTraining({ onDone }: { onDone: () => void }) {
   const [date, setDate] = useState('')
   const { data: usual, error } = useQuery(orpc.usualTraining.queryOptions({ input: { date }, enabled: date !== '', placeholderData: keepPreviousData }))
   return (
-    <div className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
+    <div className={PANEL}>
       <p className="w-full font-medium">Add a training on a day without one. The weekly trainings stay as they are.</p>
       <Labelled label="Date">
         <input type="date" required value={date} onChange={event => { setDate(event.target.value) }} className={INPUT} />
       </Labelled>
       {/* Another season's usual time and place replace the fields; within one, what was typed stays */}
       <ExtraTraining key={JSON.stringify(usual)} date={date} usual={usual} onDone={onDone} />
-      {error && <p role="alert" className="w-full text-red-700">{errorText(error)}</p>}
+      <Refusal error={error} className="w-full" />
     </div>
   )
 }

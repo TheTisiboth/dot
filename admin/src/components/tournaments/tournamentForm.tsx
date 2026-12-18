@@ -4,7 +4,7 @@ import { Link, useNavigate} from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { tournamentSchema } from '#contract'
 import { useAppForm } from '@/components/form'
-import { errorText } from '@/errors'
+import { Refusal } from '@/components/ui/refusal'
 import { DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS } from '@/format'
 import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -79,7 +79,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
         </Group>
         {!stored && <form.AppField name="tellTeam">{field => <field.CheckboxField label="Post it in the tournament chat" hint="Untick if the team already knows" />}</form.AppField>}
         <form.SubmitButton>{stored ? 'Save' : 'Add'}</form.SubmitButton>
-        {save.error && <p role="alert" className="text-sm text-red-700">{errorText(save.error)}</p>}
+        <Refusal error={save.error} className="text-sm" />
       </form.Form>
     </form.AppForm>
   )

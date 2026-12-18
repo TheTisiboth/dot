@@ -1,16 +1,17 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
-import { useOptimistic, useState, useTransition } from 'react'
+import { useState } from 'react'
 import { useCan } from '@/auth'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { PlayerLists } from '@/components/tournaments/playerLists'
 import { TournamentNotFound } from '@/components/tournaments/tournamentNotFound'
 import { StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
+import { Refusal } from '@/components/ui/refusal'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
-import { errorText } from '@/errors'
 import { APPLICATION_LABELS } from '@/format'
 import { useOrpc } from '@/orpc'
+import { useOptimisticSave } from '@/useOptimisticSave'
 
 export const Route = createFileRoute('/tournaments/$id')({
   loader: async ({ context: { orpc, queryClient }, params: { id } }) => {
@@ -32,24 +33,15 @@ const STATUSES = Object.keys(APPLICATION_LABELS) as Tournament['status'][]
 function StatusSelect({ id, status }: { id: number; status: Tournament['status'] }) {
   const orpc = useOrpc()
   const change = useMutation(orpc.setTournamentStatus.mutationOptions())
-  const [pending, startTransition] = useTransition()
-  // Shown at once, before the server says so
-  const [shown, setShown] = useOptimistic(status)
-  const pick = (picked: Tournament['status']) => {
-    startTransition(async () => {
-      setShown(picked)
-      // Refused: the mutation's error, shown below, says why
-      await change.mutateAsync({ id, status: picked }).catch(() => undefined)
-    })
-  }
+  const { shown, pending, save } = useOptimisticSave(status, change.mutateAsync, input => input.status)
   return (
     <div className="flex flex-col gap-1">
       <Labelled label="Our application">
-        <select value={shown} disabled={pending} onChange={({ target: { value } }) => { pick(value as Tournament['status']) }} className={`${INPUT} self-start`}>
+        <select value={shown} disabled={pending} onChange={({ target: { value } }) => { save({ id, status: value as Tournament['status'] }) }} className={`${INPUT} self-start`}>
           {STATUSES.map(value => <option key={value} value={value}>{APPLICATION_LABELS[value]}</option>)}
         </select>
       </Labelled>
-      {change.error && <p role="alert" className="text-red-700">{errorText(change.error)}</p>}
+      <Refusal error={change.error} />
     </div>
   )
 }
@@ -63,7 +55,7 @@ function DeleteTournament({ id, onBack }: { id: number; onBack: () => void }) {
       Delete it for good, with everyone's answers?
       <Button size="sm" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}>Confirm</Button>
       <Button variant="ghost" size="sm" onClick={onBack}>Back</Button>
-      {remove.error && <span role="alert" className="text-red-700">{errorText(remove.error)}</span>}
+      <Refusal error={remove.error} />
     </span>
   )
 }

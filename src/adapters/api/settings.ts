@@ -2,7 +2,7 @@ import { type updateSettings } from '#panel/application/settings'
 import { type PanelUser } from '#panel/domain/access'
 import { type SettingsStore } from '#panel/ports'
 import type { TeamSettings } from '#config/env'
-import { apiFor, readApiFor, refusal } from './procedures'
+import { apiFor, readApiFor, unlessRefused } from './procedures'
 
 const trainingReadApi = readApiFor('editTrainingSettings')
 const trainingApi = apiFor('editTrainingSettings')
@@ -18,9 +18,7 @@ const botHalf = ({ enableTrainerMessages, llmEnabled, rulesQuiz }: TeamSettings)
 
 export const settingsProcedures = ({ settingsStore, updateSettings }: SettingsDeps) => {
   const saved = async (half: Parameters<typeof updateSettings>[0], user: PanelUser): Promise<TeamSettings> => {
-    const result = await updateSettings(half, user, new Date())
-    if ('refused' in result) throw refusal(result.refused)
-    return result.settings
+    return unlessRefused(await updateSettings(half, user, new Date())).settings
   }
 
   return {

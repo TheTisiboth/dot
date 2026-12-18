@@ -40,8 +40,8 @@ function Tournaments() {
     <div className="flex flex-col gap-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Which tournaments" className="flex gap-1">
-          <Link to="/tournaments" className={buttonVariants({ variant: when === 'past' ? 'ghost' : 'default', size: 'sm' })}>Upcoming</Link>
-          <Link to="/tournaments" search={{ when: 'past' }} className={buttonVariants({ variant: when === 'past' ? 'default' : 'ghost', size: 'sm' })}>Past</Link>
+          <Link to="/tournaments" className={buttonVariants({ variant: 'tab', active: when !== 'past', size: 'sm' })}>Upcoming</Link>
+          <Link to="/tournaments" search={{ when: 'past' }} className={buttonVariants({ variant: 'tab', active: when === 'past', size: 'sm' })}>Past</Link>
         </nav>
         <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>Add a tournament</Link>
       </div>

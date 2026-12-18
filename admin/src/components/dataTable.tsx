@@ -44,6 +44,16 @@ export const tableSearchSchema = z.object({
 
 type TableSearch = z.infer<typeof tableSearchSchema>
 
+/** The table's sort and its page of `pages`, read from the URL and `show`n there. */
+function useTableSearch(pages: number) {
+  const search: TableSearch = useSearch({ strict: false })
+  const navigate = useNavigate()
+  const page = Math.min(search.page ?? 1, pages)
+  const sorting: SortingState = search.sort === undefined ? [] : [{ id: search.sort, desc: search.desc === true }]
+  const show = (change: TableSearch) => { void navigate({ to: '.', search: previous => ({ ...previous, ...change }) }) }
+  return { page, sorting, show }
+}
+
 interface DataTableProps<Row extends RowData> {
   columns: TableOptions<typeof features, Row>['columns'];
   data: Row[];
@@ -56,12 +66,8 @@ interface DataTableProps<Row extends RowData> {
 
 /** Every table of the panel: a click on a header sorts, long ones are paged. */
 export function DataTable<Row extends RowData>({ columns, data, rowId, noun, detail }: DataTableProps<Row>) {
-  const search: TableSearch = useSearch({ strict: false })
-  const navigate = useNavigate()
   const pages = Math.max(Math.ceil(data.length / PAGE_SIZE), 1)
-  const page = Math.min(search.page ?? 1, pages)
-  const sorting: SortingState = search.sort === undefined ? [] : [{ id: search.sort, desc: search.desc === true }]
-  const show = (change: TableSearch) => { void navigate({ to: '.', search: previous => ({ ...previous, ...change }) }) }
+  const { page, sorting, show } = useTableSearch(pages)
   const table = useTable({
     features,
     columns,

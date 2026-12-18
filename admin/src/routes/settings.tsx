@@ -27,7 +27,7 @@ function Settings() {
   return (
     <div className="flex flex-col gap-4">
       <nav className="flex flex-wrap gap-1">
-        {(can('editBotSettings') ? TABS : TRAINING_TABS).map(name => <Link key={name} to="/settings" search={{ tab: name }} className={buttonVariants({ variant: name === tab ? 'default' : 'ghost', size: 'sm' })}>{TAB_LABELS[name]}</Link>)}
+        {(can('editBotSettings') ? TABS : TRAINING_TABS).map(name => <Link key={name} to="/settings" search={{ tab: name }} className={buttonVariants({ variant: 'tab', active: name === tab, size: 'sm' })}>{TAB_LABELS[name]}</Link>)}
       </nav>
       {tab === 'bot' ? <BotSettings /> : <TrainingSettings tab={tab} />}
     </div>
