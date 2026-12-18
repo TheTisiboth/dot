@@ -23,36 +23,50 @@ Layout: [Architecture](architecture.md).
 The panel lives in the `admin/` workspace (Vite, React, TanStack Router and Query, Tailwind, shadcn/ui). It imports
 nothing from `src/` but the API contract, as `#contract`. `npm run verify` and `npm run build` cover it too.
 
-### Without Telegram: the demo
+Two ways to run it on this machine:
 
-The quickest way to try the panel: no `.env`, no bot, no Telegram login.
+| Script | For | Telegram | Needs |
+|---|---|---|---|
+| `npm run panel:mock-telegram` | the pages and each role, on made-up data | faked by the script | nothing |
+| `npm run panel:real-telegram` | end to end: Telegram login, roles from the chats, the bot's posts | a test bot | a test bot's `.env`, once at BotFather |
+
+`npm test -w admin` runs the panel's Vitest tests. A production build (`npm run build`) is served by the bot itself
+from `admin/dist`.
+
+### Mock Telegram
 
 ```bash
-npm install
-npm run panel:demo
+npm run panel:mock-telegram      # builds the panel, then serves it: ready when it prints "Panel: http://dev.localhost:3015"
 ```
 
-1. Open <http://dev.localtest.me:3015> (any name under `localtest.me` is this machine).
+1. Open <http://dev.localhost:3015> (any name under `.localhost` is this machine), not `localhost`: the API answers
+   that address only (`PANEL_URL`), and refuses the others with a 403.
 2. Click Log in with Telegram: instead of Telegram, a page where you pick who you are, one person per set of chats
    (team, trainer, admin, none), the owner, and a visitor with the guest link. Pick another one after Log out to see another role.
 3. After a change, stop it (Ctrl+C) and run it again: it serves a build, without reload.
 
-Its data is made up and lost at exit; what the bot would post in a chat is printed in the terminal instead. The fake
-login is in `test/panelDemo.ts`, answers on this machine only and is never in the Docker image. Telegram commands need
-the real bot.
+No `.env`, and nothing reaches Telegram: the script answers every call itself, and prints in the terminal what the
+bot would post in a chat. Its data is made up and lost at exit. The fake login is in `test/panelDemo.ts`, answers on
+this machine only and is never in the Docker image.
 
-### With the real bot
+### Real Telegram
 
 ```bash
-npm run dev                  # the bot, on port 3004: the panel's API and login
-npm run dev -w admin         # the panel on Vite's port, /rpc and /auth proxied to the bot
-npm test -w admin            # its Vitest tests
+npm run panel:real-telegram      # the bot (port 3004) and the panel on Vite over https (port 5173), both reloading on change
 ```
 
-The login needs the panel variables in `.env` (see [configuration](configuration.md)), with the Vite address
-in `PANEL_URL` and `<PANEL_URL>/auth/callback` in the bot's Allowed URLs at BotFather. Name this machine
-`dot.localtest.me` there, not `localhost`: Telegram refuses `localhost` in a button, so a flag's link would fail.
-A production build (`npm run build`) is served by the bot itself from `admin/dist`.
+Open <https://dot.localtest.me:5173> and log in with Telegram. The certificate is self-signed: the first time, the
+browser warns, click through (Advanced, then Proceed). Stop both with Ctrl+C. Once, before:
+
+- a `.env` at the repo root (a link to one kept elsewhere works) with a **test** bot's token, never the production
+  one, which runs elsewhere with the same chats; the panel variables ([configuration](configuration.md)) but
+  `PANEL_URL`, which the script sets;
+- at BotFather, for that bot: `https://dot.localtest.me:5173/auth/callback` in the Allowed URLs and
+  `https://dot.localtest.me` as trusted origin.
+
+Why `dot.localtest.me` (any name under `localtest.me` is this machine): Telegram refuses `localhost`. Why https: the
+bot's cookies are Secure, which a browser keeps over https only. Leave `CALENDAR_*` out of that `.env`, or point it
+at a test calendar: every 5 minutes, the bot rewrites the shared calendar's events from its local database.
 
 ## Glossary
 
