@@ -22,7 +22,7 @@ receives every message of the chat; it handles only commands and reactions, and 
 Reactions must be on in the team chat, with 👍 available.
 `/status` and `GET /health/reactions` say when the bot is no longer an admin.
 
-With the admin panel, make it an admin of the trainer chat too: Telegram answers who is in a chat
+Make it an admin of the trainer chat too, for the admin panel: Telegram answers who is in a chat
 reliably only to its admins.
 
 ## Database
@@ -52,7 +52,7 @@ then the seed, then runs the bot; any failure stops the start.
 
 ```bash
 npm run docker:up   # bot + Ollama in Docker, pulls the model
-npm run dev         # or the bot alone; point OLLAMA_HOST at an Ollama, or set OLLAMA_ENABLED=false
+npm run dev         # or the bot alone; point OLLAMA_HOST at an Ollama, or leave AI-written messages off in the panel
 ```
 
 Both apply the migrations and the seed first: locally, `data/dot.db` gets the whole quiz bank. It is up when
@@ -70,7 +70,7 @@ once). On SIGTERM the bot stops everything within 5 s.
 
 ## Admin panel
 
-Optional. In @BotFather: the bot, **Login Widget**: copy the Client ID and Client Secret into
+Required: the team settings (seasons, attendance, messages, the rules quiz) are set there. In @BotFather: the bot, **Login Widget**: copy the Client ID and Client Secret into
 `PANEL_OIDC_CLIENT_ID` and `PANEL_OIDC_CLIENT_SECRET`, and add `<PANEL_URL>/auth/callback` to the
 Allowed URLs. In Dokploy, route the panel's domain (https) to the bot container's port 3004 and set
 `PANEL_URL` to it, exactly as the browser's address bar shows it: the API refuses calls from any other

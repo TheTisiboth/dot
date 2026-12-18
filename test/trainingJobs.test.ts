@@ -21,7 +21,7 @@ import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory, makeFakeTr
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
-import { calendarOf, calendarWith, cancelled, movedTo, testConfig } from './fixtures/config'
+import { type TeamChanges, calendarOf, calendarWith, cancelled, movedTo, practices, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { QUIZ_PART_NAMES } from '#quiz/application/service'
 import { attendanceMonitor, templateMessages } from './attendanceMonitor'
@@ -38,8 +38,8 @@ const attendanceFor = (bot: Api, reader: TrainingHistory) =>
   attendanceMonitor({ config, api: bot, history: reader })
 
 /** `history` scripts a training already announced, unless its `postId` is undefined; without one, only the rows of `store` tell. */
-const build = ({ failingChat, history, env, store = makeFakeTrainingStore(), override }: { failingChat?: string; history?: Partial<ChatHistory>; env?: Record<string, string>; store?: Pick<TrainingStore, 'recordSent'> & Pick<TrainingHistory, 'findAnnouncement'>; override?: (training: Training) => TrainingOverride } = {}) => {
-  const botConfig = testConfig(env)
+const build = ({ failingChat, history, team, store = makeFakeTrainingStore(), override }: { failingChat?: string; history?: Partial<ChatHistory>; team?: TeamChanges; store?: Pick<TrainingStore, 'recordSent'> & Pick<TrainingHistory, 'findAnnouncement'>; override?: (training: Training) => TrainingOverride } = {}) => {
+  const botConfig = testConfig({}, team)
   const bot = makeFakeBot({ failingChat })
   const reader = makeFakeTrainingHistory({ postId: history ? TRAINING_POST_ID : undefined, ...history }, store)
   const quiz = makeFakeRulesQuiz()
@@ -92,7 +92,7 @@ test('a cron tick with no training tomorrow posts nothing', async () => {
 
 test('the key request is skipped when the season disables it', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { announceNext, bot } = build({ env: { SUMMER_KEY_MESSAGE_ENABLED: 'false' } })
+  const { announceNext, bot } = build({ team: { summer: { keyRequestEnabled: false } } })
 
   await announceNext()
 
@@ -102,7 +102,7 @@ test('the key request is skipped when the season disables it', async () => {
 
 test('the trainer request is skipped when trainer messages are disabled', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { announceNext, bot } = build({ env: { ENABLE_TRAINER_MESSAGES: 'false' } })
+  const { announceNext, bot } = build({ team: { enableTrainerMessages: false } })
 
   await announceNext()
 
@@ -222,7 +222,7 @@ test('at the threshold, neither reminder nor cancellation is sent', async () => 
 
 test('the threshold comes from the season of the training', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
-  const { attendance, bot } = build({ history: { thumbsUp: 2 }, env: { SUMMER_MIN_ATTENDANCE: '2' } })
+  const { attendance, bot } = build({ history: { thumbsUp: 2 }, team: { summer: { minAttendance: 2 } } })
   attendance.armNextChecks(new Date())
 
   await advance(4 * HOUR_MS)
@@ -264,7 +264,7 @@ test('a cancellation already in the trainer chat is not sent again', async () =>
 
 test('no cancellation is sent when trainer messages are disabled', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
-  const { attendance, bot } = build({ history: { attendanceReminder: true }, env: { ENABLE_TRAINER_MESSAGES: 'false' } })
+  const { attendance, bot } = build({ history: { attendanceReminder: true }, team: { enableTrainerMessages: false } })
   attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
@@ -404,13 +404,13 @@ test('once the training started, the next count finds no post until the next ann
 })
 
 // Tue 20:30 and Wed 19:00: the Tuesday 19:00 tick is for Wednesday, while Tuesday's training is still ahead
-const CONSECUTIVE = { SUMMER_PRACTICE_DAYS: '2:20:30,3:19:00' }
+const CONSECUTIVE = { summer: { practices: practices('2:20:30,3:19:00') } }
 const TUESDAY = at(2027, 6, 8, 20, 30)
 const WEDNESDAY = at(2027, 6, 9, 19, 0)
 
 test('with practices on consecutive days, the tick the day before announces the later training', async () => {
   startAt(new Date(WEDNESDAY.getTime() - 24 * HOUR_MS - 30_000))
-  const { start, bot } = build({ env: CONSECUTIVE })
+  const { start, bot } = build({ team: CONSECUTIVE })
   start()
 
   await advance(30_000)
@@ -423,7 +423,7 @@ test('with practices on consecutive days, the tick the day before announces the 
 
 test('with practices on consecutive days, each training checks the 👍 of its own announcement', async () => {
   startAt(new Date(TUESDAY.getTime() - 24 * HOUR_MS - 30_000))
-  const { start, bot } = build({ env: CONSECUTIVE, history: { postId: undefined, thumbsUp: 1 } })
+  const { start, bot } = build({ team: CONSECUTIVE, history: { postId: undefined, thumbsUp: 1 } })
   start()
   await advance(30_000)
   const [tuesdayPost] = bot.sentTo(TEAM_CHAT)
@@ -684,7 +684,7 @@ test('the training purge runs at startup, then each Monday at 04:30', async () =
 test('with practices on consecutive days, a restart between both announcements and the first training keeps the checks of each', async () => {
   // Wed 19:30 and Thu 19:30: 30 min before the first, a later practice time has already announced the second
   startAt(at(2027, 6, 9, 19, 0))
-  const botConfig = testConfig({ SUMMER_PRACTICE_DAYS: '3:19:30,4:18:30' })
+  const botConfig = testConfig({}, { summer: { practices: practices('3:19:30,4:18:30') } })
   const calendar = calendarOf(botConfig)
   const attendance = attendanceMonitor({ config: botConfig, api: makeFakeBot().api, calendar })
 

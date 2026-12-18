@@ -4,11 +4,11 @@ All from environment variables (`.env`, read by `docker-compose.yml`). The bot r
 with a message naming every invalid one. Booleans: `true`, anything else is false; empty means
 the default.
 
-**Team settings** (seasons, attendance, `ENABLE_TRAINER_MESSAGES`, `OLLAMA_ENABLED`,
-`RULES_QUIZ_ENABLED`, `RULES_ANSWER_DELAY_MINUTES`, `RULES_SIGNALS_EVERY_OTHER`) live in the
-database: their variables only seed an empty one, at the first start. From then on they are
-edited in the database ([ADR DOT-003](../ADR.md#dot-003-explicit-dependencies-one-composition-root)),
-and changing the variable changes nothing.
+Only secrets, chat ids and infrastructure: **team settings** (seasons, attendance, trainer
+messages, AI-written messages, the rules quiz) are set on the panel's Settings page and live in the
+database ([ADR DOT-003](../ADR.md#dot-003-explicit-dependencies-one-composition-root)). An empty
+database starts on built-in ones (`DEFAULT_TEAM_SETTINGS` in `src/config/teamSettings.ts`): set the
+team's own on the panel before the first training post.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -19,27 +19,13 @@ and changing the variable changes nothing.
 | `TRAINER_CHAT_ID` | required | Trainer chat |
 | `TRAINER_CHAT_THREAD_ID` | | Trainer chat topic |
 | `ADMIN_CHAT_ID` | required | Admin chat: admin commands, failure alerts |
-| `ENABLE_TRAINER_MESSAGES` | `true` | Trainer request and cancellation notice |
 | **Database** ([setup](setup.md#database)) | | |
 | `DATABASE_URL` | required | SQLite file, `file:<path>`, e.g. `file:./data/dot.db`; Docker sets `file:/data/dot.db`, on the `dot_data` volume |
 | `TRAINING_PURGE_ENABLED` | `false` | `true`: the weekly purge (at startup, then Monday 04:30) deletes training rows `TRAINING_RETENTION_DAYS` after their training ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)); `false`: a dry run that logs how many it would delete |
 | `TRAINING_RETENTION_DAYS` | `365` | Days a training's rows (posts sent, reactions with Telegram user ids) are kept after it started, a whole number from 1: how far back players see their own attendance on the panel |
-| **Seasons** (`WINTER_*`, `SUMMER_*`) | | |
-| `WINTER_START_DATE`, `SUMMER_START_DATE` | required | `month:day`, e.g. `9:15`; a season ends the day before the other starts |
-| `WINTER_LOCATION`, `SUMMER_LOCATION` | required | Name, or `[Name](url)` to link it |
-| `WINTER_PRACTICE_DAYS`, `SUMMER_PRACTICE_DAYS` | required | `day:HH:MM,…`, one per weekday, 0 = Sunday … 6 = Saturday; e.g. `2:20:30,6:21:00` |
-| `WINTER_THROWING_MINUTES_BEFORE`, `SUMMER_THROWING_MINUTES_BEFORE` | `0` | Throwing session shown this long before the start, 0 = none |
-| `WINTER_KEY_MESSAGE_ENABLED`, `SUMMER_KEY_MESSAGE_ENABLED` | `true` | Key request |
-| **Attendance** | | |
-| `WINTER_MIN_ATTENDANCE`, `SUMMER_MIN_ATTENDANCE` | `8` | 👍 needed, else reminder then cancellation notice |
-| `REMINDER_HOURS_BEFORE` | `3` | Attendance reminder, hours before the start |
-| `CANCEL_HOURS_BEFORE` | `1` | Cancellation notice, hours before the start; must be below `REMINDER_HOURS_BEFORE` |
 | **Rules quiz** ([details](quiz.md)) | | |
-| `RULES_QUIZ_ENABLED` | `false` | Quiz question with each announcement |
-| `RULES_CHAT_ID` | required if enabled | Group or channel (starts with `-`), not a private chat |
+| `RULES_CHAT_ID` | | Group or channel (starts with `-`), not a private chat; the quiz cannot be turned on without it |
 | `RULES_CHAT_THREAD_ID` | | Rules chat topic |
-| `RULES_ANSWER_DELAY_MINUTES` | `60` | Between the question and its answer |
-| `RULES_SIGNALS_EVERY_OTHER` | `false` | Every other question is a hand signal |
 | **Tournaments** | | |
 | `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, unless whoever adds it unticks the post, and where the team is reminded at 10:00, a week before an application deadline, if it has not applied. No post without it |
 | `TOURNAMENT_CHAT_THREAD_ID` | | Tournament chat topic |
@@ -48,14 +34,13 @@ and changing the variable changes nothing.
 | `CALENDAR_USER` | | A Nextcloud user who may edit it |
 | `CALENDAR_PASSWORD` | | Secret: an app password of that user |
 | `CALENDAR_PUBLIC_URL` | | The calendar's public link (https), shown on the panel's Calendar page; no link there without it |
-| **Admin panel** | | Off unless the first three are set together |
-| `PANEL_URL` | | The panel's https origin, routed to the bot's port 3004 |
-| `PANEL_OIDC_CLIENT_ID` | | BotFather, the bot, Login Widget: Client ID. Allowed URLs there: `<PANEL_URL>/auth/callback` |
-| `PANEL_OIDC_CLIENT_SECRET` | | BotFather, Login Widget: Client Secret |
+| **Admin panel** | | Where the team settings are set |
+| `PANEL_URL` | required | The panel's https origin, routed to the bot's port 3004 |
+| `PANEL_OIDC_CLIENT_ID` | required | BotFather, the bot, Login Widget: Client ID. Allowed URLs there: `<PANEL_URL>/auth/callback` |
+| `PANEL_OIDC_CLIENT_SECRET` | required | Secret: BotFather, Login Widget: Client Secret |
 | `OWNER_TELEGRAM_ID` | | The owner's Telegram user id: an admin even outside the admin chat, told of quiz change requests in private |
 | `PANEL_GUEST_KEY` | | Secret, 32 characters or more (`openssl rand -hex 32`): opens the [guest link](setup.md#guest-link). No guests without it |
 | **LLM** | | |
-| `OLLAMA_ENABLED` | `false` (Docker: `true`) | LLM-written posts |
 | `OLLAMA_HOST` | `http://localhost:11434` | Local runs only; Docker uses the `ollama` service |
 | `OLLAMA_MODEL` | `llama3.2:3b` | Model, pulled by `ollama-setup` in Docker. Set `qwen3:4b-instruct`: the prompts are tuned on it, and `llama3.2:3b` often broke the announcement layout in tests |
 | **Docker only** | | |

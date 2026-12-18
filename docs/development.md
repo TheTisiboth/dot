@@ -49,7 +49,7 @@ npm run dev -w admin         # the panel on Vite's port, /rpc and /auth proxied 
 npm test -w admin            # its Vitest tests
 ```
 
-The login needs the panel variables in `.env` (see [configuration](configuration.md)), with the Vite address
+The bot needs the panel variables in `.env` (see [configuration](configuration.md)), with the Vite address
 in `PANEL_URL` and `<PANEL_URL>/auth/callback` in the bot's Allowed URLs at BotFather. Name this machine
 `dot.localtest.me` there, not `localhost`: Telegram refuses `localhost` in a button, so a flag's link would fail.
 A production build (`npm run build`) is served by the bot itself from `admin/dist`.

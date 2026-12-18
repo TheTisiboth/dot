@@ -5,7 +5,7 @@ import { formatDateShort, formatTime } from '#shared/formatters'
 import { trainingCalendar } from '#training/domain/calendar'
 import { SEASON_DATES, SUMMER_TRAINING, at } from './fixtures/dates'
 import { HOUR_MS } from './helpers/clock'
-import { calendarOf, movedTo, testConfig } from './fixtures/config'
+import { calendarOf, movedTo, practices, testConfig } from './fixtures/config'
 
 const config = testConfig()
 const seasons = calendarOf(config)
@@ -24,7 +24,7 @@ test('winter spans the new year', () => {
 })
 
 test('the seasons follow their start dates when winter starts in January', () => {
-  const januaryWinter = calendarOf(testConfig({ WINTER_START_DATE: '1:10' }))
+  const januaryWinter = calendarOf(testConfig({}, { winter: { startDate: { month: 1, day: 10 } } }))
 
   assert.equal(seasons.seasonOn(at(2027, 1, 9)), 'winter')
 
@@ -105,7 +105,7 @@ test('the next trainings follow their actual start: moved later, one is still ah
 
 test('on consecutive days, the next announcement can be that of the day after, earlier in its day', () => {
   // Wed 19:30, then Thu 18:00, announced Wed 18:00
-  const calendar = calendarOf(testConfig({ SUMMER_PRACTICE_DAYS: '3:19:30,4:18:00' }))
+  const calendar = calendarOf(testConfig({}, { summer: { practices: practices('3:19:30,4:18:00') } }))
 
   assert.deepEqual(calendar.nextAnnouncement(at(2027, 6, 9, 17)).announcesAt, at(2027, 6, 9, 18, 0))
 })
@@ -125,7 +125,7 @@ test('the training days of a season list each of its practice times', () => {
 })
 
 test('/info ends a season the day before the next season starts, in the year it next starts', () => {
-  const marchSummer = calendarOf(testConfig({ SUMMER_START_DATE: '3:1' }))
+  const marchSummer = calendarOf(testConfig({}, { summer: { startDate: { month: 3, day: 1 } } }))
   const feb28 = formatDateShort({ month: 2, day: 28 })
   const feb29 = formatDateShort({ month: 2, day: 29 })
   const winterEnd = (now: Date) => [feb28, feb29].filter(end => marchSummer.scheduleText(now).includes(end))
@@ -135,7 +135,7 @@ test('/info ends a season the day before the next season starts, in the year it 
   assert.deepEqual(winterEnd(at(2028, 2, 29)), [feb29])
   assert.deepEqual(winterEnd(at(2028, 3, 1)), [feb28])
 
-  const januaryWinter = calendarOf(testConfig({ WINTER_START_DATE: '1:1' }))
+  const januaryWinter = calendarOf(testConfig({}, { winter: { startDate: { month: 1, day: 1 } } }))
   assert.ok(januaryWinter.scheduleText(at(2026, 6, 1)).includes(formatDateShort({ month: 12, day: 31 })))
 })
 

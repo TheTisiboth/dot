@@ -17,11 +17,11 @@ For a training at time T:
 | T-24h | **Announcement**: location and time; react 👍 or 👎 | Team chat |
 | T-24h | **Key request**: who brings the hall key (per season) | Team chat |
 | T-24h | **Trainer request**: who coaches | Trainer chat |
-| T-24h | **Quiz question**, then its answer `RULES_ANSWER_DELAY_MINUTES` later | Rules chat |
+| T-24h | **Quiz question**, then its answer a set delay later | Rules chat |
 | T-3h | **Attendance reminder**, if 👍 < threshold | Team chat |
 | T-1h | **Cancellation notice**, if still below | Trainer chat |
 
-- Only 👍 counts, against `WINTER_MIN_ATTENDANCE` / `SUMMER_MIN_ATTENDANCE`.
+- Only 👍 counts, against the season's players needed (panel Settings).
 - With Ollama on, an LLM writes the announcement, trainer request and attendance reminder;
   templates otherwise, and whenever the LLM fails.
 - A failed post is retried once, then reported to the admin chat. After a restart the database
