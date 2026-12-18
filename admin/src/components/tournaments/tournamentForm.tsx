@@ -48,7 +48,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
 
   return (
     <form.AppForm>
-      <form.Form className="max-w-xl gap-3">
+      <form.Form className="flex max-w-xl flex-col gap-3">
         <Group title="The tournament">
           <form.AppField name="name">{field => <field.TextField label="Name" />}</form.AppField>
           <div className="grid grid-cols-2 gap-3">

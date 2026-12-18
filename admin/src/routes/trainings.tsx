@@ -1,7 +1,11 @@
+import { revalidateLogic } from '@tanstack/react-form'
 import { keepPreviousData, useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
+import { type z } from 'zod'
+import { extraTrainingSchema } from '#contract'
 import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
+import { useAppForm } from '@/components/form'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Button } from '@/components/ui/button'
@@ -21,22 +25,25 @@ type Action = 'cancel' | 'move' | 'undo'
 
 const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or place of this training?', undo: 'Put this training back to the schedule?' }
 
-const optional = (value: FormDataEntryValue | null) => typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
+/** A move's fields, blank for what does not change. */
+interface Move { time: string; place: string; link: string | undefined }
+
+const NO_MOVE: Move = { time: '', place: '', link: undefined }
 
 function Change({ training, action, onDone }: { training: Training; action: Action; onDone: () => void }) {
   const orpc = useOrpc()
   const { scheduledAt } = training
   const change = useMutation({
-    mutationFn: async (form: FormData) => {
+    mutationFn: async ({ time, place, link }: Move) => {
       if (action === 'cancel') return await orpc.cancelTraining.call({ scheduledAt })
       if (action === 'undo') return await orpc.undoOverride.call({ scheduledAt })
-      const name = optional(form.get('place'))
-      const url = optional(form.get('link'))
+      const name = place.trim()
       // A link alone is sent too, for the API to ask for the place's name
-      return await orpc.moveTraining.call({ scheduledAt, time: optional(form.get('time')), location: name === undefined && url === undefined ? undefined : { name: name ?? '', url } })
+      return await orpc.moveTraining.call({ scheduledAt, time: time || undefined, location: name || link ? { name, url: link } : undefined })
     },
     onSuccess: ({ teamTold }) => { if (teamTold !== 'failed') onDone() }
   })
+  const form = useAppForm({ defaultValues: NO_MOVE, onSubmit: async ({ value }) => { await change.mutateAsync(value) } })
   if (change.data?.teamTold === 'failed') {
     return (
       <div className="flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm">
@@ -46,32 +53,22 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
     )
   }
   return (
-    <form
-      onSubmit={event => {
-        event.preventDefault()
-        change.mutate(new FormData(event.currentTarget))
-      }}
-      className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm"
-    >
-      <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
-      {action === 'move' && (
-        <>
-          <Labelled label="New start time, same day">
-            <input name="time" type="time" className={INPUT} />
-          </Labelled>
-          <Labelled label="New place">
-            <input name="place" className={INPUT} />
-          </Labelled>
-          <Labelled label="Map link of the new place (optional)">
-            <input name="link" type="url" className={INPUT} />
-          </Labelled>
-          <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
-        </>
-      )}
-      <Button type="submit" size="sm" disabled={change.isPending}>Confirm</Button>
-      <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-      {change.error && <p role="alert" className="w-full text-red-700">{errorText(change.error)}</p>}
-    </form>
+    <form.AppForm>
+      <form.Form className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
+        <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
+        {action === 'move' && (
+          <>
+            <form.AppField name="time">{field => <field.TextField label="New start time, same day" type="time" />}</form.AppField>
+            <form.AppField name="place">{field => <field.TextField label="New place" />}</form.AppField>
+            <form.AppField name="link">{field => <field.TextField label="Map link of the new place" type="url" optional />}</form.AppField>
+            <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
+          </>
+        )}
+        <Button type="submit" size="sm" disabled={change.isPending}>Confirm</Button>
+        <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
+        {change.error && <p role="alert" className="w-full text-red-700">{errorText(change.error)}</p>}
+      </form.Form>
+    </form.AppForm>
   )
 }
 
@@ -108,47 +105,52 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
   )
 }
 
+const extraTrainingFields = extraTrainingSchema.omit({ date: true })
+
+/** The fields of a training on `date`, from the `usual` time and place of its season once known. */
+function ExtraTraining({ date, usual, onDone }: { date: string; usual: ApiOutputs['usualTraining'] | undefined; onDone: () => void }) {
+  const orpc = useOrpc()
+  const add = useMutation(orpc.addTraining.mutationOptions({ onSuccess: onDone }))
+  const draft: z.input<typeof extraTrainingFields> = { time: usual?.time ?? '', location: { name: usual?.location.name ?? '', url: usual?.location.url } }
+  const form = useAppForm({
+    defaultValues: draft,
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: extraTrainingFields },
+    onSubmit: async ({ value }) => { await add.mutateAsync({ date, ...value }) }
+  })
+  return (
+    <form.AppForm>
+      <form.Form className="contents">
+        {usual && (
+          <>
+            <form.AppField name="time">{field => <field.TextField label="Start time" type="time" />}</form.AppField>
+            <form.AppField name="location.name">{field => <field.TextField label="Place" />}</form.AppField>
+            <form.AppField name="location.url">{field => <field.TextField label="Map link" type="url" optional />}</form.AppField>
+          </>
+        )}
+        <p className="w-full text-muted-foreground">The bot announces it 24h before. If it starts sooner than that, use "Announce now" in the list.</p>
+        <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add</Button>
+        <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
+        {add.error && <p role="alert" className="w-full text-red-700">{errorText(add.error)}</p>}
+      </form.Form>
+    </form.AppForm>
+  )
+}
+
 function AddTraining({ onDone }: { onDone: () => void }) {
   const orpc = useOrpc()
   const [date, setDate] = useState('')
   const { data: usual, error } = useQuery(orpc.usualTraining.queryOptions({ input: { date }, enabled: date !== '', placeholderData: keepPreviousData }))
-  const add = useMutation({
-    mutationFn: async (form: FormData) =>
-      await orpc.addTraining.call({ date, time: optional(form.get('time')) ?? '', location: { name: optional(form.get('place')) ?? '', url: optional(form.get('link')) } }),
-    onSuccess: onDone
-  })
-  const failure = add.error ?? error
   return (
-    <form
-      onSubmit={event => {
-        event.preventDefault()
-        add.mutate(new FormData(event.currentTarget))
-      }}
-      className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm"
-    >
+    <div className="flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm">
       <p className="w-full font-medium">Add a training on a day without one. The weekly trainings stay as they are.</p>
       <Labelled label="Date">
         <input type="date" required value={date} onChange={event => { setDate(event.target.value) }} className={INPUT} />
       </Labelled>
-      {usual && (
-        // Another season's usual time and place replace the fields; within one, what was typed stays
-        <Fragment key={JSON.stringify(usual)}>
-          <Labelled label="Start time">
-            <input name="time" type="time" required defaultValue={usual.time} className={INPUT} />
-          </Labelled>
-          <Labelled label="Place">
-            <input name="place" required defaultValue={usual.location.name} className={INPUT} />
-          </Labelled>
-          <Labelled label="Map link (optional)">
-            <input name="link" type="url" defaultValue={usual.location.url} className={INPUT} />
-          </Labelled>
-        </Fragment>
-      )}
-      <p className="w-full text-muted-foreground">The bot announces it 24h before. If it starts sooner than that, use "Announce now" in the list.</p>
-      <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add</Button>
-      <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-      {failure && <p role="alert" className="w-full text-red-700">{errorText(failure)}</p>}
-    </form>
+      {/* Another season's usual time and place replace the fields; within one, what was typed stays */}
+      <ExtraTraining key={JSON.stringify(usual)} date={date} usual={usual} onDone={onDone} />
+      {error && <p role="alert" className="w-full text-red-700">{errorText(error)}</p>}
+    </div>
   )
 }
 

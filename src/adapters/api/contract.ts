@@ -98,6 +98,9 @@ const place = z.object({
   url: z.string().trim().refine(url => URL.canParse(url), 'Link must be a URL').optional()
 })
 
+/** A one-off training, on a day without one. */
+export const extraTrainingSchema = z.object({ date, time, location: place })
+
 const attendanceYear = z.object({
   /** The years with at least one record, oldest first. */
   years: z.array(z.number()),
@@ -223,6 +226,15 @@ const tournament = z.object({
 const tournamentId = z.object({ id: z.number().int() })
 const note = orUnknown(remark)
 
+/** Whether the one asking can play: who joins says what they play as. */
+export const availabilitySchema = z.discriminatedUnion('availability', [
+  tournamentId.extend({ availability: z.enum(['in', 'maybe']), matching, note }),
+  tournamentId.extend({ availability: z.literal('out'), matching: orUnknown(matching), note })
+])
+
+/** A player from outside the panel, by name. */
+export const pickupSchema = tournamentId.extend({ name: shortText, availability: z.enum(['in', 'maybe']), matching, note })
+
 // Which permission each procedure needs is the router's
 export const contract = {
   /** Who is signed in, and what they may do. The panel hides the rest; the API is what refuses it. */
@@ -244,7 +256,7 @@ export const contract = {
   /** What an extra training on `date` starts from: the time and place usual in its season. */
   usualTraining: oc.input(z.object({ date })).output(z.object({ time, location })),
   /** A one-off training, refused in the past or on a day that has one. */
-  addTraining: oc.input(z.object({ date, time, location: place })).output(z.object({ training })),
+  addTraining: oc.input(extraTrainingSchema).output(z.object({ training })),
   /** How well the team answers the quiz, over time. */
   quizProgress: oc.output(quizProgress),
   /** The question bank, archived questions too, with how often each was asked, and by how many people flagged. */
@@ -312,12 +324,9 @@ export const contract = {
   /** Its players go with it. */
   deleteTournament: oc.input(tournamentId).output(tournamentId),
   /** Whether the one asking can play, replacing what they said before. */
-  setAvailability: oc.input(z.discriminatedUnion('availability', [
-    tournamentId.extend({ availability: z.enum(['in', 'maybe']), matching, note }),
-    tournamentId.extend({ availability: z.literal('out'), matching: orUnknown(matching), note })
-  ])).output(tournamentId),
+  setAvailability: oc.input(availabilitySchema).output(tournamentId),
   /** Adds a player from outside the panel, by name. */
-  addPickup: oc.input(tournamentId.extend({ name: shortText, availability: z.enum(['in', 'maybe']), matching, note })).output(tournamentId),
+  addPickup: oc.input(pickupSchema).output(tournamentId),
   /** Takes a pickup off the list, never a member's answer. */
   removePickup: oc.input(z.object({ playerId: z.number().int() })).output(tournamentId)
 }

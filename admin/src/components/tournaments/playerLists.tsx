@@ -1,13 +1,17 @@
+import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
 import { type ReactNode, useId, useState } from 'react'
-import { MatchingChoice, matchingIn, noteIn } from '@/components/tournaments/myAnswer'
+import { pickupSchema } from '#contract'
+import { useAppForm } from '@/components/form'
+import { MATCHING_CHOICES } from '@/components/tournaments/myAnswer'
 import { Button } from '@/components/ui/button'
-import { INPUT, Labelled } from '@/components/ui/labelled'
 import { errorText } from '@/errors'
 import { Count, Headcount, MatchingCounts, type Tournament } from './tournamentSummary'
 import { useOrpc } from '@/orpc'
 
 type Player = Tournament['players'][number]
+/** A pickup being added: what they play as is picked in the form. */
+interface Pickup { id: number; name: string; availability: 'in' | 'maybe'; matching?: Player['matching']; note?: string | null }
 
 function RemovePickup({ player: { id, name } }: { player: Player }) {
   const orpc = useOrpc()
@@ -47,31 +51,33 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
 function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
   const orpc = useOrpc()
   const add = useMutation(orpc.addPickup.mutationOptions({ onSuccess: onDone }))
+  const draft: Pickup = { id, name: '', availability: 'in' }
+  const form = useAppForm({
+    defaultValues: draft,
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: pickupSchema },
+    onSubmit: async ({ value }) => { await add.mutateAsync(pickupSchema.parse(value)) }
+  })
   return (
-    <form
-      onSubmit={event => {
-        event.preventDefault()
-        const form = new FormData(event.currentTarget)
-        add.mutate({ id, name: String(form.get('name')), availability: form.get('maybe') === null ? 'in' : 'maybe', matching: matchingIn(form), note: noteIn(form) })
-      }}
-      className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3"
-    >
-      <p className="w-full font-medium">Add a player who is not on the panel. Teammates answer for themselves.</p>
-      <Labelled label="Name">
-        <input name="name" required maxLength={100} className={INPUT} />
-      </Labelled>
-      <MatchingChoice legend="Plays as" />
-      <Labelled label="Note (optional)">
-        <input name="note" maxLength={100} className={INPUT} />
-      </Labelled>
-      <label className="flex h-9 items-center gap-2">
-        <input type="checkbox" name="maybe" />
-        Not sure yet
-      </label>
-      <Button type="submit" size="sm" disabled={add.isPending}>Add</Button>
-      <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-      {add.error && <p role="alert" className="w-full text-red-700">{errorText(add.error)}</p>}
-    </form>
+    <form.AppForm>
+      <form.Form className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3">
+        <p className="w-full font-medium">Add a player who is not on the panel. Teammates answer for themselves.</p>
+        <form.AppField name="name">{field => <field.TextField label="Name" />}</form.AppField>
+        <form.AppField name="matching">{field => <field.RadioField legend="Plays as" labels={MATCHING_CHOICES} />}</form.AppField>
+        <form.AppField name="note">{field => <field.TextField label="Note" optional />}</form.AppField>
+        <form.Field name="availability">
+          {field => (
+            <label className="flex h-9 items-center gap-2">
+              <input type="checkbox" checked={field.state.value === 'maybe'} onChange={event => { field.handleChange(event.target.checked ? 'maybe' : 'in') }} />
+              Not sure yet
+            </label>
+          )}
+        </form.Field>
+        <Button type="submit" size="sm" disabled={add.isPending}>Add</Button>
+        <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
+        {add.error && <p role="alert" className="w-full text-red-700">{errorText(add.error)}</p>}
+      </form.Form>
+    </form.AppForm>
   )
 }
 

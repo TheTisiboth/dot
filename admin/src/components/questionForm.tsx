@@ -40,7 +40,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
 
   return (
     <form.AppForm>
-      <form.Form className="max-w-xl gap-3">
+      <form.Form className="flex max-w-xl flex-col gap-3">
         <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={DIFFICULTIES} />}</form.AppField>
         <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={MODES} />}</form.AppField>
         <form.AppField name="question">{field => <field.TextField label="Question" multiline />}</form.AppField>
