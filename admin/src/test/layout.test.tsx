@@ -67,6 +67,22 @@ test('an unknown deep link shows the not found page inside the layout', async ()
   expect(screen.getByText(/Alex · admin/)).toBeInTheDocument()
 })
 
+test('the tram of the scene has a stop of its own for each page of the menu, a page under one stopping there too', async () => {
+  const tramAt = async (path: string) => {
+    const { container, unmount } = renderAt(clientWith(async () => ADMIN), path)
+    await screen.findByText(/Alex · admin/)
+    const position = container.querySelector<HTMLElement>('div.cursor-pointer.bg-repeat-x')?.style.backgroundPositionX
+    unmount()
+    return position
+  }
+  const menu = ['/', '/calendar', '/trainings', '/tournaments', '/stats', '/quiz', '/requests', '/settings']
+
+  const stops: Array<string | undefined> = []
+  for (const path of menu) stops.push(await tramAt(path))
+  expect(new Set(stops).size).toBe(menu.length)
+  expect(await tramAt('/quiz/new')).toBe(stops[menu.indexOf('/quiz')])
+})
+
 test('the dog of the scene catches the disc, throws it back after a pause, then it comes again', async () => {
   const { container } = renderAt(clientWith(async () => ADMIN))
   await screen.findByText(/Alex · admin/)
