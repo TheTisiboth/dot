@@ -43,7 +43,7 @@ npm run storybook -w admin       # every component and its states, on http://loc
 ```
 
 Each push to `main` that touches the panel publishes it to GitHub Pages (`.github/workflows/storybook.yml`):
-<https://thetisiboth.github.io/dot/>.
+<https://storybook.dot.leojan.fr>.
 
 ### Mock Telegram
 
