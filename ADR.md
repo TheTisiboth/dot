@@ -486,3 +486,35 @@ line).
 **Consequence:** between releases, `main` runs changes the version does not name yet.
 
 **Enforced by:** review.
+
+---
+
+## DOT-017: Panel UI from the design system
+
+**Status:** Accepted
+
+**Context:** each page styled its own fields, cards and messages: the same input classes copied in five
+files, a red alert written six ways, a date picker of our own in the settings but the browser's in the
+tournament form. The browser's select, date and time pickers are drawn by the system: their lists and
+calendars ignore the panel's colours and font, and look different on every phone.
+
+**Decision:**
+- The panel's controls and recurring pieces come from its design system, `admin/src/components/ui/`
+  (shadcn/ui style, Tailwind, the tokens of `index.css`): button, select, date and time pickers,
+  checkbox and radio, input, card, group, pill, alert. A page composes them, never restyles them, and
+  never uses a native `<select>` nor a date or time input.
+- A piece needed twice, or a control the design system lacks, is added there first, then used.
+- Each component has its stories next to it (`button.stories.tsx`), shown by Storybook
+  (`npm run storybook -w admin`).
+- Popups (lists, calendars) come from Radix and react-day-picker, for the keyboard and screen readers;
+  a native input that CSS fully reaches (text, number, checkbox, radio) keeps its element and takes our look.
+
+**Why:** one look on every page and device, changed in one place; a newcomer sees the pieces in
+Storybook before reading a page. Rejected: native widgets restyled with CSS (their popups cannot be), a
+component library's own theme (a second look to bend to ours), a page of the panel showing the
+components (no isolation, no states to switch, in the production bundle).
+
+**Consequence:** Storybook and Radix Select are dev dependencies of the panel; a page that needs a piece
+the design system lacks adds it there first.
+
+**Enforced by:** test (each component has stories, each story renders), review.

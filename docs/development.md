@@ -33,6 +33,15 @@ Two ways to run it on this machine:
 `npm test -w admin` runs the panel's Vitest tests. A production build (`npm run build`) is served by the bot itself
 from `admin/dist`.
 
+### Design system
+
+The panel's controls and recurring pieces live in `admin/src/components/ui/`, each with its stories next to it
+([DOT-017](../ADR.md)). Pages use them, never the browser's select, date or time inputs.
+
+```bash
+npm run storybook -w admin       # every component and its states, on http://localhost:6006
+```
+
 ### Mock Telegram
 
 ```bash

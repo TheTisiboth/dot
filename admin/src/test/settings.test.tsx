@@ -35,9 +35,11 @@ test('a season start is picked by month and day, without a year nor a 29 Februar
   const calls: TrainingSettings[] = []
   renderAt(clientWith(async () => TRAINER, { updateTrainingSettings: async (input: TrainingSettings) => { calls.push(input); return input } }), WINTER_SETTINGS)
 
-  fireEvent.click(await screen.findByRole('button', { description: /starts every year on/i }))
+  fireEvent.click(await screen.findByRole('combobox', { name: /starts every year on/i }))
   const calendar = within(await screen.findByRole('dialog'))
-  fireEvent.change(calendar.getByRole('combobox'), { target: { value: '1' } })
+  // From October, the saved start, back to February
+  for (let month = 10; month > 2; month--) fireEvent.click(calendar.getByRole('button', { name: /previous month/i }))
+  expect(calendar.getByRole('grid', { name: 'February' })).toBeInTheDocument()
   expect(calendar.queryByText(/20\d\d/)).not.toBeInTheDocument()
   expect(calendar.queryByRole('button', { name: '29 February' })).not.toBeInTheDocument()
   fireEvent.click(calendar.getByRole('button', { name: '28 February' }))

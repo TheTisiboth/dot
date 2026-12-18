@@ -16,3 +16,6 @@ globalThis.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 }
+
+// jsdom has no layout: Radix's select scrolls the picked option into view
+Element.prototype.scrollIntoView = () => {}

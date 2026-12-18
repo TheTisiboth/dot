@@ -1,9 +1,10 @@
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form'
 import { X } from 'lucide-react'
-import { type ReactNode, useId } from 'react'
+import { type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { INPUT, Labelled } from '@/components/ui/labelled'
-import { type MonthDay, YearlyDatePicker } from '@/components/ui/yearlyDatePicker'
+import { INPUT } from '@/components/ui/input'
+import { Labelled } from '@/components/ui/labelled'
+import { type MonthDay, YearlyDatePicker } from '@/components/ui/datePicker'
 import { WEEKDAYS, twoDigits } from '@/format'
 
 // The form fields of the panel, bound to TanStack Form: each reads and writes its field, and shows its errors
@@ -178,14 +179,12 @@ function TimeField({ label }: { label: string }) {
 
 function YearlyDateField({ label, hint }: { label: string; hint?: string }) {
   const field = useFieldContext<MonthDay>()
-  const labelId = useId()
   return (
-    <div className="flex flex-col gap-1 text-sm">
-      <span id={labelId}>{label}</span>
-      <YearlyDatePicker labelledBy={labelId} value={field.state.value} onPick={field.handleChange} />
+    <Labelled label={label}>
+      <YearlyDatePicker value={field.state.value} onPick={field.handleChange} />
       <Hint>{hint}</Hint>
       <Errors />
-    </div>
+    </Labelled>
   )
 }
 
