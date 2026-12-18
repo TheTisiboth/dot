@@ -76,7 +76,7 @@ Allowed URLs. Then **Bot Settings, Configure Mini App**: enable it with `<PANEL_
 where Telegram's login page cannot open the app it runs in, the login opens the panel as the bot's Mini App, already logged in.
 In Dokploy, route the panel's domain (https) to the bot container's port 3004 and set
 `PANEL_URL` to it, exactly as the browser's address bar shows it: the API refuses calls from any other
-origin, and no other site may show the panel in a frame. Set `OWNER_TELEGRAM_ID` to your Telegram user id.
+origin, and no other site may show the panel in a frame (Telegram Web gets only a link to open it in a tab). Set `OWNER_TELEGRAM_ID` to your Telegram user id.
 
 Who may do what comes from the chats, the highest role winning; leaving a chat ends its role within
 5 minutes.

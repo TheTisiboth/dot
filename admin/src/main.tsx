@@ -2,16 +2,27 @@ import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { apiClient, orpcFor } from './orpc'
+import { OpenInTab } from './components/errorPage'
 import { createAppRouter } from './router'
-import { enterFromTelegram } from './telegramApp'
+import { enterFromTelegram, startPage } from './telegramApp'
 import './index.css'
 
-// The router reads the address once: after a Mini App login has moved to the page its link named
-void enterFromTelegram().finally(() => {
-  const router = createAppRouter(orpcFor(apiClient))
-  createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!)
+
+// Only Telegram Web frames the panel (frame-ancestors), for the Mini App; a login there would keep no cookie
+if (window.self === window.top) {
+  // The router reads the address once: after a Mini App login has moved to the page its link named
+  void enterFromTelegram().finally(() => {
+    root.render(
+      <StrictMode>
+        <RouterProvider router={createAppRouter(orpcFor(apiClient))} />
+      </StrictMode>
+    )
+  })
+} else {
+  root.render(
     <StrictMode>
-      <RouterProvider router={router} />
+      <OpenInTab href={startPage()} />
     </StrictMode>
   )
-})
+}

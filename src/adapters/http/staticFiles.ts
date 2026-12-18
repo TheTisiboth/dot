@@ -5,8 +5,8 @@ import { type Context, Hono, type Next } from 'hono'
 
 const SAFETY = {
   'X-Content-Type-Options': 'nosniff',
-  // No other page may show the panel in a frame, to trick a click on Cancel training
-  'Content-Security-Policy': "frame-ancestors 'none'"
+  // No other page may show the panel in a frame, to trick a click on Cancel training. Telegram Web shows the Mini App in one: there the panel shows only a link to itself
+  'Content-Security-Policy': 'frame-ancestors https://web.telegram.org'
 }
 
 /**

@@ -37,7 +37,7 @@ test('a built file is served with its type, fingerprinted assets cached for good
     const page = await fetch(`${base}/`)
     assert.equal(await page.text(), '<div id="root"></div>')
     assert.equal(page.headers.get('cache-control'), 'no-cache')
-    assert.match(page.headers.get('content-security-policy') ?? '', /frame-ancestors 'none'/)
+    assert.equal(page.headers.get('content-security-policy'), 'frame-ancestors https://web.telegram.org')
   } finally { server.close() }
 })
 

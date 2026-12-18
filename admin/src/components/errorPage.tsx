@@ -39,6 +39,17 @@ export function RootError({ error }: ErrorComponentProps) {
   return <Centered><p>{`Something went wrong: ${error instanceof Error ? error.message : String(error)}`}</p></Centered>
 }
 
+/** Instead of the whole panel, in Telegram Web's frame, where the browser drops its cookies: a link to it in a tab of its own. */
+export function OpenInTab({ href }: { href: string }) {
+  return (
+    <Centered>
+      <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" className="w-[76%] motion-safe:group-has-[a:hover]:animate-flip" />
+      <h1 className="text-2xl font-semibold">dot admin</h1>
+      <a href={href} target="_blank" rel="noopener" className={buttonVariants()}>Open the panel in a new tab</a>
+    </Centered>
+  )
+}
+
 /** Instead of one page, inside the layout: the person may not open it, or what the root says of the rest. */
 export function PageError(props: ErrorComponentProps) {
   if (!(props.error instanceof ORPCError && props.error.code === 'FORBIDDEN')) return <RootError {...props} />
