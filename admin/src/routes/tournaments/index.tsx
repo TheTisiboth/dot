@@ -64,6 +64,7 @@ function Tournaments() {
   const inTab = when === 'past' ? tournaments.filter(isPast).reverse() : tournaments.filter(tournament => !isPast(tournament))
   const shown = inTab.filter(answered(answer))
   const noneText = when === 'past' ? 'No past tournament.' : 'No tournament ahead. Add the next one!'
+  const waiting = when === 'past' ? 0 : inTab.filter(toAnswer).length
   return (
     <div className="flex flex-col gap-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,6 +74,12 @@ function Tournaments() {
         </nav>
         <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>Add a tournament</Link>
       </div>
+      {waiting > 0 && answer !== 'open' && (
+        <div className={`${CARD} flex flex-wrap items-center justify-between gap-2`}>
+          <p className="font-medium">{waiting === 1 ? '1 tournament waits for your answer' : `${waiting} tournaments wait for your answer`}</p>
+          <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open' })} className={buttonVariants({ size: 'sm' })}>Answer now</Link>
+        </div>
+      )}
       <div className="flex">
         <Labelled label="Your answer">
           <Select value={answer ?? ''} options={ANSWER_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, answer: searchSchema.shape.answer.parse(value) }), replace: true }) }} className="w-36" />
