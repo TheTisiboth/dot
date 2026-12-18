@@ -42,7 +42,7 @@ src/
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
 │   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc), one file of procedures per feature, the contract `admin/` imports
-│   └── http/            # Inbound: health server, which also serves the panel routes
+│   └── http/            # Inbound: health server on Hono, which also serves the panel routes and files
 └── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports
 admin/                   # Admin panel workspace: React SPA, built to admin/dist, served by the bot; imports only the API contract from src/
 prisma/                  # Schema and migrations

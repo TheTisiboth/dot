@@ -1,5 +1,6 @@
-import type { Server } from 'node:http'
+import type { ServerType } from '@hono/node-server'
 import type { Bot } from 'grammy'
+import { Hono } from 'hono'
 import type { Ollama } from 'ollama'
 import type { BotConfig, Settings } from './config/env'
 import { trainingCalendar } from './training/domain/calendar'
@@ -161,7 +162,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   })
   const files = staticFiles(PANEL_DIST_DIR, config.panel && teamTournaments && linkCards({ tournament: teamTournaments.card, question: catalog.card, panelUrl: config.panel.url }))
   const assets = staticFiles(ASSETS_DIR)
-  const panel = api && (async (...route: Parameters<typeof api>) => await api(...route) || await assets(...route) || await files(...route))
+  const panel = api && new Hono().route('/', api).route('/', assets).route('/', files)
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
@@ -172,7 +173,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
   routePolls(bot, votes => recordVotes(storedQuizzes, votes))
 
-  let health: Server | undefined
+  let health: ServerType | undefined
 
   const start = async (onPollingStopped: (error: unknown) => void): Promise<void> => {
     // Before anything runs: the quiz, the history and the team settings live there
