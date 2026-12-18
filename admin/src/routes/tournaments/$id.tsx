@@ -8,8 +8,9 @@ import { TournamentNotFound } from '@/components/tournaments/tournamentNotFound'
 import { StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
 import { Refusal } from '@/components/ui/refusal'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { INPUT } from '@/components/ui/input'
+import { Card } from '@/components/ui/card'
 import { Labelled } from '@/components/ui/labelled'
+import { Select } from '@/components/ui/select'
 import { APPLICATION_LABELS } from '@/format'
 import { useOrpc } from '@/orpc'
 import { useOptimisticSave } from '@/useOptimisticSave'
@@ -30,6 +31,7 @@ const useTournament = (id: string): Tournament => {
 }
 
 const STATUSES = Object.keys(APPLICATION_LABELS) as Tournament['status'][]
+const statusOf = (value: string): Tournament['status'] => STATUSES.find(status => status === value) ?? 'notApplied'
 
 function StatusSelect({ id, status }: { id: number; status: Tournament['status'] }) {
   const orpc = useOrpc()
@@ -38,9 +40,7 @@ function StatusSelect({ id, status }: { id: number; status: Tournament['status']
   return (
     <div className="flex flex-col gap-1">
       <Labelled label="Our application">
-        <select value={shown} disabled={pending} onChange={({ target: { value } }) => { save({ id, status: value as Tournament['status'] }) }} className={`${INPUT} self-start`}>
-          {STATUSES.map(value => <option key={value} value={value}>{APPLICATION_LABELS[value]}</option>)}
-        </select>
+        <Select value={shown} disabled={pending} options={STATUSES.map(value => [value, APPLICATION_LABELS[value]])} onPick={value => { save({ id, status: statusOf(value) }) }} className="w-72 max-w-full" />
       </Labelled>
       <Refusal error={change.error} />
     </div>
@@ -91,15 +91,15 @@ function TournamentPage() {
         <StatusBadge status={tournament.status} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'border border-border' })}>Edit</Link>
+        <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Edit</Link>
         {can('deleteTournaments') && (deleting
           ? <DeleteTournament id={tournament.id} onBack={() => { setDeleting(false) }} />
-          : <Button variant="ghost" size="sm" className="border border-border" onClick={() => { setDeleting(true) }}>Delete</Button>)}
+          : <Button variant="outline" size="sm" onClick={() => { setDeleting(true) }}>Delete</Button>)}
       </div>
-      <section aria-label="About" className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
+      <Card aria-label="About" className="flex flex-col gap-2">
         <TournamentSummary tournament={tournament} />
         <MoreInfo {...tournament} />
-      </section>
+      </Card>
       <StatusSelect id={tournament.id} status={tournament.status} />
       {!isPast(tournament) && <MyAnswer tournament={tournament} />}
       <PlayerLists tournament={tournament} />

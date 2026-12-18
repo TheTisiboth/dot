@@ -1,5 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { trainingSettingsSchema } from '#contract'
+import { Alert } from '@/components/ui/alert'
 import { Group } from '@/components/ui/group'
 import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { Button } from '@/components/ui/button'
@@ -66,7 +67,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
             )
           : seasonFields(tab)}
         <form.Subscribe selector={({ errors }) => invalidTabs(errors, tab).join(', ')}>
-          {tabs => tabs && <p role="alert" className="text-sm text-red-700">{`Nothing can be saved yet, fix this tab first: ${tabs}`}</p>}
+          {tabs => tabs && <Alert>{`Nothing can be saved yet, fix this tab first: ${tabs}`}</Alert>}
         </form.Subscribe>
       </form.SavedForm>
     </form.AppForm>

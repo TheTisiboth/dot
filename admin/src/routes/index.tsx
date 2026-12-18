@@ -4,6 +4,8 @@ import { CalendarDays, CircleQuestionMark, ClipboardCheck, HeartPulse, type Luci
 import { type ReactNode } from 'react'
 import { PlayersIn } from '@/components/playersIn'
 import { matchesFilters } from '@/components/quizFilters'
+import { CARD } from '@/components/ui/card'
+import { Pill } from '@/components/ui/pill'
 import { useJump } from '@/components/ui/useJump'
 import { TRAINING_STATE_LABELS, formatDateTime, formatVotes } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
@@ -25,13 +27,14 @@ const DEPENDENCY_NAMES: Record<string, string> = { telegram: 'Telegram', databas
 const FLAGGED = { status: 'flagged' } as const
 const POSTED = 'Posted in the team chat'
 const HEALTH_LABELS = { ok: 'working', down: 'not working', disabled: 'off' }
+const HEALTH_TONES = { ok: 'success', down: 'danger', disabled: 'neutral' } as const
 
 const counted = (count: number, noun: string): string => `${count === 0 ? 'No' : count} ${noun}${count === 1 ? '' : 's'}`
 
 function Card({ title, icon: Icon, color, children }: { title: string; icon: LucideIcon; color: string; children: ReactNode }) {
   const { jump, land, jumpClass } = useJump()
   return (
-    <section onMouseEnter={jump} className="grow basis-80 rounded-md border border-border bg-card p-4">
+    <section onMouseEnter={jump} className={`${CARD} grow basis-80`}>
       <h2 className="mb-3 flex items-center gap-2 font-semibold">
         <span onAnimationEnd={land} className={`flex size-9 items-center justify-center rounded-full ${jumpClass} ${color}`}><Icon aria-hidden className="size-5" /></span>
         {title}
@@ -133,8 +136,9 @@ function HealthCard() {
     <Card title="Bot health" icon={HeartPulse} color="bg-[#7fc4cc]">
       <ul>
         {Object.entries(bot.health).map(([name, { status, error }]) => (
-          <li key={name} title={error} className={status === 'down' ? 'text-red-700' : undefined}>
-            {`${DEPENDENCY_NAMES[name] ?? name}: ${HEALTH_LABELS[status]}`}
+          <li key={name} title={error} className="flex items-center justify-between gap-2 py-0.5">
+            {DEPENDENCY_NAMES[name] ?? name}
+            <Pill tone={HEALTH_TONES[status]}>{HEALTH_LABELS[status]}</Pill>
           </li>
         ))}
       </ul>

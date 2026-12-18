@@ -1,10 +1,14 @@
 import { createFormHook, createFormHookContexts } from '@tanstack/react-form'
 import { X } from 'lucide-react'
 import { type ReactNode } from 'react'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { INPUT } from '@/components/ui/input'
+import { Checkbox, Radio } from '@/components/ui/checkbox'
+import { DatePicker, type MonthDay, YearlyDatePicker } from '@/components/ui/datePicker'
+import { Input, Textarea } from '@/components/ui/input'
 import { Labelled } from '@/components/ui/labelled'
-import { type MonthDay, YearlyDatePicker } from '@/components/ui/datePicker'
+import { Select } from '@/components/ui/select'
+import { TimePicker } from '@/components/ui/timePicker'
 import { WEEKDAYS, twoDigits } from '@/format'
 
 // The form fields of the panel, bound to TanStack Form: each reads and writes its field, and shows its errors
@@ -17,7 +21,7 @@ type TimeOfDay = { hour: number; minute: number }
 function Errors() {
   const { state: { meta } } = useFieldContext()
   const messages = meta.errors.map(error => (error as { message?: string } | undefined)?.message).filter(message => message !== undefined)
-  return messages.length > 0 && <p role="alert" className="text-sm text-red-700">{messages.join(', ')}</p>
+  return messages.length > 0 && <Alert>{messages.join(', ')}</Alert>
 }
 
 function Hint({ children }: { children: string | undefined }) {
@@ -30,7 +34,7 @@ function NumberField({ label, unit, hint }: { label: string; unit?: string; hint
   return (
     <Labelled label={label}>
       <span className="flex items-center gap-2">
-        <input type="number" name={field.name} value={Number.isNaN(field.state.value) ? '' : field.state.value} onChange={event => { field.handleChange(event.target.valueAsNumber) }} onBlur={field.handleBlur} className={`${INPUT} w-20`} />
+        <Input type="number" name={field.name} value={Number.isNaN(field.state.value) ? '' : field.state.value} onChange={event => { field.handleChange(event.target.valueAsNumber) }} onBlur={field.handleBlur} className="w-20" />
         {unit}
       </span>
       <Hint>{hint}</Hint>
@@ -39,21 +43,17 @@ function NumberField({ label, unit, hint }: { label: string; unit?: string; hint
   )
 }
 
-/** Text, on several lines when `multiline`, or of the input `type`; blank means none when `optional`. */
+/** Text, on several lines when `multiline`, a day or a time by `type`; blank means none when `optional`. */
 function TextField({ label, hint, placeholder, optional = false, multiline = false, type = 'text' }: { label: string; hint?: string; placeholder?: string; optional?: boolean; multiline?: boolean; type?: 'text' | 'date' | 'time' | 'url' }) {
   const field = useFieldContext<string | null | undefined>()
-  const control = {
-    name: field.name,
-    value: field.state.value ?? '',
-    onChange: ({ target: { value } }: { target: { value: string } }) => { field.handleChange(optional && value === '' ? undefined : value) },
-    onBlur: field.handleBlur,
-    placeholder
-  }
+  const value = field.state.value ?? ''
+  const change = (text: string) => { field.handleChange(optional && text === '' ? undefined : text) }
+  const control = { name: field.name, value, onChange: ({ target }: { target: { value: string } }) => { change(target.value) }, onBlur: field.handleBlur, placeholder }
   return (
     <Labelled label={optional ? `${label} (optional)` : label}>
-      {multiline
-        ? <textarea {...control} rows={3} className="rounded-md border border-border bg-card p-2 text-base sm:text-sm" />
-        : <input {...control} type={type} className={INPUT} />}
+      {type === 'date' && <DatePicker value={value} onPick={change} clearable={optional} />}
+      {type === 'time' && <TimePicker value={value} onPick={change} />}
+      {(type === 'text' || type === 'url') && (multiline ? <Textarea {...control} /> : <Input {...control} type={type} />)}
       <Hint>{hint}</Hint>
       <Errors />
     </Labelled>
@@ -64,9 +64,7 @@ function SelectField({ label, options }: { label: string; options: readonly stri
   const field = useFieldContext<string>()
   return (
     <Labelled label={label}>
-      <select name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} className={INPUT}>
-        {options.map(option => <option key={option} value={option}>{option}</option>)}
-      </select>
+      <Select value={field.state.value} options={options.map(option => [option, option])} onPick={field.handleChange} className="w-48" />
     </Labelled>
   )
 }
@@ -79,7 +77,7 @@ function RadioField({ legend, labels }: { legend: string; labels: Record<string,
       <legend>{legend}</legend>
       {Object.entries(labels).map(([value, text]) => (
         <label key={value} className="flex items-center gap-2">
-          <input type="radio" name={field.name} value={value} required checked={field.state.value === value} onChange={() => { field.handleChange(value) }} onBlur={field.handleBlur} />
+          <Radio name={field.name} value={value} required checked={field.state.value === value} onChange={() => { field.handleChange(value) }} onBlur={field.handleBlur} />
           {text}
         </label>
       ))}
@@ -93,10 +91,7 @@ function OptionalSelectField({ label, labels }: { label: string; labels: Record<
   const field = useFieldContext<string | null | undefined>()
   return (
     <Labelled label={label}>
-      <select name={field.name} value={field.state.value ?? ''} onChange={({ target: { value } }) => { field.handleChange(value === '' ? undefined : value) }} onBlur={field.handleBlur} className={INPUT}>
-        <option value="">Not known yet</option>
-        {Object.entries(labels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-      </select>
+      <Select value={field.state.value ?? ''} options={[['', 'Not known yet'], ...Object.entries(labels)]} onPick={value => { field.handleChange(value === '' ? undefined : value) }} />
     </Labelled>
   )
 }
@@ -119,10 +114,14 @@ function MembersField({ label, members }: { label: string; members: ReadonlyArra
           ))}
         </ul>
       )}
-      <select name={field.name} aria-label="Add someone" value="" onChange={event => { field.handleChange([...ids, Number(event.target.value)]) }} onBlur={field.handleBlur} className={INPUT}>
-        <option value="">{picked.length > 0 ? 'Add someone else' : 'Pick someone'}</option>
-        {members.filter(({ id }) => !ids.includes(id)).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-      </select>
+      <Select
+        label="Add someone"
+        value=""
+        placeholder={picked.length > 0 ? 'Add someone else' : 'Pick someone'}
+        options={members.filter(({ id }) => !ids.includes(id)).map(({ id, name }) => [String(id), name])}
+        onPick={id => { field.handleChange([...ids, Number(id)]) }}
+        className="w-48"
+      />
       <Hint>Not in the list? They need to log in to the panel once.</Hint>
       <Errors />
     </fieldset>
@@ -138,7 +137,7 @@ function ChoicesField({ label, choices }: { label: string; choices: readonly str
       <legend>{label}</legend>
       {choices.map(choice => (
         <label key={choice} className="flex items-center gap-2">
-          <input type="checkbox" checked={field.state.value.includes(choice)} onChange={event => { toggle(choice, event.target.checked) }} />
+          <Checkbox checked={field.state.value.includes(choice)} onChange={event => { toggle(choice, event.target.checked) }} />
           {choice}
         </label>
       ))}
@@ -151,7 +150,7 @@ function CheckboxField({ label, hint }: { label: string; hint?: string }) {
   const field = useFieldContext<boolean>()
   return (
     <label className="flex items-start gap-2 text-sm">
-      <input type="checkbox" name={field.name} checked={field.state.value} onChange={event => { field.handleChange(event.target.checked) }} onBlur={field.handleBlur} className="mt-1" />
+      <Checkbox name={field.name} checked={field.state.value} onChange={event => { field.handleChange(event.target.checked) }} onBlur={field.handleBlur} className="mt-0.5" />
       <span className="flex flex-col">
         {label}
         <Hint>{hint}</Hint>
@@ -165,14 +164,7 @@ function TimeField({ label }: { label: string }) {
   const { hour, minute } = field.state.value
   return (
     <Labelled label={label}>
-      <input
-        type="time"
-        name={field.name}
-        value={`${twoDigits(hour)}:${twoDigits(minute)}`}
-        onChange={event => { if (event.target.value) field.handleChange({ hour: Number(event.target.value.slice(0, 2)), minute: Number(event.target.value.slice(3, 5)) }) }}
-        onBlur={field.handleBlur}
-        className={INPUT}
-      />
+      <TimePicker value={`${twoDigits(hour)}:${twoDigits(minute)}`} onPick={time => { field.handleChange({ hour: Number(time.slice(0, 2)), minute: Number(time.slice(3, 5)) }) }} />
     </Labelled>
   )
 }
@@ -192,9 +184,7 @@ function WeekdayField({ label }: { label: string }) {
   const field = useFieldContext<number>()
   return (
     <Labelled label={label}>
-      <select name={field.name} value={field.state.value} onChange={event => { field.handleChange(Number(event.target.value)) }} onBlur={field.handleBlur} className={INPUT}>
-        {WEEKDAYS.map((name, day) => <option key={name} value={day}>{name}</option>)}
-      </select>
+      <Select value={String(field.state.value)} options={WEEKDAYS.map((name, day) => [String(day), name])} onPick={day => { field.handleChange(Number(day)) }} className="w-36" />
     </Labelled>
   )
 }
@@ -235,7 +225,7 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
         <SubmitButton>Save</SubmitButton>
         {saved && <p role="status" className="text-sm">Saved, good human! The bot uses it from now on.</p>}
       </div>
-      {refused !== undefined && <p role="alert" className="text-sm text-red-700">{refused}</p>}
+      {refused !== undefined && <Alert>{refused}</Alert>}
     </Form>
   )
 }

@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
+import { APPLICATION_LABELS, SURFACE_LABELS } from '@/format'
 import { PLAYER, TRAINER, dayIn, tournamentWith } from './fixtures'
-import { clientWith, renderAt } from './render'
+import { clientWith, pick, pickDay, renderAt } from './render'
 
 const LIST = '/tournaments'
 const PAGE = '/tournaments/1'
@@ -29,7 +30,7 @@ const recorder = () => {
 /** What a new tournament needs, whoever adds it applying. */
 const fillIn = async () => {
   fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
-  fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  await pickDay(screen.getByRole('combobox', { name: /^First day/ }), NEW_DAY)
   fireEvent.change(screen.getByLabelText(/^City/), { target: { value: 'Berlin' } })
 }
 
@@ -170,7 +171,7 @@ test('the application status changes on the page itself', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { setTournamentStatus: procedure }), PAGE)
 
-  fireEvent.change(await screen.findByLabelText(STATUS), { target: { value: 'confirmed' } })
+  await pick(await screen.findByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, status: 'confirmed' }]) })
 })
@@ -206,7 +207,7 @@ test('a new tournament is applied for by who adds it, lasts one day unless said,
   renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), NEW_PAGE)
 
   await fillIn()
-  fireEvent.change(screen.getByLabelText('Surface'), { target: { value: 'sand' } })
+  await pick(screen.getByRole('combobox', { name: 'Surface' }), SURFACE_LABELS.sand)
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
@@ -252,7 +253,7 @@ test('typing in a new tournament shows no error; Add sends nothing and shows wha
   await waitFor(() => { expect(screen.getAllByRole('alert')).toHaveLength(1) })
   expect(calls).toEqual([])
 
-  fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  await pickDay(screen.getByRole('combobox', { name: /^First day/ }), NEW_DAY)
   await waitFor(() => { expect(screen.queryByRole('alert')).not.toBeInTheDocument() })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   await waitFor(() => { expect(calls).toHaveLength(1) })
@@ -288,7 +289,7 @@ test('moving the first day of a one-day tournament moves it whole', async () => 
   const tournaments = async () => [tournamentWith({ details: { startDate: dayIn(60), endDate: dayIn(60) } })]
   renderAt(clientWith(async () => PLAYER, { tournaments, updateTournament: procedure }), EDIT_PAGE)
 
-  fireEvent.change(await screen.findByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  await pickDay(await screen.findByRole('combobox', { name: /^First day/ }), NEW_DAY)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY }) as object }]) })
@@ -304,7 +305,7 @@ test('several people can be put in charge, each taken off again, but never nobod
   expect(await inCharge.findByRole('alert')).toHaveTextContent(/pick who applies/)
   expect(calls).toEqual([])
 
-  for (const id of ['2', '1']) fireEvent.change(inCharge.getByLabelText('Add someone'), { target: { value: id } })
+  for (const name of [PLAYER.name, 'Sam']) await pick(inCharge.getByRole('combobox', { name: 'Add someone' }), name)
   await waitFor(() => { expect(inCharge.queryByRole('alert')).not.toBeInTheDocument() })
   expect(inCharge.getAllByRole('button', { name: /^Remove/ })).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -344,7 +345,7 @@ test('a tournament deleted while its page is open says it is gone', async () => 
   const tournaments = async () => reads++ === 0 ? [tournamentWith()] : []
   renderAt(clientWith(async () => TRAINER, { tournaments }), PAGE)
 
-  fireEvent.change(await screen.findByLabelText(STATUS), { target: { value: 'confirmed' } })
+  await pick(await screen.findByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
 
   expect(await screen.findByText(/not there/)).toBeInTheDocument()
 })
@@ -352,11 +353,11 @@ test('a tournament deleted while its page is open says it is gone', async () => 
 test('a refused status change goes back to the status saved, and says why', async () => {
   renderAt(clientWith(async () => PLAYER, { setTournamentStatus: refused }), PAGE)
 
-  const status = await screen.findByLabelText(STATUS)
-  fireEvent.change(status, { target: { value: 'confirmed' } })
+  const status = await screen.findByRole('combobox', { name: STATUS })
+  await pick(status, APPLICATION_LABELS.confirmed)
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
-  await waitFor(() => { expect(status).toHaveValue(tournamentWith().status) })
+  await waitFor(() => { expect(status).toHaveTextContent(APPLICATION_LABELS[tournamentWith().status]) })
 })
 
 test('a refused answer leaves none picked, and says why', async () => {

@@ -3,6 +3,7 @@ import { useNavigate} from '@tanstack/react-router'
 import { DIFFICULTIES, MODES, quizQuestionSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/errors'
 import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
@@ -65,7 +66,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
         <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
         <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
         <form.SubmitButton>{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</form.SubmitButton>
-        {outcome && <p role={submit.error ? 'alert' : 'status'} className={submit.error ? 'text-sm text-red-700' : 'text-sm'}>{outcome}</p>}
+        {outcome && (submit.error ? <Alert>{outcome}</Alert> : <p role="status" className="text-sm">{outcome}</p>)}
       </form.Form>
     </form.AppForm>
   )

@@ -9,9 +9,11 @@ import { useAppForm } from '@/components/form'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Refusal } from '@/components/ui/refusal'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { INPUT } from '@/components/ui/input'
+import { DatePicker } from '@/components/ui/datePicker'
 import { Labelled } from '@/components/ui/labelled'
+import { Pill } from '@/components/ui/pill'
 import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -28,6 +30,8 @@ type Action = 'cancel' | 'move' | 'undo'
 const PANEL = 'flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm'
 /** What came of it, in place of the panel, until closed. */
 const OUTCOME = 'flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm'
+
+const STATE_TONES = { regular: 'neutral', extra: 'success', moved: 'warning', cancelled: 'danger' } as const satisfies Record<Training['state'], string>
 
 const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or place of this training?', undo: 'Put this training back to the schedule?' }
 
@@ -53,7 +57,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
   if (change.data?.teamTold === 'failed') {
     return (
       <div className={OUTCOME}>
-        <p role="alert" className="text-red-700">Saved, but the bot could not tell the team: write to them in the team chat.</p>
+        <Alert>Saved, but the bot could not tell the team: write to them in the team chat.</Alert>
         <Button variant="ghost" size="sm" onClick={onDone}>Close</Button>
       </div>
     )
@@ -93,9 +97,9 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
       <div className={OUTCOME}>
         <ul>{names.map(name => <li key={name}>{`${POSTS[name]}: ${postText(posts[name])}`}</li>)}</ul>
         {names.some(name => posts[name].status === 'failed') && (
-          <p role="alert" className="text-red-700">
+          <Alert>
             {posts.announcement.status === 'failed' ? 'The team was not told: try Announce again.' : 'The bot will not send the failed one again: write it in the chat yourself.'}
-          </p>
+          </Alert>
         )}
         <Button variant="ghost" size="sm" onClick={onDone}>Close</Button>
       </div>
@@ -151,7 +155,7 @@ function AddTraining({ onDone }: { onDone: () => void }) {
     <div className={PANEL}>
       <p className="w-full font-medium">Add a training on a day without one. The weekly trainings stay as they are.</p>
       <Labelled label="Date">
-        <input type="date" required value={date} onChange={event => { setDate(event.target.value) }} className={INPUT} />
+        <DatePicker value={date} onPick={setDate} />
       </Labelled>
       {/* Another season's usual time and place replace the fields; within one, what was typed stays */}
       <ExtraTraining key={JSON.stringify(usual)} date={date} usual={usual} onDone={onDone} />
@@ -177,7 +181,7 @@ function Trainings() {
   const columns = column.columns([
     column.accessor('startsAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
     column.accessor(({ location }) => location.name, { id: 'place', header: 'Place', sortFn: 'text' }),
-    column.accessor(({ state }) => TRAINING_STATE_LABELS[state], { id: 'status', header: 'Status', sortFn: 'text' }),
+    column.accessor(({ state }) => TRAINING_STATE_LABELS[state], { id: 'status', header: 'Status', sortFn: 'text', cell: ({ row: { original: { state } } }) => <Pill tone={STATE_TONES[state]}>{TRAINING_STATE_LABELS[state]}</Pill> }),
     column.display({ id: 'announcement', header: 'Announcement', cell: ({ row }) => <Announced announced={row.original.announced} /> }),
     column.display({
       id: 'actions',

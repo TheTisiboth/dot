@@ -6,6 +6,8 @@ import { useAppForm } from '@/components/form'
 import { MATCHING_CHOICES } from '@/components/tournaments/myAnswer'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Count, Headcount, MatchingCounts, type Tournament } from './tournamentSummary'
 import { useOrpc } from '@/orpc'
 
@@ -41,10 +43,10 @@ function Names({ players }: { players: Player[] }) {
 function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
   const titleId = useId()
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
+    <Card aria-labelledby={titleId} className="flex flex-col gap-2">
       <h3 id={titleId}>{title}</h3>
       {children}
-    </section>
+    </Card>
   )
 }
 
@@ -68,7 +70,7 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
         <form.Field name="availability">
           {field => (
             <label className="flex h-9 items-center gap-2">
-              <input type="checkbox" checked={field.state.value === 'maybe'} onChange={event => { field.handleChange(event.target.checked ? 'maybe' : 'in') }} />
+              <Checkbox checked={field.state.value === 'maybe'} onChange={event => { field.handleChange(event.target.checked ? 'maybe' : 'in') }} />
               Not sure yet
             </label>
           )}

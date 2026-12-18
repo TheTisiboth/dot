@@ -10,7 +10,9 @@ test('the overview shows the next training, the count against the players needed
   expect(screen.getByText(/Summer season · Time or place changed/)).toBeInTheDocument()
   expect(screen.getByText(MISSING_PLAYERS)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Posted/ })).toHaveAttribute('href', POST_LINK)
-  expect(screen.getByText(/Ollama.*not working/)).toHaveAttribute('title', 'disconnected')
+  const ollama = screen.getByText(/Ollama/)
+  expect(ollama).toHaveAttribute('title', 'disconnected')
+  expect(ollama).toHaveTextContent(/not working/)
   expect(screen.getByRole('link', { name: '1 change waiting for a review' })).toHaveAttribute('href', '/requests')
 })
 
@@ -47,7 +49,7 @@ test('the overview counts the flagged questions in use and links to exactly thos
 
   expect(await screen.findByRole('link', { name: STALL_QUESTION })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Status')).toHaveValue('flagged')
+  expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent(/flagged/i)
 })
 
 test('with nothing to review, the overview says so', async () => {

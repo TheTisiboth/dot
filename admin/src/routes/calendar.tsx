@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { type Tournament } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
+import { Pill } from '@/components/ui/pill'
 import { APPLICATION_LABELS, WEEKDAYS, dayStart, formatDay, formatMonth, formatTime, twoDigits } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -49,7 +50,7 @@ function TrainingEntry({ training: { startsAt, location: { name, url }, cancelle
   const place = url ? <a href={url} target="_blank" rel="noreferrer" title="Open the map" className="underline">{name}</a> : name
   return (
     <p className={`${ENTRY} bg-muted`}>
-      {cancelled && <strong className="block text-red-700">Cancelled</strong>}
+      {cancelled && <span className="mb-1 block"><Pill tone="danger">Cancelled</Pill></span>}
       <span className={cancelled ? 'line-through' : ''}>
         <strong>{`${formatTime(startsAt)} Training`}</strong>
         {' · '}

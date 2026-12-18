@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { PLAYER, REJECTED_ROW, REQUESTS, TRAINER, WRONG_OPTION } from './fixtures'
+import { PLAYER, REJECTED_REASON, REQUESTS, TRAINER, WRONG_OPTION } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const REASON_LABEL = 'Why you reject it'
@@ -15,7 +15,7 @@ test('a trainer approves a waiting request from the requests page', async () => 
 
   await screen.findByRole('button', { name: 'Approve' })
   expect(reviews).toEqual([{ id: 7, decision: 'approve' }])
-  expect(screen.getByText(REJECTED_ROW)).toBeInTheDocument()
+  expect(screen.getByText(REJECTED_REASON)).toBeInTheDocument()
 })
 
 test('a waiting request shows what it removes and adds, field by field', async () => {
@@ -38,7 +38,7 @@ test('a request on a question edited since says so, and can only be rejected', a
 test('a user sees their requests and the reasons, with nothing to review', async () => {
   renderAt(clientWith(async () => PLAYER), '/requests')
 
-  expect(await screen.findByText(REJECTED_ROW)).toBeInTheDocument()
+  expect(await screen.findByText(REJECTED_REASON)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
 })
 
@@ -88,6 +88,6 @@ test('an approval refused because the question changed meanwhile shows the reque
 
   fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
 
-  expect(await screen.findByRole('cell', { name: 'Rejected: Edited meanwhile' })).toBeInTheDocument()
+  expect((await screen.findByText('Edited meanwhile')).closest('td')).toHaveTextContent(/rejected/i)
   expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
 })

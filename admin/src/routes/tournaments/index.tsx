@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
+import { CARD } from '@/components/ui/card'
 import { useOrpc } from '@/orpc'
 
 export const Route = createFileRoute('/tournaments/')({
@@ -15,7 +16,7 @@ export const Route = createFileRoute('/tournaments/')({
 function TournamentCard({ tournament }: { tournament: Tournament }) {
   const { id, status, details: { name } } = tournament
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-border bg-card p-4">
+    <li className={`${CARD} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold"><Link to="/tournaments/$id" params={{ id: String(id) }} className="hover:underline">{name}</Link></h2>
         <StatusBadge status={status} />
@@ -24,7 +25,7 @@ function TournamentCard({ tournament }: { tournament: Tournament }) {
       <div className="mt-auto flex flex-col items-start gap-2 border-t border-border pt-3">
         <Headcount {...tournament} />
         {!isPast(tournament) && <MyAnswer tournament={tournament} />}
-        <Link to="/tournaments/$id" params={{ id: String(id) }} aria-label={`See players and details of ${name}`} className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'border border-border' })}>See players and details</Link>
+        <Link to="/tournaments/$id" params={{ id: String(id) }} aria-label={`See players and details of ${name}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>See players and details</Link>
       </div>
     </li>
   )
