@@ -39,6 +39,9 @@ export const TRAINING_STATE_LABELS = { regular: 'As scheduled', extra: 'Extra', 
 /** A whole day, YYYY-MM-DD, as the date it starts on here. */
 export const dayStart = (day: string) => new Date(`${day}T00:00`)
 
+/** "7 Mar 2027" */
+export const formatWholeDay = (date: Date): string => WHOLE_DATE.format(date)
+
 /** "7–8 Mar 2027", or one day alone. */
 export const formatDays = (start: string, end: string): string => WHOLE_DATE.formatRange(dayStart(start), dayStart(end))
 

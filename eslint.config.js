@@ -15,7 +15,7 @@ const parentImports = { regex: '^\\.\\./', message: "imports across folders use 
 const FEATURES = ['training', 'quiz', 'tournament', 'panel', 'sharedCalendar']
 
 export default tseslint.config(
-  { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/src/routeTree.gen.ts'] },
+  { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/storybook-static/', 'admin/src/routeTree.gen.ts'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   stylistic.configs.customize({ indent: 2, quotes: 'single', semi: false, braceStyle: '1tbs' }),

@@ -1,0 +1,18 @@
+import { type Meta, type StoryObj } from '@storybook/react-vite'
+import { ActionIcon } from './actionIcon'
+import { Button } from './button'
+
+const meta: Meta<typeof Button> = { title: 'Design system/Button', component: Button, args: { children: 'Save' } }
+export default meta
+
+type Story = StoryObj<typeof Button>
+
+export const Primary: Story = {}
+
+export const Ghost: Story = { args: { variant: 'ghost', children: 'Back' } }
+
+export const Small: Story = { args: { size: 'sm', children: 'Confirm' } }
+
+export const Icon: Story = { args: { variant: 'ghost', size: 'icon', children: <ActionIcon action="edit" /> } }
+
+export const Disabled: Story = { args: { disabled: true } }

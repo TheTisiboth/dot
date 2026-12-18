@@ -8,3 +8,5 @@ dist/
 # Local SQLite database, and the Prisma client generated from prisma/schema.prisma
 /data/
 src/adapters/db/generated/
+# Storybook build of the panel: npm run build-storybook -w admin
+admin/storybook-static/

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { DIFFICULTIES, MODES } from '#contract'
-import { INPUT, Labelled } from '@/components/ui/labelled'
+import { INPUT } from '@/components/ui/input'
+import { Labelled } from '@/components/ui/labelled'
 import { type ApiOutputs } from '@/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]

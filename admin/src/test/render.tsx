@@ -1,5 +1,5 @@
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
-import { render } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { type ApiClient, orpcFor } from '@/orpc'
 import { createAppRouter } from '@/router'
 import { ATTENDANCE, BOT_SETTINGS, CATALOG, DRAFT, MEMBERS, type Me, OVERVIEW, PROGRESS, QUESTION, REQUESTS, TRAININGS, TRAINING_SETTINGS, USUAL, tournamentWith } from './fixtures'
@@ -10,3 +10,9 @@ export const clientWith = (me: () => Promise<Me>, procedures: Partial<Record<key
 
 export const renderAt = (client: ApiClient, path = '/') =>
   render(<RouterProvider router={createAppRouter(orpcFor(client), createMemoryHistory({ initialEntries: [path] }))} />)
+
+/** Opens the select, or time picker, and picks the option named `option`. */
+export const pick = async (select: HTMLElement, option: string | RegExp) => {
+  fireEvent.click(select)
+  fireEvent.click(await screen.findByRole('option', { name: option }))
+}

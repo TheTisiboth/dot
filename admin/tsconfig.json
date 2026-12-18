@@ -14,5 +14,5 @@
     "types": ["vite/client", "node"],
     "paths": { "#contract": ["../src/adapters/api/contract.ts"], "#config/teamSettings": ["../src/config/teamSettings.ts"], "#shared/pollLimits": ["../src/shared/pollLimits.ts"], "@/*": ["./src/*"] }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", ".storybook/*.ts", ".storybook/*.tsx", "vite.config.ts"]
 }

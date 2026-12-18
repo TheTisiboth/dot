@@ -1,6 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { botSettingsSchema } from '#contract'
-import { Group } from '@/components/settings/group'
+import { Group } from '@/components/ui/group'
 import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { useOrpc } from '@/orpc'
 
