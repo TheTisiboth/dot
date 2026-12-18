@@ -457,29 +457,32 @@ silenced with `eslint-disable` (DOT-009).
 
 ---
 
-## DOT-016: A user-visible change bumps the version
+## DOT-016: Versions are released in a pull request of their own
 
 **Status:** Accepted
 
 **Context:** the version stayed at 1.3.0 for more than 200 commits, the admin panel included, so `/status`
 said nothing about what was running. The bump was a commit pushed to `main` after the merge: easy to
-forget, and refused since `main` only takes pull requests.
+forget, and refused since `main` only takes pull requests. Then each user-visible pull request bumped
+the version itself: two open at once conflicted on it, and the second one merged had to bump again from
+`main`.
 
-**Decision:** a pull request that changes what players, trainers or admins see or do bumps the version
-itself, with `npm run release -- patch|minor|major`:
+**Decision:** feature pull requests leave the version alone. When `main` holds user-visible changes
+worth a version, a release pull request runs `npm run release -- patch|minor|major`, from the highest
+change since the last tag:
 - `patch`: a fix, a wording, a look;
 - `minor`: something new to use;
 - `major`: people have to relearn something, or the deployment needs a hand (a setting renamed, data
   to move).
 
-Several in one pull request: one bump, the highest. No bump for a refactor, tests, docs, CI or a
-dependency update. Once merged, `main` is tagged `vX.Y.Z`.
+Refactors, tests, docs, CI and dependency updates alone make no release. Once merged, `main` is tagged
+`vX.Y.Z`.
 
-**Why:** the bump is reviewed and merged with the change it names, with no second step to remember.
-Rejected: a bump on every merge (the number no longer says whether something changed), and a release
-tool reading commit messages (a dependency and a convention to keep, for one line).
+**Why:** one bump per release, never a conflict between open pull requests. Rejected: a bump in each
+pull request (the conflicts above), a bump on every merge (the number no longer says whether something
+changed), and a release tool reading commit messages (a dependency and a convention to keep, for one
+line).
 
-**Consequence:** two open pull requests that bump conflict on the version: the second one merged bumps
-again from `main`.
+**Consequence:** between releases, `main` runs changes the version does not name yet.
 
 **Enforced by:** review.

@@ -132,7 +132,7 @@ settings is in the calendar within 5 minutes; a change made to the bot's events 
 
 ## Release
 
-In the pull request of a user-visible change: `npm run release -- patch|minor|major` sets the version,
-to commit with the change ([ADR DOT-016](../ADR.md#dot-016-a-user-visible-change-bumps-the-version)).
+Feature pull requests leave the version alone. To release, open a pull request of its own with
+`npm run release -- patch|minor|major` ([ADR DOT-016](../ADR.md#dot-016-versions-are-released-in-a-pull-request-of-their-own)).
 Once merged, tag `main`: `git fetch && git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
 `/status` shows the version.
