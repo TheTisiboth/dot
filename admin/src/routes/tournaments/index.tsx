@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { CircleQuestionMark } from 'lucide-react'
 import { z } from 'zod'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
@@ -74,16 +75,17 @@ function Tournaments() {
         </nav>
         <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>Add a tournament</Link>
       </div>
-      {waiting > 0 && answer !== 'open' && (
-        <div className={`${CARD} flex flex-wrap items-center justify-between gap-2`}>
-          <p className="font-medium">{waiting === 1 ? '1 tournament waits for your answer' : `${waiting} tournaments wait for your answer`}</p>
-          <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open' })} className={buttonVariants({ size: 'sm' })}>Answer now</Link>
-        </div>
-      )}
-      <div className="flex">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <Labelled label="Your answer">
           <Select value={answer ?? ''} options={ANSWER_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, answer: searchSchema.shape.answer.parse(value) }), replace: true }) }} className="w-36" />
         </Labelled>
+        {waiting > 0 && answer !== 'open' && (
+          <p className="flex min-h-9 flex-wrap items-center gap-x-1.5 text-amber-800">
+            <CircleQuestionMark aria-hidden className="size-4 shrink-0" />
+            {waiting === 1 ? '1 tournament waits for your answer.' : `${waiting} tournaments wait for your answer.`}
+            <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open' })} className="font-medium underline hover:no-underline">{waiting === 1 ? 'Show it' : 'Show them'}</Link>
+          </p>
+        )}
       </div>
       {shown.length === 0
         ? (
