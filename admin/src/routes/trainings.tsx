@@ -1,17 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { Fragment, useState } from 'react'
-import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
+import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Button } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
 import { errorText } from '@/errors'
 import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
 export const Route = createFileRoute('/trainings')({
-  validateSearch: tableSearch,
+  validateSearch: tableSearchSchema,
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.trainings.queryOptions()),
   component: Trainings
 })
@@ -24,7 +24,7 @@ const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or p
 const optional = (value: FormDataEntryValue | null) => typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 
 function Change({ training, action, onDone }: { training: Training; action: Action; onDone: () => void }) {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const { scheduledAt } = training
   const change = useMutation({
     mutationFn: async (form: FormData) => {
@@ -81,7 +81,7 @@ type Posts = ApiOutputs['announceTraining']
 const postText = (post: Posts[keyof Posts]) => post.status === 'skipped' ? `not sent (${post.reason})` : post.status
 
 function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: Training; onDone: () => void }) {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const announce = useMutation(orpc.announceTraining.mutationOptions())
   const posts = announce.data
   if (posts) {
@@ -109,7 +109,7 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
 }
 
 function AddTraining({ onDone }: { onDone: () => void }) {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const [date, setDate] = useState('')
   const { data: usual, error } = useQuery(orpc.usualTraining.queryOptions({ input: { date }, enabled: date !== '', placeholderData: keepPreviousData }))
   const add = useMutation({
@@ -162,7 +162,7 @@ const ACTIONS: Record<Training['state'], Action[]> = { regular: ['cancel', 'move
 const column = columnsOf<Training>()
 
 function Trainings() {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const { data: trainings } = useSuspenseQuery(orpc.trainings.queryOptions())
   const [open, setOpen] = useState<{ at: number; action: Action | 'announce' }>()
   const [adding, setAdding] = useState(false)

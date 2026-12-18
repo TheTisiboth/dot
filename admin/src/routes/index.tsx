@@ -6,7 +6,7 @@ import { PlayersIn } from '@/components/playersIn'
 import { matchesFilters } from '@/components/quizFilters'
 import { useJump } from '@/components/ui/useJump'
 import { TRAINING_STATE_LABELS, formatDateTime, formatVotes } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
 export const Route = createFileRoute('/')({
   loader: ({ context: { orpc, queryClient } }) => Promise.all([
@@ -72,7 +72,7 @@ function Announcement({ announcement }: { announcement: OverviewData['announceme
 }
 
 function Overview() {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const { data: { training, announcement, count, checks, quiz, bot } } = useSuspenseQuery(orpc.overview.queryOptions())
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
   const { data: { questions } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())

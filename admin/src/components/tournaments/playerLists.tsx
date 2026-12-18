@@ -1,16 +1,16 @@
 import { useMutation } from '@tanstack/react-query'
-import { useRouteContext } from '@tanstack/react-router'
 import { type ReactNode, useId, useState } from 'react'
 import { MatchingChoice, matchingIn, noteIn } from '@/components/tournaments/myAnswer'
 import { Button } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
 import { errorText } from '@/errors'
 import { Count, Headcount, MatchingCounts, type Tournament } from './tournamentSummary'
+import { useOrpc } from '@/orpc'
 
 type Player = Tournament['players'][number]
 
 function RemovePickup({ player: { id, name } }: { player: Player }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const remove = useMutation(orpc.removePickup.mutationOptions())
   return (
     <>
@@ -45,7 +45,7 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
 }
 
 function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const add = useMutation(orpc.addPickup.mutationOptions({ onSuccess: onDone }))
   return (
     <form

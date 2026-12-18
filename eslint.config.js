@@ -37,7 +37,8 @@ export default tseslint.config(
       '@stylistic/max-statements-per-line': 'off',
       'no-useless-escape': 'error',
       'no-throw-literal': 'off',
-      '@typescript-eslint/only-throw-error': 'error',
+      // A loader or a component throws TanStack Router's notFound(), as its docs do
+      '@typescript-eslint/only-throw-error': ['error', { allow: [{ from: 'package', package: '@tanstack/router-core', name: 'NotFoundError' }] }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-unused-expressions': 'off',
       'prefer-const': 'error',

@@ -1,12 +1,12 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { useRouteContext } from '@tanstack/react-router'
 import { botSettingsSchema } from '#contract'
 import { useAppForm } from '@/components/form'
 import { Group } from '@/components/settings/group'
 import { fieldErrorsText } from '@/errors'
+import { useOrpc } from '@/orpc'
 
 export function BotSettings() {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const { data: settings } = useSuspenseQuery(orpc.botSettings.queryOptions())
   const save = useMutation(orpc.updateBotSettings.mutationOptions())
   const form = useAppForm({

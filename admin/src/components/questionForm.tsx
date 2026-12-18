@@ -1,11 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { useNavigate, useRouteContext } from '@tanstack/react-router'
+import { useNavigate} from '@tanstack/react-router'
 import { DIFFICULTIES, MODES, quizQuestionSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/errors'
-import { type ApiClient, type ApiOutputs } from '@/orpc'
+import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
 type Change = Parameters<ApiClient['submitQuizChange']>[0]
 export type QuestionDraft = Extract<Change, { kind: 'create' }>['question']
@@ -19,7 +19,7 @@ export const submitOutcome = (result: ApiOutputs['submitQuizChange'] | undefined
 
 /** Create a question, or edit the `stored` one, validated as the bot validates it; a user's goes to review. */
 export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?: { id: string; version: number } }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const navigate = useNavigate()
   const can = useCan()
   const saveLabel = stored ? 'Save' : 'Create'
