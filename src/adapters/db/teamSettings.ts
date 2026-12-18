@@ -4,7 +4,7 @@ import { type TeamSettings, teamSettingsSchema } from '#config/teamSettings'
 const SEASONS = ['winter', 'summer'] as const
 const TEAM_ROW_ID = 1
 
-const toRows = ({ attendance, seasons, enableTrainerMessages, llmEnabled, rulesQuiz }: TeamSettings) => ({
+const toRows = ({ attendance, seasons, enableTrainerMessages, llmEnabled, rulesQuiz, purge, sharedCalendarLink }: TeamSettings) => ({
   team: {
     id: TEAM_ROW_ID,
     reminderHoursBefore: attendance.reminderHoursBefore,
@@ -13,7 +13,10 @@ const toRows = ({ attendance, seasons, enableTrainerMessages, llmEnabled, rulesQ
     llmEnabled,
     rulesQuizEnabled: rulesQuiz.enabled,
     rulesAnswerDelayMinutes: rulesQuiz.answerDelayMinutes,
-    rulesSignalsEveryOther: rulesQuiz.signalsEveryOther
+    rulesSignalsEveryOther: rulesQuiz.signalsEveryOther,
+    trainingPurgeEnabled: purge.enabled,
+    trainingRetentionDays: purge.retentionDays,
+    sharedCalendarLink: sharedCalendarLink ?? null
   },
   seasons: SEASONS.map(season => {
     const { startDate, location, practices, minAttendance, keyRequestEnabled, throwingMinutesBefore } = seasons[season]
@@ -51,7 +54,9 @@ const read = async (database: Database): Promise<TeamSettings | undefined> => {
     seasons: { winter: season(winter), summer: season(summer) },
     enableTrainerMessages: team.enableTrainerMessages,
     llmEnabled: team.llmEnabled,
-    rulesQuiz: { enabled: team.rulesQuizEnabled, answerDelayMinutes: team.rulesAnswerDelayMinutes, signalsEveryOther: team.rulesSignalsEveryOther }
+    rulesQuiz: { enabled: team.rulesQuizEnabled, answerDelayMinutes: team.rulesAnswerDelayMinutes, signalsEveryOther: team.rulesSignalsEveryOther },
+    purge: { enabled: team.trainingPurgeEnabled, retentionDays: team.trainingRetentionDays },
+    ...(team.sharedCalendarLink !== null && { sharedCalendarLink: team.sharedCalendarLink })
   })
   if (result.success) return result.data
   const issues = result.error.issues.map(({ path, message }) => `${path.join('.')}: ${message}`)

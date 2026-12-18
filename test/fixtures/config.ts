@@ -34,7 +34,8 @@ const TEST_TEAM: TeamSettings = {
   seasons: { winter: season({ month: 9, day: 15 }, 'Hall', '2:20:30,6:21:00'), summer: season({ month: 5, day: 20 }, 'Park', '0:19:00,3:19:30') },
   enableTrainerMessages: true,
   llmEnabled: false,
-  rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false }
+  rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false },
+  purge: { enabled: false, retentionDays: 365 }
 }
 
 /** Changes to the test team settings: a season's fields, or any other setting. */

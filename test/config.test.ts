@@ -35,9 +35,8 @@ test('a valid environment loads into typed values', () => {
 
 test('unset or empty variables take their defaults', () => {
   for (const value of [undefined, '']) {
-    const config = load({ TRAINING_PURGE_ENABLED: value, TRAINING_RETENTION_DAYS: value, OLLAMA_MODEL: value })
-    assert.equal(config.database.purge.enabled, false)
-    assert.equal(config.database.purge.retentionDays, 365)
+    const config = load({ OLLAMA_HOST: value, OLLAMA_MODEL: value })
+    assert.equal(config.ollama.host, 'http://localhost:11434')
     assert.ok(config.ollama.model.length > 0)
   }
 })
@@ -60,19 +59,6 @@ test('each invalid value is reported with its exact variable name', () => {
   }
 })
 
-test('a boolean set to anything but true is false', () => {
-  for (const value of ['false', 'False', '0', 'yes', 'TRUE']) {
-    assert.equal(load({ TRAINING_PURGE_ENABLED: value }).database.purge.enabled, false, value)
-  }
-  assert.equal(load({ TRAINING_PURGE_ENABLED: 'true' }).database.purge.enabled, true)
-})
-
-test('training rows are kept a year unless TRAINING_RETENTION_DAYS says otherwise, a whole number of days from 1', () => {
-  assert.equal(load({}).database.purge.retentionDays, 365)
-  assert.equal(load({ TRAINING_RETENTION_DAYS: '14' }).database.purge.retentionDays, 14)
-  for (const days of ['0', '-1', '1.5', 'a year']) assert.throws(() => load({ TRAINING_RETENTION_DAYS: days }), /TRAINING_RETENTION_DAYS/, days)
-})
-
 test('every invalid variable is reported at once', () => {
   const message = failureOf({ TEAM_CHAT_ID: undefined, PANEL_URL: undefined })
   assert.match(message, /TEAM_CHAT_ID:/)
@@ -85,12 +71,6 @@ test('the admin panel, where the team settings are set, needs its URL and both O
   assert.equal(panel.ownerTelegramId, '7')
   assert.match(failureOf({ OWNER_TELEGRAM_ID: '@leo' }), /OWNER_TELEGRAM_ID:/)
   assert.match(failureOf({ PANEL_GUEST_KEY: 'guessable' }), /PANEL_GUEST_KEY:/)
-})
-
-test('the shared calendar\'s public link stands alone, and only as an https link', () => {
-  assert.equal(load({}).sharedCalendarLink, undefined)
-  assert.equal(load({ CALENDAR_PUBLIC_URL: 'https://cloud.example/p/abc' }).sharedCalendarLink, 'https://cloud.example/p/abc')
-  for (const link of ['http://cloud.example/p/abc', 'javascript:alert(1)']) assert.match(failureOf({ CALENDAR_PUBLIC_URL: link }), /CALENDAR_PUBLIC_URL:/)
 })
 
 test('the shared calendar is off until its link, user and password are all set, and takes an https link with or without a final slash', () => {

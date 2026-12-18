@@ -8,7 +8,7 @@ import { type ExtraTrainings } from '#training/application/extraTrainings'
 import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
 import { type TrainingStatusReader, type trainingState, type trainingsAhead, type trainingsOfMonth } from '#training/application/status'
 import { type Training } from '#training/domain/calendar'
-import type { BotConfig } from '#config/env'
+import type { BotConfig, Settings } from '#config/env'
 import { messageUrl } from '#shared/chat'
 import { formatTime } from '#shared/formatters'
 import { atTime } from '#shared/time'
@@ -22,7 +22,8 @@ const trainingsReadApi = readApiFor('manageTrainings')
 const trainingsApi = apiFor('manageTrainings')
 
 export interface TrainingDeps {
-  config: Pick<BotConfig, 'telegram' | 'sharedCalendarLink'>;
+  config: Pick<BotConfig, 'telegram'>;
+  settings: Settings;
   status: TrainingStatusReader;
   stateOf: ReturnType<typeof trainingState>;
   trainingsAhead: ReturnType<typeof trainingsAhead>;
@@ -40,7 +41,7 @@ export const shownTraining = (training: Training, stateOf: TrainingDeps['stateOf
   scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
 })
 
-export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsOfMonth, attendance, announceOnce, overrides, extras, audit, attendanceYear }: TrainingDeps) => {
+export const trainingProcedures = ({ config, settings, stateOf, trainingsAhead, trainingsOfMonth, attendance, announceOnce, overrides, extras, audit, attendanceYear }: TrainingDeps) => {
   const shown = (training: Training) => shownTraining(training, stateOf)
 
   /** A change is audited, then shown. */
@@ -64,7 +65,7 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
 
     monthTrainings: panelApi.monthTrainings.handler(async ({ input: { month } }) => await trainingsOfMonth(month, new Date())),
 
-    sharedCalendarLink: panelApi.sharedCalendarLink.handler(() => config.sharedCalendarLink ?? null),
+    sharedCalendarLink: panelApi.sharedCalendarLink.handler(() => settings().sharedCalendarLink ?? null),
 
     announceTraining: trainingsApi.announceTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
       const now = new Date()

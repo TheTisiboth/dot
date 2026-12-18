@@ -14,7 +14,7 @@ export interface SettingsDeps {
 }
 
 const trainingHalf = ({ attendance, seasons }: TeamSettings) => ({ attendance, seasons })
-const botHalf = ({ enableTrainerMessages, llmEnabled, rulesQuiz }: TeamSettings) => ({ enableTrainerMessages, llmEnabled, rulesQuiz })
+const botHalf = ({ enableTrainerMessages, llmEnabled, rulesQuiz, purge, sharedCalendarLink }: TeamSettings) => ({ enableTrainerMessages, llmEnabled, rulesQuiz, purge, sharedCalendarLink })
 
 export const settingsProcedures = ({ settingsStore, updateSettings }: SettingsDeps) => {
   const saved = async (half: Parameters<typeof updateSettings>[0], user: PanelUser): Promise<TeamSettings> => {
@@ -30,6 +30,7 @@ export const settingsProcedures = ({ settingsStore, updateSettings }: SettingsDe
 
     botSettings: botApi.botSettings.handler(() => botHalf(settingsStore.current())),
 
-    updateBotSettings: botApi.updateBotSettings.handler(async ({ input, context: { user } }) => botHalf(await saved(input, user)))
+    // An emptied link arrives without its key: it must clear the stored one, not keep it
+    updateBotSettings: botApi.updateBotSettings.handler(async ({ input, context: { user } }) => botHalf(await saved({ sharedCalendarLink: undefined, ...input }, user)))
   }
 }

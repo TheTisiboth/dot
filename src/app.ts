@@ -187,7 +187,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
 
     schedule = startSchedule({
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
-      purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purge),
+      purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, settings().purge),
       recordAttendance: recordStartedTrainings,
       remindOfDeadlines: async now => { await teamTournaments.remindOfDeadlines(now) },
       syncCalendar: async now => { await syncCalendar?.(now) }
