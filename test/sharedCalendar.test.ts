@@ -12,7 +12,7 @@ import { trainingEvents } from '#training/application/status'
 import { type ExtraTraining } from '#training/domain/extraTraining'
 import { type TrainingOverride } from '#training/domain/overrides'
 import { fakeNextcloud } from './fakes/nextcloud'
-import { calendarOf, cancelled, movedTo, testConfig } from './fixtures/config'
+import { calendarOf, cancelled, movedTo, practices, testConfig } from './fixtures/config'
 import { SEASON_DATES, SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { migratedDatabase } from './helpers/database'
 
@@ -99,7 +99,7 @@ test('a training moved, cancelled then put back changes its one event, and no ot
 test('a training tells when throwing starts and where it is on the map, unless it is cancelled', async t => {
   const { nextcloud, schedule, sync } = await build(t)
   const now = beforeTraining(DAY_MS)
-  schedule.config = testConfig({ SUMMER_LOCATION: '[Park](https://maps.example/park)', SUMMER_THROWING_MINUTES_BEFORE: '30' })
+  schedule.config = testConfig({}, { summer: { location: { name: 'Park', url: 'https://maps.example/park' }, throwingMinutesBefore: 30 } })
   const training = { scheduledAt: SUMMER_TRAINING.at }
 
   schedule.overrides = [movedTo({ hour: 18, minute: 0 })(training)]
@@ -131,7 +131,7 @@ test('new practice days in the settings replace the trainings ahead; the one und
 
   // Wednesday's training started an hour ago, and Sunday's 2027-06-06 is over
   const during = new Date(SUMMER_TRAINING.at.getTime() + HOUR_MS)
-  schedule.config = testConfig({ SUMMER_PRACTICE_DAYS: '3:19:30,5:18:00' })
+  schedule.config = testConfig({}, { summer: { practices: practices('3:19:30,5:18:00') } })
   await sync(during)
 
   const written = nextcloud.written()
@@ -218,7 +218,7 @@ test('an event someone added by hand is never written nor removed', async t => {
   const before = nextcloud.files.get(BY_HAND)
 
   await sync(beforeTraining(DAY_MS))
-  schedule.config = testConfig({ SUMMER_PRACTICE_DAYS: '1:18:00' })
+  schedule.config = testConfig({}, { summer: { practices: practices('1:18:00') } })
   await sync(beforeTraining(DAY_MS))
 
   assert.equal(nextcloud.files.get(BY_HAND), before)

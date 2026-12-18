@@ -1,7 +1,7 @@
 # Rules quiz
 
 With each announcement, the bot posts a quiz poll on the rules of Ultimate to the rules chat.
-Voters see the right option as soon as they vote; `RULES_ANSWER_DELAY_MINUTES` later it replies
+Voters see the right option as soon as they vote; a while later (Settings, on the panel) it replies
 with the answer, explanation and rule link, behind a spoiler.
 
 The bot keeps each poll's votes: how many, and how many picked the right option, never who. The panel's
@@ -13,7 +13,7 @@ the answer too. A poll posted before version 2.5.0 is left out until its votes a
 - Indoor (EUF) questions in winter, outdoor ones in summer.
 - The least-asked questions come first, counted from the quiz history; the difficulty
   changes from one question to the next when possible.
-- `RULES_SIGNALS_EVERY_OTHER=true` alternates hand signals and the rest, each with its own round.
+- "Every other question is a hand signal" (Settings) alternates hand signals and the rest, each with its own round.
 - `/quiz_preview [id]` shows a question and its answer in the current chat; without an id, the
   one the scheduler would pick.
 

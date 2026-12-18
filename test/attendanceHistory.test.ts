@@ -10,7 +10,7 @@ import { type TrainingOverride } from '#training/domain/overrides'
 import { migratedDatabase } from './helpers/database'
 import { HOUR_MS, MINUTE_MS } from './helpers/clock'
 import { SUMMER_TRAINING, at } from './fixtures/dates'
-import { calendarOf, testConfig } from './fixtures/config'
+import { calendarOf, practices, testConfig } from './fixtures/config'
 
 const config = testConfig()
 const { teamChat } = config.telegram
@@ -147,7 +147,7 @@ test('a member was in when the newest announcement holds their 👍; cancelled t
 })
 
 test('a training is still recorded when the weekly schedule changed right after it', async () => {
-  const { record, rows, announce } = await build({ calendar: calendarOf(testConfig({ SUMMER_PRACTICE_DAYS: '1:18:00' })) })
+  const { record, rows, announce } = await build({ calendar: calendarOf(testConfig({}, { summer: { practices: practices('1:18:00') } })) })
   await announce(TRAINING, NEEDED)
 
   await record(RECORDED_AT)
