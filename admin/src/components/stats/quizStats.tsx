@@ -1,8 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, useRouteContext } from '@tanstack/react-router'
+import { Link} from '@tanstack/react-router'
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, type TooltipContentProps, XAxis, YAxis } from 'recharts'
 import { formatPercent, formatShortDate, formatVotes } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
 type Progress = ApiOutputs['quizProgress']
 type Quiz = Progress['quizzes'][number]
@@ -70,7 +70,7 @@ function Charts({ quizzes }: { quizzes: Quiz[] }) {
 }
 
 export function QuizStats() {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const { data: { quizzes, recent, previousRate, missingForTrend, byDifficulty, missed } } = useSuspenseQuery(orpc.quizProgress.queryOptions())
   if (!recent) return <p className="text-sm text-muted-foreground">No votes yet: they show here from the next quiz on.</p>
   return (

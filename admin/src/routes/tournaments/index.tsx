@@ -1,11 +1,13 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
+import { useOrpc } from '@/orpc'
 
 export const Route = createFileRoute('/tournaments/')({
-  validateSearch: (search: Record<string, unknown>): { when?: 'past' } => ({ when: search.when === 'past' ? 'past' : undefined }),
+  validateSearch: z.object({ when: z.literal('past').optional().catch(undefined) }),
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.tournaments.queryOptions()),
   component: Tournaments
 })
@@ -29,7 +31,7 @@ function TournamentCard({ tournament }: { tournament: Tournament }) {
 }
 
 function Tournaments() {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const { when } = Route.useSearch()
   const { data: tournaments } = useSuspenseQuery(orpc.tournaments.queryOptions())
   // They come soonest first: the last one played is the first of the past ones

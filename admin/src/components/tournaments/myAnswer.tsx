@@ -1,5 +1,4 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { useRouteContext } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
@@ -7,6 +6,7 @@ import { PillGroup } from '@/components/ui/pillGroup'
 import { errorText } from '@/errors'
 import { AVAILABILITY_LABELS, MATCHING_LABELS } from '@/format'
 import { AvailabilityIcon, type Tournament } from './tournamentSummary'
+import { useOrpc } from '@/orpc'
 
 type Player = Tournament['players'][number]
 type Availability = Player['availability']
@@ -39,7 +39,7 @@ export const noteIn = (form: FormData) => String(form.get('note') ?? '')
 
 /** My answer for a tournament: one tap, once the panel knows what I play as. */
 export function MyAnswer({ tournament: { id, details: { name }, players } }: { tournament: Tournament }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const { data: lastMatching } = useSuspenseQuery(orpc.tournaments.queryOptions({ select: myLastMatching }))
   const [editing, setEditing] = useState<Availability>()
   const answer = useMutation(orpc.setAvailability.mutationOptions({ onSuccess: () => { setEditing(undefined) } }))

@@ -1,10 +1,11 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { type Tournament } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
 import { APPLICATION_LABELS, WEEKDAYS, dayStart, formatDay, formatMonth, formatTime } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
 const twoDigits = (value: number) => String(value).padStart(2, '0')
 
@@ -12,15 +13,13 @@ const twoDigits = (value: number) => String(value).padStart(2, '0')
 const monthOf = (date: Date) => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}`
 
 export const Route = createFileRoute('/calendar')({
-  validateSearch: ({ month }: Record<string, unknown>): { month?: string } => ({ month: typeof month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : undefined }),
+  validateSearch: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional().catch(undefined) }),
   loaderDeps: ({ search: { month = monthOf(new Date()) } }) => ({ month }),
-  loader: async ({ context: { orpc, queryClient }, deps: { month } }) => {
-    await Promise.all([
-      queryClient.ensureQueryData(orpc.monthTrainings.queryOptions({ input: { month } })),
-      queryClient.ensureQueryData(orpc.tournaments.queryOptions()),
-      queryClient.ensureQueryData(orpc.sharedCalendarLink.queryOptions())
-    ])
-  },
+  loader: ({ context: { orpc, queryClient }, deps: { month } }) => Promise.all([
+    queryClient.ensureQueryData(orpc.monthTrainings.queryOptions({ input: { month } })),
+    queryClient.ensureQueryData(orpc.tournaments.queryOptions()),
+    queryClient.ensureQueryData(orpc.sharedCalendarLink.queryOptions())
+  ]),
   component: Calendar
 })
 
@@ -74,7 +73,7 @@ function Day({ day, trainings, tournaments }: { day: Date; trainings: Training[]
 }
 
 function Calendar() {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const { month } = Route.useLoaderDeps()
   const { data: trainings } = useSuspenseQuery(orpc.monthTrainings.queryOptions({ input: { month } }))
   const { data: tournaments } = useSuspenseQuery(orpc.tournaments.queryOptions())

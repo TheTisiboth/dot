@@ -330,3 +330,20 @@ test('a tournament that is gone says so, with a way back', async () => {
   expect(await screen.findByText(/not there/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Back to the tournaments/ })).toHaveAttribute('href', LIST)
 })
+
+test('editing a tournament that is gone says so, with a way back', async () => {
+  renderAt(clientWith(async () => PLAYER), '/tournaments/edit/99')
+
+  expect(await screen.findByText(/not there/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Back to the tournaments/ })).toHaveAttribute('href', LIST)
+})
+
+test('a tournament deleted while its page is open says it is gone', async () => {
+  let reads = 0
+  const tournaments = async () => reads++ === 0 ? [tournamentWith()] : []
+  renderAt(clientWith(async () => TRAINER, { tournaments }), PAGE)
+
+  fireEvent.change(await screen.findByLabelText('Our application'), { target: { value: 'confirmed' } })
+
+  expect(await screen.findByText(/not there/)).toBeInTheDocument()
+})

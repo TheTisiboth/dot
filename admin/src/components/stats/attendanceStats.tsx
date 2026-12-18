@@ -1,10 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, useNavigate, useRouteContext } from '@tanstack/react-router'
+import { Link, useNavigate} from '@tanstack/react-router'
 import { Bar, CartesianGrid, Cell, ComposedChart, Curve, type CurveProps, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea } from 'recharts'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { PillGroup } from '@/components/ui/pillGroup'
 import { WEEKDAYS, formatDay, formatPercent } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
 type Attendance = ApiOutputs['attendance']
 type Training = Attendance['records'][number]
@@ -74,7 +74,7 @@ function MySummary({ trainings, joined, byWeekday }: NonNullable<Attendance['min
 }
 
 export function AttendanceStats({ year, who }: { year: number; who: 'me' | undefined }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const navigate = useNavigate()
   const { data: { years, records, summary, mine: myAttendance } } = useSuspenseQuery(orpc.attendance.queryOptions({ input: { year } }))
   // A guest has none, even from a link to it

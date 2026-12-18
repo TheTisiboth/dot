@@ -3,21 +3,23 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { type ErrorComponentProps, Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { FLAG_REASON_LABELS, formatDateTime } from '@/format'
+import { useOrpc } from '@/orpc'
 
 export const Route = createFileRoute('/quiz/$id')({
   loader: ({ context: { orpc, queryClient }, params: { id } }) => Promise.all([
     queryClient.ensureQueryData(orpc.quizQuestion.queryOptions({ input: { id } })),
     queryClient.ensureQueryData(orpc.quizDraft.queryOptions({ input: { id } }))
-  ]),
-  errorComponent: QuestionError,
+  ]).catch((error: unknown) => {
+    throw error instanceof ORPCError && error.code === 'NOT_FOUND' ? notFound() : error
+  }),
+  notFoundComponent: QuestionNotFound,
   component: QuizQuestion
 })
 
-/** An unknown id stays inside the layout; any other error goes up to the root's. */
-function QuestionError({ error }: ErrorComponentProps) {
-  if (!(error instanceof ORPCError) || error.code !== 'NOT_FOUND') throw error
+/** An unknown id, inside the layout. */
+function QuestionNotFound() {
   return (
     <p className="text-sm">
       No question with this id.
@@ -33,7 +35,7 @@ const timesAsked = (times: number): string => {
 }
 
 function QuizQuestion() {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const { id } = Route.useParams()
   const { data: question } = useSuspenseQuery(orpc.quizQuestion.queryOptions({ input: { id } }))
   const { data: { archived, version } } = useSuspenseQuery(orpc.quizDraft.queryOptions({ input: { id } }))

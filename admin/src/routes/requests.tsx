@@ -1,14 +1,14 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
-import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
+import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/errors'
 import { formatDateTime } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
 export const Route = createFileRoute('/requests')({
-  validateSearch: tableSearch,
+  validateSearch: tableSearchSchema,
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.quizRequests.queryOptions()),
   component: Requests
 })
@@ -20,7 +20,7 @@ const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', rejected: 'Rej
 
 /** A reviewer's Approve, unless it could only fail, and Reject with the reason the requester will read. */
 function Review({ id, stale }: { id: number; stale: boolean }) {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const review = useMutation(orpc.reviewQuizRequest.mutationOptions())
   return (
     <form
@@ -86,7 +86,7 @@ const columns = column.columns([
 ])
 
 function Requests() {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
   return <DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} />
 }

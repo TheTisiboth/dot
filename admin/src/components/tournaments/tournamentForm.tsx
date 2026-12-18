@@ -1,12 +1,12 @@
 import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { Link, useNavigate, useRouteContext } from '@tanstack/react-router'
+import { Link, useNavigate} from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { tournamentSchema } from '#contract'
 import { useAppForm } from '@/components/form'
 import { errorText } from '@/errors'
 import { DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS } from '@/format'
-import { type ApiClient, type ApiOutputs } from '@/orpc'
+import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
 type Added = Parameters<ApiClient['addTournament']>[0]
 /** `tellTeam` is asked when adding only: an edit posts nothing. */
@@ -24,7 +24,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 /** Add a tournament, or edit the `stored` one. Its status is changed on its page, never here. */
 export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id: number; version: number } }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const navigate = useNavigate()
   const { data: members } = useSuspenseQuery(orpc.tournamentMembers.queryOptions())
   const save = useMutation({

@@ -1,4 +1,5 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import { z } from 'zod'
 import { AttendanceStats } from '@/components/stats/attendanceStats'
 import { QuizStats } from '@/components/stats/quizStats'
 import { buttonVariants } from '@/components/ui/button'
@@ -6,18 +7,20 @@ import { buttonVariants } from '@/components/ui/button'
 const TABS = ['attendance', 'quiz'] as const
 type Tab = typeof TABS[number]
 
+const DEFAULT_TAB = 'attendance'
+
 const TAB_LABELS: Record<Tab, string> = { attendance: 'Attendance', quiz: 'Quiz' }
 
 export const Route = createFileRoute('/stats')({
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab; year?: number; who?: 'me' } => ({
-    tab: TABS.find(tab => tab === search.tab),
-    year: Number.isInteger(search.year) ? search.year as number : undefined,
-    who: search.who === 'me' ? 'me' : undefined
+  validateSearch: z.object({
+    tab: z.enum(TABS).default(DEFAULT_TAB).catch(DEFAULT_TAB),
+    year: z.int().optional().catch(undefined),
+    who: z.literal('me').optional().catch(undefined)
   }),
-  loaderDeps: ({ search: { tab = 'attendance', year = new Date().getFullYear() } }) => ({ tab, year }),
-  loader: async ({ context: { orpc, queryClient }, deps: { tab, year } }) => {
-    await (tab === 'quiz' ? queryClient.ensureQueryData(orpc.quizProgress.queryOptions()) : queryClient.ensureQueryData(orpc.attendance.queryOptions({ input: { year } })))
-  },
+  search: { middlewares: [stripSearchParams({ tab: DEFAULT_TAB })] },
+  loaderDeps: ({ search: { tab, year = new Date().getFullYear() } }) => ({ tab, year }),
+  loader: ({ context: { orpc, queryClient }, deps: { tab, year } }) =>
+    tab === 'quiz' ? queryClient.ensureQueryData(orpc.quizProgress.queryOptions()) : queryClient.ensureQueryData(orpc.attendance.queryOptions({ input: { year } })),
   component: Stats
 })
 

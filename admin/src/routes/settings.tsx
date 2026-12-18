@@ -1,4 +1,5 @@
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import { z } from 'zod'
 import { useCan } from '@/auth'
 import { BotSettings } from '@/components/settings/botSettings'
 import { TRAINING_TABS, TRAINING_TAB_LABELS, TrainingSettings } from '@/components/settings/trainingSettings'
@@ -7,19 +8,21 @@ import { buttonVariants } from '@/components/ui/button'
 const TABS = [...TRAINING_TABS, 'bot'] as const
 type Tab = typeof TABS[number]
 
+const DEFAULT_TAB = 'attendance'
+
 const TAB_LABELS: Record<Tab, string> = { ...TRAINING_TAB_LABELS, bot: 'Messages and quiz' }
 
 export const Route = createFileRoute('/settings')({
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({ tab: TABS.find(tab => tab === search.tab) }),
+  validateSearch: z.object({ tab: z.enum(TABS).default(DEFAULT_TAB).catch(DEFAULT_TAB) }),
+  search: { middlewares: [stripSearchParams({ tab: DEFAULT_TAB })] },
   loaderDeps: ({ search: { tab } }) => ({ bot: tab === 'bot' }),
-  loader: async ({ context: { orpc, queryClient }, deps: { bot } }) => {
-    await (bot ? queryClient.ensureQueryData(orpc.botSettings.queryOptions()) : queryClient.ensureQueryData(orpc.trainingSettings.queryOptions()))
-  },
+  loader: ({ context: { orpc, queryClient }, deps: { bot } }) =>
+    bot ? queryClient.ensureQueryData(orpc.botSettings.queryOptions()) : queryClient.ensureQueryData(orpc.trainingSettings.queryOptions()),
   component: Settings
 })
 
 function Settings() {
-  const { tab = 'attendance' } = Route.useSearch()
+  const { tab } = Route.useSearch()
   const can = useCan()
   return (
     <div className="flex flex-col gap-4">
