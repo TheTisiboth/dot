@@ -136,6 +136,11 @@ model TeamSetting {
   rulesQuizEnabled        Boolean
   rulesAnswerDelayMinutes Int
   rulesSignalsEveryOther  Boolean
+  /// Off: the weekly purge only counts the training rows past their retention (ADR DOT-012)
+  trainingPurgeEnabled    Boolean @default(false)
+  trainingRetentionDays   Int     @default(365)
+  /// The shared calendar's public link, shown on the panel's Calendar page
+  sharedCalendarLink      String?
 }
 
 /// An admin's change to one training: cancelled, or a new start and/or place. A training row, purged with the others (ADR DOT-012)

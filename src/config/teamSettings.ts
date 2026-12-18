@@ -52,11 +52,13 @@ export const trainingSettingsSchema = z.object({
   .refine(({ attendance }) => CANCEL_AFTER_REMINDER.holds(attendance), { path: ['attendance', 'cancelHoursBefore'], message: CANCEL_AFTER_REMINDER.message })
   .refine(({ seasons }) => DISTINCT_SEASON_STARTS.holds(seasons.winter.startDate, seasons.summer.startDate), { path: ['seasons', 'summer', 'startDate'], message: DISTINCT_SEASON_STARTS.message })
 
-/** What only admins tune: feature toggles, quiz timing. */
+/** What only admins tune: feature toggles, quiz timing, how long training rows are kept, the shared calendar's public link. */
 export const botSettingsSchema = z.object({
   enableTrainerMessages: z.boolean(),
   llmEnabled: z.boolean(),
-  rulesQuiz: z.object({ enabled: z.boolean(), answerDelayMinutes: wholeNumber.nonnegative('must be 0 or more'), signalsEveryOther: z.boolean() })
+  rulesQuiz: z.object({ enabled: z.boolean(), answerDelayMinutes: wholeNumber.nonnegative('must be 0 or more'), signalsEveryOther: z.boolean() }),
+  purge: z.object({ enabled: z.boolean(), retentionDays: wholeNumber.min(1, 'must be at least 1') }),
+  sharedCalendarLink: z.url({ protocol: /^https$/, error: 'must be the calendar\'s https public link' }).optional()
 })
 
 export const teamSettingsSchema = trainingSettingsSchema.and(botSettingsSchema)
@@ -88,5 +90,6 @@ export const DEFAULT_TEAM_SETTINGS: TeamSettings = {
   },
   enableTrainerMessages: true,
   llmEnabled: false,
-  rulesQuiz: { enabled: false, answerDelayMinutes: 60, signalsEveryOther: false }
+  rulesQuiz: { enabled: false, answerDelayMinutes: 60, signalsEveryOther: false },
+  purge: { enabled: false, retentionDays: 365 }
 }

@@ -127,13 +127,13 @@ test('without a rules chat, turning the quiz on is refused, nothing stored nor a
   startAt(beforeTraining(30 * HOUR_MS))
   const { router, store, schedule, audited } = await build({ withRulesChat: false })
   const before = store.current()
-  const quiz = (enabled: boolean): BotSettings => ({ enableTrainerMessages: before.enableTrainerMessages, llmEnabled: before.llmEnabled, rulesQuiz: { ...before.rulesQuiz, enabled } })
+  const quiz = (enabled: boolean): BotSettings => ({ enableTrainerMessages: before.enableTrainerMessages, llmEnabled: before.llmEnabled, rulesQuiz: { ...before.rulesQuiz, enabled }, purge: before.purge })
 
   await assert.rejects(call(router.updateBotSettings, quiz(true), as('admin')), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
   assert.deepEqual(store.current(), before)
   assert.equal((await audited()).length, 0)
 
-  assert.deepEqual(await call(router.updateBotSettings, quiz(false), as('admin')), quiz(false))
+  assert.deepEqual(await call(router.updateBotSettings, quiz(false), as('admin')), { ...quiz(false), sharedCalendarLink: undefined })
   await schedule.stop()
 })
 
@@ -152,6 +152,22 @@ test('a trainer\'s save leaves the bot settings as they are, even when it carrie
 })
 
 const refused = (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST'
+
+test('an admin sets how long training rows are kept and the shared calendar\'s public link, which members then get; emptied, the link is gone', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, store, schedule } = await build()
+  const bot = await call(router.botSettings, undefined, as('admin'))
+  const link = 'https://cloud.example/p/abc'
+
+  await call(router.updateBotSettings, { ...bot, purge: { enabled: true, retentionDays: 30 }, sharedCalendarLink: link }, as('admin'))
+  assert.deepEqual(store.current().purge, { enabled: true, retentionDays: 30 })
+  assert.equal(await call(router.sharedCalendarLink, undefined, as('trainer')), link)
+
+  await call(router.updateBotSettings, { ...bot, purge: store.current().purge }, as('admin'))
+  assert.equal(await call(router.sharedCalendarLink, undefined, as('trainer')), null)
+  await assert.rejects(call(router.updateBotSettings, { ...bot, sharedCalendarLink: 'http://cloud.example/p/abc' }, as('admin')), refused)
+  await schedule.stop()
+})
 
 test('a save that would drop an announced training, or change its place, is refused; any other still saves', async () => {
   startAt(beforeTraining(20 * HOUR_MS))

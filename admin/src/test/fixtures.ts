@@ -88,7 +88,7 @@ export const TRAINING_SETTINGS: TrainingSettings = {
   attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
   seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON }
 }
-export const BOT_SETTINGS: BotSettings = { enableTrainerMessages: true, llmEnabled: false, rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false } }
+export const BOT_SETTINGS: BotSettings = { enableTrainerMessages: true, llmEnabled: false, rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false }, purge: { enabled: false, retentionDays: 365 } }
 export const USUAL: ApiOutputs['usualTraining'] = { time: '19:30', location: { name: PLACE.name, url: 'https://maps.example/beach' } }
 export const TRAININGS: Trainings = [
   { scheduledAt: NEXT, startsAt: NEXT, location: PLACE, season: 'summer', state: 'regular', announced: { link: POST_LINK, count: 5, threshold: 8 }, announceable: false },

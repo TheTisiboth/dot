@@ -42,9 +42,9 @@ then the seed, then runs the bot; any failure stops the start.
 - **Reactions:** each reaction to a training post in the team chat is kept as its member's latest one
   (whether it holds 👍), from the Bot API's updates ([team chat admin](#team-chat-admin)); the 👍 count is
   the rows that do. They go with their post when it is purged.
-- **Retention:** training rows are deleted `TRAINING_RETENTION_DAYS` (365) after their training, by a job at startup and each
+- **Retention:** training rows are deleted a set number of days (365, panel Settings) after their training, by a job at startup and each
   Monday 04:30; quiz rows are kept ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)).
-  While `TRAINING_PURGE_ENABLED` is off, the job only logs how many rows it would delete.
+  While the purge is off there (the default), the job only logs how many rows it would delete.
 - **Schema change:** edit `prisma/schema.prisma`, then `npx prisma migrate dev --name <change>`, and commit
   the migration it writes.
 
@@ -115,7 +115,7 @@ settings is in the calendar within 5 minutes; a change made to the bot's events 
    `CALENDAR_PASSWORD`. Their user name is `CALENDAR_USER`.
 3. In the Calendar app, edit the calendar and copy its internal link, for `CALENDAR_URL`
    (`https://<nextcloud>/remote.php/dav/calendars/<user>/<calendar>/`). The public link is read-only.
-4. Optional: share the calendar by link and copy that public link, for `CALENDAR_PUBLIC_URL`. The panel's Calendar
+4. Optional: share the calendar by link and paste that public link in the panel's Settings. The panel's Calendar
    page then links to it, guests included.
 
 - Only the bot's own events are touched (their UID starts with `dot-`). One deleted by hand comes back; delete by

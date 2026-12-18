@@ -117,7 +117,7 @@ is.
 
 **Consequence:** the environment is read once, by the config module the entry point loads.
 
-Team settings (seasons, attendance timings, feature toggles, quiz timing) are edited at runtime
+Team settings (seasons, attendance timings, feature toggles, quiz timing, retention, the shared calendar link) are edited at runtime
 (#220): they reach the code as `Settings`, a getter read before each decision and never kept.
 The database holds them; the bot loads them at start, storing built-in defaults on an empty
 database, and serves them from memory: it is their only writer (DOT-014), and each write goes
@@ -313,7 +313,7 @@ reactions for a year more: the panel shows each player their own attendance. Nei
 PostgreSQL expires rows by itself.
 
 **Decision:** training rows are deleted once their training started more than
-`TRAINING_RETENTION_DAYS` (default 365) days ago, by the training's start, not by when the row
+the retention (default 365 days, an admin setting on the panel) ago, by the training's start, not by when the row
 was written. A weekly job deletes them (Monday 04:30, and once at startup for a run missed while
 down), so a row lives up to a week past its retention; the cutoff is a pure function of `now`
 and the retention. The default was 14 days until players could see their own attendance: a year is
@@ -332,7 +332,7 @@ answer goes when the tournament is deleted, and the audit log never holds it (a 
 So is whoever logged in to the panel (name, Telegram user id and username, as of their last login): they are
 who can be put in charge of an application, and their username is how the team reaches them.
 The API sends no Telegram id, and a guest no name (DOT-014).
-`TRAINING_PURGE_ENABLED` off makes the job a dry run that only counts.
+With the purge off (the admin setting's default), the job is a dry run that only counts.
 
 **Why:** less data is less to protect, and a rule in one place with time as an input is
 testable. Rejected: SQLite triggers (the rule hides in SQL and uses the database clock),
