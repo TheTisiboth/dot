@@ -42,6 +42,9 @@ The panel's controls and recurring pieces live in `admin/src/components/ui/`, ea
 npm run storybook -w admin       # every component and its states, on http://localhost:6006
 ```
 
+Each push to `main` that touches the panel publishes it to GitHub Pages (`.github/workflows/storybook.yml`):
+<https://thetisiboth.github.io/dot/>.
+
 ### Mock Telegram
 
 ```bash
