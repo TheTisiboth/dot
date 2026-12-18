@@ -370,8 +370,8 @@ the timers and the Telegram sends: a cancelled training disarms its checks and p
 which nothing outside the bot process can do. SQLite takes one writer.
 
 **Decision:**
-- The API is an inbound adapter of the bot (`src/adapters/api/`), on its HTTP server: its
-  procedures call the use cases the Telegram commands call. The contract is written once in zod
+- The API is an inbound adapter of the bot (`src/adapters/api/`), on its HTTP server (Hono,
+  for the routes, cookies and static files): its procedures call the use cases the Telegram commands call. The contract is written once in zod
   with oRPC; the panel calls it through `@orpc/tanstack-query`, typed, with no generated code.
 - The panel is a React single-page app in the `admin/` npm workspace (Vite, TanStack Router,
   Query, Table, Form, Tailwind, shadcn/ui), built to static files the bot serves on the same
