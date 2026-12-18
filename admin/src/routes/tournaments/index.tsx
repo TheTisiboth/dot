@@ -1,17 +1,41 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
 import { CARD } from '@/components/ui/card'
+import { Labelled } from '@/components/ui/labelled'
+import { type Option, Select } from '@/components/ui/select'
+import { AVAILABILITY_LABELS } from '@/format'
 import { useOrpc } from '@/orpc'
 
+const searchSchema = z.object({
+  when: z.literal('past').optional().catch(undefined),
+  /** Mine: none yet or Maybe (`open`), or this one. */
+  answer: z.enum(['open', 'in', 'maybe', 'out']).optional().catch(undefined)
+})
+
 export const Route = createFileRoute('/tournaments/')({
-  validateSearch: z.object({ when: z.literal('past').optional().catch(undefined) }),
+  validateSearch: searchSchema,
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.tournaments.queryOptions()),
   component: Tournaments
 })
+
+type Answer = z.infer<typeof searchSchema>['answer']
+
+const ANSWER_OPTIONS: Option[] = [['', 'Any'], ['open', 'To answer'], ...Object.entries(AVAILABILITY_LABELS)]
+
+const myAnswer = ({ players }: Tournament) => players.find(({ mine }) => mine)?.availability
+
+/** No answer of mine yet, or a Maybe, for a tournament the team still plays. */
+const toAnswer = (tournament: Tournament): boolean => {
+  const answer = myAnswer(tournament)
+  return tournament.status !== 'notAccepted' && tournament.status !== 'cancelled' && (answer === undefined || answer === 'maybe')
+}
+
+const answered = (answer: Answer) => (tournament: Tournament): boolean =>
+  answer === undefined || (answer === 'open' ? toAnswer(tournament) : myAnswer(tournament) === answer)
 
 function TournamentCard({ tournament }: { tournament: Tournament }) {
   const { id, status, details: { name } } = tournament
@@ -33,21 +57,34 @@ function TournamentCard({ tournament }: { tournament: Tournament }) {
 
 function Tournaments() {
   const orpc = useOrpc()
-  const { when } = Route.useSearch()
+  const { when, answer } = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
   const { data: tournaments } = useSuspenseQuery(orpc.tournaments.queryOptions())
   // They come soonest first: the last one played is the first of the past ones
-  const shown = when === 'past' ? tournaments.filter(isPast).reverse() : tournaments.filter(tournament => !isPast(tournament))
+  const inTab = when === 'past' ? tournaments.filter(isPast).reverse() : tournaments.filter(tournament => !isPast(tournament))
+  const shown = inTab.filter(answered(answer))
+  const noneText = when === 'past' ? 'No past tournament.' : 'No tournament ahead. Add the next one!'
   return (
     <div className="flex flex-col gap-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Which tournaments" className="flex gap-1">
-          <Link to="/tournaments" className={buttonVariants({ variant: 'tab', active: when !== 'past', size: 'sm' })}>Upcoming</Link>
-          <Link to="/tournaments" search={{ when: 'past' }} className={buttonVariants({ variant: 'tab', active: when === 'past', size: 'sm' })}>Past</Link>
+          <Link from={Route.fullPath} search={previous => ({ ...previous, when: undefined })} className={buttonVariants({ variant: 'tab', active: when !== 'past', size: 'sm' })}>Upcoming</Link>
+          <Link from={Route.fullPath} search={previous => ({ ...previous, when: 'past' })} className={buttonVariants({ variant: 'tab', active: when === 'past', size: 'sm' })}>Past</Link>
         </nav>
         <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>Add a tournament</Link>
       </div>
+      <div className="flex">
+        <Labelled label="Your answer">
+          <Select value={answer ?? ''} options={ANSWER_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, answer: searchSchema.shape.answer.parse(value) }), replace: true }) }} className="w-36" />
+        </Labelled>
+      </div>
       {shown.length === 0
-        ? <p className="py-6 text-center text-muted-foreground">{when === 'past' ? 'No past tournament.' : 'No tournament ahead. Add the next one!'}</p>
+        ? (
+            <p className="flex flex-col items-center gap-1 py-6 text-center text-muted-foreground">
+              {inTab.length === 0 ? noneText : 'No tournament matches your answer.'}
+              {inTab.length > 0 && <Link from={Route.fullPath} search={previous => ({ ...previous, answer: undefined })} className="underline">Show all</Link>}
+            </p>
+          )
         : <ul className="grid gap-3 lg:grid-cols-2">{shown.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>}
     </div>
   )
