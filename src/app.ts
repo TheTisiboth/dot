@@ -57,6 +57,7 @@ import { nextcloudCalendar } from './adapters/caldav/nextcloudCalendar'
 import { calendarSync } from './sharedCalendar/application/sync'
 import { chatMembership } from './adapters/telegram/membership'
 import { telegramLogin } from './adapters/oidc/telegramLogin'
+import { miniAppLaunch } from './adapters/telegram/miniApp'
 import { panelRoutes } from './adapters/api/http'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
@@ -149,12 +150,14 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   const catalog = quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat })
   const api = config.panel && teamTournaments && panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
+    miniApp: miniAppLaunch(config.telegram.token),
     sessions: sessions(database),
     isChatMember: chatMembership(bot.api),
     roleChats: { admin: adminChatId, trainer: trainerChat.chatId, user: teamChat.chatId },
     ownerTelegramId: config.panel.ownerTelegramId,
     guestKey: config.panel.guestKey
-  }), config.panel.url, {
+  // Known once polling starts, before anyone can open the panel
+  }), config.panel.url, () => bot.botInfo.username, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceRecords),
     attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
     quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,

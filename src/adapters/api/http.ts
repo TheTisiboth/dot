@@ -1,6 +1,6 @@
 import { ORPCError, onError } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { Hono } from 'hono'
+import { type Context, Hono } from 'hono'
 import { type CookieOptions } from 'hono/utils/cookie'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { type PanelAccess } from '#panel/application/access'
@@ -13,6 +13,8 @@ const LOGIN_COOKIE = 'dot_login'
 const GUEST_COOKIE = 'dot_guest'
 // Long enough to tap through Telegram's consent screen
 const LOGIN_TTL_S = 10 * 60
+// What Telegram takes after `startapp=`: letters, digits, _ and -, which base64url keeps to
+const START_PARAM_MAX_LENGTH = 512
 
 // Lax: the callback is a top-level redirect from Telegram, which a Strict cookie would miss
 const COOKIE: CookieOptions = { httpOnly: true, secure: true, sameSite: 'Lax' }
@@ -33,15 +35,23 @@ const pageAt = (returnTo: string, panelUrl: URL): string => {
 }
 
 /**
- * The panel's routes on the bot's HTTP server: `/auth/login?to=<page>`, `/auth/callback`, `/auth/guest?key=<key>`,
- * `/auth/logout`, and the API under `/rpc` (401 without a live session, 403 for a user in none of the chats, or without the permission,
- * or for a call from a page on another origin).
+ * The panel's routes on the bot's HTTP server: `/auth/login?to=<page>`, `/auth/callback`, `/auth/telegram-app` (GET `?to=<page>` opens
+ * the page in the bot's Mini App, POST its launch data logs in there), `/auth/guest?key=<key>`, `/auth/logout`, and the API under `/rpc`
+ * (401 without a live session, 403 for a user in none of the chats, or without the permission, or for a call from a page on another origin).
+ * `botUsername` names the bot whose Mini App is the panel.
  */
-export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps): Hono => {
+export const panelRoutes = (access: PanelAccess, panelUrl: URL, botUsername: () => string | undefined, deps: ApiDeps): Hono => {
   const rpc = new RPCHandler(apiRouter(deps), {
     // Refusals are the caller's to read; anything else would only be a 500 nobody hears of
     interceptors: [onError(error => { if (!(error instanceof ORPCError)) log.error('Panel API', error) })]
   })
+  // SameSite=Lax still sends the cookie from a sibling subdomain: a browser names the calling page, which must be the panel
+  const fromElsewhere = (c: Context, what: string) => {
+    const origin = c.req.header('origin')
+    if (origin === undefined || origin === panelUrl.origin) return undefined
+    log.warn(what, `call from ${origin} refused: only ${panelUrl.origin} (PANEL_URL) may call it`)
+    return c.text('Only the panel may call its API.', 403)
+  }
 
   return new Hono()
     .all('/auth/login', async c => {
@@ -65,6 +75,29 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps): 
         return c.text('Login failed. Go back to the panel and try again.', 400)
       }
     })
+    .get('/auth/telegram-app', c => {
+      const to = c.req.query('to') ?? '/'
+      const username = botUsername()
+      // Telegram gives every bot a username, but its types do not promise one
+      if (username === undefined) return c.redirect(`/auth/login?to=${encodeURIComponent(to)}`)
+      const page = Buffer.from(to).toString('base64url')
+      const link = new URL(`https://t.me/${username}`)
+      link.searchParams.set('startapp', page.length <= START_PARAM_MAX_LENGTH ? page : '')
+      return c.redirect(link.href)
+    })
+    .post('/auth/telegram-app', async c => {
+      const refusal = fromElsewhere(c, 'Panel Mini App login')
+      if (refusal) return refusal
+      try {
+        const { startParam, ...result } = await access.enterFromMiniApp(await c.req.text(), new Date())
+        if ('refused' in result) return c.text('Only members of the team chat can use the panel.', 403)
+        setCookie(c, SESSION_COOKIE, result.sessionId, { ...COOKIE, maxAge: secondsUntil(result.expiresAt) })
+        return c.json({ to: pageAt(Buffer.from(startParam ?? '', 'base64url').toString() || '/', panelUrl) })
+      } catch (error) {
+        log.error('Panel Mini App login', error)
+        return c.text('Login failed. Close the panel and open it again.', 400)
+      }
+    })
     .all('/auth/guest', c => {
       const key = c.req.query('key') ?? ''
       const result = access.enterAsGuest(key, new Date())
@@ -80,12 +113,8 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, deps: ApiDeps): 
       return c.redirect('/')
     })
     .all('/rpc/*', async c => {
-      // SameSite=Lax still sends the cookie from a sibling subdomain: a browser names the calling page, which must be the panel
-      const origin = c.req.header('origin')
-      if (origin !== undefined && origin !== panelUrl.origin) {
-        log.warn('Panel API', `call from ${origin} refused: only ${panelUrl.origin} (PANEL_URL) may call it`)
-        return c.text('Only the panel may call its API.', 403)
-      }
+      const refusal = fromElsewhere(c, 'Panel API')
+      if (refusal) return refusal
       const authentication = await access.authenticate({ sessionId: getCookie(c, SESSION_COOKIE), guestKey: getCookie(c, GUEST_COOKIE) }, new Date())
       const { matched, response } = await rpc.handle(c.req.raw, { prefix: '/rpc', context: { authentication } })
       return matched ? response : c.text('Not found', 404)

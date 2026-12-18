@@ -76,6 +76,7 @@ browser warns, click through (Advanced, then Proceed). Stop both with Ctrl+C. On
 - at BotFather, for that bot: `https://dot.localtest.me:5173/auth/callback` in the Allowed URLs and
   `https://dot.localtest.me` as trusted origin.
 
+The login inside Telegram (the bot's Mini App) needs the panel on an https address the phone reaches: try it on the deployed panel.
 Why `dot.localtest.me` (any name under `localtest.me` is this machine): Telegram refuses `localhost`. Why https: the
 bot's cookies are Secure, which a browser keeps over https only. Leave `CALENDAR_*` out of that `.env`, or point it
 at a test calendar: every 5 minutes, the bot rewrites the shared calendar's events from its local database.
