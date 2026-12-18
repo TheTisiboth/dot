@@ -19,6 +19,7 @@ const TODAY = 'Ends today'
 const NEW_DAY = '2027-07-03'
 const FMP = 'Female-matching (FMP)'
 const STATUS = 'Our application'
+const ANSWER_NOW = 'Answer now'
 const refused = async () => { throw new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' }) }
 const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, mine: true } as const
 
@@ -71,6 +72,29 @@ test('the answer filter keeps those still to answer, a Maybe included and those 
   await waitFor(() => { expect(names()).toEqual([]) })
   fireEvent.click(screen.getByRole('link', { name: 'Show all' }))
   await waitFor(() => { expect(names()).toEqual(['Skipped', 'Played']) })
+})
+
+test('a banner counts the tournaments ahead waiting for your answer, a Maybe included, and shows them; without any, or on the past ones, there is none', async () => {
+  const answering = (id: number, availability: 'in' | 'maybe' | 'out' | undefined, rest: Partial<Tournament> = {}) =>
+    tournamentWith({ id, details: { name: `Cup ${id}`, startDate: dayIn(id), endDate: dayIn(id) }, players: availability ? [{ ...MINE, availability }] : [], ...rest })
+  const answers = [answering(-1, undefined), answering(1, undefined), answering(2, 'maybe'), answering(3, 'in'), answering(4, 'out'), answering(5, undefined, { status: 'cancelled' })]
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers }), LIST)
+
+  fireEvent.click(await screen.findByRole('link', { name: ANSWER_NOW }))
+  await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 2']) })
+  expect(screen.queryByRole('link', { name: ANSWER_NOW })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: 'Past' }))
+  await waitFor(() => { expect(names()).toEqual(['Cup -1']) })
+  expect(screen.queryByRole('link', { name: ANSWER_NOW })).not.toBeInTheDocument()
+  unmount()
+
+  const one = renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers.filter(({ id }) => id !== 1) }), LIST)
+  await screen.findByText(/^1 tournament/)
+  one.unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers.filter(({ id }) => id > 2) }), LIST)
+  await screen.findByText('Cup 3')
+  expect(screen.queryByRole('link', { name: ANSWER_NOW })).not.toBeInTheDocument()
 })
 
 test('a filter that does not exist shows every tournament ahead', async () => {
