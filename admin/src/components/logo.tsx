@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import dackel from '@/assets/dackelWalking.svg'
 import dog from '@/assets/dog.png'
@@ -6,25 +7,27 @@ import { useJump } from '@/components/ui/useJump'
 
 const BARKS = ['Wuff!', 'Throw it!', 'Again!', 'Once more!', 'Here comes the Dackel!']
 
-/** The dog jumps under the mouse and barks when petted; its last bark brings the club's Dackel, who walks along the tram's roof. */
+const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+
+/** The dog jumps under the mouse and barks when petted; its last bark brings the club's Dackel, who walks along the tram's roof. The name leads home. */
 export function Logo() {
   const [pets, setPets] = useState(0)
   const { jump, land, jumpClass } = useJump()
   const walks = Math.floor(pets / BARKS.length)
   return (
-    <div className="relative">
+    <div className="relative flex items-center gap-2 text-xl font-bold">
       <button
         type="button"
-        aria-label="dot: pet the dog"
+        aria-label="Pet the dog"
         onClick={() => { setPets(pets + 1) }}
         onMouseEnter={jump}
-        className="flex cursor-pointer items-center gap-2 rounded-full text-xl font-bold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className={`cursor-pointer rounded-full ${FOCUS_RING}`}
       >
-        <span onAnimationEnd={land} className={`origin-bottom ${jumpClass}`}>
+        <span onAnimationEnd={land} className={`block origin-bottom ${jumpClass}`}>
           <img key={pets} src={dog} alt="" className={`size-10 sm:size-14 ${pets > 0 ? 'motion-safe:animate-flip' : ''}`} />
         </span>
-        dot
       </button>
+      <Link to="/" className={`rounded-full ${FOCUS_RING}`}>dot</Link>
       <span aria-live="polite">
         {pets > 0 && <Bubble key={pets} text={BARKS[(pets - 1) % BARKS.length] ?? ''} className="-top-1 left-full" />}
       </span>
