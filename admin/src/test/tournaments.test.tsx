@@ -2,6 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { APPLICATION_LABELS, SURFACE_LABELS } from '@/format'
+import { type Tournament } from '@/components/tournaments/tournamentSummary'
 import { PLAYER, TRAINER, dayIn, tournamentWith } from './fixtures'
 import { clientWith, pick, pickDay, renderAt } from './render'
 
@@ -48,6 +49,36 @@ test('the list shows the tournaments ahead, the last day included, and the past 
   await screen.findByText('Last week')
   expect(names()).toEqual(['Last week', 'Long ago'])
   expect(screen.queryByRole('button', { name: IN })).not.toBeInTheDocument()
+})
+
+test('the answer filter keeps those still to answer, a Maybe included and those the team no longer plays left out, or those answered as picked, on the past ones too', async () => {
+  const answering = (id: number, name: string, availability: 'in' | 'maybe' | 'out' | undefined, rest: Partial<Tournament> = {}) =>
+    tournamentWith({ id, details: { name, startDate: dayIn(id), endDate: dayIn(id) }, players: availability ? [{ ...MINE, availability }] : [], ...rest })
+  const tournaments = async () => [
+    answering(-2, 'Played', 'in'), answering(-1, 'Skipped', 'out'),
+    answering(1, 'Unanswered', undefined), answering(2, 'Maybe', 'maybe'), answering(3, 'Going', 'in'), answering(4, 'Skipping', 'out'),
+    answering(5, 'Cancelled', undefined, { status: 'cancelled' }), answering(6, 'Refused', 'maybe', { status: 'notAccepted' })
+  ]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?answer=open`)
+
+  await screen.findByText('Unanswered')
+  expect(names()).toEqual(['Unanswered', 'Maybe'])
+  await pick(screen.getByRole('combobox', { name: 'Your answer' }), IN)
+  await waitFor(() => { expect(names()).toEqual(['Going']) })
+  fireEvent.click(screen.getByRole('link', { name: 'Past' }))
+  await waitFor(() => { expect(names()).toEqual(['Played']) })
+  await pick(screen.getByRole('combobox', { name: 'Your answer' }), 'Maybe')
+  await waitFor(() => { expect(names()).toEqual([]) })
+  fireEvent.click(screen.getByRole('link', { name: 'Show all' }))
+  await waitFor(() => { expect(names()).toEqual(['Skipped', 'Played']) })
+})
+
+test('a filter that does not exist shows every tournament ahead', async () => {
+  const tournaments = async () => [tournamentWith({ id: 1, details: { name: 'Unanswered' } }), tournamentWith({ id: 2, details: { name: 'Going' }, players: [{ ...MINE, availability: 'in' }] })]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?answer=nope`)
+
+  await screen.findByText('Going')
+  expect(names()).toEqual(['Unanswered', 'Going'])
 })
 
 test('the first answer asks what you play as, then is sent with the note', async () => {
