@@ -4,8 +4,8 @@ import { type ReactNode, useId, useState } from 'react'
 import { pickupSchema } from '#contract'
 import { useAppForm } from '@/components/form'
 import { MATCHING_CHOICES } from '@/components/tournaments/myAnswer'
+import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
-import { errorText } from '@/errors'
 import { Count, Headcount, MatchingCounts, type Tournament } from './tournamentSummary'
 import { useOrpc } from '@/orpc'
 
@@ -19,7 +19,7 @@ function RemovePickup({ player: { id, name } }: { player: Player }) {
   return (
     <>
       <Button variant="ghost" size="sm" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}>Remove</Button>
-      {remove.error && <span role="alert" className="text-red-700">{errorText(remove.error)}</span>}
+      <Refusal error={remove.error} />
     </>
   )
 }
@@ -75,7 +75,7 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
         </form.Field>
         <Button type="submit" size="sm" disabled={add.isPending}>Add</Button>
         <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-        {add.error && <p role="alert" className="w-full text-red-700">{errorText(add.error)}</p>}
+        <Refusal error={add.error} className="w-full" />
       </form.Form>
     </form.AppForm>
   )

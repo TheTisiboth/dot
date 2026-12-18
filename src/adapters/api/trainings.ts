@@ -12,7 +12,7 @@ import type { BotConfig } from '#config/env'
 import { messageUrl } from '#shared/chat'
 import { formatTime } from '#shared/formatters'
 import { atTime } from '#shared/time'
-import { apiFor, readApiFor, refusal } from './procedures'
+import { apiFor, readApiFor, refusal, unlessRefused } from './procedures'
 
 // The trainings page's reach
 const WEEKS_AHEAD = 8
@@ -44,8 +44,8 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
   const shown = (training: Training) => shownTraining(training, stateOf)
 
   /** A change is audited, then shown. */
-  const changed = async (action: string, user: PanelUser, result: OverrideResult, now: Date) => {
-    if ('refused' in result) throw refusal(result.refused)
+  const changed = async (action: string, user: PanelUser, outcome: OverrideResult, now: Date) => {
+    const result = unlessRefused(outcome)
     await audit({ at: now, user, action, before: shown(result.before), after: shown(result.training) })
     return { training: shown(result.training), teamTold: result.teamTold }
   }
@@ -100,8 +100,7 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
 
     addTraining: trainingsApi.addTraining.handler(async ({ input: { date, time, location }, context: { user } }) => {
       const now = new Date()
-      const result = await extras.add({ trainingAt: new Date(`${date}T${time}`), location }, now)
-      if ('refused' in result) throw refusal(result.refused)
+      const result = unlessRefused(await extras.add({ trainingAt: new Date(`${date}T${time}`), location }, now))
       const training = shown(result.training)
       await audit({ at: now, user, action: 'addTraining', before: undefined, after: training })
       return { training }

@@ -30,7 +30,7 @@ function Stats() {
   return (
     <div className="flex flex-col gap-4">
       <nav aria-label="Stats" className="flex gap-1">
-        {TABS.map(name => <Link key={name} to="/stats" search={{ tab: name }} className={buttonVariants({ variant: name === tab ? 'default' : 'ghost', size: 'sm' })}>{TAB_LABELS[name]}</Link>)}
+        {TABS.map(name => <Link key={name} to="/stats" search={{ tab: name }} className={buttonVariants({ variant: 'tab', active: name === tab, size: 'sm' })}>{TAB_LABELS[name]}</Link>)}
       </nav>
       {tab === 'quiz' ? <QuizStats /> : <AttendanceStats year={year} who={who} />}
     </div>

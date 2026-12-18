@@ -1,9 +1,8 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { trainingSettingsSchema } from '#contract'
-import { useAppForm } from '@/components/form'
 import { Group } from '@/components/settings/group'
+import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { Button } from '@/components/ui/button'
-import { fieldErrorsText } from '@/errors'
 import { useOrpc } from '@/orpc'
 
 export const TRAINING_TABS = ['attendance', 'winter', 'summer'] as const
@@ -23,12 +22,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
   const orpc = useOrpc()
   const { data: settings } = useSuspenseQuery(orpc.trainingSettings.queryOptions())
   const save = useMutation(orpc.updateTrainingSettings.mutationOptions())
-  const form = useAppForm({
-    defaultValues: settings,
-    validators: { onChange: trainingSettingsSchema },
-    listeners: { onChange: () => { save.reset() } },
-    onSubmit: async ({ value }) => { await save.mutateAsync(value) }
-  })
+  const { form, outcome } = useSettingsForm(settings, trainingSettingsSchema, save)
 
   const seasonFields = (season: Season) => (
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -62,7 +56,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
 
   return (
     <form.AppForm>
-      <form.SavedForm saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
+      <form.SavedForm {...outcome}>
         {tab === 'attendance'
           ? (
               <Group title="Reminders">

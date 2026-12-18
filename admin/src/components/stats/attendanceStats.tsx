@@ -73,35 +73,49 @@ function MySummary({ trainings, joined, byWeekday }: NonNullable<Attendance['min
   )
 }
 
+/** The bars of each look, for the legend: mine when `mine`, else the team's. */
+const countsOf = ({ records, summary }: Attendance, mine: Attendance['mine']): Array<[Look, number]> => mine
+  ? [['joined', mine.joined], ['missed', mine.trainings - mine.joined], ['unknown', records.length - summary.cancelled - mine.trainings], ['cancelled', summary.cancelled]]
+  : [['held', summary.held], ['lowAttendance', summary.lowAttendance], ['cancelled', summary.cancelled]]
+
+/** The years with a record, and this one even before it has any. */
+function YearTabs({ years, year, who }: { years: number[]; year: number; who: 'me' | undefined }) {
+  const tabs = [...new Set([...years, new Date().getFullYear()])].sort((a, b) => a - b)
+  return (
+    <nav aria-label="Year" className="flex gap-1">
+      {tabs.map(tab => <Link key={tab} to="/stats" search={{ year: tab, who }} className={buttonVariants({ variant: 'tab', active: tab === year, size: 'sm' })}>{String(tab)}</Link>)}
+    </nav>
+  )
+}
+
+function WhoseAttendance({ year, mine }: { year: number; mine: boolean }) {
+  const navigate = useNavigate()
+  return (
+    <PillGroup role="group" aria-label="Whose attendance" className="rounded-full bg-muted p-1">
+      <Button size="sm" variant="choice" aria-pressed={!mine} onClick={() => navigate({ to: '/stats', search: { year } })}>Everyone</Button>
+      <Button size="sm" variant="choice" aria-pressed={mine} onClick={() => navigate({ to: '/stats', search: { year, who: 'me' } })}>Just me</Button>
+    </PillGroup>
+  )
+}
+
 export function AttendanceStats({ year, who }: { year: number; who: 'me' | undefined }) {
   const orpc = useOrpc()
-  const navigate = useNavigate()
-  const { data: { years, records, summary, mine: myAttendance } } = useSuspenseQuery(orpc.attendance.queryOptions({ input: { year } }))
+  const { data: attendance } = useSuspenseQuery(orpc.attendance.queryOptions({ input: { year } }))
+  const { years, records, summary } = attendance
   // A guest has none, even from a link to it
-  const mine = who === 'me' ? myAttendance : null
-  const tabs = [...new Set([...years, new Date().getFullYear()])].sort((a, b) => a - b)
+  const mine = who === 'me' ? attendance.mine : null
   const points = records.map(record => ({ ...record, day: formatDay(record.trainingAt), look: mine ? myLook(record) : record.outcome }))
-  const counts: Array<[Look, number]> = mine
-    ? [['joined', mine.joined], ['missed', mine.trainings - mine.joined], ['unknown', records.length - summary.cancelled - mine.trainings], ['cancelled', summary.cancelled]]
-    : [['held', summary.held], ['lowAttendance', summary.lowAttendance], ['cancelled', summary.cancelled]]
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Year" className="flex gap-1">
-          {tabs.map(tab => <Link key={tab} to="/stats" search={{ year: tab, who }} className={buttonVariants({ variant: tab === year ? 'default' : 'ghost', size: 'sm' })}>{String(tab)}</Link>)}
-        </nav>
-        {myAttendance && (
-          <PillGroup role="group" aria-label="Whose attendance" className="rounded-full bg-muted p-1">
-            <Button size="sm" variant="choice" aria-pressed={!mine} onClick={() => navigate({ to: '/stats', search: { year } })}>Everyone</Button>
-            <Button size="sm" variant="choice" aria-pressed={!!mine} onClick={() => navigate({ to: '/stats', search: { year, who: 'me' } })}>Just me</Button>
-          </PillGroup>
-        )}
+        <YearTabs years={years} year={year} who={who} />
+        {attendance.mine && <WhoseAttendance year={year} mine={!!mine} />}
       </div>
       {records.length === 0
         ? <p className="text-sm text-muted-foreground">{`No training recorded in ${year}.`}</p>
         : (
             <>
-              <Legend counts={counts} />
+              <Legend counts={countsOf(attendance, mine)} />
               <div className="h-80 rounded-md border border-border bg-card pt-4 pr-4" role="img" aria-label={`Players per training in ${year}, ${mine ? 'and whether you were in' : 'against the players needed'}`}>
                 <ResponsiveContainer>
                   <ComposedChart data={points}>

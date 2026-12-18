@@ -3,8 +3,8 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
 import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
 import { useAppForm } from '@/components/form'
+import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
-import { errorText } from '@/errors'
 import { formatDateTime } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -32,7 +32,7 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
           {field => <input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border bg-card px-2 text-base max-sm:order-first max-sm:w-full sm:text-sm" />}
         </form.Field>
         <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
-        {review.error && <p role="alert" className="w-full text-red-700">{errorText(review.error)}</p>}
+        <Refusal error={review.error} className="w-full" />
       </form.Form>
     </form.AppForm>
   )

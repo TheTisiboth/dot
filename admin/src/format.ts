@@ -10,6 +10,9 @@ const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' 
 
 const WHOLE_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
+/** 7 as 07, as months, days, hours and minutes are written in a date or a time. */
+export const twoDigits = (value: number): string => String(value).padStart(2, '0')
+
 export const formatDateTime = (date: Date): string => DATE_TIME.format(date)
 
 export const formatDay = (date: Date): string => DAY.format(date)

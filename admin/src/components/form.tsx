@@ -4,15 +4,13 @@ import { type ReactNode, useId } from 'react'
 import { Button } from '@/components/ui/button'
 import { INPUT, Labelled } from '@/components/ui/labelled'
 import { type MonthDay, YearlyDatePicker } from '@/components/ui/yearlyDatePicker'
-import { WEEKDAYS } from '@/format'
+import { WEEKDAYS, twoDigits } from '@/format'
 
 // The form fields of the panel, bound to TanStack Form: each reads and writes its field, and shows its errors
 
 const { fieldContext, formContext, useFieldContext, useFormContext } = createFormHookContexts()
 
 type TimeOfDay = { hour: number; minute: number }
-
-const pad = (value: number) => String(value).padStart(2, '0')
 
 /** The schema's messages for this field, from the form's validation. */
 function Errors() {
@@ -169,7 +167,7 @@ function TimeField({ label }: { label: string }) {
       <input
         type="time"
         name={field.name}
-        value={`${pad(hour)}:${pad(minute)}`}
+        value={`${twoDigits(hour)}:${twoDigits(minute)}`}
         onChange={event => { if (event.target.value) field.handleChange({ hour: Number(event.target.value.slice(0, 2)), minute: Number(event.target.value.slice(3, 5)) }) }}
         onBlur={field.handleBlur}
         className={INPUT}
