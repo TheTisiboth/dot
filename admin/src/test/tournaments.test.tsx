@@ -295,6 +295,19 @@ test('moving the first day of a one-day tournament moves it whole', async () => 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY }) as object }]) })
 })
 
+test('the last day shows the first day until another is picked, and its calendar opens on it', async () => {
+  renderAt(clientWith(async () => PLAYER), NEW_PAGE)
+
+  const first = await screen.findByRole('combobox', { name: /^First day/ })
+  await pickDay(first, NEW_DAY)
+  const last = screen.getByRole('combobox', { name: /^Last day/ })
+  expect(last).toHaveTextContent(first.textContent)
+  fireEvent.click(last)
+
+  const calendar = await screen.findByRole('dialog')
+  expect(calendar.querySelector(`[data-day="${NEW_DAY}"]:not([data-outside])`)).toHaveAttribute('data-selected', 'true')
+})
+
 test('several people can be put in charge, each taken off again, but never nobody', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { updateTournament: procedure }), EDIT_PAGE)

@@ -49,9 +49,10 @@ function Picker({ text, placeholder, children }: { text: string | undefined; pla
 
 const isoDay = (date: Date): string => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
 
-/** A day, YYYY-MM-DD, or '' for none; `clearable` lets it go back to none. */
-export function DatePicker({ value, onPick, clearable = false }: { value: string; onPick: (day: string) => void; clearable?: boolean }) {
-  const selected = value === '' ? undefined : dayStart(value)
+/** A day, YYYY-MM-DD, or '' for none, shown as the `fallback` day if any; `clearable` lets it go back to none. */
+export function DatePicker({ value, onPick, clearable = false, fallback = '' }: { value: string; onPick: (day: string) => void; clearable?: boolean; fallback?: string }) {
+  const shown = value === '' ? fallback : value
+  const selected = shown === '' ? undefined : dayStart(shown)
   return (
     <Picker text={selected && formatWholeDay(selected)} placeholder="Pick a day">
       {close => (

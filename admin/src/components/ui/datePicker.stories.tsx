@@ -25,5 +25,8 @@ export const Clearable: Story = { render: () => <Day start="2027-03-07" clearabl
 
 export const Empty: Story = { render: () => <Day start="" clearable /> }
 
+/** None stands for another day, shown until one is picked. */
+export const Fallback: Story = { render: () => <Labelled label="Last day"><DatePicker value="" onPick={() => undefined} clearable fallback="2027-03-07" /></Labelled> }
+
 /** A day and a month that come back every year: no year, no 29 February. */
 export const EveryYear: Story = { render: () => <Yearly /> }
