@@ -376,7 +376,11 @@ which nothing outside the bot process can do. SQLite takes one writer.
 - The panel is a React single-page app in the `admin/` npm workspace (Vite, TanStack Router,
   Query, Table, Form, Tailwind, shadcn/ui), built to static files the bot serves on the same
   origin as the API: one container, one domain, no CORS.
-- Sign-in is Log in with Telegram (OpenID Connect). Roles come from the chats, checked with the
+- Sign-in is Log in with Telegram (OpenID Connect). Inside Telegram, whose login page cannot hand
+  over to the app it runs in, the same button opens the page in the bot's Mini App, where the
+  launch data Telegram signs with the bot token logs in (`/auth/telegram-app`, at most an hour old).
+  Telegram Web shows a Mini App in a frame, which the panel refuses (a hidden frame could trick a
+  click), and drops its cookies there: it keeps the OpenID login. Roles come from the chats, checked with the
   Bot API at each call (cached 5 minutes): a member of the team chat is a user, of the trainer
   chat a trainer, of the admin chat an admin, and each role comes with those below it.
   `OWNER_TELEGRAM_ID` is an admin in none of them. Leaving a chat ends what it gave. A lookup

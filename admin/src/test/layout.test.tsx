@@ -1,19 +1,34 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vitest'
 import { ADMIN, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const DISC = 'img[class*="animate-fly"]'
 
-test('signed out, the panel offers the Telegram login, which comes back to the page that was opened', async () => {
-  renderAt(clientWith(async () => { throw new ORPCError('UNAUTHORIZED') }), '/quiz?difficulty=hard')
+const PAGE = '/quiz?difficulty=hard'
 
+// Signed out on PAGE: where the login button goes
+const loginLink = async () => {
+  renderAt(clientWith(async () => { throw new ORPCError('UNAUTHORIZED') }), PAGE)
   const link = await screen.findByRole('link', { name: /log in with telegram/i })
-  const { pathname, searchParams } = new URL(link.getAttribute('href') ?? '', 'https://panel.example')
+  return new URL(link.getAttribute('href') ?? '', 'https://panel.example')
+}
+
+test('signed out, the panel offers the Telegram login, which comes back to the page that was opened', async () => {
+  const { pathname, searchParams } = await loginLink()
   expect(pathname).toBe('/auth/login')
-  expect(searchParams.get('to')).toBe('/quiz?difficulty=hard')
+  expect(searchParams.get('to')).toBe(PAGE)
 })
+
+test('signed out inside Telegram, the same login opens the page in the bot\'s Mini App instead', async () => {
+  Object.assign(window, { TelegramWebviewProxy: {} })
+  const { pathname, searchParams } = await loginLink()
+  expect(pathname).toBe('/auth/telegram-app')
+  expect(searchParams.get('to')).toBe(PAGE)
+})
+
+afterEach(() => { Reflect.deleteProperty(window, 'TelegramWebviewProxy') })
 
 test('signed in, the layout shows the admin and their role, and a logout', async () => {
   renderAt(clientWith(async () => ADMIN))

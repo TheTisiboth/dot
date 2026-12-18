@@ -7,7 +7,7 @@ export interface LoginCheck {
 }
 
 /** The Telegram user a login names. */
-interface TelegramIdentity {
+export interface TelegramIdentity {
   telegramId: string;
   name: string;
   /** Their public Telegram username, when they have one. */
@@ -23,6 +23,9 @@ export interface IdentityProvider {
   /** The user the callback names, once its state and PKCE check out; throws otherwise. */
   finish: (callbackUrl: URL, check: LoginCheck) => Promise<TelegramIdentity>;
 }
+
+/** The Telegram user who opened the bot's Mini App, and what its link carried after `startapp=`; throws unless Telegram signed it lately. */
+export type MiniAppLaunch = (initData: string, now: Date) => { identity: TelegramIdentity; startParam?: string }
 
 interface Session extends TelegramIdentity {
   expiresAt: Date;
