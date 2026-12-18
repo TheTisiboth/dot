@@ -43,15 +43,15 @@ function NumberField({ label, unit, hint }: { label: string; unit?: string; hint
   )
 }
 
-/** Text, on several lines when `multiline`, a day or a time by `type`; blank means none when `optional`. */
-function TextField({ label, hint, placeholder, optional = false, multiline = false, type = 'text' }: { label: string; hint?: string; placeholder?: string; optional?: boolean; multiline?: boolean; type?: 'text' | 'date' | 'time' | 'url' }) {
+/** Text, on several lines when `multiline`, a day or a time by `type`; blank means none when `optional`, which a day shows as its `fallback`. */
+function TextField({ label, hint, placeholder, fallback, optional = false, multiline = false, type = 'text' }: { label: string; hint?: string; placeholder?: string; fallback?: string; optional?: boolean; multiline?: boolean; type?: 'text' | 'date' | 'time' | 'url' }) {
   const field = useFieldContext<string | null | undefined>()
   const value = field.state.value ?? ''
   const change = (text: string) => { field.handleChange(optional && text === '' ? undefined : text) }
   const control = { name: field.name, value, onChange: ({ target }: { target: { value: string } }) => { change(target.value) }, onBlur: field.handleBlur, placeholder }
   return (
     <Labelled label={optional ? `${label} (optional)` : label}>
-      {type === 'date' && <DatePicker value={value} onPick={change} clearable={optional} />}
+      {type === 'date' && <DatePicker value={value} onPick={change} clearable={optional} fallback={fallback} />}
       {type === 'time' && <TimePicker value={value} onPick={change} />}
       {(type === 'text' || type === 'url') && (multiline ? <Textarea {...control} /> : <Input {...control} type={type} />)}
       <Hint>{hint}</Hint>
