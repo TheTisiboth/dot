@@ -152,6 +152,12 @@ test('the dog of the scene barks at each tap, also while the disc flies', async 
   expect(bark()).not.toBe(first)
 })
 
+test('the name of the logo leads back to the overview', async () => {
+  renderAt(clientWith(async () => ADMIN), PAGE)
+
+  expect(await screen.findByRole('link', { name: 'dot' })).toHaveAttribute('href', '/')
+})
+
 test('petting the logo makes the dog bark, and only the fifth time brings the Dackel', async () => {
   const { container } = renderAt(clientWith(async () => ADMIN))
   const logo = await screen.findByRole('button', { name: /pet the dog/i })
