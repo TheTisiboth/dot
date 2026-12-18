@@ -17,7 +17,7 @@ type Answer = Parameters<ApiClient['setAvailability']>[0]
 /** An answer being written: what I play as is not known yet on a first one. */
 interface Draft { id: number; availability: Availability; matching?: Player['matching']; note?: string | null }
 
-const ANSWERED: Record<Availability, string> = { in: 'You\'re in', maybe: 'You may join', out: 'You can\'t join' }
+export const ANSWERED: Record<Availability, string> = { in: 'You\'re in', maybe: 'You may join', out: 'You can\'t join' }
 const AVAILABILITIES = Object.keys(AVAILABILITY_LABELS) as Availability[]
 
 /** FMP or MMP, spelled out: not everyone knows them. */

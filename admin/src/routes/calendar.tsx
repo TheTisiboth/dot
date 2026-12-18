@@ -2,7 +2,8 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
-import { type Tournament } from '@/components/tournaments/tournamentSummary'
+import { ANSWERED } from '@/components/tournaments/myAnswer'
+import { AvailabilityIcon, type Tournament } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
 import { Pill } from '@/components/ui/pill'
 import { APPLICATION_LABELS, WEEKDAYS, dayStart, formatDay, formatMonth, formatTime, twoDigits } from '@/format'
@@ -60,9 +61,12 @@ function TrainingEntry({ training: { startsAt, location: { name, url }, cancelle
   )
 }
 
-function TournamentEntry({ tournament: { id, status, details: { name, location } } }: { tournament: Tournament }) {
+/** Its colour says whether the team goes; the icon, on white to show on either colour, my answer. */
+function TournamentEntry({ tournament: { id, status, details: { name, location }, players } }: { tournament: Tournament }) {
+  const mine = players.find(player => player.mine)?.availability
   return (
     <Link to="/tournaments/$id" params={{ id: String(id) }} title={APPLICATION_LABELS[status]} className={`${ENTRY} block hover:underline ${status === 'confirmed' ? 'bg-primary text-primary-foreground' : 'bg-tram/50'}`}>
+      {mine && <span role="img" aria-label={ANSWERED[mine]} className="mr-1 inline-flex rounded-full bg-card align-text-bottom"><AvailabilityIcon availability={mine} /></span>}
       <strong>{name}</strong>
       {` · ${location}`}
     </Link>
