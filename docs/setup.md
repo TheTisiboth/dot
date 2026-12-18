@@ -89,7 +89,7 @@ Who may do what comes from the chats, the highest role winning; leaving a chat e
 A [guest](#guest-link) sees what a trainer sees, and saves nothing; having no attendance, only the team's.
 
 The trainer chat has to be a group of its own: membership is per group, so as a topic of the team
-chat it would make everyone a trainer. `npm run panel:demo` shows each role
+chat it would make everyone a trainer. `npm run panel:mock-telegram` shows each role
 ([development](development.md#admin-panel)).
 
 ### Guest link

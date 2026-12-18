@@ -16,11 +16,11 @@ import { type ApplicationStatus, type TournamentDetails } from '#tournament/doma
 import { testConfig } from './fixtures/config'
 import { migratedDatabase } from './helpers/database'
 
-// `npm run panel:demo`: the panel with a fake login. In test/, so .dockerignore keeps it out of the image
+// `npm run panel:mock-telegram`: the panel with a fake login. In test/, so .dockerignore keeps it out of the image
 
 const PORT = 3015
-// Any name under localtest.me is 127.0.0.1
-const PANEL_URL = `http://dev.localtest.me:${PORT}`
+// Any name under .localhost is this machine, without DNS, with cookies apart from localhost's
+const PANEL_URL = `http://dev.localhost:${PORT}`
 const APP_PORT = 3016
 const BOT_ID = 1
 const GUEST_KEY = 'demo-guest-key-only-on-this-machine'

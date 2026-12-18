@@ -22,7 +22,8 @@
     "verify": "npm run check && npm test && npm test -w admin",
     "db:seed": "tsx src/seed.ts",
     "db:seed:dev": "tsx src/seed.ts --dev",
-    "panel:demo": "npm run build -w admin && tsx test/panelDemo.ts",
+    "panel:mock-telegram": "npm run build -w admin && tsx test/panelDemo.ts",
+    "panel:real-telegram": "PANEL_URL=https://dot.localtest.me:5173 npm run dev & npm run dev -w admin -- --mode telegram",
     "docker:up": "docker compose up --build",
     "release": "npm version --no-git-tag-version"
   },
