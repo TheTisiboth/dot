@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { CircleQuestionMark } from 'lucide-react'
+import { CalendarDays, CircleQuestionMark } from 'lucide-react'
 import { z } from 'zod'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
@@ -75,12 +75,17 @@ function Tournaments() {
   const shown = inTab.filter(answered(answer))
   const noneText = when === 'past' ? 'No past tournament.' : 'No tournament ahead. Add the next one!'
   const waiting = when === 'past' ? 0 : inTab.filter(toAnswer).length
+  const nextMonth = tournaments.find(tournament => !isPast(tournament))?.details.startDate.slice(0, 7)
   return (
     <div className="flex flex-col gap-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Which tournaments" className="flex gap-1">
           <Link from={Route.fullPath} search={previous => ({ ...previous, when: undefined })} className={buttonVariants({ variant: 'tab', active: when !== 'past', size: 'sm' })}>Upcoming</Link>
           <Link from={Route.fullPath} search={previous => ({ ...previous, when: 'past' })} className={buttonVariants({ variant: 'tab', active: when === 'past', size: 'sm' })}>Past</Link>
+          <Link to="/calendar" search={{ month: nextMonth }} className={buttonVariants({ variant: 'tab', active: false, size: 'sm' })}>
+            <CalendarDays aria-hidden className="size-4" />
+            <span className="max-sm:sr-only">Month view</span>
+          </Link>
         </nav>
         <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>Add a tournament</Link>
       </div>
