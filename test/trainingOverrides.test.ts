@@ -3,6 +3,8 @@ import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingOverrides as overrideRows } from '#adapters/db/trainingOverrides'
+import { readFileSync } from 'node:fs'
+import { auditLog } from '#adapters/db/auditLog'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { overrideCommands, parseMove } from '#adapters/commands/overrides'
 import { publicCommands } from '#adapters/commands/public'
@@ -50,7 +52,7 @@ test('cancelling before the announcement stores it and tells no one; only that t
   startAt(beforeTraining(30 * HOUR_MS))
   const { overrides, calendar, teamNotices } = build({ announced: false })
 
-  const result = await overrides.cancel(TRAINING, new Date())
+  const result = await overrides.cancel(TRAINING, undefined, new Date())
 
   assert.ok('training' in result && result.teamTold === 'notAnnounced')
   assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelled, true)
@@ -63,7 +65,7 @@ test('cancelling after the announcement replies on it once, and disarms its chec
   const { overrides, attendance, bot, teamNotices } = build()
   attendance.armNextChecks(new Date())
 
-  await overrides.cancel(TRAINING, new Date())
+  await overrides.cancel(TRAINING, undefined, new Date())
 
   const [notice] = teamNotices()
   assert.equal(teamNotices().length, 1)
@@ -79,7 +81,7 @@ test('moving after the announcement replies with the new start and place, and re
   const { overrides, attendance, bot, teamNotices } = build()
   attendance.armNextChecks(new Date())
 
-  await overrides.move(TRAINING, { startsAt: at(2027, 6, 9, 20, 15), location: { name: 'Beach' } }, new Date())
+  await overrides.move(TRAINING, { startsAt: at(2027, 6, 9, 20, 15), location: { name: 'Beach' } }, undefined, new Date())
 
   const [notice] = teamNotices()
   assert.ok(notice.text.includes('20:15'))
@@ -98,9 +100,9 @@ test('moving or cancelling a training announced days ahead tells the team on its
   const { overrides, attendance, teamNotices } = build({ announced: false, posts })
   await attendance.armNextChecks(new Date())
 
-  await overrides.move(NEXT_TRAINING, { location: { name: 'Beach' } }, new Date())
-  await overrides.cancel(NEXT_TRAINING, new Date())
-  await overrides.cancel(TRAINING, new Date())
+  await overrides.move(NEXT_TRAINING, { location: { name: 'Beach' } }, undefined, new Date())
+  await overrides.cancel(NEXT_TRAINING, undefined, new Date())
+  await overrides.cancel(TRAINING, undefined, new Date())
 
   assert.deepEqual(teamNotices().map(({ options }) => options.reply_to_message_id), [77, 77])
 })
@@ -108,7 +110,7 @@ test('moving or cancelling a training announced days ahead tells the team on its
 test('undo brings the regular training back and tells the team it was announced', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { overrides, calendar, teamNotices } = build()
-  await overrides.cancel(TRAINING, new Date())
+  await overrides.cancel(TRAINING, undefined, new Date())
 
   await overrides.undo(TRAINING, new Date())
 
@@ -121,8 +123,8 @@ test('a training that already started, or no training at all, changes nothing', 
   startAt(beforeTraining(-MINUTE_MS))
   const { overrides, store, teamNotices } = build()
 
-  assert.ok('refused' in await overrides.cancel(TRAINING, new Date()))
-  assert.ok('refused' in await overrides.cancel(at(2027, 6, 10, 19, 30), new Date()))
+  assert.ok('refused' in await overrides.cancel(TRAINING, undefined, new Date()))
+  assert.ok('refused' in await overrides.cancel(at(2027, 6, 10, 19, 30), undefined, new Date()))
   assert.deepEqual(store.all(), [])
   assert.deepEqual(teamNotices(), [])
 })
@@ -132,7 +134,7 @@ test('an override survives a restart and the purge deletes it with its training 
   const first = overrideRows(database)
   await first.load()
   await first.save({ trainingAt: TRAINING, cancelled: false, startsAt: at(2027, 6, 9, 20, 15), location: { name: 'Beach', url: 'https://maps.example/beach' } })
-  await first.save({ trainingAt: NEXT_TRAINING, cancelled: true })
+  await first.save({ trainingAt: NEXT_TRAINING, cancelled: true, changedBy: 'Ana' })
 
   const restarted = overrideRows(database)
   await restarted.load()
@@ -140,6 +142,7 @@ test('an override survives a restart and the purge deletes it with its training 
   assert.deepEqual(calendar.trainingStartingAt(TRAINING)?.startsAt, at(2027, 6, 9, 20, 15))
   assert.equal(calendar.trainingStartingAt(TRAINING)?.location.url, 'https://maps.example/beach')
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.cancelled, true)
+  assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.changedBy, 'Ana')
 
   await sentPosts(database).deleteTrainingsBefore(NEXT_TRAINING)
   const afterPurge = overrideRows(database)
@@ -159,8 +162,50 @@ test('/cancel offers the next trainings as buttons, and a tap cancels the one ta
   await bot.tap(buttons[1].callback_data, { ...ADMIN, messageId })
 
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.cancelled, true)
+  assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.changedBy, 'Player')
   assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelled, false)
   assert.ok(lastReply(ADMIN).includes(EMOJIS.CHECK_MARK))
+})
+
+test('a change keeps who made it, the next change names its own maker or none, and undo forgets it', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { overrides, calendar } = build({ announced: false })
+  const changedBy = () => calendar.trainingStartingAt(TRAINING)?.changedBy
+
+  await overrides.cancel(TRAINING, 'Ana', new Date())
+  assert.equal(changedBy(), 'Ana')
+  await overrides.move(TRAINING, { location: { name: 'Beach' } }, undefined, new Date())
+  assert.equal(changedBy(), undefined)
+  await overrides.move(TRAINING, { startsAt: at(2027, 6, 9, 20, 15) }, 'Ben', new Date())
+  assert.equal(changedBy(), 'Ben')
+  await overrides.undo(TRAINING, new Date())
+  assert.equal(changedBy(), undefined)
+})
+
+test('the migration names who made a change from the panel before names were kept, if the override is still that change', async () => {
+  const database = await migratedDatabase()
+  const rows = overrideRows(database)
+  await rows.load()
+  const record = auditLog(database)
+  let minute = 0
+  const panel = (action: string, name: string, scheduledAt: Date) =>
+    record({ at: at(2027, 6, 1, 10, minute++), user: { telegramId: '1', name }, action, before: { scheduledAt }, after: undefined })
+  const [moved, viaTelegram] = [at(2027, 6, 16, 19, 30), at(2027, 6, 20, 19, 0)]
+  await panel('cancelTraining', 'Ana', TRAINING)
+  await panel('moveTraining', 'Ben', NEXT_TRAINING)
+  await panel('cancelTraining', 'Cleo', NEXT_TRAINING)
+  // Cancelled from the panel, then undone and moved from Telegram
+  await panel('cancelTraining', 'Dan', moved)
+  for (const trainingAt of [TRAINING, NEXT_TRAINING, viaTelegram]) await rows.save({ trainingAt, cancelled: true })
+  await rows.save({ trainingAt: moved, cancelled: false, location: { name: 'Beach' } })
+
+  const backfill = readFileSync('prisma/migrations/20261219090000_training_override_changed_by/migration.sql', 'utf8').split(/;\s*$/m).find(statement => statement.includes('UPDATE'))
+  await database.$executeRawUnsafe(backfill ?? '')
+
+  const reloaded = overrideRows(database)
+  await reloaded.load()
+  const nameOf = (training: Date) => reloaded.all().find(({ trainingAt }) => trainingAt.getTime() === training.getTime())?.changedBy
+  assert.deepEqual([TRAINING, NEXT_TRAINING, moved, viaTelegram].map(nameOf), ['Ana', 'Cleo', undefined, undefined])
 })
 
 test('/move changes the time and place of that day\'s training, and /training shows it', async () => {
@@ -248,11 +293,11 @@ test('when the team cannot be told, the change stands, its checks follow, and th
 test('a training moved later can still be cancelled past its regular start, but not put back to it', async () => {
   startAt(beforeTraining(30 * HOUR_MS))
   const { overrides, calendar } = build({ announced: false })
-  await overrides.move(TRAINING, { startsAt: at(2027, 6, 9, 21, 30) }, new Date())
+  await overrides.move(TRAINING, { startsAt: at(2027, 6, 9, 21, 30) }, undefined, new Date())
   const pastRegularStart = at(2027, 6, 9, 20, 0)
 
   assert.equal(overrides.active(pastRegularStart).length, 1)
   assert.ok('refused' in await overrides.undo(TRAINING, pastRegularStart))
-  assert.ok('training' in await overrides.cancel(TRAINING, pastRegularStart))
+  assert.ok('training' in await overrides.cancel(TRAINING, undefined, pastRegularStart))
   assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelled, true)
 })

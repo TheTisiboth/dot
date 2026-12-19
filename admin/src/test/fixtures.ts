@@ -92,7 +92,7 @@ export const BOT_SETTINGS: BotSettings = { enableTrainerMessages: true, llmEnabl
 export const USUAL: ApiOutputs['usualTraining'] = { time: '19:30', location: { name: PLACE.name, url: 'https://maps.example/beach' } }
 export const TRAININGS: Trainings = [
   { scheduledAt: NEXT, startsAt: NEXT, location: PLACE, season: 'summer', state: 'regular', announced: { link: POST_LINK, count: 5, threshold: 8 }, announceable: false },
-  { scheduledAt: new Date(2027, 5, 13, 19, 0), startsAt: new Date(2027, 5, 13, 19, 0), location: PLACE, season: 'summer', state: 'cancelled', announced: null, announceable: false }
+  { scheduledAt: new Date(2027, 5, 13, 19, 0), startsAt: new Date(2027, 5, 13, 19, 0), location: PLACE, season: 'summer', state: 'cancelled', changedBy: 'Ana', announced: null, announceable: false }
 ]
 
 const pad = (value: number) => String(value).padStart(2, '0')

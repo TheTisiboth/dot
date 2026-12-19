@@ -51,14 +51,16 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
   }
 
   return {
-    trainings: trainingsReadApi.trainings.handler(async () => {
+    trainings: trainingsReadApi.trainings.handler(async ({ context: { user } }) => {
       const now = new Date()
       return await Promise.all(trainingsAhead(now, WEEKS_AHEAD).map(async training => {
+        // A guest gets no name (DOT-014)
+        const listed = { ...shown(training), changedBy: readsOnly(user) ? undefined : training.changedBy }
         const id = await attendance.announcementSent(training)
-        if (id === undefined) return { ...shown(training), announced: null, announceable: !training.cancelled }
+        if (id === undefined) return { ...listed, announced: null, announceable: !training.cancelled }
         const count = training.cancelled ? undefined : await attendance.liveCount(now, training)
         const announced = { link: messageUrl(config.telegram.teamChat, id), count: typeof count === 'object' ? count.count : undefined, threshold: training.minAttendance }
-        return { ...shown(training), announced, announceable: false }
+        return { ...listed, announced, announceable: false }
       }))
     }),
 
@@ -78,14 +80,14 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
 
     cancelTraining: trainingsApi.cancelTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
       const now = new Date()
-      return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, now), now)
+      return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, user.name, now), now)
     }),
 
     moveTraining: trainingsApi.moveTraining.handler(async ({ input: { scheduledAt, time, location }, context: { user } }) => {
       const now = new Date()
       const [hour, minute] = time?.split(':').map(Number) ?? []
       const startsAt = time === undefined ? undefined : atTime(scheduledAt, { hour, minute })
-      return await changed('moveTraining', user, await overrides.move(scheduledAt, { startsAt, location }, now), now)
+      return await changed('moveTraining', user, await overrides.move(scheduledAt, { startsAt, location }, user.name, now), now)
     }),
 
     undoOverride: trainingsApi.undoOverride.handler(async ({ input: { scheduledAt }, context: { user } }) => {

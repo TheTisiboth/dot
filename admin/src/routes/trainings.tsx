@@ -181,7 +181,17 @@ function Trainings() {
   const columns = column.columns([
     column.accessor('startsAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.startsAt) }),
     column.accessor(({ location }) => location.name, { id: 'place', header: 'Place', sortFn: 'text' }),
-    column.accessor(({ state }) => TRAINING_STATE_LABELS[state], { id: 'status', header: 'Status', sortFn: 'text', cell: ({ row: { original: { state } } }) => <Pill tone={STATE_TONES[state]}>{TRAINING_STATE_LABELS[state]}</Pill> }),
+    column.accessor(({ state }) => TRAINING_STATE_LABELS[state], {
+      id: 'status',
+      header: 'Status',
+      sortFn: 'text',
+      cell: ({ row: { original: { state, changedBy } } }) => (
+        <span className="inline-flex flex-col items-start gap-0.5 align-top">
+          <Pill tone={STATE_TONES[state]}>{TRAINING_STATE_LABELS[state]}</Pill>
+          {changedBy && <span className="text-xs text-muted-foreground">{`by ${changedBy}`}</span>}
+        </span>
+      )
+    }),
     column.display({ id: 'announcement', header: 'Announcement', cell: ({ row }) => <Announced announced={row.original.announced} /> }),
     column.display({
       id: 'actions',

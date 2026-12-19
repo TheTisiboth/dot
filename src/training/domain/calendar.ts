@@ -25,6 +25,8 @@ export interface Training {
   cancelled: boolean;
   /** Set when a trainer added it: as it was added, before any override. */
   extra?: ExtraTraining;
+  /** Who cancelled or moved it, by name. */
+  changedBy?: string;
 }
 
 /** A practice at its configured time, or an extra training as it was added, before any override. */
@@ -78,7 +80,8 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
       minAttendance: seasonConfig.minAttendance,
       keyRequestEnabled: seasonConfig.keyRequestEnabled,
       cancelled: override?.cancelled ?? false,
-      ...(extra && { extra })
+      ...(extra && { extra }),
+      ...(override?.changedBy !== undefined && { changedBy: override.changedBy })
     }
   }
 

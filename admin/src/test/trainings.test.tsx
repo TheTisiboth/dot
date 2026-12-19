@@ -12,11 +12,11 @@ const UNANNOUNCED = [...TRAININGS, { ...TRAININGS[0], scheduledAt: LATER, starts
 const ADD = 'Add a training'
 const FRIDAY = '2027-06-11'
 
-test('the trainings page lists each training with its status and count, and offers what applies to it', async () => {
+test('the trainings page lists each training with its status, who changed it, and count, and offers what applies to it', async () => {
   renderAt(clientWith(async () => ADMIN), TRAININGS_PAGE)
 
   expect(await screen.findByRole('link', { name: MISSING_PLAYERS })).toHaveAttribute('href', POST_LINK)
-  expect(screen.getByText('Cancelled')).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: /Cancelled.*Ana/ })).toBeInTheDocument()
   expect(screen.getAllByRole('button', { name: 'Back to the schedule' })).toHaveLength(1)
 })
 

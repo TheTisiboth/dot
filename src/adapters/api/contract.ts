@@ -242,7 +242,13 @@ export const contract = {
   /** What `/status` says, now. */
   overview: oc.output(overview),
   /** The trainings of the next 8 weeks, and the extra ones after. */
-  trainings: oc.output(z.array(training.extend({ announced, /** Whether `announceTraining` would take it. */ announceable: z.boolean() }))),
+  trainings: oc.output(z.array(training.extend({
+    announced,
+    /** Whether `announceTraining` would take it. */
+    announceable: z.boolean(),
+    /** Who cancelled or moved it, by name; never for a guest. */
+    changedBy: z.string().optional()
+  }))),
   /** The trainings of a month, for whoever uses the panel: past days as they were recorded, then as planned now. */
   monthTrainings: oc.input(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM') })).output(z.array(z.object({ startsAt: z.date(), location, cancelled: z.boolean() }))),
   /** Where anyone opens the shared calendar and subscribes to it; null when not set. */
