@@ -147,6 +147,14 @@ test('the status filter keeps the tournaments where the team stands as picked, w
   await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 3', 'Cup 4']) })
 })
 
+test('in the list, each count names who it counts, by matching', async () => {
+  renderAt(clientWith(async () => PLAYER), LIST)
+
+  await screen.findByText(NAME)
+  // getBy fails on two matches: each name is in one count only
+  for (const name of ['Alex', 'Robin', 'Anja', 'Jo']) expect(screen.getByRole('img', { name: new RegExp(`\\b${name}\\b`) })).toBeInTheDocument()
+})
+
 test('the first answer asks what you play as, then is sent with the note', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { setAvailability: procedure }), LIST)
