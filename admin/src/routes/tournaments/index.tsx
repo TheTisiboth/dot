@@ -7,6 +7,7 @@ import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } fr
 import { buttonVariants } from '@/components/ui/button'
 import { CARD } from '@/components/ui/card'
 import { Labelled } from '@/components/ui/labelled'
+import { Pill } from '@/components/ui/pill'
 import { type Option, Select } from '@/components/ui/select'
 import { AVAILABILITY_LABELS, dayStart, formatMonth } from '@/format'
 import { useOrpc } from '@/orpc'
@@ -47,13 +48,25 @@ const byMonth = (tournaments: Tournament[]) => tournaments.reduce<{ month: strin
   return groups
 }, [])
 
+const ANSWER_TONES = { in: 'success', maybe: 'warning', out: 'neutral' } as const
+
+/** Mine, or To answer while it waits for it; nothing on one gone by or the team no longer plays. */
+function MyAnswerBadge({ tournament }: { tournament: Tournament }) {
+  const answer = myAnswer(tournament)
+  if (answer) return <Pill tone={ANSWER_TONES[answer]}>{AVAILABILITY_LABELS[answer]}</Pill>
+  return !isPast(tournament) && toAnswer(tournament) && <Pill tone="warning">To answer</Pill>
+}
+
 function TournamentCard({ tournament }: { tournament: Tournament }) {
   const { id, status, details: { name } } = tournament
   return (
     <li className={`${CARD} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold"><Link to="/tournaments/$id" params={{ id: String(id) }} className="hover:underline">{name}</Link></h3>
-        <StatusBadge status={status} />
+        <span className="flex flex-wrap gap-1">
+          <MyAnswerBadge tournament={tournament} />
+          <StatusBadge status={status} />
+        </span>
       </div>
       <TournamentSummary tournament={tournament} />
       <div className="mt-auto flex flex-col items-start gap-2 border-t border-border pt-3">
