@@ -19,6 +19,7 @@ const TODAY = 'Ends today'
 const NEW_DAY = '2027-07-03'
 const FMP = 'Female-matching (FMP)'
 const STATUS = 'Our application'
+const MONTH_VIEW = 'Month view'
 const SHOW_WAITING = /^Show (them|it)$/
 const refused = async () => { throw new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' }) }
 const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, mine: true } as const
@@ -475,4 +476,17 @@ test('a refused answer leaves none picked, and says why', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
   await waitFor(() => { expect(answers.getByRole('button', { name: IN })).toHaveAttribute('aria-pressed', 'false') })
+})
+
+test('the month view opens the calendar on the month of the next tournament, or on this month when none is ahead', async () => {
+  const past = tournamentWith({ id: 1, details: { name: 'Played', startDate: dayIn(-9), endDate: dayIn(-9) } })
+  const nextDay = '2099-04-10'
+  const ahead = tournamentWith({ id: 2, details: { name: 'Next', startDate: nextDay, endDate: nextDay } })
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [past, ahead] }), `${LIST}?when=past`)
+
+  expect(await screen.findByRole('link', { name: MONTH_VIEW })).toHaveAttribute('href', '/calendar?month=2099-04')
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [past] }), LIST)
+  expect(await screen.findByRole('link', { name: MONTH_VIEW })).toHaveAttribute('href', '/calendar')
 })
