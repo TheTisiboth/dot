@@ -78,8 +78,8 @@ export function AvailabilityIcon({ availability }: { availability: keyof typeof 
 export function Count({ availability, count, names = [] }: { availability: keyof typeof COUNTS; count: number; names?: string[] }) {
   const meaning = `${count} ${COUNTS[availability].label}`
   return (
-    // The end: the tooltip grows to the left, never past a phone's right edge
-    <span role="img" aria-label={names.length > 0 ? `${meaning}: ${names.join(', ')}` : meaning} className="group relative ml-1 inline-flex items-center justify-end gap-1 align-bottom">
+    // The end: the tooltip grows to the left, never past a phone's right edge. Focusable: a tap shows the tooltip
+    <span role="img" tabIndex={0} aria-label={names.length > 0 ? `${meaning}: ${names.join(', ')}` : meaning} className="group relative ml-1 inline-flex items-center justify-end gap-1 align-bottom">
       <AvailabilityIcon availability={availability} />
       {count}
       <Tooltip>{[meaning, ...names].join('\n')}</Tooltip>

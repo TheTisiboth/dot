@@ -1,7 +1,7 @@
-/** Shown above its parent, a `group relative`, while that is hovered or focused; a line break in the text starts a new line. */
+/** Shown above its parent, a `group relative`, while that is hovered or focused (on a touch screen, tapped); a line break in the text starts a new line. */
 export function Tooltip({ children }: { children: string }) {
   return (
-    <span className="pointer-events-none absolute bottom-full z-10 mb-1 rounded-md bg-primary px-2 py-1 text-xs whitespace-pre text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+    <span className="pointer-events-none absolute bottom-full z-10 mb-1 rounded-md bg-primary px-2 py-1 text-xs whitespace-pre text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:group-focus:opacity-100">
       {children}
     </span>
   )
