@@ -304,7 +304,7 @@ that breaks it fixes it.
 **Status:** Accepted
 
 **Context:** the training rows of the database (sent posts, the reactions to them with
-Telegram user ids, the changes to single trainings, the extra trainings) matter around their training, and the
+Telegram user ids, the changes to single trainings with the name of who made each, the extra trainings) matter around their training, and the
 reactions for a year more: the panel shows each player their own attendance. Neither SQLite nor
 PostgreSQL expires rows by itself.
 

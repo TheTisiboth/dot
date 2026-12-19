@@ -192,7 +192,7 @@ test('it is moved, cancelled and undone like any other, the team told once annou
   assert.deepEqual([current().startsAt, current().location.name], [at(2027, 6, 11, 11, 30), 'Gym'])
   assert.deepEqual(attendance.checksOf(current()).attendanceReminder, { state: 'armed', at: at(2027, 6, 11, 8, 30) })
 
-  await overrides.cancel(EXTRA.trainingAt, new Date())
+  await overrides.cancel(EXTRA.trainingAt, undefined, new Date())
   assert.equal(stateOf(current()), 'cancelled')
 
   await overrides.undo(EXTRA.trainingAt, new Date())

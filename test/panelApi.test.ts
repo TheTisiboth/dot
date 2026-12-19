@@ -209,7 +209,7 @@ test('a failed announcement says so, keeps the requests back, is not audited, an
   assert.equal((await call(router.announceTraining, { scheduledAt: TRAINING }, context)).announcement.status, 'sent')
 })
 
-test('a cancel from the panel tells the team on the announcement and is audited with who and what', async () => {
+test('a cancel from the panel tells the team on the announcement, is audited with who and what, and the list names who but not to a guest', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { router, context, teamNotices, audited } = await build()
 
@@ -220,6 +220,8 @@ test('a cancel from the panel tells the team on the announcement and is audited 
   // Nobody is missing at a training that is off
   assert.equal((await call(router.overview, undefined, context)).count, null)
   assert.equal((await call(router.trainings, undefined, context))[0]?.announced?.count, undefined)
+  assert.equal((await call(router.trainings, undefined, context))[0]?.changedBy, USER.name)
+  assert.equal((await call(router.trainings, undefined, as('guest')))[0]?.changedBy, undefined)
   assert.equal(teamNotices().length, 1)
   const [entry] = await audited()
   assert.equal(entry?.action, 'cancelTraining')
