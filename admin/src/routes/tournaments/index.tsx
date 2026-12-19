@@ -8,13 +8,14 @@ import { buttonVariants } from '@/components/ui/button'
 import { CARD } from '@/components/ui/card'
 import { Labelled } from '@/components/ui/labelled'
 import { type Option, Select } from '@/components/ui/select'
-import { AVAILABILITY_LABELS, dayStart, formatMonth } from '@/format'
+import { APPLICATION_LABELS, AVAILABILITY_LABELS, dayStart, formatMonth } from '@/format'
 import { useOrpc } from '@/orpc'
 
 const searchSchema = z.object({
   when: z.literal('past').optional().catch(undefined),
   /** Mine: none yet or Maybe (`open`), or this one. */
-  answer: z.enum(['open', 'in', 'maybe', 'out']).optional().catch(undefined)
+  answer: z.enum(['open', 'in', 'maybe', 'out']).optional().catch(undefined),
+  status: z.custom<Tournament['status']>(value => typeof value === 'string' && Object.hasOwn(APPLICATION_LABELS, value)).optional().catch(undefined)
 })
 
 export const Route = createFileRoute('/tournaments/')({
@@ -26,6 +27,7 @@ export const Route = createFileRoute('/tournaments/')({
 type Answer = z.infer<typeof searchSchema>['answer']
 
 const ANSWER_OPTIONS: Option[] = [['', 'Any'], ['open', 'To answer'], ...Object.entries(AVAILABILITY_LABELS)]
+const STATUS_OPTIONS: Option[] = [['', 'Any'], ...Object.entries(APPLICATION_LABELS)]
 
 const myAnswer = ({ players }: Tournament) => players.find(({ mine }) => mine)?.availability
 
@@ -67,12 +69,12 @@ function TournamentCard({ tournament }: { tournament: Tournament }) {
 
 function Tournaments() {
   const orpc = useOrpc()
-  const { when, answer } = Route.useSearch()
+  const { when, answer, status } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const { data: tournaments } = useSuspenseQuery(orpc.tournaments.queryOptions())
   // They come soonest first: the last one played is the first of the past ones
   const inTab = when === 'past' ? tournaments.filter(isPast).reverse() : tournaments.filter(tournament => !isPast(tournament))
-  const shown = inTab.filter(answered(answer))
+  const shown = inTab.filter(answered(answer)).filter(tournament => status === undefined || tournament.status === status)
   const noneText = when === 'past' ? 'No past tournament.' : 'No tournament ahead. Add the next one!'
   const waiting = when === 'past' ? 0 : inTab.filter(toAnswer).length
   const nextMonth = tournaments.find(tournament => !isPast(tournament))?.details.startDate.slice(0, 7)
@@ -93,19 +95,22 @@ function Tournaments() {
         <Labelled label="Your answer">
           <Select value={answer ?? ''} options={ANSWER_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, answer: searchSchema.shape.answer.parse(value) }), replace: true }) }} className="w-36" />
         </Labelled>
+        <Labelled label="Our application">
+          <Select value={status ?? ''} options={STATUS_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, status: searchSchema.shape.status.parse(value) }), replace: true }) }} className="w-72 max-w-full" />
+        </Labelled>
         {waiting > 0 && answer !== 'open' && (
           <p className="flex min-h-9 flex-wrap items-center gap-x-1.5 text-amber-800">
             <CircleQuestionMark aria-hidden className="size-4 shrink-0" />
             {waiting === 1 ? '1 tournament waits for your answer.' : `${waiting} tournaments wait for your answer.`}
-            <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open' })} className="font-medium underline hover:no-underline">{waiting === 1 ? 'Show it' : 'Show them'}</Link>
+            <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open', status: undefined })} className="font-medium underline hover:no-underline">{waiting === 1 ? 'Show it' : 'Show them'}</Link>
           </p>
         )}
       </div>
       {shown.length === 0
         ? (
             <p className="flex flex-col items-center gap-1 py-6 text-center text-muted-foreground">
-              {inTab.length === 0 ? noneText : 'No tournament matches your answer.'}
-              {inTab.length > 0 && <Link from={Route.fullPath} search={previous => ({ ...previous, answer: undefined })} className="underline">Show all</Link>}
+              {inTab.length === 0 ? noneText : 'No tournament matches these filters.'}
+              {inTab.length > 0 && <Link from={Route.fullPath} search={previous => ({ ...previous, answer: undefined, status: undefined })} className="underline">Show all</Link>}
             </p>
           )
         : byMonth(shown).map(({ month, tournaments: inMonth }) => (

@@ -19,6 +19,7 @@ const TODAY = 'Ends today'
 const NEW_DAY = '2027-07-03'
 const FMP = 'Female-matching (FMP)'
 const STATUS = 'Our application'
+const ANSWER = 'Your answer'
 const MONTH_VIEW = 'Month view'
 const SHOW_WAITING = /^Show (them|it)$/
 const refused = async () => { throw new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' }) }
@@ -83,11 +84,11 @@ test('the answer filter keeps those still to answer, a Maybe included and those 
 
   await screen.findByText('Unanswered')
   expect(names()).toEqual(['Unanswered', 'Maybe'])
-  await pick(screen.getByRole('combobox', { name: 'Your answer' }), IN)
+  await pick(screen.getByRole('combobox', { name: ANSWER }), IN)
   await waitFor(() => { expect(names()).toEqual(['Going']) })
   fireEvent.click(screen.getByRole('link', { name: 'Past' }))
   await waitFor(() => { expect(names()).toEqual(['Played']) })
-  await pick(screen.getByRole('combobox', { name: 'Your answer' }), 'Maybe')
+  await pick(screen.getByRole('combobox', { name: ANSWER }), 'Maybe')
   await waitFor(() => { expect(names()).toEqual([]) })
   fireEvent.click(screen.getByRole('link', { name: 'Show all' }))
   await waitFor(() => { expect(names()).toEqual(['Skipped', 'Played']) })
@@ -118,10 +119,32 @@ test('a banner counts the tournaments ahead waiting for your answer, a Maybe inc
 
 test('a filter that does not exist shows every tournament ahead', async () => {
   const tournaments = async () => [tournamentWith({ id: 1, details: { name: 'Unanswered' } }), tournamentWith({ id: 2, details: { name: 'Going' }, players: [{ ...MINE, availability: 'in' }] })]
-  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?answer=nope`)
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?answer=nope&status=nope`)
 
   await screen.findByText('Going')
   expect(names()).toEqual(['Unanswered', 'Going'])
+})
+
+test('the status filter keeps the tournaments where the team stands as picked, with the answer filter too; Show all drops both, and the waiting link shows every one waiting', async () => {
+  const on = (id: number, status: Tournament['status'], availability?: 'in') =>
+    tournamentWith({ id, status, details: { name: `Cup ${id}`, startDate: dayIn(id), endDate: dayIn(id) }, players: availability ? [{ ...MINE, availability }] : [] })
+  const tournaments = async () => [on(1, 'notApplied'), on(2, 'confirmed', 'in'), on(3, 'confirmed'), on(4, 'applied')]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?status=notApplied`)
+
+  await screen.findByText('Cup 1')
+  expect(names()).toEqual(['Cup 1'])
+  await pick(screen.getByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
+  await waitFor(() => { expect(names()).toEqual(['Cup 2', 'Cup 3']) })
+  await pick(screen.getByRole('combobox', { name: ANSWER }), IN)
+  await waitFor(() => { expect(names()).toEqual(['Cup 2']) })
+  await pick(screen.getByRole('combobox', { name: ANSWER }), OUT)
+  await waitFor(() => { expect(names()).toEqual([]) })
+  fireEvent.click(screen.getByRole('link', { name: 'Show all' }))
+  await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 2', 'Cup 3', 'Cup 4']) })
+  await pick(screen.getByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
+  await waitFor(() => { expect(names()).toEqual(['Cup 2', 'Cup 3']) })
+  fireEvent.click(screen.getByRole('link', { name: SHOW_WAITING }))
+  await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 3', 'Cup 4']) })
 })
 
 test('the first answer asks what you play as, then is sent with the note', async () => {
