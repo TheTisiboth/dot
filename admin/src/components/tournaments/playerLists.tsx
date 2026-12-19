@@ -90,7 +90,7 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
   // Counted but not listed: the API keeps the names from a guest
   if (players.length === 0 && fmp.in + fmp.maybe + mmp.in + mmp.maybe + out > 0) return (
     <div className="flex flex-col gap-2">
-      <Headcount headcount={headcount} />
+      <Headcount headcount={headcount} players={players} />
       <p className="text-muted-foreground">Only the team sees who the players are.</p>
     </div>
   )

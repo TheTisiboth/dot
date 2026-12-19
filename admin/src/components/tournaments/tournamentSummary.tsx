@@ -6,6 +6,7 @@ import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCH
 import { type ApiOutputs } from '@/orpc'
 
 export type Tournament = ApiOutputs['tournaments'][number]
+type Player = Tournament['players'][number]
 
 // From here on, an application not sent yet stands out
 const DEADLINE_NEAR_DAYS = 14
@@ -73,40 +74,43 @@ export function AvailabilityIcon({ availability }: { availability: keyof typeof 
   return <Icon aria-hidden className={`size-4 shrink-0 ${color}`} />
 }
 
-/** An icon and a number, its meaning as the tooltip and for screen readers. */
-export function Count({ availability, count }: { availability: keyof typeof COUNTS; count: number }) {
+/** An icon and a number, its meaning and the names counted as the tooltip and for screen readers. */
+export function Count({ availability, count, names = [] }: { availability: keyof typeof COUNTS; count: number; names?: string[] }) {
   const meaning = `${count} ${COUNTS[availability].label}`
   return (
-    // The end: the tooltip grows to the left, never past a phone's right edge
-    <span role="img" aria-label={meaning} className="group relative ml-1 inline-flex items-center justify-end gap-1 align-bottom">
+    // The end: the tooltip grows to the left, never past a phone's right edge. Focusable: a tap shows the tooltip
+    <span role="img" tabIndex={0} aria-label={names.length > 0 ? `${meaning}: ${names.join(', ')}` : meaning} className="group relative ml-1 inline-flex items-center justify-end gap-1 align-bottom">
       <AvailabilityIcon availability={availability} />
       {count}
-      <Tooltip>{meaning}</Tooltip>
+      <Tooltip>{[meaning, ...names].join('\n')}</Tooltip>
     </span>
   )
 }
 
-/** How many join and may, of those who play as `matching`. */
-export function MatchingCounts({ matching, headcount }: { matching: 'fmp' | 'mmp'; headcount: Tournament['headcount'] }) {
+const namesOf = (players: Player[], availability: Player['availability']) => players.filter(player => player.availability === availability).map(({ name }) => name)
+
+/** How many join and may, of those who play as `matching`, named when `players` are given. */
+export function MatchingCounts({ matching, headcount, players = [] }: { matching: 'fmp' | 'mmp'; headcount: Tournament['headcount']; players?: Player[] }) {
   const { in: joining, maybe } = headcount[matching]
+  const playing = players.filter(player => player.matching === matching)
   return (
     <>
       <strong>{MATCHING_LABELS[matching]}</strong>
       {' '}
-      <Count availability="in" count={joining} />
+      <Count availability="in" count={joining} names={namesOf(playing, 'in')} />
       {' '}
-      {maybe > 0 && <Count availability="maybe" count={maybe} />}
+      {maybe > 0 && <Count availability="maybe" count={maybe} names={namesOf(playing, 'maybe')} />}
     </>
   )
 }
 
-/** How many can play, and cannot. */
-export function Headcount({ headcount }: Pick<Tournament, 'headcount'>) {
+/** How many can play, and cannot, with their names as the tooltip; a guest gets no names. */
+export function Headcount({ headcount, players }: Pick<Tournament, 'headcount' | 'players'>) {
   return (
     <ul className="flex flex-wrap gap-x-5">
-      <li><MatchingCounts matching="fmp" headcount={headcount} /></li>
-      <li><MatchingCounts matching="mmp" headcount={headcount} /></li>
-      {headcount.out > 0 && <li><Count availability="out" count={headcount.out} /></li>}
+      <li><MatchingCounts matching="fmp" headcount={headcount} players={players} /></li>
+      <li><MatchingCounts matching="mmp" headcount={headcount} players={players} /></li>
+      {headcount.out > 0 && <li><Count availability="out" count={headcount.out} names={namesOf(players, 'out')} /></li>}
     </ul>
   )
 }
