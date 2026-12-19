@@ -106,7 +106,7 @@ export function Headcount({ headcount }: Pick<Tournament, 'headcount'>) {
     <ul className="flex flex-wrap gap-x-5">
       <li><MatchingCounts matching="fmp" headcount={headcount} /></li>
       <li><MatchingCounts matching="mmp" headcount={headcount} /></li>
-      {headcount.out > 0 && <li><Count availability="out" count={headcount.out} /></li>}
+      {headcount.out > 0 && <li className="border-l border-border pl-5"><Count availability="out" count={headcount.out} /></li>}
     </ul>
   )
 }
