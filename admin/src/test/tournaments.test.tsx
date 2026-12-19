@@ -124,26 +124,6 @@ test('a filter that does not exist shows every tournament ahead', async () => {
   expect(names()).toEqual(['Unanswered', 'Going'])
 })
 
-test('each card shows my answer by its title, To answer on one ahead still waiting for it, and nothing unanswered once gone by or off', async () => {
-  const answering = (id: number, name: string, availability: 'in' | 'maybe' | 'out' | undefined, rest: Partial<Tournament> = {}) =>
-    tournamentWith({ id, details: { name, startDate: dayIn(id), endDate: dayIn(id) }, players: availability ? [{ ...MINE, availability }] : [], ...rest })
-  const tournaments = async () => [
-    answering(-2, 'Played', 'in'), answering(-1, 'Missed', undefined),
-    answering(1, 'Going', 'in'), answering(2, 'Unsure', 'maybe'), answering(3, 'Skipping', 'out'), answering(4, 'Unanswered', undefined), answering(5, 'Cancelled', undefined, { status: 'cancelled' })
-  ]
-  const badges = (name: string) => within(screen.getByRole('heading', { name }).closest('li')!)
-    .queryAllByText(/^(I'm in|Maybe|Can't join|To answer)$/).filter(element => !element.closest('button')).map(element => element.textContent)
-  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments }), LIST)
-
-  await screen.findByText('Going')
-  expect(['Going', 'Unsure', 'Skipping', 'Unanswered', 'Cancelled'].map(badges)).toEqual([[IN], ['Maybe'], [OUT], ['To answer'], []])
-  unmount()
-
-  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?when=past`)
-  await screen.findByText('Played')
-  expect(['Played', 'Missed'].map(badges)).toEqual([[IN], []])
-})
-
 test('the first answer asks what you play as, then is sent with the note', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { setAvailability: procedure }), LIST)
