@@ -157,15 +157,16 @@ test('/training counts the 👍 stored in the database', async () => {
   await sentPosts(database).recordSent(teamChat, { trainingAt: scheduledAt, post: 'announcement', messageId: 5, sentAt: new Date() })
   for (const actor of ['a', 'b', 'c']) await sentPosts(database).recordReaction(teamChat, { messageId: 5, actor, thumbsUp: true })
   const bot = offlineBot()
+  const from = { id: 11, is_bot: false, first_name: 'Kim' }
   const replies: string[] = []
+  // The startup catch-up sends this training's key and trainer requests to their chats
   bot.api.config.use(async (prev, method, payload, signal) => {
-    if (method === 'sendMessage' && 'text' in payload) replies.push(String(payload.text))
+    if (method === 'sendMessage' && 'text' in payload && 'chat_id' in payload && String(payload.chat_id) === String(from.id)) replies.push(String(payload.text))
     return await prev(method, payload, signal)
   })
   const app = buildApp(config, { bot, ollama: null, database }, 0, '0.0.0')
   await app.start(error => { assert.fail(`polling stopped: ${String(error)}`) })
 
-  const from = { id: 11, is_bot: false, first_name: 'Kim' }
   await bot.handleUpdate({ update_id: 1, message: { message_id: 1, date: 0, chat: { id: from.id, type: 'private', first_name: 'Kim' }, from, text: '/training' } })
   await until(() => replies.length > 0)
 

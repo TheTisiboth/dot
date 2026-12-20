@@ -34,7 +34,7 @@ src/
 │   ├── application/     # The sync: writes what changed, removes what is gone
 │   └── ports.ts         # SharedCalendar
 ├── adapters/
-│   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls; inbound: reactions, quiz votes
+│   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls, Mini App launch check; inbound: reactions, quiz votes
 │   ├── ollama/          # Outbound: LLM writer
 │   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, tournaments, panel sessions and members, audit log; client generated in generated/
 │   ├── caldav/          # Outbound: the Nextcloud calendar the bot writes trainings and tournaments to
@@ -42,9 +42,10 @@ src/
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
 │   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc), one file of procedures per feature, the contract `admin/` imports
-│   └── http/            # Inbound: health server, which also serves the panel routes
+│   └── http/            # Inbound: health server on Hono, which also serves the panel routes and files
 └── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports
 admin/                   # Admin panel workspace: React SPA, built to admin/dist, served by the bot; imports only the API contract from src/
+└── src/components/ui/   # Its design system: each component with its Storybook stories (DOT-017)
 prisma/                  # Schema and migrations
 scripts/                 # smoke
 assets/signals/          # Hand-signal images
@@ -133,6 +134,7 @@ subgraph group_panel["Admin panel"]
   node_panel_sessions["Sessions<br/>[db/sessions.ts]"]
   node_audit_log["Audit log<br/>[db/auditLog.ts]"]
   node_membership["Chat membership<br/>[telegram/membership.ts]"]
+  node_mini_app["Mini App launch<br/>[telegram/miniApp.ts]"]
   node_panel_files["Panel files<br/>[http/staticFiles.ts]"]
   node_link_cards["Link cards<br/>[http/linkCards.ts]"]
   node_panel_spa["Panel SPA<br/>[admin/]"]
@@ -281,6 +283,7 @@ node_panel_routes -->|"logs in, who is calling"| node_panel_access
 node_panel_routes -->|"asks what they may do"| node_panel_permissions
 node_panel_access -->|"code flow with PKCE"| node_telegram_login
 node_telegram_login -.->|"discovery, token"| node_telegram_oidc
+node_panel_access -->|"inside Telegram: who opened the Mini App"| node_mini_app
 node_panel_access -->|"stores sessions"| node_panel_sessions
 node_panel_sessions -->|"queries"| node_database
 node_panel_routes -->|"cancel, move, undo"| node_training_overrides
@@ -383,7 +386,7 @@ class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,no
 class node_tournaments,node_tournament_templates,node_calendar_sync toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal
-class node_panel_routes,node_telegram_login,node_panel_sessions,node_audit_log,node_membership,node_panel_files,node_link_cards toneRose
+class node_panel_routes,node_telegram_login,node_mini_app,node_panel_sessions,node_audit_log,node_membership,node_panel_files,node_link_cards toneRose
 class node_panel_spa toneTeal
 class node_scheduler,node_telegram_sender,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server,node_nextcloud_calendar toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_nextcloud_service,node_database toneIndigo

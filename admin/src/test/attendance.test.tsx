@@ -4,6 +4,7 @@ import { ADMIN, ATTENDANCE, TRAINER } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const YEAR_PAGE = '/stats?year=2026'
+const CANCELLED = 'Cancelled: 1'
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -11,7 +12,7 @@ test('the attendance page reads the year from the URL and shows its summary', as
   const years: number[] = []
   renderAt(clientWith(async () => ADMIN, { attendance: async ({ year }: { year: number }) => { years.push(year); return ATTENDANCE } }), YEAR_PAGE)
 
-  expect(await screen.findByText('Cancelled: 1')).toBeInTheDocument()
+  expect(await screen.findByText(CANCELLED)).toBeInTheDocument()
   expect(screen.getByText(/Wednesday: 9\.0 players on average \(1 training\)/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '2027' })).toHaveAttribute('href', '/stats?year=2027')
   // Read twice when the page's chunk takes over a second to load
@@ -72,6 +73,14 @@ test('a link to the former attendance page opens its tab, on the same year', asy
   const years: number[] = []
   renderAt(clientWith(async () => ADMIN, { attendance: async ({ year }: { year: number }) => { years.push(year); return ATTENDANCE } }), '/attendance?year=2026')
 
-  expect(await screen.findByText('Cancelled: 1')).toBeInTheDocument()
+  expect(await screen.findByText(CANCELLED)).toBeInTheDocument()
   expect(new Set(years)).toEqual(new Set([2026]))
+})
+
+test('a stats address with an unknown tab or year opens the attendance of this year', async () => {
+  const years: number[] = []
+  renderAt(clientWith(async () => ADMIN, { attendance: async ({ year }: { year: number }) => { years.push(year); return ATTENDANCE } }), '/stats?tab=nope&year=soon')
+
+  expect(await screen.findByText(CANCELLED)).toBeInTheDocument()
+  expect(new Set(years)).toEqual(new Set([new Date().getFullYear()]))
 })

@@ -1,8 +1,10 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
+import { APPLICATION_LABELS, SURFACE_LABELS, formatMonth } from '@/format'
+import { type Tournament } from '@/components/tournaments/tournamentSummary'
 import { PLAYER, TRAINER, dayIn, tournamentWith } from './fixtures'
-import { clientWith, renderAt } from './render'
+import { clientWith, pick, pickDay, renderAt } from './render'
 
 const LIST = '/tournaments'
 const PAGE = '/tournaments/1'
@@ -16,9 +18,16 @@ const SUNDAY = 'only Sunday'
 const TODAY = 'Ends today'
 const NEW_DAY = '2027-07-03'
 const FMP = 'Female-matching (FMP)'
+const STATUS = 'Our application'
+const ANSWER = 'Your answer'
+const MONTH_VIEW = 'Month view'
+const SHOW_WAITING = /^Show (them|it)$/
+const refused = async () => { throw new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' }) }
 const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, mine: true } as const
 
-const names = () => screen.queryAllByRole('heading', { level: 2 }).map(heading => heading.textContent)
+const headings = (level: number) => () => screen.queryAllByRole('heading', { level }).map(heading => heading.textContent)
+const names = headings(3)
+const months = headings(2)
 const recorder = () => {
   const calls: unknown[] = []
   return { calls, procedure: async (input: unknown) => { calls.push(input); return { id: 1 } } }
@@ -27,7 +36,7 @@ const recorder = () => {
 /** What a new tournament needs, whoever adds it applying. */
 const fillIn = async () => {
   fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
-  fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  await pickDay(screen.getByRole('combobox', { name: /^First day/ }), NEW_DAY)
   fireEvent.change(screen.getByLabelText(/^City/), { target: { value: 'Berlin' } })
 }
 
@@ -45,6 +54,108 @@ test('the list shows the tournaments ahead, the last day included, and the past 
   await screen.findByText('Last week')
   expect(names()).toEqual(['Last week', 'Long ago'])
   expect(screen.queryByRole('button', { name: IN })).not.toBeInTheDocument()
+})
+
+test('the tournaments are grouped under the month they start in, soonest first ahead and latest first in the past', async () => {
+  const on = (id: number, startDate: string) => tournamentWith({ id, details: { name: `Cup ${id}`, startDate, endDate: startDate } })
+  const tournaments = async () => [on(1, '2001-01-05'), on(2, '2001-02-05'), on(3, '2001-02-20'), on(4, '2099-03-10'), on(5, '2099-03-20'), on(6, '2099-05-01')]
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments }), LIST)
+
+  await screen.findByText('Cup 4')
+  expect(months()).toEqual([formatMonth(new Date(2099, 2)), formatMonth(new Date(2099, 4))])
+  expect(names()).toEqual(['Cup 4', 'Cup 5', 'Cup 6'])
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?when=past`)
+  await screen.findByText('Cup 3')
+  expect(months()).toEqual([formatMonth(new Date(2001, 1)), formatMonth(new Date(2001, 0))])
+  expect(names()).toEqual(['Cup 3', 'Cup 2', 'Cup 1'])
+})
+
+test('the answer filter keeps those still to answer, a Maybe included and those the team no longer plays left out, or those answered as picked, on the past ones too', async () => {
+  const answering = (id: number, name: string, availability: 'in' | 'maybe' | 'out' | undefined, rest: Partial<Tournament> = {}) =>
+    tournamentWith({ id, details: { name, startDate: dayIn(id), endDate: dayIn(id) }, players: availability ? [{ ...MINE, availability }] : [], ...rest })
+  const tournaments = async () => [
+    answering(-2, 'Played', 'in'), answering(-1, 'Skipped', 'out'),
+    answering(1, 'Unanswered', undefined), answering(2, 'Maybe', 'maybe'), answering(3, 'Going', 'in'), answering(4, 'Skipping', 'out'),
+    answering(5, 'Cancelled', undefined, { status: 'cancelled' }), answering(6, 'Refused', 'maybe', { status: 'notAccepted' })
+  ]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?answer=open`)
+
+  await screen.findByText('Unanswered')
+  expect(names()).toEqual(['Unanswered', 'Maybe'])
+  await pick(screen.getByRole('combobox', { name: ANSWER }), IN)
+  await waitFor(() => { expect(names()).toEqual(['Going']) })
+  fireEvent.click(screen.getByRole('link', { name: 'Past' }))
+  await waitFor(() => { expect(names()).toEqual(['Played']) })
+  await pick(screen.getByRole('combobox', { name: ANSWER }), 'Maybe')
+  await waitFor(() => { expect(names()).toEqual([]) })
+  fireEvent.click(screen.getByRole('link', { name: 'Show all' }))
+  await waitFor(() => { expect(names()).toEqual(['Skipped', 'Played']) })
+})
+
+test('a banner counts the tournaments ahead waiting for your answer, a Maybe included, and shows them; without any, or on the past ones, there is none', async () => {
+  const answering = (id: number, availability: 'in' | 'maybe' | 'out' | undefined, rest: Partial<Tournament> = {}) =>
+    tournamentWith({ id, details: { name: `Cup ${id}`, startDate: dayIn(id), endDate: dayIn(id) }, players: availability ? [{ ...MINE, availability }] : [], ...rest })
+  const answers = [answering(-1, undefined), answering(1, undefined), answering(2, 'maybe'), answering(3, 'in'), answering(4, 'out'), answering(5, undefined, { status: 'cancelled' })]
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers }), LIST)
+
+  fireEvent.click(await screen.findByRole('link', { name: SHOW_WAITING }))
+  await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 2']) })
+  expect(screen.queryByRole('link', { name: SHOW_WAITING })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('link', { name: 'Past' }))
+  await waitFor(() => { expect(names()).toEqual(['Cup -1']) })
+  expect(screen.queryByRole('link', { name: SHOW_WAITING })).not.toBeInTheDocument()
+  unmount()
+
+  const one = renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers.filter(({ id }) => id !== 1) }), LIST)
+  await screen.findByText(/^1 tournament/)
+  one.unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers.filter(({ id }) => id > 2) }), LIST)
+  await screen.findByText('Cup 3')
+  expect(screen.queryByRole('link', { name: SHOW_WAITING })).not.toBeInTheDocument()
+})
+
+test('a filter that does not exist shows every tournament ahead', async () => {
+  const tournaments = async () => [tournamentWith({ id: 1, details: { name: 'Unanswered' } }), tournamentWith({ id: 2, details: { name: 'Going' }, players: [{ ...MINE, availability: 'in' }] })]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?answer=nope&status=nope`)
+
+  await screen.findByText('Going')
+  expect(names()).toEqual(['Unanswered', 'Going'])
+})
+
+test('the status filter keeps the tournaments where the team stands as picked, with the answer filter too; Show all drops both, and the waiting link shows every one waiting', async () => {
+  const on = (id: number, status: Tournament['status'], availability?: 'in') =>
+    tournamentWith({ id, status, details: { name: `Cup ${id}`, startDate: dayIn(id), endDate: dayIn(id) }, players: availability ? [{ ...MINE, availability }] : [] })
+  const tournaments = async () => [on(1, 'notApplied'), on(2, 'confirmed', 'in'), on(3, 'confirmed'), on(4, 'applied')]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), `${LIST}?status=notApplied`)
+
+  await screen.findByText('Cup 1')
+  expect(names()).toEqual(['Cup 1'])
+  await pick(screen.getByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
+  await waitFor(() => { expect(names()).toEqual(['Cup 2', 'Cup 3']) })
+  await pick(screen.getByRole('combobox', { name: ANSWER }), IN)
+  await waitFor(() => { expect(names()).toEqual(['Cup 2']) })
+  await pick(screen.getByRole('combobox', { name: ANSWER }), OUT)
+  await waitFor(() => { expect(names()).toEqual([]) })
+  fireEvent.click(screen.getByRole('link', { name: 'Show all' }))
+  await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 2', 'Cup 3', 'Cup 4']) })
+  await pick(screen.getByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
+  await waitFor(() => { expect(names()).toEqual(['Cup 2', 'Cup 3']) })
+  fireEvent.click(screen.getByRole('link', { name: SHOW_WAITING }))
+  await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 3', 'Cup 4']) })
+})
+
+test('in the list, each count names who it counts, by matching, and takes focus so a tap shows them', async () => {
+  renderAt(clientWith(async () => PLAYER), LIST)
+
+  await screen.findByText(NAME)
+  // getBy fails on two matches: each name is in one count only
+  for (const name of ['Alex', 'Robin', 'Anja', 'Jo']) expect(screen.getByRole('img', { name: new RegExp(`\\b${name}\\b`) })).toBeInTheDocument()
+  const count = screen.getByRole('img', { name: /Alex/ })
+  count.focus()
+  expect(count).toHaveFocus()
 })
 
 test('the first answer asks what you play as, then is sent with the note', async () => {
@@ -161,14 +272,14 @@ test('a pickup is added by name, with what they play as', async () => {
   fireEvent.click(screen.getByLabelText('Not sure yet'))
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
-  await waitFor(() => { expect(calls).toEqual([{ id: 1, name: 'Flo', availability: 'maybe', matching: 'mmp', note: '' }]) })
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, name: 'Flo', availability: 'maybe', matching: 'mmp', note: null }]) })
 })
 
 test('the application status changes on the page itself', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { setTournamentStatus: procedure }), PAGE)
 
-  fireEvent.change(await screen.findByLabelText('Our application'), { target: { value: 'confirmed' } })
+  await pick(await screen.findByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, status: 'confirmed' }]) })
 })
@@ -189,8 +300,7 @@ test('only trainers see Delete, which asks for confirmation, then goes back to t
 })
 
 test('a guest sees how many play, is told why there are no names, and that nothing was saved', async () => {
-  const refusal = new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' })
-  renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { tournaments: async () => [tournamentWith({ players: [] })], setAvailability: async () => { throw refusal } }), PAGE)
+  renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { tournaments: async () => [tournamentWith({ players: [] })], setAvailability: refused }), PAGE)
 
   expect(await screen.findByText(/^FMP/)).toBeInTheDocument()
   expect(screen.getAllByRole('img', { name: '1 joining' })).toHaveLength(2)
@@ -205,7 +315,7 @@ test('a new tournament is applied for by who adds it, lasts one day unless said,
   renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), NEW_PAGE)
 
   await fillIn()
-  fireEvent.change(screen.getByLabelText('Surface'), { target: { value: 'sand' } })
+  await pick(screen.getByRole('combobox', { name: 'Surface' }), SURFACE_LABELS.sand)
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
@@ -251,7 +361,7 @@ test('typing in a new tournament shows no error; Add sends nothing and shows wha
   await waitFor(() => { expect(screen.getAllByRole('alert')).toHaveLength(1) })
   expect(calls).toEqual([])
 
-  fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  await pickDay(screen.getByRole('combobox', { name: /^First day/ }), NEW_DAY)
   await waitFor(() => { expect(screen.queryByRole('alert')).not.toBeInTheDocument() })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
   await waitFor(() => { expect(calls).toHaveLength(1) })
@@ -287,10 +397,23 @@ test('moving the first day of a one-day tournament moves it whole', async () => 
   const tournaments = async () => [tournamentWith({ details: { startDate: dayIn(60), endDate: dayIn(60) } })]
   renderAt(clientWith(async () => PLAYER, { tournaments, updateTournament: procedure }), EDIT_PAGE)
 
-  fireEvent.change(await screen.findByLabelText(/^First day/), { target: { value: NEW_DAY } })
+  await pickDay(await screen.findByRole('combobox', { name: /^First day/ }), NEW_DAY)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY }) as object }]) })
+})
+
+test('the last day shows the first day until another is picked, and its calendar opens on it', async () => {
+  renderAt(clientWith(async () => PLAYER), NEW_PAGE)
+
+  const first = await screen.findByRole('combobox', { name: /^First day/ })
+  await pickDay(first, NEW_DAY)
+  const last = screen.getByRole('combobox', { name: /^Last day/ })
+  expect(last).toHaveTextContent(first.textContent)
+  fireEvent.click(last)
+
+  const calendar = await screen.findByRole('dialog')
+  expect(calendar.querySelector(`[data-day="${NEW_DAY}"]:not([data-outside])`)).toHaveAttribute('data-selected', 'true')
 })
 
 test('several people can be put in charge, each taken off again, but never nobody', async () => {
@@ -303,7 +426,7 @@ test('several people can be put in charge, each taken off again, but never nobod
   expect(await inCharge.findByRole('alert')).toHaveTextContent(/pick who applies/)
   expect(calls).toEqual([])
 
-  for (const id of ['2', '1']) fireEvent.change(inCharge.getByLabelText('Add someone'), { target: { value: id } })
+  for (const name of [PLAYER.name, 'Sam']) await pick(inCharge.getByRole('combobox', { name: 'Add someone' }), name)
   await waitFor(() => { expect(inCharge.queryByRole('alert')).not.toBeInTheDocument() })
   expect(inCharge.getAllByRole('button', { name: /^Remove/ })).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -329,4 +452,55 @@ test('a tournament that is gone says so, with a way back', async () => {
 
   expect(await screen.findByText(/not there/)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Back to the tournaments/ })).toHaveAttribute('href', LIST)
+})
+
+test('editing a tournament that is gone says so, with a way back', async () => {
+  renderAt(clientWith(async () => PLAYER), '/tournaments/edit/99')
+
+  expect(await screen.findByText(/not there/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Back to the tournaments/ })).toHaveAttribute('href', LIST)
+})
+
+test('a tournament deleted while its page is open says it is gone', async () => {
+  let reads = 0
+  const tournaments = async () => reads++ === 0 ? [tournamentWith()] : []
+  renderAt(clientWith(async () => TRAINER, { tournaments }), PAGE)
+
+  await pick(await screen.findByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
+
+  expect(await screen.findByText(/not there/)).toBeInTheDocument()
+})
+
+test('a refused status change goes back to the status saved, and says why', async () => {
+  renderAt(clientWith(async () => PLAYER, { setTournamentStatus: refused }), PAGE)
+
+  const status = await screen.findByRole('combobox', { name: STATUS })
+  await pick(status, APPLICATION_LABELS.confirmed)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
+  await waitFor(() => { expect(status).toHaveTextContent(APPLICATION_LABELS[tournamentWith().status]) })
+})
+
+test('a refused answer leaves none picked, and says why', async () => {
+  const tournaments = async () => [tournamentWith({ players: [MINE] }), tournamentWith({ id: 2, details: { name: 'Other' }, players: [] })]
+  renderAt(clientWith(async () => PLAYER, { tournaments, setAvailability: refused }), LIST)
+
+  const answers = within(await screen.findByRole('group', { name: /Other/ }))
+  fireEvent.click(answers.getByRole('button', { name: IN }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
+  await waitFor(() => { expect(answers.getByRole('button', { name: IN })).toHaveAttribute('aria-pressed', 'false') })
+})
+
+test('the month view opens the calendar on the month of the next tournament, or on this month when none is ahead', async () => {
+  const past = tournamentWith({ id: 1, details: { name: 'Played', startDate: dayIn(-9), endDate: dayIn(-9) } })
+  const nextDay = '2099-04-10'
+  const ahead = tournamentWith({ id: 2, details: { name: 'Next', startDate: nextDay, endDate: nextDay } })
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [past, ahead] }), `${LIST}?when=past`)
+
+  expect(await screen.findByRole('link', { name: MONTH_VIEW })).toHaveAttribute('href', '/calendar?month=2099-04')
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [past] }), LIST)
+  expect(await screen.findByRole('link', { name: MONTH_VIEW })).toHaveAttribute('href', '/calendar')
 })

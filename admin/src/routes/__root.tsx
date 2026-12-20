@@ -6,6 +6,7 @@ import { RootError } from '@/components/errorPage'
 import { Logo } from '@/components/logo'
 import { buttonVariants } from '@/components/ui/button'
 import { PillGroup } from '@/components/ui/pillGroup'
+import { MENU } from '@/menu'
 import { type Orpc } from '@/orpc'
 
 interface RouterContext {
@@ -13,7 +14,7 @@ interface RouterContext {
   queryClient: QueryClient;
 }
 
-const MENU = buttonVariants({ variant: 'menu', size: 'sm' })
+const MENU_LINK = buttonVariants({ variant: 'menu', size: 'sm' })
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.me.queryOptions()),
@@ -32,21 +33,16 @@ function Layout() {
         <Logo />
         <nav className="order-last w-full lg:order-none lg:-mx-3 lg:w-auto">
           <PillGroup className="flex-wrap [--pill:var(--tram)]">
-            <Link to="/" className={MENU} activeOptions={{ exact: true }}>Overview</Link>
-            <Link to="/calendar" className={MENU}>Calendar</Link>
-            {can('manageTrainings') && <Link to="/trainings" className={MENU}>Trainings</Link>}
-            <Link to="/tournaments" className={MENU}>Tournaments</Link>
-            <Link to="/stats" className={MENU}>Stats</Link>
-            <Link to="/quiz" className={MENU}>Quiz</Link>
-            <Link to="/requests" className={MENU}>Quiz requests</Link>
-            {can('editTrainingSettings') && <Link to="/settings" className={MENU}>Settings</Link>}
+            {MENU.filter(({ permission }) => permission === undefined || can(permission)).map(({ to, label }) => (
+              <Link key={to} to={to} className={MENU_LINK} activeOptions={{ exact: to === '/' }}>{label}</Link>
+            ))}
           </PillGroup>
         </nav>
         <span className="flex min-w-0 flex-1 items-center justify-end gap-2 text-sm">
           {picture && <img src={picture} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full bg-muted object-cover" />}
           <span className="truncate">{`${name} · ${role}`}</span>
         </span>
-        <a href="/auth/logout" className={MENU}>Log out</a>
+        <a href="/auth/logout" className={MENU_LINK}>Log out</a>
       </header>
       <main className="rounded-2xl bg-background p-4 shadow-xl sm:p-6 motion-safe:*:animate-rise">
         <Outlet />

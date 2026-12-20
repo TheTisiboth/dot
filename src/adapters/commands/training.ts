@@ -96,7 +96,7 @@ export const trainingCommands = ({ settings, calendar, messages, announcer, rule
         await reply.plain(`${EMOJIS.ROBOT} Posting the announcement to the team chat...`)
         const now = new Date()
         await announcer.postAnnouncement(calendar.nextTraining(now), now)
-        await reply.plain(`${EMOJIS.CHECK_MARK} Announcement posted. The day-before run skips an announced training: no key or trainer request will follow.`)
+        await reply.plain(`${EMOJIS.CHECK_MARK} Announcement posted. The day-before run will not post it again, only the key and trainer requests if still to come.`)
       }
     },
     {

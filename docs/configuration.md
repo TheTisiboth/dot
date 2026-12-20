@@ -44,14 +44,22 @@ team's own on the panel before the first training post.
 | `TZ` | `Europe/Brussels` | Zone of the schedule and every date (locally: the machine's) |
 | `APP_PORT` | `3004` | Host port of the health server (container: 3004) |
 | `OLLAMA_VERSION` | `0.40.17` | `ollama/ollama` image tag |
-| `OLLAMA_MEMORY_LIMIT` | `5G` | Ollama container memory limit |
-| `OLLAMA_MEMORY_RESERVATION` | `4G` | Ollama container memory reservation |
+| `OLLAMA_MEMORY_LIMIT` | `3.5G` | Ollama container memory limit, swap included: past it Ollama is killed, the Pi keeps running (peak with `qwen3:4b-instruct`: 3.0 GiB) |
+| `OLLAMA_MEMORY_RESERVATION` | `3G` | Ollama container memory reservation; at most the limit, or the container does not start |
 
 
 One training is cancelled or moved from the admin chat (`/cancel`, `/move`, undone with
 `/overrides`), not with a variable. The announcement goes out 24h before the **regular** time even
 when the training is moved; the attendance checks count from the new start. A cancelled training
-still gets its quiz question. A second move keeps what the first changed.
+still gets its quiz question. A second move keeps what the first changed, and so does a cancel. A cancel from the panel can give a
+reason: the team reads it in the change notice and `/training`, the panel on its Trainings page and calendar
+(days ahead only), anyone in the shared calendar; a later move drops it.
+
+A change from the panel can also give a title, what the training is instead, like "Testspiel vs Disc Devils": same
+slot, so the announcement, its 👍, the key request and the attendance checks stay, named so; no trainer request,
+and no LLM text, the prompts speak of a training. Already announced, the team gets one reply that their 👍 still
+counts. A cancel keeps the title, so the team hears what is off; only an undo takes it away. The shared calendar and
+the panel show it (days ahead only). An extra training gets one the same way, once added.
 
 A training on a day without one is added from the panel's Trainings page: the form starts from the season's
 place and the time of its first weekly training, and changes nothing in the settings. Players needed, throwing
@@ -60,8 +68,8 @@ move or cancel undone brings it back as it was added. One training a day, so a d
 
 A trainer can also announce a training of the next 8 weeks, or a later extra one, from the panel's Trainings page:
 the announcement, key request and trainer request go out at once, each naming the
-training's day. The run 24h before then sends its quiz question alone; it does so after `/send_to_team` too,
-which posts no key or trainer request.
+training's day. The run 24h before then sends its quiz question alone. After `/send_to_team`, which posts the
+announcement alone, that run still sends the key and trainer requests.
 
 A settings save from the panel is refused while it would drop an announced, cancelled or moved training, or
 change the place of an announced one: save once that training is over, or undo its change first. Also while it

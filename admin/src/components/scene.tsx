@@ -8,9 +8,7 @@ import tram from '@/assets/tram.svg'
 import waterTower from '@/assets/waterTower.svg'
 import { Kite } from '@/components/kite'
 import { Bubble } from '@/components/ui/bubble'
-
-/** One per menu entry, in its order. */
-const TRAM_STOPS = ['', 'trainings', 'attendance', 'quiz', 'requests', 'settings']
+import { MENU } from '@/menu'
 
 const FIRST_THROW_SECONDS = 0.6
 const FLIGHT_SECONDS = 2
@@ -51,7 +49,7 @@ function DogAndDisc() {
 
 /** The scene of the team jersey, along the bottom of the window: the tram, in front of the page, drives to the stop of the open one, and further when tapped. */
 export function Scene() {
-  const stop = useLocation({ select: ({ pathname }) => TRAM_STOPS.indexOf(pathname.split('/')[1] ?? '') })
+  const stop = useLocation({ select: ({ pathname }) => MENU.findIndex(({ to }) => to.split('/')[1] === pathname.split('/')[1]) })
   const [rides, setRides] = useState(0)
   return (
     <div aria-hidden className="pointer-events-none">

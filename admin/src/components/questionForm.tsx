@@ -1,11 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
-import { useNavigate, useRouteContext } from '@tanstack/react-router'
+import { useNavigate} from '@tanstack/react-router'
 import { DIFFICULTIES, MODES, quizQuestionSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { errorText } from '@/errors'
-import { type ApiClient, type ApiOutputs } from '@/orpc'
+import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
 type Change = Parameters<ApiClient['submitQuizChange']>[0]
 export type QuestionDraft = Extract<Change, { kind: 'create' }>['question']
@@ -19,7 +20,7 @@ export const submitOutcome = (result: ApiOutputs['submitQuizChange'] | undefined
 
 /** Create a question, or edit the `stored` one, validated as the bot validates it; a user's goes to review. */
 export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?: { id: string; version: number } }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const navigate = useNavigate()
   const can = useCan()
   const saveLabel = stored ? 'Save' : 'Create'
@@ -40,7 +41,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
 
   return (
     <form.AppForm>
-      <form.Form className="max-w-xl gap-3">
+      <form.Form className="flex max-w-xl flex-col gap-3">
         <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={DIFFICULTIES} />}</form.AppField>
         <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={MODES} />}</form.AppField>
         <form.AppField name="question">{field => <field.TextField label="Question" multiline />}</form.AppField>
@@ -65,7 +66,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
         <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
         <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
         <form.SubmitButton>{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</form.SubmitButton>
-        {outcome && <p role={submit.error ? 'alert' : 'status'} className={submit.error ? 'text-sm text-red-700' : 'text-sm'}>{outcome}</p>}
+        {outcome && (submit.error ? <Alert>{outcome}</Alert> : <p role="status" className="text-sm">{outcome}</p>)}
       </form.Form>
     </form.AppForm>
   )

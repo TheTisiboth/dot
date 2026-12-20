@@ -19,6 +19,8 @@ export interface CommandContext {
   args: string;
   /** Where the command was typed. */
   chat: ChatTarget;
+  /** Who typed it (or tapped), by name, when Telegram says. */
+  sender?: string;
   /** Answers in the chat and topic the command came from. */
   reply: Reply;
   /** The commands that exist in this chat: the public ones, plus the admin ones in the admin chat. */
@@ -63,6 +65,8 @@ export interface Command {
   onButton?: (ctx: ButtonContext) => Promise<unknown>;
 }
 
+const nameOf = ({ first_name: firstName, last_name: lastName }: User) => [firstName, lastName].filter(Boolean).join(' ')
+
 const COMMAND = /^\/(\w+)(?:@(\w+))?(?:\s+(.*))?$/s
 
 /** The command a whole message invokes, or undefined for plain text and commands addressed to another bot. */
@@ -90,7 +94,7 @@ export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatI
     const here = (String(ctx.msg.chat.id) === adminChatId ? commands : publicOnly(commands))
       .filter(({ privateOnly }) => !privateOnly || ctx.msg.chat.type === 'private')
     await guarded(replyIn, command, ctx.msg, ctx.msg.from, adminChatId, `/${command.name}`, (chat, reply) =>
-      command.run({ args: parsed.args, chat, reply, commands: here }))
+      command.run({ args: parsed.args, chat, reply, commands: here, sender: ctx.msg.from && nameOf(ctx.msg.from) }))
   })
 
   bot.on('callback_query:data', async (ctx) => {
@@ -120,7 +124,7 @@ export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatI
 
     const setButtons = (buttons: InlineKeyboardMarkup) => bot.api.editMessageReplyMarkup(message.chat.id, message.message_id, { reply_markup: buttons })
     await guarded(replyIn, command, message, from, adminChatId, `/${name} button ${buttonData}`, (chat, reply) =>
-      onButton({ data: buttonData, chat, reply, setButtons }))
+      onButton({ data: buttonData, chat, reply, setButtons, sender: nameOf(from) }))
   })
 }
 

@@ -1,11 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { useRouteContext } from '@tanstack/react-router'
 import { submitOutcome } from '@/components/questionForm'
 import { Button } from '@/components/ui/button'
+import { useOrpc } from '@/orpc'
 
 /** Archive, never delete: the id stays in the quiz history; or unarchive. Asks for confirmation first. */
 export function ArchiveQuestion({ id, version, archived, onDone }: { id: string; version: number; archived: boolean; onDone: () => void }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const change = useMutation(orpc.submitQuizChange.mutationOptions({
     onSuccess: result => { if ('applied' in result) onDone() }
   }))

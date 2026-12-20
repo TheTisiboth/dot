@@ -9,11 +9,16 @@ export const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
         ghost: 'hover:bg-muted',
+        /** Next to a primary one, or alone where a ghost would not read as a button. */
+        outline: 'border border-border bg-card hover:bg-muted',
         /** In a PillGroup on the green of the page, for links. */
         menu: 'hover:bg-white/15 data-[status=active]:text-foreground',
         /** In a PillGroup on a light background, for buttons with `aria-pressed`. */
-        choice: 'hover:bg-foreground/5 aria-pressed:text-primary-foreground'
+        choice: 'hover:bg-foreground/5 aria-pressed:text-primary-foreground',
+        /** A tab of the page, for links: `active` on the one open. */
+        tab: ''
       },
+      active: { true: 'bg-primary text-primary-foreground hover:bg-primary/90', false: 'hover:bg-muted' },
       size: { default: 'h-9 px-4 py-2', sm: 'h-8 px-3', icon: 'group relative size-8' }
     },
     defaultVariants: { variant: 'default', size: 'default' }

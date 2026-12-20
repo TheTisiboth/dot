@@ -1,30 +1,22 @@
 import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { Link, useNavigate, useRouteContext } from '@tanstack/react-router'
-import { type ReactNode } from 'react'
+import { Link, useNavigate} from '@tanstack/react-router'
 import { tournamentSchema } from '#contract'
 import { useAppForm } from '@/components/form'
-import { errorText } from '@/errors'
+import { Alert } from '@/components/ui/alert'
+import { Group } from '@/components/ui/group'
+import { Refusal } from '@/components/ui/refusal'
 import { DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS } from '@/format'
-import { type ApiClient, type ApiOutputs } from '@/orpc'
+import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
 type Added = Parameters<ApiClient['addTournament']>[0]
 /** `tellTeam` is asked when adding only: an edit posts nothing. */
 type Draft = Added['details'] & { tellTeam?: boolean }
 type Saved = Pick<ApiOutputs['addTournament'], 'id'> & Partial<ApiOutputs['addTournament']>
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="flex flex-col gap-3 rounded-md border border-border p-4">
-      <legend className="px-1 font-semibold">{title}</legend>
-      {children}
-    </fieldset>
-  )
-}
-
 /** Add a tournament, or edit the `stored` one. Its status is changed on its page, never here. */
 export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id: number; version: number } }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const navigate = useNavigate()
   const { data: members } = useSuspenseQuery(orpc.tournamentMembers.queryOptions())
   const save = useMutation({
@@ -41,19 +33,21 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
 
   if (save.data?.teamTold === 'failed') return (
     <div className="flex flex-col items-start gap-2 text-sm">
-      <p role="alert" className="text-red-700">Saved, but the bot could not tell the team: write to them in the tournament chat.</p>
+      <Alert>Saved, but the bot could not tell the team: write to them in the tournament chat.</Alert>
       <Link to="/tournaments/$id" params={{ id: String(save.data.id) }} className="underline">Open the tournament</Link>
     </div>
   )
 
   return (
     <form.AppForm>
-      <form.Form className="max-w-xl gap-3">
+      <form.Form className="flex max-w-xl flex-col gap-3">
         <Group title="The tournament">
           <form.AppField name="name">{field => <field.TextField label="Name" />}</form.AppField>
           <div className="grid grid-cols-2 gap-3">
             <form.AppField name="startDate">{field => <field.TextField label="First day" type="date" />}</form.AppField>
-            <form.AppField name="endDate">{field => <field.TextField label="Last day" type="date" optional hint="Empty if it lasts one day" />}</form.AppField>
+            <form.Subscribe selector={state => state.values.startDate}>
+              {startDate => <form.AppField name="endDate">{field => <field.TextField label="Last day" type="date" optional fallback={startDate} />}</form.AppField>}
+            </form.Subscribe>
           </div>
           <p className="text-sm text-muted-foreground">Two weekends? Add it twice, so each has its own players.</p>
           <form.AppField name="location">{field => <field.TextField label="City" />}</form.AppField>
@@ -79,7 +73,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
         </Group>
         {!stored && <form.AppField name="tellTeam">{field => <field.CheckboxField label="Post it in the tournament chat" hint="Untick if the team already knows" />}</form.AppField>}
         <form.SubmitButton>{stored ? 'Save' : 'Add'}</form.SubmitButton>
-        {save.error && <p role="alert" className="text-sm text-red-700">{errorText(save.error)}</p>}
+        <Refusal error={save.error} className="text-sm" />
       </form.Form>
     </form.AppForm>
   )

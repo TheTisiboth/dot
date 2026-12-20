@@ -18,7 +18,7 @@ interface AnnouncerDeps {
   messages: TrainingMessages;
   attendance: AttendanceMonitor;
   messenger: Messenger;
-  store: Pick<TrainingStore, 'recordSent'>;
+  store: Pick<TrainingStore, 'recordSent' | 'hasSent'>;
 }
 
 export type Announcer = ReturnType<typeof announcer>
@@ -52,6 +52,19 @@ export const announcer = ({ config, settings, messages, attendance, messenger, s
     await recordSent(store, trainerChat, { trainingAt: training.scheduledAt, post: 'trainerRequest', messageId, sentAt: now })
   })
 
+  /** A request of a training already announced, unless its row says it went out: the process may have died between both. */
+  const requestOnce = async (post: 'keyRequest' | 'trainerRequest', training: Training, now: Date): Promise<PartResult> => {
+    const [chat, send] = post === 'keyRequest' ? [teamChat, sendKeyRequest] : [trainerChat, sendTrainerRequest]
+    try {
+      if (!await store.hasSent(chat, training.scheduledAt, post)) return await send(training, now)
+    } catch (error) {
+      log.error(`Looking for the ${POST_NAMES[post].toLowerCase()} before sending it`, error)
+      return { status: 'failed', error: errorMessage(error) }
+    }
+    log.scheduler(`⏭️  ${POST_NAMES[post]} already sent`)
+    return { status: 'skipped', reason: 'already sent' }
+  }
+
   /** The announcement alone, untracked: /send_to_team. Resolves to its message id. */
   const postAnnouncement = async (training: Training, now: Date): Promise<number> => {
     const { html, template } = await messages.announcement(training, now)
@@ -82,15 +95,15 @@ export const announcer = ({ config, settings, messages, attendance, messenger, s
 
   let lastRun: Promise<unknown> = Promise.resolve()
 
-  /** `announce`, unless the team already got the announcement of `training`. One at a time: of two clicks, or a click during the automatic run, the later finds it announced. */
-  const announceOnce = (training: Training, now: Date): Promise<AnnounceReport> => {
-    const run = lastRun.then(async () => {
+  /** `announce`, unless the team already got the announcement of `training`: then `whenAnnounced`. One at a time: of two clicks, or a click during the automatic run, the later finds it announced. */
+  const once = (training: Training, now: Date, whenAnnounced: () => Promise<AnnounceReport>): Promise<AnnounceReport> => {
+    const run = lastRun.then(async (): Promise<AnnounceReport> => {
       try {
         const announcementId = await attendance.announcementSent(training)
         if (announcementId === undefined) return await announce(training, now)
         // /send_to_team posts without arming them
         attendance.armUnlessArmed(training, now)
-        return nothingSent('already announced')
+        return await whenAnnounced()
       } catch (error) {
         log.error('Looking for the announcement before sending it', error)
         return announcementFailed({ status: 'failed', error: errorMessage(error) })
@@ -100,7 +113,22 @@ export const announcer = ({ config, settings, messages, attendance, messenger, s
     return run
   }
 
-  return { announce, announceOnce, postAnnouncement }
+  /** The panel's Announce: nothing if the training is announced already. */
+  const announceOnce = (training: Training, now: Date): Promise<AnnounceReport> =>
+    once(training, now, async () => nothingSent('already announced'))
+
+  /** The day-before run, on time or caught up: the announcement, else the requests that did not go out yet. */
+  const announceDayBefore = (training: Training, now: Date): Promise<AnnounceReport> =>
+    once(training, now, async () => {
+      log.scheduler('⏭️  Announcement already sent')
+      return {
+        announcement: { status: 'skipped', reason: 'already announced' },
+        keyRequest: await requestOnce('keyRequest', training, now),
+        trainerRequest: await requestOnce('trainerRequest', training, now)
+      }
+    })
+
+  return { announce, announceOnce, announceDayBefore, postAnnouncement }
 }
 
 const nothingSent = (reason: string): AnnounceReport => {

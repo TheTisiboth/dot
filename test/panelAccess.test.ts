@@ -8,9 +8,11 @@ import { startHealthServer, type HealthDependencies } from '#adapters/http/serve
 import { panelRoutes } from '#adapters/api/http'
 import { sessions } from '#adapters/db/sessions'
 import { chatMembership } from '#adapters/telegram/membership'
+import { miniAppLaunch } from '#adapters/telegram/miniApp'
 import { panelAccess } from '#panel/application/access'
 import { type IdentityProvider } from '#panel/ports'
 import { migratedDatabase } from './helpers/database'
+import { signedLaunch } from './helpers/miniApp'
 import { testConfig } from './fixtures/config'
 
 const CHATS = { admin: '-200', trainer: '-300', user: '-100' }
@@ -24,6 +26,8 @@ const GUEST_KEY = 'k'.repeat(32)
 const PICTURE = 'https://cdn.example/admin.jpg'
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 60 * MINUTE_MS
+const BOT_TOKEN = '123:mini-app-test-token'
+const BOT_USERNAME = 'dot_bot'
 
 // The provider stand-in: the code names the user, the state must be the one start gave
 const provider: IdentityProvider = {
@@ -56,9 +60,9 @@ const start = async ({ guestKey }: { guestKey?: string } = { guestKey: GUEST_KEY
     }
   }
   // The library boundary: the stand-in answers the one Bot API call membership makes
-  const access = panelAccess({ provider, sessions: sessions(await migratedDatabase()), isChatMember: chatMembership(api as never), roleChats: CHATS, ownerTelegramId: OWNER, guestKey })
+  const access = panelAccess({ provider, miniApp: miniAppLaunch(BOT_TOKEN), sessions: sessions(await migratedDatabase()), isChatMember: chatMembership(api as never), roleChats: CHATS, ownerTelegramId: OWNER, guestKey })
   const dependencies = { api: { getMe: unused, getChatMember: unused }, teamChatId: '-100', reader: { isConnected: () => true }, llm: { enabled: () => false, ping: unused }, database: { ping: async () => {} } } as unknown as HealthDependencies
-  const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL(PANEL), apiDeps), '127.0.0.1')
+  const server = startHealthServer(dependencies, 0, 50, panelRoutes(access, new URL(PANEL), () => BOT_USERNAME, apiDeps), '127.0.0.1')
   await once(server, 'listening')
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
@@ -69,12 +73,14 @@ const start = async ({ guestKey }: { guestKey?: string } = { guestKey: GUEST_KEY
     return await fetch(`${base}/auth/callback?code=${telegramId}&state=${state}`, { redirect: 'manual', headers: { cookie: loginCookie } })
   }
   const sessionOf = async (telegramId: string) => cookieOf(await login(telegramId), 'dot_session') ?? ''
+  // What the panel posts once Telegram opened it as the bot's Mini App
+  const launch = (initData: string, origin = new URL(PANEL).origin) => fetch(`${base}/auth/telegram-app`, { method: 'POST', headers: { origin }, body: initData })
   const openGuestLink = (key: string) => fetch(`${base}/auth/guest?key=${key}`, { redirect: 'manual' })
   const guestCookie = async () => cookieOf(await openGuestLink(GUEST_KEY), 'dot_guest') ?? ''
   const post = (procedure: string, cookie?: string) => fetch(`${base}/rpc/${procedure}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(cookie && { cookie }) }, body: '{}' })
   const me = (cookie?: string) => post('me', cookie)
   const roleOf = async (cookie: string) => ((await (await me(cookie)).json()) as { json: { role?: string } }).json.role
-  return { server, base, members, refusals, login, sessionOf, openGuestLink, guestCookie, post, me, roleOf, cookieOf }
+  return { server, base, members, refusals, login, sessionOf, launch, openGuestLink, guestCookie, post, me, roleOf, cookieOf }
 }
 
 afterEach(() => { mock.restoreAll(); mock.timers.reset() })
@@ -181,6 +187,80 @@ test('someone in none of the chats is refused at login, with no session', async 
     const callback = await login(STRANGER)
     assert.equal(callback.status, 403)
     assert.equal(cookieOf(callback, 'dot_session'), undefined)
+  } finally { server.close() }
+})
+
+// As Telegram signs a launch of the bot's Mini App: who opened it, when, and what the link carried after startapp=
+const launchData = (telegramId: string, { authDate = new Date(), startParam, token = BOT_TOKEN }: { authDate?: Date; startParam?: string; token?: string } = {}) => signedLaunch(token, {
+  user: JSON.stringify({ id: Number(telegramId), first_name: 'Mini', last_name: `App ${telegramId}`, username: `user${telegramId}` }),
+  auth_date: String(Math.floor(authDate.getTime() / 1000)),
+  ...(startParam !== undefined && { start_param: startParam })
+})
+
+test('the login button inside Telegram opens the page in the bot\'s Mini App, which logs in whoever Telegram signed for, back on that page', async () => {
+  mock.method(console, 'log', () => {})
+  const { server, base, launch, cookieOf, me } = await start()
+  try {
+    const opened = await fetch(`${base}/auth/telegram-app?to=${encodeURIComponent('/quiz?q=a.b&flagged=true')}`, { redirect: 'manual' })
+    assert.equal(opened.status, 302)
+    const link = new URL(opened.headers.get('location') ?? '')
+    assert.equal(`${link.origin}${link.pathname}`, `https://t.me/${BOT_USERNAME}`)
+    const startParam = link.searchParams.get('startapp') ?? ''
+    assert.match(startParam, /^[\w-]+$/)
+
+    const answer = await launch(launchData(PLAYER, { startParam }))
+    assert.equal(answer.status, 200)
+    assert.deepEqual(await answer.json(), { to: `${PANEL}quiz?q=a.b&flagged=true` })
+    const who = ((await (await me(cookieOf(answer, 'dot_session'))).json()) as { json: { telegramId: string; name: string; role: string } }).json
+    assert.deepEqual([who.telegramId, who.name, who.role], [PLAYER, `Mini App ${PLAYER}`, 'user'])
+  } finally { server.close() }
+})
+
+test('a Mini App launch goes to the overview when its link named no page, a page too long for Telegram, or another site', async () => {
+  mock.method(console, 'log', () => {})
+  const { server, base, launch } = await start()
+  const landsOn = async (startParam?: string) => ((await (await launch(launchData(PLAYER, { startParam }))).json()) as { to: string }).to
+  try {
+    assert.equal(await landsOn(), PANEL)
+    const tooLong = await fetch(`${base}/auth/telegram-app?to=/${'a'.repeat(400)}`, { redirect: 'manual' })
+    assert.equal(new URL(tooLong.headers.get('location') ?? '').searchParams.get('startapp'), '')
+    assert.equal(await landsOn(''), PANEL)
+    assert.equal(await landsOn(Buffer.from('https://evil.example/').toString('base64url')), PANEL)
+  } finally { server.close() }
+})
+
+test('Mini App launch data that Telegram did not sign, or signed over an hour ago, logs nobody in; someone in none of the chats is refused', async () => {
+  mock.method(console, 'log', () => {})
+  const errors = mock.method(console, 'error', () => {})
+  const { server, launch, cookieOf } = await start()
+  try {
+    const signedForPlayer = new URLSearchParams(launchData(PLAYER))
+    const posingAsAdmin = new URLSearchParams(signedForPlayer)
+    posingAsAdmin.set('user', (signedForPlayer.get('user') ?? '').replace(PLAYER, ADMIN))
+    const unsigned = new URLSearchParams(signedForPlayer)
+    unsigned.delete('hash')
+    const refused = [posingAsAdmin.toString(), unsigned.toString(), launchData(ADMIN, { token: '123:another-bot' }), launchData(ADMIN, { authDate: new Date(Date.now() - 61 * MINUTE_MS) }), 'not launch data']
+    for (const initData of refused) {
+      const answer = await launch(initData)
+      assert.equal(answer.status, 400, initData)
+      assert.equal(cookieOf(answer, 'dot_session'), undefined)
+    }
+    assert.equal(errors.mock.calls.filter(({ arguments: [line] }) => String(line).includes('Panel Mini App login')).length, refused.length)
+
+    const stranger = await launch(launchData(STRANGER))
+    assert.equal(stranger.status, 403)
+    assert.equal(cookieOf(stranger, 'dot_session'), undefined)
+  } finally { server.close() }
+})
+
+test('a Mini App login posted from a page on another origin is refused', async () => {
+  const warnings = mock.method(console, 'warn', () => {})
+  const { server, launch, cookieOf } = await start()
+  try {
+    const answer = await launch(launchData(ADMIN), 'https://evil.example')
+    assert.equal(answer.status, 403)
+    assert.equal(cookieOf(answer, 'dot_session'), undefined)
+    assert.equal(warnings.mock.callCount(), 1)
   } finally { server.close() }
 })
 

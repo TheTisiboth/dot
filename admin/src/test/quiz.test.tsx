@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { ADMIN, CATALOG, DRAFT, OLD_QUESTION, PICK_UP_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, RIGHT_OPTION, SIGNAL_QUESTION, STALL_QUESTION } from './fixtures'
-import { clientWith, renderAt } from './render'
+import { clientWith, pick, renderAt } from './render'
 
 test('the quiz table applies the filters in the URL', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz?difficulty=hard')
@@ -57,7 +57,7 @@ test('archived questions are listed only once asked for, to unarchive rather tha
 
   expect(await screen.findByRole('link', { name: PICK_UP_QUESTION })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: OLD_QUESTION })).not.toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'archived' } })
+  await pick(screen.getByRole('combobox', { name: 'Status' }), 'Archived')
 
   expect(await screen.findByRole('link', { name: OLD_QUESTION })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()
@@ -127,22 +127,23 @@ test('an unknown question id says so inside the layout', async () => {
 test('each filter narrows the questions, and "Any" lifts it', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz')
   await screen.findByRole('link', { name: PICK_UP_QUESTION })
-  const pick = async (label: string, value: string, shown: string[]) => {
-    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const narrow = async (label: string, option: string, shown: string[]) => {
+    await pick(screen.getByRole('combobox', { name: label }), option)
     await waitFor(() => { expect(shownQuestions()).toEqual(shown) })
   }
   const all = [PICK_UP_QUESTION, STALL_QUESTION, SIGNAL_QUESTION]
 
-  await pick('Level', 'medium', [SIGNAL_QUESTION])
-  await pick('Level', '', all)
-  await pick('Indoor / outdoor', 'indoor', [PICK_UP_QUESTION, SIGNAL_QUESTION])
-  await pick('Indoor / outdoor', '', all)
-  await pick('Type', 'true', [SIGNAL_QUESTION])
-  await pick('Type', 'false', [PICK_UP_QUESTION, STALL_QUESTION])
-  await pick('Type', '', all)
-  await pick('Status', 'flagged', [STALL_QUESTION])
-  await pick('Status', '', all)
-  await pick('Search', 'STALL', [STALL_QUESTION])
+  await narrow('Level', 'medium', [SIGNAL_QUESTION])
+  await narrow('Level', 'Any', all)
+  await narrow('Indoor / outdoor', 'indoor', [PICK_UP_QUESTION, SIGNAL_QUESTION])
+  await narrow('Indoor / outdoor', 'Any', all)
+  await narrow('Type', 'Hand signals', [SIGNAL_QUESTION])
+  await narrow('Type', 'Rules', [PICK_UP_QUESTION, STALL_QUESTION])
+  await narrow('Type', 'Any', all)
+  await narrow('Status', 'Flagged', [STALL_QUESTION])
+  await narrow('Status', 'In use', all)
+  fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'STALL' } })
+  await waitFor(() => { expect(shownQuestions()).toEqual([STALL_QUESTION]) })
 })
 
 test('a filter the table does not have is left out of the URL\'s filters', async () => {

@@ -1,5 +1,6 @@
-import type { Server } from 'node:http'
+import type { ServerType } from '@hono/node-server'
 import type { Bot } from 'grammy'
+import { Hono } from 'hono'
 import type { Ollama } from 'ollama'
 import type { BotConfig, Settings } from './config/env'
 import { DEFAULT_TEAM_SETTINGS } from './config/teamSettings'
@@ -57,6 +58,7 @@ import { nextcloudCalendar } from './adapters/caldav/nextcloudCalendar'
 import { calendarSync } from './sharedCalendar/application/sync'
 import { chatMembership } from './adapters/telegram/membership'
 import { telegramLogin } from './adapters/oidc/telegramLogin'
+import { miniAppLaunch } from './adapters/telegram/miniApp'
 import { panelRoutes } from './adapters/api/http'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
@@ -148,12 +150,14 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   const catalog = quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat })
   const api = panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
+    miniApp: miniAppLaunch(config.telegram.token),
     sessions: sessions(database),
     isChatMember: chatMembership(bot.api),
     roleChats: { admin: adminChatId, trainer: trainerChat.chatId, user: teamChat.chatId },
     ownerTelegramId: config.panel.ownerTelegramId,
     guestKey: config.panel.guestKey
-  }), config.panel.url, {
+  // Known once polling starts, before anyone can open the panel
+  }), config.panel.url, () => bot.botInfo.username, {
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceRecords),
     attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
     quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
@@ -161,7 +165,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   })
   const files = staticFiles(PANEL_DIST_DIR, linkCards({ tournament: teamTournaments.card, question: catalog.card, panelUrl: config.panel.url }))
   const assets = staticFiles(ASSETS_DIR)
-  const panel = async (...route: Parameters<typeof api>) => await api(...route) || await assets(...route) || await files(...route)
+  const panel = new Hono().route('/', api).route('/', assets).route('/', files)
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
@@ -172,7 +176,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
   routePolls(bot, votes => recordVotes(storedQuizzes, votes))
 
-  let health: Server | undefined
+  let health: ServerType | undefined
 
   const start = async (onPollingStopped: (error: unknown) => void): Promise<void> => {
     // Before anything runs: the quiz, the history and the team settings live there
@@ -208,13 +212,15 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
 
   /** Stops every service, giving up after SHUTDOWN_DEADLINE_MS: a hanging one must not hold the exit. */
   const stop = async (): Promise<void> => {
-    attendance.stop()
-    rulesQuiz.stop()
+    // After the schedule: its startup catch-up may still be sending, arming checks and a quiz answer as it goes
+    const scheduleStopped = (schedule?.stop() ?? Promise.resolve()).then(() => {
+      attendance.stop()
+      rulesQuiz.stop()
+    })
     const stopped = Promise.all([
       bot.stop(),
-      schedule?.stop(),
-      new Promise(resolve => { if (health) health.close(resolve); else resolve(undefined) }),
-      database.$disconnect()
+      scheduleStopped.then(() => database.$disconnect()),
+      new Promise(resolve => { if (health) health.close(resolve); else resolve(undefined) })
     ])
     try {
       await withTimeout(stopped, SHUTDOWN_DEADLINE_MS, `Shutdown did not finish within ${SHUTDOWN_DEADLINE_MS / 1000}s`)

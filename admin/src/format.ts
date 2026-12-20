@@ -10,6 +10,9 @@ const MONTH = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' 
 
 const WHOLE_DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
+/** 7 as 07, as months, days, hours and minutes are written in a date or a time. */
+export const twoDigits = (value: number): string => String(value).padStart(2, '0')
+
 export const formatDateTime = (date: Date): string => DATE_TIME.format(date)
 
 export const formatDay = (date: Date): string => DAY.format(date)
@@ -31,10 +34,13 @@ export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday',
 
 export const FLAG_REASON_LABELS = { wrongAnswer: 'Wrong answer', unclear: 'Unclear', typo: 'Typo', other: 'Something else' }
 
-export const TRAINING_STATE_LABELS = { regular: 'As scheduled', extra: 'Extra', moved: 'Time or place changed', cancelled: 'Cancelled' }
+export const TRAINING_STATE_LABELS = { regular: 'As scheduled', extra: 'Extra', moved: 'Changed', cancelled: 'Cancelled' }
 
 /** A whole day, YYYY-MM-DD, as the date it starts on here. */
 export const dayStart = (day: string) => new Date(`${day}T00:00`)
+
+/** "7 Mar 2027" */
+export const formatWholeDay = (date: Date): string => WHOLE_DATE.format(date)
 
 /** "7–8 Mar 2027", or one day alone. */
 export const formatDays = (start: string, end: string): string => WHOLE_DATE.formatRange(dayStart(start), dayStart(end))

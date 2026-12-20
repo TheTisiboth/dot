@@ -1,5 +1,6 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { type ServerType, serve } from '@hono/node-server'
 import type { Api } from 'grammy'
+import { type Context, Hono } from 'hono'
 import { withTimeout } from '#shared/async'
 import { EMOJIS } from '#shared/emojis'
 import { errorMessage, log } from '#shared/logger'
@@ -56,46 +57,34 @@ const runAll = async (checks: Record<string, () => Promise<Check>>): Promise<Rec
 export const checkDependencies = (dependencies: HealthDependencies, timeoutMs: number): Promise<Record<string, Check>> =>
   runAll(dependencyChecks(dependencies, timeoutMs))
 
-const respond = async (path: string, checks: Record<string, () => Promise<Check>>): Promise<{ code: number; body: object }> => {
-  // Answered without a session: no detail here, the /health command and the panel have them
-  const answer = (ok: boolean) => ok ? { code: 200, body: { status: 'ok' } } : { code: 503, body: { status: 'down' } }
-  if (path === '/health') {
-    const [telegram, database] = await Promise.all([checks.telegram(), checks.database()])
-    // Only Telegram and the database are vital: without reactions or Ollama the bot still posts, with templates as the LLM fallback
-    return answer(telegram.status === 'ok' && database.status === 'ok')
-  }
-  const name = path.startsWith('/health/') ? path.slice('/health/'.length) : ''
-  if (!Object.hasOwn(checks, name)) return { code: 404, body: { error: 'Not found' } }
-  return answer((await checks[name]()).status === 'ok')
-}
+// Answered without a session: no detail here, the /health command and the panel have them
+const answer = (c: Context, ok: boolean) => ok ? c.json({ status: 'ok' }) : c.json({ status: 'down' }, 503)
 
-/** Other routes on this server: resolves to whether it answered `path`. */
-export type Routes = (req: IncomingMessage, res: ServerResponse, path: string) => Promise<boolean>
+const notFound = (c: Context) => c.json({ error: 'Not found' }, 404)
 
 /**
  * `GET /health`: 503 only when Telegram or the database is down. `GET /health/<telegram|database|reactions|ollama>`:
- * 503 when that one is not ok. Any other path goes to `routes` first.
+ * 503 when that one is not ok. Any other path goes to `routes`.
  * No `host`: every address. Tests pass 127.0.0.1: on macOS another process there can hold the same port, and answers instead.
  */
-export const startHealthServer = (dependencies: HealthDependencies, port: number, timeoutMs: number, routes?: Routes, host?: string): Server => {
+export const startHealthServer = (dependencies: HealthDependencies, port: number, timeoutMs: number, routes?: Hono, host?: string): ServerType => {
   const checks = dependencyChecks(dependencies, timeoutMs)
-
-  const answer = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<void> => {
-    if (!path.startsWith('/health') && await routes?.(req, res, path)) return
-    const { code, body } = await respond(path, checks)
-    res.writeHead(code, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify(body))
-  }
-
-  const server = createServer((req, res) => {
-    // Not `new URL`: it throws on a malformed path, outside the catch below, and would crash the bot
-    const path = (req.url ?? '').split('?')[0]
-    answer(req, res, path).catch((error: unknown) => {
-      log.error(`HTTP ${path}`, error)
-      if (!res.headersSent) res.writeHead(500)
-      res.end()
+  const app = new Hono()
+    .all('/health', async c => {
+      const [telegram, database] = await Promise.all([checks.telegram(), checks.database()])
+      // Only Telegram and the database are vital: without reactions or Ollama the bot still posts, with templates as the LLM fallback
+      return answer(c, telegram.status === 'ok' && database.status === 'ok')
     })
-  })
-  server.listen(port, host, () => { log.bot(`${EMOJIS.ROBOT} Health server listening on port ${port}`) })
-  return server
+    .all('/health/:name', async c => {
+      const name = c.req.param('name')
+      return Object.hasOwn(checks, name) ? answer(c, (await checks[name]()).status === 'ok') : notFound(c)
+    })
+    .all('/health*', notFound)
+    .notFound(notFound)
+    .onError((error, c) => {
+      log.error(`HTTP ${c.req.path}`, error)
+      return c.body(null, 500)
+    })
+  if (routes) app.route('/', routes)
+  return serve({ fetch: app.fetch, port, hostname: host }, () => { log.bot(`${EMOJIS.ROBOT} Health server listening on port ${port}`) })
 }

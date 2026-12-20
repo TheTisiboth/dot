@@ -1,9 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { GUEST, type PanelUser, ROLES, type Role, SESSION_TTL_MS } from '#panel/domain/access'
-import { type ChatMembership, type IdentityProvider, type LoginCheck, type SessionStore } from '#panel/ports'
+import { type ChatMembership, type IdentityProvider, type LoginCheck, type MiniAppLaunch, type SessionStore, type TelegramIdentity } from '#panel/ports'
 
 interface PanelAccessDeps {
   provider: IdentityProvider;
+  miniApp: MiniAppLaunch;
   sessions: SessionStore;
   isChatMember: ChatMembership;
   /** The chat whose members hold each role. */
@@ -19,7 +20,7 @@ export type Authentication = { user: PanelUser } | { refused: 'unauthenticated' 
 const digest = (text: string) => createHash('sha256').update(text).digest()
 
 /** Signing in to the panel and checking each call: roles come from the chats, so leaving one ends what it gave. */
-export const panelAccess = ({ provider, sessions, isChatMember, roleChats, ownerTelegramId, guestKey }: PanelAccessDeps) => {
+export const panelAccess = ({ provider, miniApp, sessions, isChatMember, roleChats, ownerTelegramId, guestKey }: PanelAccessDeps) => {
   const roleFor = async (telegramId: string): Promise<Role | undefined> => {
     if (telegramId === ownerTelegramId) return 'admin'
     for (const role of [...ROLES].reverse()) if (await isChatMember(roleChats[role], telegramId)) return role
@@ -38,15 +39,22 @@ export const panelAccess = ({ provider, sessions, isChatMember, roleChats, owner
 
   const expiryFrom = (now: Date) => new Date(now.getTime() + SESSION_TTL_MS)
 
+  const sessionFor = async (identity: TelegramIdentity, now: Date): Promise<{ sessionId: string; expiresAt: Date } | { refused: 'forbidden' }> => {
+    if (!await roleFor(identity.telegramId)) return { refused: 'forbidden' }
+    const expiresAt = expiryFrom(now)
+    return { sessionId: await sessions.create({ ...identity, expiresAt }, now), expiresAt }
+  }
+
   return {
     startLogin: () => provider.start(),
 
     /** A session for the user the callback names, if they may use the panel. */
-    async finishLogin(callbackUrl: URL, check: LoginCheck, now: Date): Promise<{ sessionId: string; expiresAt: Date } | { refused: 'forbidden' }> {
-      const identity = await provider.finish(callbackUrl, check)
-      if (!await roleFor(identity.telegramId)) return { refused: 'forbidden' }
-      const expiresAt = expiryFrom(now)
-      return { sessionId: await sessions.create({ ...identity, expiresAt }, now), expiresAt }
+    finishLogin: async (callbackUrl: URL, check: LoginCheck, now: Date) => await sessionFor(await provider.finish(callbackUrl, check), now),
+
+    /** A session for the user who opened the Mini App, if they may use the panel, and what its link carried. */
+    async enterFromMiniApp(initData: string, now: Date) {
+      const { identity, startParam } = miniApp(initData, now)
+      return { ...await sessionFor(identity, now), startParam }
     },
 
     /** Until when the browser may keep the guest link's key, if it is the right one. */

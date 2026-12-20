@@ -153,6 +153,12 @@ model TrainingOverride {
   locationName String?
   /// Links the location name, when set
   locationUrl  String?
+  /// Who made the change, by name, for the panel: gone with the training (ADR DOT-012)
+  changedBy    String?
+  /// Why it is cancelled, told to the team: gone with the training (ADR DOT-012)
+  cancelReason String?
+  /// What it is instead of a training, like a test match, told to the team: gone with the training (ADR DOT-012)
+  title        String?
 }
 
 /// A one-off training a trainer added, as it was added: cancelling or moving it is an override. A training row, purged with the others (ADR DOT-012)
