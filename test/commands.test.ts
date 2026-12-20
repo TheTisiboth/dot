@@ -20,7 +20,7 @@ import { makeFakeTrainingHistory, TRAINING_POST_ID, makeFakeTrainingStore } from
 import { makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
 import { SUMMER_TRAINING, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, startAt } from './helpers/clock'
-import { calendarOf, calendarWith, cancelled, movedTo, testConfig } from './fixtures/config'
+import { type TeamChanges, calendarOf, calendarWith, cancelled, movedTo, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { attendanceMonitor } from './attendanceMonitor'
 
@@ -37,8 +37,8 @@ const LLM_TEXT = 'Written by the LLM'
 // The library boundary: the fake implements only the Ollama method the writer calls
 const fakeLlm = { chat: async () => ({ message: { content: LLM_TEXT } }) } as unknown as LlmClient
 
-const build = ({ failingChat, env, llm = null, override }: { failingChat?: string; env?: Record<string, string>; llm?: LlmClient | null; override?: (training: Training) => TrainingOverride } = {}) => {
-  const botConfig = testConfig(env)
+const build = ({ failingChat, team, llm = null, override }: { failingChat?: string; team?: TeamChanges; llm?: LlmClient | null; override?: (training: Training) => TrainingOverride } = {}) => {
+  const botConfig = testConfig({}, team)
   const bot = makeFakeBot({ failingChat })
   const quiz = makeFakeRulesQuiz()
   const publisher = makeFakeQuizPublisher()
@@ -114,7 +114,7 @@ test('/training shows the next training from the season config', async () => {
 
 test('/training shows the throwing time when the season has one', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { bot } = build({ env: { SUMMER_THROWING_MINUTES_BEFORE: '15' } })
+  const { bot } = build({ team: { summer: { throwingMinutesBefore: 15 } } })
 
   await bot.command('/training', PLAYER)
 
@@ -390,7 +390,7 @@ test('everything previews what /send_to_all posts, in order, on the template pat
 
 test('everything leaves out a disabled key request instead of previewing it', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { bot } = build({ env: { SUMMER_KEY_MESSAGE_ENABLED: 'false' } })
+  const { bot } = build({ team: { summer: { keyRequestEnabled: false } } })
   const { menu, rows } = await openPreview(bot)
 
   const previews = await tap(bot, menu.messageId, rows[0][0])

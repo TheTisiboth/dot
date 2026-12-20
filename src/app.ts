@@ -3,6 +3,7 @@ import type { Bot } from 'grammy'
 import { Hono } from 'hono'
 import type { Ollama } from 'ollama'
 import type { BotConfig, Settings } from './config/env'
+import { DEFAULT_TEAM_SETTINGS } from './config/teamSettings'
 import { trainingCalendar } from './training/domain/calendar'
 import { llmWriter } from './adapters/ollama/llmWriter'
 import { trainingMessages } from './training/application/messages'
@@ -117,12 +118,11 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   const probeDependencies = () => checkDependencies(dependencies, PROBE_TIMEOUT_MS)
   const startedAt = new Date()
   let schedule: Schedule | undefined
-  const ownerTelegramId = config.panel?.ownerTelegramId
+  const ownerTelegramId = config.panel.ownerTelegramId
   const edits = quizEdits({
     store: quizChanges(database),
     record: audit,
-    // Without the panel, nothing makes requests
-    notices: config.panel ? requestNotices({ settings, messenger, trainerChat, panelUrl: config.panel.url, ownerTelegramId }) : [],
+    notices: requestNotices({ settings, messenger, trainerChat, panelUrl: config.panel.url, ownerTelegramId }),
     report: toAdmins
   })
   const practiceTimesChanged = async () => { await schedule?.practiceTimesChanged() }
@@ -137,18 +137,18 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     rulesChat: config.rulesChat
   })
   const toTournamentChat = config.tournamentChat && messenger(config.tournamentChat)
-  const teamTournaments = config.panel && tournaments({
+  const teamTournaments = tournaments({
     store: tournamentRows(database), record: audit, report: toAdmins, panelUrl: config.panel.url,
     // No preview: its card would repeat the post
     post: toTournamentChat && ((html, replyIfThere) => toTournamentChat.text(html, { linkPreview: false, replyIfThere }))
   })
   const syncCalendar = config.sharedCalendar && calendarSync({
     calendar: nextcloudCalendar(config.sharedCalendar),
-    events: async now => [...trainingEvents(calendar)(now), ...await teamTournaments?.events() ?? []],
+    events: async now => [...trainingEvents(calendar)(now), ...await teamTournaments.events()],
     report: toAdmins
   })
   const catalog = quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat })
-  const api = config.panel && teamTournaments && panelRoutes(panelAccess({
+  const api = panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
     miniApp: miniAppLaunch(config.telegram.token),
     sessions: sessions(database),
@@ -163,16 +163,16 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
     tournaments: teamTournaments
   })
-  const files = staticFiles(PANEL_DIST_DIR, config.panel && teamTournaments && linkCards({ tournament: teamTournaments.card, question: catalog.card, panelUrl: config.panel.url }))
+  const files = staticFiles(PANEL_DIST_DIR, linkCards({ tournament: teamTournaments.card, question: catalog.card, panelUrl: config.panel.url }))
   const assets = staticFiles(ASSETS_DIR)
-  const panel = api && new Hono().route('/', api).route('/', assets).route('/', files)
+  const panel = new Hono().route('/', api).route('/', assets).route('/', files)
   const commands = allCommands({
     config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
     recoverVotes: votesRecovery({ chat: config.rulesChat, store: storedQuizzes, readVotes: votesReader(bot.api), buttonsOf: flagButtons }),
     llmEnabled: llm.enabled, dependencies: probeDependencies, startedAt, version
   })
-  routeCommands(bot, commands, adminChatId, messenger, [quizFlagButtons({ bank, store: flags, panelUrl: config.panel?.url })])
+  routeCommands(bot, commands, adminChatId, messenger, [quizFlagButtons({ bank, store: flags, panelUrl: config.panel.url })])
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
   routePolls(bot, votes => recordVotes(storedQuizzes, votes))
 
@@ -181,7 +181,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   const start = async (onPollingStopped: (error: unknown) => void): Promise<void> => {
     // Before anything runs: the quiz, the history and the team settings live there
     await pingDatabase(database)
-    await settingsStore.load(config.team)
+    await settingsStore.load(DEFAULT_TEAM_SETTINGS)
     await overrideStore.load()
     await extraStore.load()
     health = startHealthServer(dependencies, healthPort, PROBE_TIMEOUT_MS, panel)
@@ -193,7 +193,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
       purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, config.database.purge),
       recordAttendance: recordStartedTrainings,
-      remindOfDeadlines: async now => { await teamTournaments?.remindOfDeadlines(now) },
+      remindOfDeadlines: async now => { await teamTournaments.remindOfDeadlines(now) },
       syncCalendar: async now => { await syncCalendar?.(now) }
     })
 

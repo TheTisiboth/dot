@@ -64,3 +64,29 @@ export const teamSettingsSchema = trainingSettingsSchema.and(botSettingsSchema)
 export type TrainingSettings = z.output<typeof trainingSettingsSchema>
 export type BotSettings = z.output<typeof botSettingsSchema>
 export type TeamSettings = TrainingSettings & BotSettings
+
+/** What an empty database starts with, until an admin sets the team's own on the panel. */
+export const DEFAULT_TEAM_SETTINGS: TeamSettings = {
+  attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
+  seasons: {
+    winter: {
+      startDate: { month: 9, day: 15 },
+      location: { name: 'Park Arena' },
+      practices: [{ day: 2, time: { hour: 20, minute: 30 } }, { day: 6, time: { hour: 21, minute: 0 } }],
+      minAttendance: 8,
+      keyRequestEnabled: true,
+      throwingMinutesBefore: 0
+    },
+    summer: {
+      startDate: { month: 5, day: 20 },
+      location: { name: 'Beach Courts' },
+      practices: [{ day: 0, time: { hour: 19, minute: 0 } }, { day: 3, time: { hour: 19, minute: 30 } }],
+      minAttendance: 8,
+      keyRequestEnabled: true,
+      throwingMinutesBefore: 0
+    }
+  },
+  enableTrainerMessages: true,
+  llmEnabled: false,
+  rulesQuiz: { enabled: false, answerDelayMinutes: 60, signalsEveryOther: false }
+}

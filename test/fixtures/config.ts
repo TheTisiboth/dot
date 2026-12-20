@@ -1,4 +1,4 @@
-import { type BotConfig, loadConfig } from '#config/env'
+import { type BotConfig, type TeamSettings, loadConfig } from '#config/env'
 import { type Training, trainingCalendar } from '#training/domain/calendar'
 import { type TimeOfDay, atTime } from '#shared/time'
 import { type TrainingOverride } from '#training/domain/overrides'
@@ -11,22 +11,50 @@ const TEST_ENV = {
   ADMIN_CHAT_ID: '-200',
   TRAINER_CHAT_ID: '-300',
   DATABASE_URL: 'file:./data/test.db',
-  WINTER_START_DATE: '9:15',
-  WINTER_LOCATION: 'Hall',
-  WINTER_PRACTICE_DAYS: '2:20:30,6:21:00',
-  SUMMER_START_DATE: '5:20',
-  SUMMER_LOCATION: 'Park',
-  SUMMER_PRACTICE_DAYS: '0:19:00,3:19:30',
-  RULES_QUIZ_ENABLED: 'true',
   RULES_CHAT_ID: '-400',
-  RULES_CHAT_THREAD_ID: '7'
+  RULES_CHAT_THREAD_ID: '7',
+  PANEL_URL: 'https://panel.example',
+  PANEL_OIDC_CLIENT_ID: 'test-client',
+  PANEL_OIDC_CLIENT_SECRET: 'test-secret'
 }
 
-/** A fresh config from the test environment, `env` overriding some of its variables. */
-export const testConfig = (env: Record<string, string> = {}) => loadConfig({ ...TEST_ENV, ...env })
+/** `day:HH:MM,…` as a week's trainings, e.g. `2:20:30,6:21:00`: Tuesday 20:30, Saturday 21:00. */
+export const practices = (week: string) => week.split(',').map(entry => {
+  const [day, hour, minute] = entry.split(':').map(Number)
+  return { day, time: { hour, minute } }
+})
+
+type Season = TeamSettings['seasons']['winter']
+const season = (startDate: Season['startDate'], location: string, week: string): Season =>
+  ({ startDate, location: { name: location }, practices: practices(week), minAttendance: 8, keyRequestEnabled: true, throwingMinutesBefore: 0 })
+
+// The team settings of every test, as the database serves them to the bot
+const TEST_TEAM: TeamSettings = {
+  attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
+  seasons: { winter: season({ month: 9, day: 15 }, 'Hall', '2:20:30,6:21:00'), summer: season({ month: 5, day: 20 }, 'Park', '0:19:00,3:19:30') },
+  enableTrainerMessages: true,
+  llmEnabled: false,
+  rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false }
+}
+
+/** Changes to the test team settings: a season's fields, or any other setting. */
+export type TeamChanges = Partial<Omit<TeamSettings, 'seasons'>> & { winter?: Partial<Season>; summer?: Partial<Season> }
+
+/** A fresh config from the test environment, `env` overriding some of its variables, with the team settings `team` changes. */
+export const testConfig = (env: Record<string, string> = {}, { winter, summer, ...team }: TeamChanges = {}) => ({
+  ...loadConfig({ ...TEST_ENV, ...env }),
+  team: {
+    ...TEST_TEAM,
+    ...team,
+    seasons: { winter: { ...TEST_TEAM.seasons.winter, ...winter }, summer: { ...TEST_TEAM.seasons.summer, ...summer } }
+  }
+})
+
+/** A test config: the bot's, with the team settings it reads from the database. */
+export type TestConfig = BotConfig & { team: TeamSettings }
 
 /** The calendar over `config`'s seasons, these overrides and extra trainings, as app.ts builds it. */
-export const calendarOf = (config: BotConfig, overrides: readonly TrainingOverride[] = [], extras: readonly ExtraTraining[] = []) => trainingCalendar(() => config.team, () => overrides, () => extras)
+export const calendarOf = (config: TestConfig, overrides: readonly TrainingOverride[] = [], extras: readonly ExtraTraining[] = []) => trainingCalendar(() => config.team, () => overrides, () => extras)
 
 /** An override of `training` as /cancel sets it. */
 export const cancelled = ({ scheduledAt }: Pick<Training, 'scheduledAt'>): TrainingOverride => ({ trainingAt: scheduledAt, cancelled: true })
@@ -36,5 +64,5 @@ export const movedTo = (time: TimeOfDay, place?: string) => ({ scheduledAt }: Pi
   ({ trainingAt: scheduledAt, cancelled: false, startsAt: atTime(scheduledAt, time), ...(place && { location: { name: place } }) })
 
 /** The calendar with `override` set on the training next after now, the clock being mocked already. */
-export const calendarWith = (config: BotConfig, override?: (training: Training) => TrainingOverride) =>
+export const calendarWith = (config: TestConfig, override?: (training: Training) => TrainingOverride) =>
   calendarOf(config, override ? [override(calendarOf(config).nextTraining(new Date()))] : [])

@@ -119,9 +119,13 @@ is.
 
 Team settings (seasons, attendance timings, feature toggles, quiz timing) are edited at runtime
 (#220): they reach the code as `Settings`, a getter read before each decision and never kept.
-The database holds them; the bot loads them at start, storing the env values on an empty
+The database holds them; the bot loads them at start, storing built-in defaults on an empty
 database, and serves them from memory: it is their only writer (DOT-014), and each write goes
-through the store. Secrets, chat ids and infrastructure stay environment variables.
+through the store. They have no environment variable: one that only seeded an empty database
+was ignored ever after, and misled whoever edited it. The panel, where they are set, is
+required. Secrets, chat ids and infrastructure stay environment variables: chat ids are
+identities, not tuning (roles come from them, the history is kept per chat), and the panel
+cannot start without its own URL and credentials.
 
 **Enforced by:** test (environment access restricted to the config module), review.
 
@@ -373,7 +377,7 @@ which nothing outside the bot process can do. SQLite takes one writer.
 - The API is an inbound adapter of the bot (`src/adapters/api/`), on its HTTP server (Hono,
   for the routes, cookies and static files): its procedures call the use cases the Telegram commands call. The contract is written once in zod
   with oRPC; the panel calls it through `@orpc/tanstack-query`, typed, with no generated code.
-- The panel is a React single-page app in the `admin/` npm workspace (Vite, TanStack Router,
+- The panel is required: the team settings are set there (DOT-003). It is a React single-page app in the `admin/` npm workspace (Vite, TanStack Router,
   Query, Table, Form, Tailwind, shadcn/ui), built to static files the bot serves on the same
   origin as the API: one container, one domain, no CORS.
 - Sign-in is Log in with Telegram (OpenID Connect). Inside Telegram, whose login page cannot hand
