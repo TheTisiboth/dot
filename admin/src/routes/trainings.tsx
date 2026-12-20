@@ -35,17 +35,17 @@ const STATE_TONES = { regular: 'neutral', extra: 'success', moved: 'warning', ca
 
 const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or place of this training?', undo: 'Put this training back to the schedule?' }
 
-/** A move's fields, blank for what does not change. */
-interface Move { time: string; place: string; link: string | undefined }
+/** A move's fields, blank for what does not change; a cancel's reason, none when left out. */
+interface Fields { time: string; place: string; link: string | undefined; reason: string | undefined }
 
-const NO_MOVE: Move = { time: '', place: '', link: undefined }
+const BLANK: Fields = { time: '', place: '', link: undefined, reason: undefined }
 
 function Change({ training, action, onDone }: { training: Training; action: Action; onDone: () => void }) {
   const orpc = useOrpc()
   const { scheduledAt } = training
   const change = useMutation({
-    mutationFn: async ({ time, place, link }: Move) => {
-      if (action === 'cancel') return await orpc.cancelTraining.call({ scheduledAt })
+    mutationFn: async ({ time, place, link, reason }: Fields) => {
+      if (action === 'cancel') return await orpc.cancelTraining.call({ scheduledAt, reason })
       if (action === 'undo') return await orpc.undoOverride.call({ scheduledAt })
       const name = place.trim()
       // A link alone is sent too, for the API to ask for the place's name
@@ -53,7 +53,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
     },
     onSuccess: ({ teamTold }) => { if (teamTold !== 'failed') onDone() }
   })
-  const form = useAppForm({ defaultValues: NO_MOVE, onSubmit: async ({ value }) => { await change.mutateAsync(value) } })
+  const form = useAppForm({ defaultValues: BLANK, onSubmit: async ({ value }) => { await change.mutateAsync(value) } })
   if (change.data?.teamTold === 'failed') {
     return (
       <div className={OUTCOME}>
@@ -66,6 +66,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
     <form.AppForm>
       <form.Form className={PANEL}>
         <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
+        {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" optional />}</form.AppField>}
         {action === 'move' && (
           <>
             <form.AppField name="time">{field => <field.TextField label="New start time, same day" type="time" />}</form.AppField>
@@ -185,9 +186,10 @@ function Trainings() {
       id: 'status',
       header: 'Status',
       sortFn: 'text',
-      cell: ({ row: { original: { state, changedBy } } }) => (
+      cell: ({ row: { original: { state, changedBy, cancelReason } } }) => (
         <span className="inline-flex flex-col items-start gap-0.5 align-top">
           <Pill tone={STATE_TONES[state]}>{TRAINING_STATE_LABELS[state]}</Pill>
+          {cancelReason && <span className="text-xs">{cancelReason}</span>}
           {changedBy && <span className="text-xs text-muted-foreground">{`by ${changedBy}`}</span>}
         </span>
       )

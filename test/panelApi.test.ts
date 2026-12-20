@@ -229,6 +229,19 @@ test('a cancel from the panel tells the team on the announcement, is audited wit
   assert.ok(entry && JSON.stringify(entry.before).includes('regular') && JSON.stringify(entry.after).includes('cancelled'))
 })
 
+test('a cancel from the panel tells the team its reason, and the list shows it to a guest too; a blank one is none', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, context, teamNotices } = await build()
+
+  await call(router.cancelTraining, { scheduledAt: TRAINING, reason: '  Test game  ' }, context)
+
+  assert.ok(teamNotices()[0]?.text.includes('Test game'))
+  assert.equal((await call(router.trainings, undefined, as('guest')))[0]?.cancelReason, 'Test game')
+  await call(router.undoOverride, { scheduledAt: TRAINING }, context)
+  await call(router.cancelTraining, { scheduledAt: TRAINING, reason: '   ' }, context)
+  assert.equal((await call(router.trainings, undefined, context))[0]?.cancelReason, undefined)
+})
+
 test('a cancel the team could not be told of is saved and audited, and says so', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { router, context, audited } = await build({ failingChat: config.telegram.teamChat.chatId })
@@ -333,13 +346,13 @@ test('a month\'s trainings are those recorded before today, then the planned one
   // Held on a Friday, when the schedule was another one; the planned Sunday 2027-06-06 has no record
   const record = { season: 'summer' as const, location: 'Old park', thumbsUp: 9, needed: 8, outcome: 'held' as const }
   await attendance.record([{ ...record, trainingAt: at(2027, 5, 28, 18, 0) }, { ...record, trainingAt: at(2027, 6, 4, 18, 0) }])
-  await call(router.cancelTraining, { scheduledAt: LATER }, context)
+  await call(router.cancelTraining, { scheduledAt: LATER, reason: 'Test game' }, context)
   await call(router.addTraining, { date: '2027-06-18', time: '17:00', location: { name: 'Lake' } }, context)
 
   const june = await call(router.monthTrainings, { month: '2027-06' }, as('user'))
 
   assert.deepEqual(june.map(({ startsAt }) => startsAt.getDate()), [4, 9, 13, 16, 18, 20, 23, 27, 30])
-  assert.deepEqual(june.filter(({ cancelled }) => cancelled).map(({ startsAt }) => startsAt), [LATER])
+  assert.deepEqual(june.filter(({ cancelled }) => cancelled).map(({ startsAt, cancelReason }) => [startsAt, cancelReason]), [[LATER, 'Test game']])
   assert.deepEqual([june[0].location.name, june[4].location.name], ['Old park', 'Lake'])
   await assert.rejects(call(router.monthTrainings, { month: '2027-13' }, as('user')))
 })

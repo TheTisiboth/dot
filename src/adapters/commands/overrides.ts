@@ -69,7 +69,7 @@ export const overrideCommands = ({ calendar, overrides }: OverrideCommandsDeps):
     },
     onButton: async ({ data, reply, setButtons, sender }) => {
       await setButtons({ inline_keyboard: [] })
-      await reply.text(outcome(await overrides.cancel(new Date(Number(data)), sender, new Date()), 'Cancelled'))
+      await reply.text(outcome(await overrides.cancel(new Date(Number(data)), { changedBy: sender }, new Date()), 'Cancelled'))
     }
   },
   {

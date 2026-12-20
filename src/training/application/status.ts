@@ -37,8 +37,8 @@ export const trainingsAhead = (calendar: TrainingCalendar) => (now: Date, weeks:
   return [...calendar.upcoming(now, PRACTICES_PER_WEEK_MAX * weeks).filter(({ scheduledAt }) => scheduledAt < until), ...calendar.extrasFrom(until)]
 }
 
-/** The trainings of `month` (YYYY-MM). The days before today as recorded: the weekly schedule may have changed since. */
-export const trainingsOfMonth = (calendar: TrainingCalendar, store: Pick<AttendanceStore, 'all'>) => async (month: string, now: Date): Promise<Array<Pick<Training, 'startsAt' | 'location' | 'cancelled'>>> => {
+/** The trainings of `month` (YYYY-MM). The days before today as recorded, without why one was cancelled: the weekly schedule may have changed since. */
+export const trainingsOfMonth = (calendar: TrainingCalendar, store: Pick<AttendanceStore, 'all'>) => async (month: string, now: Date): Promise<Array<Pick<Training, 'startsAt' | 'location' | 'cancelled' | 'cancelReason'>>> => {
   const today = atTime(now, { hour: 0, minute: 0 })
   const recorded = (await store.all())
     .filter(({ trainingAt }) => trainingAt < today && formatIsoDay(trainingAt).startsWith(month))

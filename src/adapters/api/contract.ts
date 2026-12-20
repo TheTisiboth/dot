@@ -247,15 +247,18 @@ export const contract = {
     /** Whether `announceTraining` would take it. */
     announceable: z.boolean(),
     /** Who cancelled or moved it, by name; never for a guest. */
-    changedBy: z.string().optional()
+    changedBy: z.string().optional(),
+    /** Why it is cancelled, as the team was told. */
+    cancelReason: z.string().optional()
   }))),
   /** The trainings of a month, for whoever uses the panel: past days as they were recorded, then as planned now. */
-  monthTrainings: oc.input(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM') })).output(z.array(z.object({ startsAt: z.date(), location, cancelled: z.boolean() }))),
+  monthTrainings: oc.input(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM') })).output(z.array(z.object({ startsAt: z.date(), location, cancelled: z.boolean(), cancelReason: z.string().optional() }))),
   /** Where anyone opens the shared calendar and subscribes to it; null when not set. */
   sharedCalendarLink: oc.output(z.string().nullable()),
   /** Sends now what goes out the day before, quiz aside; only once per training. A failed announcement keeps the others back, and can be tried again. */
   announceTraining: oc.input(trainingAt).output(z.object({ announcement: post, keyRequest: post, trainerRequest: post })),
-  cancelTraining: oc.input(trainingAt).output(changed),
+  /** `reason`: why, told to the team with the cancel. */
+  cancelTraining: oc.input(trainingAt.extend({ reason: orUnknown(remark) })).output(changed),
   /** A new start the same day and/or a new place; what is left out stays as it is. */
   moveTraining: oc.input(trainingAt.extend({ time: time.optional(), location: place.optional() }).refine(({ time, location }) => time !== undefined || location !== undefined, 'Give a new time, a new place, or both')).output(changed),
   undoOverride: oc.input(trainingAt).output(changed),

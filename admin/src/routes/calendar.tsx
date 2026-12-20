@@ -47,7 +47,7 @@ const monthDays = (month: string, trainings: Training[], tournaments: Tournament
   })
 const ENTRY = 'rounded-md px-2 py-1 text-xs wrap-anywhere'
 
-function TrainingEntry({ training: { startsAt, location: { name, url }, cancelled } }: { training: Training }) {
+function TrainingEntry({ training: { startsAt, location: { name, url }, cancelled, cancelReason } }: { training: Training }) {
   const place = url ? <a href={url} target="_blank" rel="noreferrer" title="Open the map" className="underline">{name}</a> : name
   return (
     <p className={`${ENTRY} bg-muted`}>
@@ -57,6 +57,7 @@ function TrainingEntry({ training: { startsAt, location: { name, url }, cancelle
         {' · '}
         {place}
       </span>
+      {cancelReason && <span className="mt-1 block">{cancelReason}</span>}
     </p>
   )
 }
