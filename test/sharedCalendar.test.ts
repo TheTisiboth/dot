@@ -96,7 +96,7 @@ test('a training moved, cancelled then put back changes its one event, and no ot
   assert.notEqual(nextcloud.event(TRAINING).STATUS, 'CANCELLED')
 })
 
-test('a training tells when throwing starts and where it is on the map, unless it is cancelled', async t => {
+test('a training tells when throwing starts and where it is on the map, unless it is cancelled: then only why, if told', async t => {
   const { nextcloud, schedule, sync } = await build(t)
   const now = beforeTraining(DAY_MS)
   schedule.config = testConfig({ SUMMER_LOCATION: '[Park](https://maps.example/park)', SUMMER_THROWING_MINUTES_BEFORE: '30' })
@@ -110,6 +110,10 @@ test('a training tells when throwing starts and where it is on the map, unless i
   schedule.overrides = [cancelled(training)]
   await sync(now)
   assert.equal(nextcloud.event(TRAINING).DESCRIPTION, '')
+
+  schedule.overrides = [{ ...cancelled(training), cancelReason: 'Test game' }]
+  await sync(now)
+  assert.equal(nextcloud.event(TRAINING).DESCRIPTION, 'Test game')
 })
 
 test('an extra training is added, however far ahead', async t => {

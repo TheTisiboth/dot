@@ -122,7 +122,7 @@ settings is in the calendar within 5 minutes; a change made to the bot's events 
 
 - Only the bot's own events are touched (their UID starts with `dot-`). One deleted by hand comes back; delete by
   hand those it replaces, such as a tournament someone typed in before.
-- Cancelled training: its event stays, marked as cancelled. Tournament not accepted, cancelled or deleted: its event goes.
+- Cancelled training: its event stays, marked as cancelled, its reason as description if given. Tournament not accepted, cancelled or deleted: its event goes.
 - An event has its place, with the map link in its description when there is one. A training also tells when throwing starts;
   it shows as 2 hours long, the panel only has its start. A tournament: division, format, surface, level, website,
   time plan and the link to its panel page, those that are filled in.
