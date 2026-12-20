@@ -4,7 +4,7 @@ import { Tooltip } from './tooltip'
 const ACTIONS = {
   announce: { icon: Megaphone, label: 'Announce now' },
   cancel: { icon: Ban, label: 'Cancel training' },
-  move: { icon: CalendarClock, label: 'Change time or place' },
+  move: { icon: CalendarClock, label: 'Change training' },
   undo: { icon: Undo2, label: 'Back to the schedule' },
   preview: { icon: Eye, label: 'Preview' },
   edit: { icon: Pencil, label: 'Edit' },

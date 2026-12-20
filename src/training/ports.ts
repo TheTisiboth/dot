@@ -43,6 +43,8 @@ interface Reaction {
 /** The training posts kept in the database, written right after each send, and the reactions to them. */
 export interface TrainingStore {
   recordSent: (chat: ChatTarget, sent: SentPost) => Promise<void>;
+  /** Whether `post` of the training at `trainingAt` went out to `chat`, so a restart cannot send it twice. */
+  hasSent: (chat: ChatTarget, trainingAt: Date, post: TrainingPost) => Promise<boolean>;
   /** Keeps the actor's latest reaction when the message is a training post; others are ignored. */
   recordReaction: (chat: ChatTarget, reaction: Reaction) => Promise<void>;
   /** Deletes the rows of trainings (posts, reactions, overrides, extra trainings) scheduled before `cutoff`; resolves to how many posts. */

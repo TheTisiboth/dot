@@ -17,6 +17,7 @@ import {
 } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
+import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 
 const PAGE_SIZE = 25
@@ -34,15 +35,24 @@ const features = tableFeatures({
 /** A column's `accessor` value is what it sorts on, its `cell` what it shows; a `display` column does not sort. */
 export const columnsOf = <Row extends RowData>() => createColumnHelper<typeof features, Row>()
 
-/** The sort and the page, in the URL so a refresh or a shared link keeps them. */
-interface TableSearch { sort?: string; desc?: boolean; page?: number }
-
-/** For the `validateSearch` of each route that shows a `DataTable`. */
-export const tableSearch = ({ sort, desc, page }: Record<string, unknown>): TableSearch => ({
-  sort: typeof sort === 'string' ? sort : undefined,
-  desc: desc === true ? true : undefined,
-  page: typeof page === 'number' && Number.isInteger(page) && page > 1 ? page : undefined
+/** The sort and the page, in the URL so a refresh or a shared link keeps them: for the `validateSearch` of each route that shows a `DataTable`. */
+export const tableSearchSchema = z.object({
+  sort: z.string().optional().catch(undefined),
+  desc: z.literal(true).optional().catch(undefined),
+  page: z.int().gt(1).optional().catch(undefined)
 })
+
+type TableSearch = z.infer<typeof tableSearchSchema>
+
+/** The table's sort and its page of `pages`, read from the URL and `show`n there. */
+function useTableSearch(pages: number) {
+  const search: TableSearch = useSearch({ strict: false })
+  const navigate = useNavigate()
+  const page = Math.min(search.page ?? 1, pages)
+  const sorting: SortingState = search.sort === undefined ? [] : [{ id: search.sort, desc: search.desc === true }]
+  const show = (change: TableSearch) => { void navigate({ to: '.', search: previous => ({ ...previous, ...change }) }) }
+  return { page, sorting, show }
+}
 
 interface DataTableProps<Row extends RowData> {
   columns: TableOptions<typeof features, Row>['columns'];
@@ -56,12 +66,8 @@ interface DataTableProps<Row extends RowData> {
 
 /** Every table of the panel: a click on a header sorts, long ones are paged. */
 export function DataTable<Row extends RowData>({ columns, data, rowId, noun, detail }: DataTableProps<Row>) {
-  const search: TableSearch = useSearch({ strict: false })
-  const navigate = useNavigate()
   const pages = Math.max(Math.ceil(data.length / PAGE_SIZE), 1)
-  const page = Math.min(search.page ?? 1, pages)
-  const sorting: SortingState = search.sort === undefined ? [] : [{ id: search.sort, desc: search.desc === true }]
-  const show = (change: TableSearch) => { void navigate({ to: '.', search: previous => ({ ...previous, ...change }) }) }
+  const { page, sorting, show } = useTableSearch(pages)
   const table = useTable({
     features,
     columns,

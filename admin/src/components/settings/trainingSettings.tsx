@@ -1,10 +1,10 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { useRouteContext } from '@tanstack/react-router'
 import { trainingSettingsSchema } from '#contract'
-import { useAppForm } from '@/components/form'
-import { Group } from '@/components/settings/group'
+import { Alert } from '@/components/ui/alert'
+import { Group } from '@/components/ui/group'
+import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { Button } from '@/components/ui/button'
-import { fieldErrorsText } from '@/errors'
+import { useOrpc } from '@/orpc'
 
 export const TRAINING_TABS = ['attendance', 'winter', 'summer'] as const
 export type TrainingTab = typeof TRAINING_TABS[number]
@@ -20,15 +20,10 @@ const invalidTabs = (errors: readonly unknown[], tab: TrainingTab): string[] => 
 
 /** One tab of the training settings; Save sends them all. */
 export function TrainingSettings({ tab }: { tab: TrainingTab }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const { data: settings } = useSuspenseQuery(orpc.trainingSettings.queryOptions())
   const save = useMutation(orpc.updateTrainingSettings.mutationOptions())
-  const form = useAppForm({
-    defaultValues: settings,
-    validators: { onChange: trainingSettingsSchema },
-    listeners: { onChange: () => { save.reset() } },
-    onSubmit: async ({ value }) => { await save.mutateAsync(value) }
-  })
+  const { form, outcome } = useSettingsForm(settings, trainingSettingsSchema, save)
 
   const seasonFields = (season: Season) => (
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -62,7 +57,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
 
   return (
     <form.AppForm>
-      <form.SavedForm saved={save.isSuccess} refused={save.error ? fieldErrorsText(save.error) : undefined}>
+      <form.SavedForm {...outcome}>
         {tab === 'attendance'
           ? (
               <Group title="Reminders">
@@ -72,7 +67,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
             )
           : seasonFields(tab)}
         <form.Subscribe selector={({ errors }) => invalidTabs(errors, tab).join(', ')}>
-          {tabs => tabs && <p role="alert" className="text-sm text-red-700">{`Nothing can be saved yet, fix this tab first: ${tabs}`}</p>}
+          {tabs => tabs && <Alert>{`Nothing can be saved yet, fix this tab first: ${tabs}`}</Alert>}
         </form.Subscribe>
       </form.SavedForm>
     </form.AppForm>

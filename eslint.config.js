@@ -15,7 +15,7 @@ const parentImports = { regex: '^\\.\\./', message: "imports across folders use 
 const FEATURES = ['training', 'quiz', 'tournament', 'panel', 'sharedCalendar']
 
 export default tseslint.config(
-  { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/src/routeTree.gen.ts'] },
+  { ignores: ['dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/storybook-static/', 'admin/src/routeTree.gen.ts'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   stylistic.configs.customize({ indent: 2, quotes: 'single', semi: false, braceStyle: '1tbs' }),
@@ -37,7 +37,8 @@ export default tseslint.config(
       '@stylistic/max-statements-per-line': 'off',
       'no-useless-escape': 'error',
       'no-throw-literal': 'off',
-      '@typescript-eslint/only-throw-error': 'error',
+      // A loader or a component throws TanStack Router's notFound(), as its docs do
+      '@typescript-eslint/only-throw-error': ['error', { allow: [{ from: 'package', package: '@tanstack/router-core', name: 'NotFoundError' }] }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-unused-expressions': 'off',
       'prefer-const': 'error',
@@ -126,6 +127,17 @@ export default tseslint.config(
           { regex: '^(\\.\\./)+src/', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },
           { regex: '^#(?!contract$)', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },
         ],
+      }],
+    },
+  },
+  // The panel's pages take their fields from the design system, which alone wraps the browser's (DOT-017)
+  {
+    files: ['admin/src/**/*.tsx'],
+    ignores: ['admin/src/components/ui/**'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'JSXOpeningElement[name.name=/^(input|select|textarea)$/]',
+        message: 'Use the design system in components/ui (Input, Select, DatePicker, TimePicker, Checkbox…), never the browser\'s field (DOT-017)',
       }],
     },
   },

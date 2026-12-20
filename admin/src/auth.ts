@@ -1,12 +1,11 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { useRouteContext } from '@tanstack/react-router'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
-type Permission = ApiOutputs['me']['permissions'][number]
+export type Permission = ApiOutputs['me']['permissions'][number]
 
 /** Who is signed in. */
 export const useMe = () => {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   return useSuspenseQuery(orpc.me.queryOptions()).data
 }
 

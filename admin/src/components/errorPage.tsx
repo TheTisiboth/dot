@@ -3,6 +3,7 @@ import { type ErrorComponentProps, Link, useLocation } from '@tanstack/react-rou
 import { type ReactNode } from 'react'
 import clubDisc from '@/assets/clubDisc.svg'
 import { buttonVariants } from '@/components/ui/button'
+import { inTelegram } from '@/telegramApp'
 
 function Centered({ children }: { children: ReactNode }) {
   return (
@@ -21,7 +22,8 @@ export function RootError({ error }: ErrorComponentProps) {
         <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" className="w-[76%] motion-safe:group-has-[a:hover]:animate-flip" />
         <h1 className="text-2xl font-semibold">dot admin</h1>
         <p lang="de" className="text-balance">Alles für den Dackel, alles für den Club</p>
-        <a href={`/auth/login?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
+        {/* Inside Telegram, its login page cannot hand over to the app it is already in: the bot's Mini App knows who opens it */}
+        <a href={`${inTelegram() ? '/auth/telegram-app' : '/auth/login'}?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
       </Centered>
     )
   }
@@ -35,6 +37,17 @@ export function RootError({ error }: ErrorComponentProps) {
     )
   }
   return <Centered><p>{`Something went wrong: ${error instanceof Error ? error.message : String(error)}`}</p></Centered>
+}
+
+/** Instead of the whole panel, in Telegram Web's frame, where the browser drops its cookies: a link to it in a tab of its own. */
+export function OpenInTab({ href }: { href: string }) {
+  return (
+    <Centered>
+      <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" className="w-[76%] motion-safe:group-has-[a:hover]:animate-flip" />
+      <h1 className="text-2xl font-semibold">dot admin</h1>
+      <a href={href} target="_blank" rel="noopener" className={buttonVariants()}>Open the panel in a new tab</a>
+    </Centered>
+  )
 }
 
 /** Instead of one page, inside the layout: the person may not open it, or what the root says of the rest. */

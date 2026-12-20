@@ -10,10 +10,11 @@ const tournamentOn = (id: number, name: string, startDate: string, endDate: stri
 /** The days that show `text`, by their number. */
 const daysWith = (text: string) => screen.getAllByRole('listitem').flatMap((day, index) => within(day).queryByText(text) ? [index + 1] : [])
 
-test('a month shows each training on its day with its time and place, the cancelled ones as such', async () => {
+test('a month shows each training on its day with its time and place, or title, the cancelled ones as such, with why', async () => {
   const monthTrainings = async () => [
     { startsAt: new Date(2027, 5, 9, 19, 30), location: PLACE, cancelled: false },
-    { startsAt: new Date(2027, 5, 13, 18, 0), location: { name: 'Lake', url: 'https://maps.example/lake' }, cancelled: true }
+    { startsAt: new Date(2027, 5, 16, 19, 30), location: PLACE, cancelled: false, title: 'Testspiel' },
+    { startsAt: new Date(2027, 5, 13, 18, 0), location: { name: 'Lake', url: 'https://maps.example/lake' }, cancelled: true, cancelReason: 'Test game' }
   ]
   renderAt(clientWith(async () => PLAYER, { monthTrainings, tournaments: async () => [] }), JUNE)
 
@@ -21,7 +22,9 @@ test('a month shows each training on its day with its time and place, the cancel
   expect(screen.getAllByRole('listitem')).toHaveLength(30)
   expect(daysWith('19:30 Training')).toEqual([9])
   expect(daysWith('18:00 Training')).toEqual([13])
+  expect(daysWith('19:30 Testspiel')).toEqual([16])
   expect(daysWith('Cancelled')).toEqual([13])
+  expect(daysWith('Test game')).toEqual([13])
   expect(screen.getByRole('link', { name: 'Lake' })).toHaveAttribute('href', 'https://maps.example/lake')
 })
 
@@ -40,6 +43,23 @@ test('a tournament shows on all its days, across months too, and leads to its pa
   expect(daysWith('Long one')).toEqual([1])
   expect(screen.queryByText('Refused')).not.toBeInTheDocument()
   expect(screen.queryByText('Called off')).not.toBeInTheDocument()
+})
+
+test('a tournament shows my answer, a different one for each, and nothing until I answer', async () => {
+  const day = '2027-06-15'
+  const answering = (id: number, name: string, availability?: 'in' | 'maybe' | 'out') => tournamentWith({
+    id, details: { name, startDate: day, endDate: day },
+    players: availability ? [{ id: 9, name: PLAYER.name, availability, matching: 'fmp', note: null, addedBy: null, mine: true }] : []
+  })
+  const tournaments = async () => [answering(1, 'Going', 'in'), answering(2, 'Unsure', 'maybe'), answering(3, 'Skipping', 'out'), answering(4, 'Unanswered')]
+  renderAt(clientWith(async () => PLAYER, { tournaments }), JUNE)
+
+  const answerIn = (name: string) => within(screen.getAllByRole('link', { name: new RegExp(name) })[0]!).queryByRole('img')?.getAttribute('aria-label')
+  await screen.findAllByRole('link', { name: /Going/ })
+  const answers = ['Going', 'Unsure', 'Skipping'].map(answerIn)
+  expect(new Set(answers).size).toBe(3)
+  expect(answers).not.toContain(undefined)
+  expect(answerIn('Unanswered')).toBeUndefined()
 })
 
 test('the arrows go to the month before and after, over new year too, each asked of the API', async () => {

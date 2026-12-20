@@ -5,7 +5,7 @@ import { type QuizCatalog } from '#quiz/application/catalog'
 import { type QuizEdits } from '#quiz/application/edits'
 import { type Editor } from '#quiz/domain/edits'
 import { assetUrl } from '#shared/assets'
-import { apiFor, readApiFor, refusal } from './procedures'
+import { apiFor, readApiFor, unlessRefused } from './procedures'
 
 const panelApi = readApiFor('usePanel')
 const submitApi = apiFor('usePanel')
@@ -36,11 +36,7 @@ export const quizProcedures = ({ quizCatalog, quizEdits }: QuizDeps) => ({
     return stored
   }),
 
-  submitQuizChange: submitApi.submitQuizChange.handler(async ({ input, context: { user } }) => {
-    const result = await quizEdits.submit(input, editor(user), new Date())
-    if ('refused' in result) throw refusal(result.refused)
-    return result
-  }),
+  submitQuizChange: submitApi.submitQuizChange.handler(async ({ input, context: { user } }) => unlessRefused(await quizEdits.submit(input, editor(user), new Date()))),
 
   quizRequests: panelApi.quizRequests.handler(async ({ context: { user } }) => (await quizEdits.requests(editor(user))).map(({ id, change, questionId, question, effect, requester, status, reason, createdAt, reviewedAt }) => ({
     id, kind: change.kind, questionId, question, answer: 'question' in change ? change.question.answer : null, effect: effect ?? null,
@@ -49,8 +45,7 @@ export const quizProcedures = ({ quizCatalog, quizEdits }: QuizDeps) => ({
 
   reviewQuizRequest: reviewApi.reviewQuizRequest.handler(async ({ input, context: { user } }) => {
     const now = new Date()
-    const result = input.decision === 'approve' ? await quizEdits.approve(input.id, editor(user), now) : await quizEdits.reject(input.id, editor(user), input.reason, now)
-    if ('refused' in result) throw refusal(result.refused)
+    const result = unlessRefused(input.decision === 'approve' ? await quizEdits.approve(input.id, editor(user), now) : await quizEdits.reject(input.id, editor(user), input.reason, now))
     return { status: 'approved' in result ? 'approved' as const : 'rejected' as const }
   })
 })

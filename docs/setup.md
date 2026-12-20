@@ -72,9 +72,11 @@ once). On SIGTERM the bot stops everything within 5 s.
 
 Required: the team settings (seasons, attendance, messages, the rules quiz) are set there. In @BotFather: the bot, **Login Widget**: copy the Client ID and Client Secret into
 `PANEL_OIDC_CLIENT_ID` and `PANEL_OIDC_CLIENT_SECRET`, and add `<PANEL_URL>/auth/callback` to the
-Allowed URLs. In Dokploy, route the panel's domain (https) to the bot container's port 3004 and set
+Allowed URLs. Then **Bot Settings, Configure Mini App**: enable it with `<PANEL_URL>` as its URL, so that inside Telegram,
+where Telegram's login page cannot open the app it runs in, the login opens the panel as the bot's Mini App, already logged in.
+In Dokploy, route the panel's domain (https) to the bot container's port 3004 and set
 `PANEL_URL` to it, exactly as the browser's address bar shows it: the API refuses calls from any other
-origin, and no other site may show the panel in a frame. Set `OWNER_TELEGRAM_ID` to your Telegram user id.
+origin, and no other site may show the panel in a frame (Telegram Web gets only a link to open it in a tab). Set `OWNER_TELEGRAM_ID` to your Telegram user id.
 
 Who may do what comes from the chats, the highest role winning; leaving a chat ends its role within
 5 minutes.
@@ -89,7 +91,7 @@ Who may do what comes from the chats, the highest role winning; leaving a chat e
 A [guest](#guest-link) sees what a trainer sees, and saves nothing; having no attendance, only the team's.
 
 The trainer chat has to be a group of its own: membership is per group, so as a topic of the team
-chat it would make everyone a trainer. `npm run panel:demo` shows each role
+chat it would make everyone a trainer. `npm run panel:mock-telegram` shows each role
 ([development](development.md#admin-panel)).
 
 ### Guest link
@@ -120,7 +122,7 @@ settings is in the calendar within 5 minutes; a change made to the bot's events 
 
 - Only the bot's own events are touched (their UID starts with `dot-`). One deleted by hand comes back; delete by
   hand those it replaces, such as a tournament someone typed in before.
-- Cancelled training: its event stays, marked as cancelled. Tournament not accepted, cancelled or deleted: its event goes.
+- A training with a title (a test match instead) has it as the event's title. Cancelled training: its event stays, marked as cancelled, its reason as description if given. Tournament not accepted, cancelled or deleted: its event goes.
 - An event has its place, with the map link in its description when there is one. A training also tells when throwing starts;
   it shows as 2 hours long, the panel only has its start. A tournament: division, format, surface, level, website,
   time plan and the link to its panel page, those that are filled in.

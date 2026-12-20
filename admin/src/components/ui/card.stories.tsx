@@ -1,0 +1,15 @@
+import { type Meta, type StoryObj } from '@storybook/react-vite'
+import { Card } from './card'
+
+const meta: Meta<typeof Card> = { title: 'Design system/Card', component: Card }
+export default meta
+
+export const Default: StoryObj<typeof Card> = {
+  render: () => (
+    <Card className="flex max-w-sm flex-col gap-1 text-sm">
+      <h2 className="font-semibold">Next training</h2>
+      <p>Wed 7 Oct, 19:30</p>
+      <p className="text-muted-foreground">Tempelhofer Feld</p>
+    </Card>
+  )
+}

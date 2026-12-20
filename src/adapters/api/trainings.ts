@@ -12,7 +12,7 @@ import type { BotConfig } from '#config/env'
 import { messageUrl } from '#shared/chat'
 import { formatTime } from '#shared/formatters'
 import { atTime } from '#shared/time'
-import { apiFor, readApiFor, refusal } from './procedures'
+import { apiFor, readApiFor, refusal, unlessRefused } from './procedures'
 
 // The trainings page's reach
 const WEEKS_AHEAD = 8
@@ -37,28 +37,30 @@ export interface TrainingDeps {
 
 /** A training as the panel shows it. */
 export const shownTraining = (training: Training, stateOf: TrainingDeps['stateOf']) => ({
-  scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
+  scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training), ...(training.title !== undefined && { title: training.title })
 })
 
 export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsOfMonth, attendance, announceOnce, overrides, extras, audit, attendanceYear }: TrainingDeps) => {
   const shown = (training: Training) => shownTraining(training, stateOf)
 
   /** A change is audited, then shown. */
-  const changed = async (action: string, user: PanelUser, result: OverrideResult, now: Date) => {
-    if ('refused' in result) throw refusal(result.refused)
+  const changed = async (action: string, user: PanelUser, outcome: OverrideResult, now: Date) => {
+    const result = unlessRefused(outcome)
     await audit({ at: now, user, action, before: shown(result.before), after: shown(result.training) })
     return { training: shown(result.training), teamTold: result.teamTold }
   }
 
   return {
-    trainings: trainingsReadApi.trainings.handler(async () => {
+    trainings: trainingsReadApi.trainings.handler(async ({ context: { user } }) => {
       const now = new Date()
       return await Promise.all(trainingsAhead(now, WEEKS_AHEAD).map(async training => {
+        // A guest gets no name (DOT-014)
+        const listed = { ...shown(training), changedBy: readsOnly(user) ? undefined : training.changedBy, cancelReason: training.cancelReason }
         const id = await attendance.announcementSent(training)
-        if (id === undefined) return { ...shown(training), announced: null, announceable: !training.cancelled }
+        if (id === undefined) return { ...listed, announced: null, announceable: !training.cancelled }
         const count = training.cancelled ? undefined : await attendance.liveCount(now, training)
         const announced = { link: messageUrl(config.telegram.teamChat, id), count: typeof count === 'object' ? count.count : undefined, threshold: training.minAttendance }
-        return { ...shown(training), announced, announceable: false }
+        return { ...listed, announced, announceable: false }
       }))
     }),
 
@@ -76,16 +78,16 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
       return posts
     }),
 
-    cancelTraining: trainingsApi.cancelTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
+    cancelTraining: trainingsApi.cancelTraining.handler(async ({ input: { scheduledAt, reason }, context: { user } }) => {
       const now = new Date()
-      return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, now), now)
+      return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, { changedBy: user.name, cancelReason: reason ?? undefined }, now), now)
     }),
 
-    moveTraining: trainingsApi.moveTraining.handler(async ({ input: { scheduledAt, time, location }, context: { user } }) => {
+    moveTraining: trainingsApi.moveTraining.handler(async ({ input: { scheduledAt, time, location, title }, context: { user } }) => {
       const now = new Date()
       const [hour, minute] = time?.split(':').map(Number) ?? []
       const startsAt = time === undefined ? undefined : atTime(scheduledAt, { hour, minute })
-      return await changed('moveTraining', user, await overrides.move(scheduledAt, { startsAt, location }, now), now)
+      return await changed('moveTraining', user, await overrides.move(scheduledAt, { startsAt, location, title }, user.name, now), now)
     }),
 
     undoOverride: trainingsApi.undoOverride.handler(async ({ input: { scheduledAt }, context: { user } }) => {
@@ -100,8 +102,7 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
 
     addTraining: trainingsApi.addTraining.handler(async ({ input: { date, time, location }, context: { user } }) => {
       const now = new Date()
-      const result = await extras.add({ trainingAt: new Date(`${date}T${time}`), location }, now)
-      if ('refused' in result) throw refusal(result.refused)
+      const result = unlessRefused(await extras.add({ trainingAt: new Date(`${date}T${time}`), location }, now))
       const training = shown(result.training)
       await audit({ at: now, user, action: 'addTraining', before: undefined, after: training })
       return { training }

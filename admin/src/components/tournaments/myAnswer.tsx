@@ -1,58 +1,82 @@
+import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { useRouteContext } from '@tanstack/react-router'
 import { useState } from 'react'
+import { availabilitySchema } from '#contract'
+import { useAppForm } from '@/components/form'
+import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
-import { INPUT, Labelled } from '@/components/ui/labelled'
 import { PillGroup } from '@/components/ui/pillGroup'
-import { errorText } from '@/errors'
 import { AVAILABILITY_LABELS, MATCHING_LABELS } from '@/format'
+import { type ApiClient, useOrpc } from '@/orpc'
+import { useOptimisticSave } from '@/useOptimisticSave'
 import { AvailabilityIcon, type Tournament } from './tournamentSummary'
 
 type Player = Tournament['players'][number]
 type Availability = Player['availability']
-type Matching = NonNullable<Player['matching']>
+type Answer = Parameters<ApiClient['setAvailability']>[0]
+/** An answer being written: what I play as is not known yet on a first one. */
+interface Draft { id: number; availability: Availability; matching?: Player['matching']; note?: string | null }
 
-const ANSWERED: Record<Availability, string> = { in: 'You\'re in', maybe: 'You may join', out: 'You can\'t join' }
+export const ANSWERED: Record<Availability, string> = { in: 'You\'re in', maybe: 'You may join', out: 'You can\'t join' }
 const AVAILABILITIES = Object.keys(AVAILABILITY_LABELS) as Availability[]
+
+/** FMP or MMP, spelled out: not everyone knows them. */
+export const MATCHING_CHOICES = { fmp: 'Female-matching (FMP)', mmp: 'Male-matching (MMP)' }
 
 /** What I played as in the latest tournament I answered for. */
 const myLastMatching = (tournaments: Tournament[]) => tournaments.flatMap(({ players }) => players).filter(({ mine, matching }) => mine && matching !== null).at(-1)?.matching
 
-/** FMP or MMP, spelled out: not everyone knows them. */
-export function MatchingChoice({ legend, picked }: { legend: string; picked?: Matching }) {
+function Choices({ name, shown, disabled, onPick }: { name: string; shown: Availability | undefined; disabled: boolean; onPick: (availability: Availability) => void }) {
   return (
-    <fieldset className="flex flex-col gap-1">
-      <legend>{legend}</legend>
-      {([['fmp', 'Female-matching (FMP)'], ['mmp', 'Male-matching (MMP)']] as const).map(([matching, label]) => (
-        <label key={matching} className="flex items-center gap-2">
-          <input type="radio" name="matching" value={matching} required defaultChecked={picked === matching} />
-          {label}
-        </label>
+    <PillGroup role="group" aria-label={`Can you play ${name}?`} className="rounded-full bg-muted p-1">
+      {AVAILABILITIES.map(availability => (
+        <Button key={availability} size="sm" variant="choice" aria-pressed={shown === availability} disabled={disabled} onClick={() => { onPick(availability) }}>{AVAILABILITY_LABELS[availability]}</Button>
       ))}
-    </fieldset>
+    </PillGroup>
   )
 }
 
-/** The library boundary: a form's data is untyped, its radios hold only these two. */
-export const matchingIn = (form: FormData) => form.get('matching') as Matching
-export const noteIn = (form: FormData) => String(form.get('note') ?? '')
+/** Saved with Save, the note being typed included; but a first answer of Can't join, which needs nothing more, goes at once. */
+function AnswerForm({ name, draft, first, sending, onSend, onBack }: { name: string; draft: Draft; first: boolean; sending: boolean; onSend: (answer: Answer) => void; onBack: () => void }) {
+  const form = useAppForm({
+    defaultValues: draft,
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: availabilitySchema },
+    onSubmit: ({ value }) => { onSend(availabilitySchema.parse(value)) }
+  })
+  return (
+    <form.AppForm>
+      <form.Subscribe selector={state => state.values.availability}>
+        {availability => (
+          <>
+            <Choices name={name} shown={availability} disabled={sending} onPick={picked => { if (first && picked === 'out') onSend({ id: draft.id, availability: picked }); else form.setFieldValue('availability', picked) }} />
+            <form.Form className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3">
+              {availability !== 'out' && <form.AppField name="matching">{field => <field.RadioField legend="You play as" labels={MATCHING_CHOICES} />}</form.AppField>}
+              <form.AppField name="note">{field => <field.TextField label="Note" placeholder="only Sunday" optional />}</form.AppField>
+              <Button type="submit" size="sm" disabled={sending}>Save</Button>
+              <Button variant="ghost" size="sm" onClick={onBack}>Back</Button>
+            </form.Form>
+          </>
+        )}
+      </form.Subscribe>
+    </form.AppForm>
+  )
+}
 
 /** My answer for a tournament: one tap, once the panel knows what I play as. */
 export function MyAnswer({ tournament: { id, details: { name }, players } }: { tournament: Tournament }) {
-  const { orpc } = useRouteContext({ from: '__root__' })
+  const orpc = useOrpc()
   const { data: lastMatching } = useSuspenseQuery(orpc.tournaments.queryOptions({ select: myLastMatching }))
+  /** The answer the form opens with, while it is open. */
   const [editing, setEditing] = useState<Availability>()
   const answer = useMutation(orpc.setAvailability.mutationOptions({ onSuccess: () => { setEditing(undefined) } }))
   const mine = players.find(player => player.mine)
+  const { shown: sent, pending: sending, save: send } = useOptimisticSave(mine?.availability, answer.mutateAsync, input => input.availability)
   const matching = mine?.matching ?? lastMatching
-  // Shown at once, before the server says so
-  const shown = editing ?? (answer.isPending ? answer.variables.availability : mine?.availability)
 
   const pick = (availability: Availability) => {
-    // Changing an answer: Save sends it, with the note being typed
-    if (mine && editing) setEditing(availability)
-    else if (availability === 'out') answer.mutate({ id, availability, matching })
-    else if (matching) answer.mutate({ id, availability, matching })
+    if (availability === 'out') send({ id, availability, matching })
+    else if (matching) send({ id, availability, matching })
     else setEditing(availability)
   }
 
@@ -69,29 +93,10 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="font-medium">Can you play?</p>
-      <PillGroup role="group" aria-label={`Can you play ${name}?`} className="rounded-full bg-muted p-1">
-        {AVAILABILITIES.map(availability => (
-          <Button key={availability} size="sm" variant="choice" aria-pressed={shown === availability} disabled={answer.isPending} onClick={() => { pick(availability) }}>{AVAILABILITY_LABELS[availability]}</Button>
-        ))}
-      </PillGroup>
-      {editing && (
-        <form
-          onSubmit={event => {
-            event.preventDefault()
-            const form = new FormData(event.currentTarget)
-            answer.mutate(editing === 'out' ? { id, availability: editing, matching, note: noteIn(form) } : { id, availability: editing, matching: matchingIn(form), note: noteIn(form) })
-          }}
-          className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3"
-        >
-          {editing !== 'out' && <MatchingChoice legend="You play as" picked={matching ?? undefined} />}
-          <Labelled label="Note (optional)">
-            <input name="note" maxLength={100} placeholder="only Sunday" defaultValue={mine?.note ?? ''} className={INPUT} />
-          </Labelled>
-          <Button type="submit" size="sm" disabled={answer.isPending}>Save</Button>
-          <Button variant="ghost" size="sm" onClick={() => { setEditing(undefined) }}>Back</Button>
-        </form>
-      )}
-      {answer.error && <p role="alert" className="text-red-700">{errorText(answer.error)}</p>}
+      {editing
+        ? <AnswerForm name={name} draft={{ id, availability: editing, matching, note: mine?.note }} first={!mine} sending={sending} onSend={send} onBack={() => { setEditing(undefined) }} />
+        : <Choices name={name} shown={sent} disabled={sending} onPick={pick} />}
+      <Refusal error={answer.error} />
     </div>
   )
 }

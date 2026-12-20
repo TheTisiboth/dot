@@ -1,14 +1,17 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
-import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
+import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
+import { useAppForm } from '@/components/form'
+import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
-import { errorText } from '@/errors'
+import { Input } from '@/components/ui/input'
+import { Pill } from '@/components/ui/pill'
 import { formatDateTime } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
 export const Route = createFileRoute('/requests')({
-  validateSearch: tableSearch,
+  validateSearch: tableSearchSchema,
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.quizRequests.queryOptions()),
   component: Requests
 })
@@ -17,28 +20,37 @@ type Request = ApiOutputs['quizRequests'][number]
 
 const KIND_LABELS = { create: 'New', update: 'Edit', archive: 'Archive', unarchive: 'Unarchive' }
 const STATUS_LABELS = { pending: 'Waiting', approved: 'Approved', rejected: 'Rejected' }
+const STATUS_TONES = { pending: 'warning', approved: 'success', rejected: 'danger' } as const
 
 /** A reviewer's Approve, unless it could only fail, and Reject with the reason the requester will read. */
 function Review({ id, stale }: { id: number; stale: boolean }) {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const review = useMutation(orpc.reviewQuizRequest.mutationOptions())
+  const form = useAppForm({ defaultValues: { reason: '' }, onSubmit: async ({ value: { reason } }) => { await review.mutateAsync({ id, decision: 'reject', reason }) } })
   return (
-    <form
-      onSubmit={event => {
-        event.preventDefault()
-        review.mutate({ id, decision: 'reject', reason: String(new FormData(event.currentTarget).get('reason') ?? '') })
-      }}
-      className="flex flex-wrap items-center gap-2"
-    >
-      {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
-      <input name="reason" aria-label="Why you reject it" placeholder="Why you reject it" className="h-8 rounded-md border border-border bg-card px-2 text-base max-sm:order-first max-sm:w-full sm:text-sm" />
-      <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
-      {review.error && <p role="alert" className="w-full text-red-700">{errorText(review.error)}</p>}
-    </form>
+    <form.AppForm>
+      <form.Form className="flex flex-wrap items-center gap-2">
+        {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
+        <form.Field name="reason">
+          {field => <Input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="max-sm:order-first max-sm:w-full" />}
+        </form.Field>
+        <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
+        <Refusal error={review.error} className="w-full" />
+      </form.Form>
+    </form.AppForm>
   )
 }
 
 const statusText = ({ status, reason }: Request): string => reason ? `${STATUS_LABELS[status]}: ${reason}` : STATUS_LABELS[status]
+
+function Status({ status, reason }: Request) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Pill tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Pill>
+      {reason && <span className="max-w-xs text-muted-foreground">{reason}</span>}
+    </div>
+  )
+}
 
 function WaitingReview({ id, status, effect }: Request) {
   const can = useCan()
@@ -81,12 +93,12 @@ const columns = column.columns([
   column.accessor('createdAt', { header: 'When', sortFn: 'datetime', cell: ({ row }) => formatDateTime(row.original.createdAt) }),
   column.accessor('requester', { header: 'By', sortFn: 'text' }),
   column.display({ id: 'change', header: 'Change', cell: ({ row }) => <ChangeText {...row.original} /> }),
-  column.accessor(statusText, { id: 'status', header: 'Status', sortFn: 'text' }),
+  column.accessor(statusText, { id: 'status', header: 'Status', sortFn: 'text', cell: ({ row }) => <Status {...row.original} /> }),
   column.display({ id: 'review', header: () => <span className="sr-only">Review</span>, cell: ({ row }) => <WaitingReview {...row.original} /> })
 ])
 
 function Requests() {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
   return <DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} />
 }

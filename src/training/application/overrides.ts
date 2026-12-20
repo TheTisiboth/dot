@@ -31,6 +31,7 @@ export type TrainingOverrides = ReturnType<typeof trainingOverrides>
 /** Cancel, move or restore one training; shared by the admin chat commands and the admin panel. */
 export const trainingOverrides = ({ config, calendar, store, attendance, messenger }: OverrideDeps) => {
   const toTeam = messenger(config.telegram.teamChat)
+  const overrideOf = (scheduledAt: Date) => store.all().find(({ trainingAt }) => trainingAt.getTime() === scheduledAt.getTime())
 
   /** Re-arms the checks of `training`, and replies on its announcement if it went out. Never throws: the change is stored already. */
   const follow = async (training: Training, now: Date): Promise<TeamTold> => {
@@ -71,13 +72,13 @@ export const trainingOverrides = ({ config, calendar, store, attendance, messeng
       .filter(({ trainingAt, startsAt = trainingAt }) => startsAt > now)
       .sort((a, b) => a.trainingAt.getTime() - b.trainingAt.getTime()),
 
-    cancel: (scheduledAt: Date, now: Date): Promise<OverrideResult> => apply(scheduledAt, { trainingAt: scheduledAt, cancelled: true }, now),
+    /** `changedBy`: who cancels, by name, when known; `cancelReason`: why, for the team. An earlier change stays: the team hears what is off, when and where it was. */
+    cancel: (scheduledAt: Date, { changedBy, cancelReason }: Pick<TrainingOverride, 'changedBy' | 'cancelReason'>, now: Date): Promise<OverrideResult> =>
+      apply(scheduledAt, { ...overrideOf(scheduledAt), trainingAt: scheduledAt, cancelled: true, changedBy, cancelReason }, now),
 
-    /** A new start (the same day) and/or place; what is left out stays as it is, an earlier move included. */
-    move: (scheduledAt: Date, { startsAt, location }: { startsAt?: Date; location?: TrainingLocation }, now: Date): Promise<OverrideResult> => {
-      const moved = store.all().find(({ trainingAt }) => trainingAt.getTime() === scheduledAt.getTime())
-      return apply(scheduledAt, { ...moved, trainingAt: scheduledAt, cancelled: false, ...(startsAt && { startsAt }), ...(location && { location }) }, now)
-    },
+    /** A new start (the same day), place and/or title; what is left out stays as it is, an earlier move included, but not who made it nor why it was cancelled. */
+    move: (scheduledAt: Date, { startsAt, location, title }: { startsAt?: Date; location?: TrainingLocation; title?: string }, changedBy: string | undefined, now: Date): Promise<OverrideResult> =>
+      apply(scheduledAt, { ...overrideOf(scheduledAt), trainingAt: scheduledAt, cancelled: false, ...(startsAt && { startsAt }), ...(location && { location }), ...(title && { title }), changedBy, cancelReason: undefined }, now),
 
     undo: (scheduledAt: Date, now: Date): Promise<OverrideResult> => apply(scheduledAt, undefined, now)
   }

@@ -168,6 +168,24 @@ test('sendScheduled does nothing when disabled', async () => {
   assert.equal(calls.length, 0)
 })
 
+test('a catch-up posts no quiz when one went out since the run it missed', async () => {
+  latestQuiz = { messageId: 1, questionId: QUIZ_QUESTIONS[0].id, postedAt: new Date(2027, 5, 8, 19, 31), answered: false }
+
+  const result = await service().sendScheduled(new Date(2027, 5, 8, 20, 0), new Date(2027, 5, 8, 19, 30))
+
+  assert.equal(result.status, 'skipped')
+  assert.equal(calls.length, 0)
+})
+
+test('a catch-up posts the quiz when the latest one is older than the run it missed', async () => {
+  latestQuiz = { messageId: 1, questionId: QUIZ_QUESTIONS[0].id, postedAt: new Date(2027, 5, 5, 19, 0), answered: true }
+
+  const result = await service().sendScheduled(new Date(2027, 5, 8, 20, 0), new Date(2027, 5, 8, 19, 30))
+
+  assert.equal(result.status, 'sent')
+  assert.equal(calls.at(-1)?.method, 'sendPoll')
+})
+
 test('sendScheduled never throws, so the training post is never affected', async () => {
   historyError = new Error('database locked')
   await service().sendScheduled(new Date())

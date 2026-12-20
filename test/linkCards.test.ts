@@ -1,10 +1,7 @@
 import './helpers/testEnv'
 import { afterEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
 import { mkdtemp, writeFile } from 'node:fs/promises'
-import { type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { linkCards } from '#adapters/http/linkCards'
@@ -42,12 +39,8 @@ const build = async (details: Partial<TournamentDetails> = {}) => {
   await writeFile(join(root, 'index.html'), PAGE)
 
   const open = async (path: string, tournament = useCases.card) => {
-    const serve = staticFiles(root, linkCards({ tournament, question: catalog.card, panelUrl: PANEL_URL }))
-    const server = createServer((req, res) => { void serve(req, res, req.url ?? '') }).listen(0, '127.0.0.1')
-    await once(server, 'listening')
-    try {
-      return await (await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`)).text()
-    } finally { server.close() }
+    const files = staticFiles(root, linkCards({ tournament, question: catalog.card, panelUrl: PANEL_URL }))
+    return await (await files.request(path)).text()
   }
   return { open, id: added.id }
 }

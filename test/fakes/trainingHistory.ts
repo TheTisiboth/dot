@@ -33,6 +33,7 @@ export const makeFakeTrainingStore = () => {
     findAnnouncement: async ({ chatId }, trainingAt) =>
       rows.filter(row => row.chatId === chatId && row.post === 'announcement' && row.trainingAt.getTime() === trainingAt.getTime()).at(-1)?.messageId,
     recordSent: async ({ chatId }, sent) => { rows.push({ chatId, ...sent }) },
+    hasSent: async ({ chatId }, trainingAt, post) => rows.some(row => row.chatId === chatId && row.post === post && row.trainingAt.getTime() === trainingAt.getTime()),
     recordReaction: async () => undefined,
     countTrainingsBefore: async cutoff => before(cutoff).length,
     deleteTrainingsBefore: async cutoff => {

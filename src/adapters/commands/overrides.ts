@@ -67,9 +67,9 @@ export const overrideCommands = ({ calendar, overrides }: OverrideCommandsDeps):
         buttons: { inline_keyboard: trainings.map(training => trainingButton('cancel', formatDayTime(training.startsAt), training)) }
       })
     },
-    onButton: async ({ data, reply, setButtons }) => {
+    onButton: async ({ data, reply, setButtons, sender }) => {
       await setButtons({ inline_keyboard: [] })
-      await reply.text(outcome(await overrides.cancel(new Date(Number(data)), new Date()), 'Cancelled'))
+      await reply.text(outcome(await overrides.cancel(new Date(Number(data)), { changedBy: sender }, new Date()), 'Cancelled'))
     }
   },
   {
@@ -77,7 +77,7 @@ export const overrideCommands = ({ calendar, overrides }: OverrideCommandsDeps):
     description: 'Move one training to a new time or place, the same day',
     usage: MOVE_USAGE,
     adminOnly: true,
-    run: async ({ args, reply }) => {
+    run: async ({ args, reply, sender }) => {
       const request = parseMove(args)
       if ('error' in request) {
         await reply.plain(`${EMOJIS.CROSS_MARK} Nothing changed: ${request.error}`)
@@ -89,7 +89,7 @@ export const overrideCommands = ({ calendar, overrides }: OverrideCommandsDeps):
         return
       }
       const startsAt = request.time && atTime(training.scheduledAt, request.time)
-      await reply.text(outcome(await overrides.move(training.scheduledAt, { startsAt, location: request.location }, new Date()), 'Moved'))
+      await reply.text(outcome(await overrides.move(training.scheduledAt, { startsAt, location: request.location }, sender, new Date()), 'Moved'))
     }
   },
   {

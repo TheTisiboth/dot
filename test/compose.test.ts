@@ -15,6 +15,10 @@ test('the Ollama API is published on loopback only, never on the LAN', () => {
   assert.deepEqual(ports.filter(port => !port.startsWith('127.0.0.1:')), [])
 })
 
+test('Ollama cannot swap past its memory limit', () => {
+  assert.match(base.get('ollama') ?? '', /^\s+memswap_limit: \*ollama-memory-limit$/m)
+})
+
 test('the bot starts without waiting for Ollama to be healthy', () => {
   assert.match(base.get('frisbee-bot') ?? '', /depends_on:/)
   assert.doesNotMatch(base.get('frisbee-bot') ?? '', /service_healthy/)

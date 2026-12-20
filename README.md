@@ -25,7 +25,7 @@ For a training at time T:
 - With Ollama on, an LLM writes the announcement, trainer request and attendance reminder;
   templates otherwise, and whenever the LLM fails.
 - A failed post is retried once, then reported to the admin chat. After a restart the database
-  tells what was already sent.
+  tells what was already sent, and the T-24h posts a restart missed go out until the reminder time.
 - Reactions reach the bot as Telegram sends them, and are kept in the database.
 
 ## Quick start

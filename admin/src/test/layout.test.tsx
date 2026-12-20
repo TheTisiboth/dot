@@ -1,19 +1,34 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test } from 'vitest'
 import { ADMIN, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 const DISC = 'img[class*="animate-fly"]'
 
-test('signed out, the panel offers the Telegram login, which comes back to the page that was opened', async () => {
-  renderAt(clientWith(async () => { throw new ORPCError('UNAUTHORIZED') }), '/quiz?difficulty=hard')
+const PAGE = '/quiz?difficulty=hard'
 
+// Signed out on PAGE: where the login button goes
+const loginLink = async () => {
+  renderAt(clientWith(async () => { throw new ORPCError('UNAUTHORIZED') }), PAGE)
   const link = await screen.findByRole('link', { name: /log in with telegram/i })
-  const { pathname, searchParams } = new URL(link.getAttribute('href') ?? '', 'https://panel.example')
+  return new URL(link.getAttribute('href') ?? '', 'https://panel.example')
+}
+
+test('signed out, the panel offers the Telegram login, which comes back to the page that was opened', async () => {
+  const { pathname, searchParams } = await loginLink()
   expect(pathname).toBe('/auth/login')
-  expect(searchParams.get('to')).toBe('/quiz?difficulty=hard')
+  expect(searchParams.get('to')).toBe(PAGE)
 })
+
+test('signed out inside Telegram, the same login opens the page in the bot\'s Mini App instead', async () => {
+  Object.assign(window, { TelegramWebviewProxy: {} })
+  const { pathname, searchParams } = await loginLink()
+  expect(pathname).toBe('/auth/telegram-app')
+  expect(searchParams.get('to')).toBe(PAGE)
+})
+
+afterEach(() => { Reflect.deleteProperty(window, 'TelegramWebviewProxy') })
 
 test('signed in, the layout shows the admin and their role, and a logout', async () => {
   renderAt(clientWith(async () => ADMIN))
@@ -65,6 +80,22 @@ test('an unknown deep link shows the not found page inside the layout', async ()
 
   expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
   expect(screen.getByText(/Alex · admin/)).toBeInTheDocument()
+})
+
+test('the tram of the scene has a stop of its own for each page of the menu, a page under one stopping there too', async () => {
+  const tramAt = async (path: string) => {
+    const { container, unmount } = renderAt(clientWith(async () => ADMIN), path)
+    await screen.findByText(/Alex · admin/)
+    const position = container.querySelector<HTMLElement>('div.cursor-pointer.bg-repeat-x')?.style.backgroundPositionX
+    unmount()
+    return position
+  }
+  const menu = ['/', '/calendar', '/trainings', '/tournaments', '/stats', '/quiz', '/requests', '/settings']
+
+  const stops: Array<string | undefined> = []
+  for (const path of menu) stops.push(await tramAt(path))
+  expect(new Set(stops).size).toBe(menu.length)
+  expect(await tramAt('/quiz/new')).toBe(stops[menu.indexOf('/quiz')])
 })
 
 test('the dog of the scene catches the disc, throws it back after a pause, then it comes again', async () => {
@@ -119,6 +150,12 @@ test('the dog of the scene barks at each tap, also while the disc flies', async 
   tap()
   expect(bark()).toHaveTextContent(/wuff/i)
   expect(bark()).not.toBe(first)
+})
+
+test('the name of the logo leads back to the overview', async () => {
+  renderAt(clientWith(async () => ADMIN), PAGE)
+
+  expect(await screen.findByRole('link', { name: 'dot' })).toHaveAttribute('href', '/')
 })
 
 test('petting the logo makes the dog bark, and only the fifth time brings the Dackel', async () => {

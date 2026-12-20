@@ -23,10 +23,10 @@ export interface TrainingStatus {
 // No season has more than a practice a day
 const PRACTICES_PER_WEEK_MAX = 7
 
-/** Whether an admin changed `training`: cancelled, or moved in time or place; else whether it is a weekly or an extra one. */
+/** Whether an admin changed `training`: cancelled, or moved in time or place, or given a title; else whether it is a weekly or an extra one. */
 export const trainingState = (calendar: TrainingCalendar) => (training: Training): TrainingState => {
   const { name, url } = (training.extra ?? calendar.seasonConfigOn(training.scheduledAt)).location
-  const moved = training.startsAt.getTime() !== training.scheduledAt.getTime() || training.location.name !== name || training.location.url !== url
+  const moved = training.startsAt.getTime() !== training.scheduledAt.getTime() || training.location.name !== name || training.location.url !== url || training.title !== undefined
   return training.cancelled ? 'cancelled' : moved ? 'moved' : training.extra ? 'extra' : 'regular'
 }
 
@@ -37,8 +37,8 @@ export const trainingsAhead = (calendar: TrainingCalendar) => (now: Date, weeks:
   return [...calendar.upcoming(now, PRACTICES_PER_WEEK_MAX * weeks).filter(({ scheduledAt }) => scheduledAt < until), ...calendar.extrasFrom(until)]
 }
 
-/** The trainings of `month` (YYYY-MM). The days before today as recorded: the weekly schedule may have changed since. */
-export const trainingsOfMonth = (calendar: TrainingCalendar, store: Pick<AttendanceStore, 'all'>) => async (month: string, now: Date): Promise<Array<Pick<Training, 'startsAt' | 'location' | 'cancelled'>>> => {
+/** The trainings of `month` (YYYY-MM). The days before today as recorded, without title nor why one was cancelled: the weekly schedule may have changed since. */
+export const trainingsOfMonth = (calendar: TrainingCalendar, store: Pick<AttendanceStore, 'all'>) => async (month: string, now: Date): Promise<Array<Pick<Training, 'startsAt' | 'location' | 'cancelled' | 'cancelReason' | 'title'>>> => {
   const today = atTime(now, { hour: 0, minute: 0 })
   const recorded = (await store.all())
     .filter(({ trainingAt }) => trainingAt < today && formatIsoDay(trainingAt).startsWith(month))

@@ -3,19 +3,19 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { DIFFICULTIES, MODES } from '#contract'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
-import { DataTable, columnsOf, tableSearch } from '@/components/dataTable'
-import { type Filters, QuizFilters, matchesFilters, quizFilters } from '@/components/quizFilters'
+import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
+import { type Filters, QuizFilters, matchesFilters, quizFiltersSchema } from '@/components/quizFilters'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { formatDay } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]
 
 const ICON = buttonVariants({ variant: 'ghost', size: 'icon' })
 
 export const Route = createFileRoute('/quiz/')({
-  validateSearch: (search: Record<string, unknown>): Filters & ReturnType<typeof tableSearch> => ({ ...tableSearch(search), ...quizFilters(search) }),
+  validateSearch: tableSearchSchema.extend(quizFiltersSchema.shape),
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.quizQuestions.queryOptions()),
   component: QuizTable
 })
@@ -23,7 +23,7 @@ export const Route = createFileRoute('/quiz/')({
 const column = columnsOf<Question>()
 
 function QuizTable() {
-  const { orpc } = Route.useRouteContext()
+  const orpc = useOrpc()
   const filters = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const { data: { questions } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())

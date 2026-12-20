@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { ADMIN, BOT_SETTINGS, BOT_TAB, TRAINER, TRAINING_SETTINGS, type TrainingSettings } from './fixtures'
-import { clientWith, renderAt } from './render'
+import { clientWith, pick, renderAt } from './render'
 
 const ADD_TRAINING = 'Add a weekly training'
 const WINTER_TAB = 'Winter season'
@@ -35,9 +35,11 @@ test('a season start is picked by month and day, without a year nor a 29 Februar
   const calls: TrainingSettings[] = []
   renderAt(clientWith(async () => TRAINER, { updateTrainingSettings: async (input: TrainingSettings) => { calls.push(input); return input } }), WINTER_SETTINGS)
 
-  fireEvent.click(await screen.findByRole('button', { description: /starts every year on/i }))
+  fireEvent.click(await screen.findByRole('combobox', { name: /starts every year on/i }))
   const calendar = within(await screen.findByRole('dialog'))
-  fireEvent.change(calendar.getByRole('combobox'), { target: { value: '1' } })
+  // From October, the saved start, back to February
+  for (let month = 10; month > 2; month--) fireEvent.click(calendar.getByRole('button', { name: /previous month/i }))
+  expect(calendar.getByRole('grid', { name: 'February' })).toBeInTheDocument()
   expect(calendar.queryByText(/20\d\d/)).not.toBeInTheDocument()
   expect(calendar.queryByRole('button', { name: '29 February' })).not.toBeInTheDocument()
   fireEvent.click(calendar.getByRole('button', { name: '28 February' }))
@@ -95,18 +97,19 @@ test('a weekly training is on one of the seven weekdays, Sunday being day 0, and
   const calls: TrainingSettings[] = []
   renderAt(clientWith(async () => TRAINER, { updateTrainingSettings: async (input: TrainingSettings) => { calls.push(input); return input } }), WINTER_SETTINGS)
 
-  const [day] = await screen.findAllByLabelText('Day') as [HTMLElement]
-  expect(within(day).getAllByRole('option').map(({ textContent }) => textContent)).toEqual(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
-  expect(day).toHaveDisplayValue('Wednesday')
-  fireEvent.change(day, { target: { value: '5' } })
-  fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '20:05' } })
+  const [day] = await screen.findAllByRole('combobox', { name: 'Day' }) as [HTMLElement]
+  expect(day).toHaveTextContent('Wednesday')
+  fireEvent.click(day)
+  expect((await screen.findAllByRole('option')).map(({ textContent }) => textContent)).toEqual(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
+  fireEvent.click(screen.getByRole('option', { name: 'Friday' }))
+  await pick(screen.getByRole('combobox', { name: 'Start time' }), '20:15')
   fireEvent.click(screen.getByRole('button', { name: ADD_TRAINING }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('status')).toBeInTheDocument()
-  expect(calls.map(({ seasons }) => seasons.winter.practices)).toEqual([[{ day: 5, time: { hour: 20, minute: 5 } }, { day: 0, time: { hour: 19, minute: 0 } }]])
+  expect(calls.map(({ seasons }) => seasons.winter.practices)).toEqual([[{ day: 5, time: { hour: 20, minute: 15 } }, { day: 0, time: { hour: 19, minute: 0 } }]])
   fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0] as HTMLElement)
-  expect(screen.getAllByLabelText('Day')).toHaveLength(1)
+  expect(screen.getAllByRole('combobox', { name: 'Day' })).toHaveLength(1)
 })
 
 test('a map link left blank is saved as none', async () => {
@@ -143,22 +146,22 @@ test('a save refused without details shows its message', async () => {
 
 test('two weekly trainings on the same day are refused, and the rows stay those that would be saved', async () => {
   renderAt(clientWith(async () => TRAINER), WINTER_SETTINGS)
-  const days = () => screen.getAllByLabelText('Day').map(day => (day as HTMLSelectElement).value)
-  const pick = (row: number, day: string) => { fireEvent.change(screen.getAllByLabelText('Day')[row] as HTMLElement, { target: { value: day } }) }
+  const days = () => screen.getAllByRole('combobox', { name: 'Day' }).map(({ textContent }) => textContent)
+  const choose = async (row: number, day: string) => { await pick(screen.getAllByRole('combobox', { name: 'Day' })[row] as HTMLElement, day) }
 
   fireEvent.click(await screen.findByRole('button', { name: ADD_TRAINING }))
   fireEvent.click(screen.getByRole('button', { name: ADD_TRAINING }))
-  expect(days()).toEqual(['3', '0', '0'])
+  expect(days()).toEqual(['Wednesday', 'Sunday', 'Sunday'])
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
 
-  pick(0, '0')
-  pick(0, '5')
-  pick(1, '1')
-  expect(days()).toEqual(['5', '1', '0'])
+  await choose(0, 'Sunday')
+  await choose(0, 'Friday')
+  await choose(1, 'Monday')
+  expect(days()).toEqual(['Friday', 'Monday', 'Sunday'])
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1] as HTMLElement)
-  expect(days()).toEqual(['5', '0'])
+  expect(days()).toEqual(['Friday', 'Sunday'])
 })
 
 test('an invalid setting on another tab is named, as it keeps Save off', async () => {

@@ -1,6 +1,6 @@
 import { type Settings, type TeamSettings, type TrainingLocation } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
-import { type DateConfig, type TimeOfDay, atTime, getDateBefore, minutesBefore } from '#shared/time'
+import { type DateConfig, type TimeOfDay, atTime, getDateBefore, hoursBefore, minutesBefore } from '#shared/time'
 import { capitalize, formatDateShort, formatTime, getDayName } from '#shared/formatters'
 import { locationLink } from '#shared/html'
 import { type TrainingOverride } from './overrides'
@@ -25,6 +25,12 @@ export interface Training {
   cancelled: boolean;
   /** Set when a trainer added it: as it was added, before any override. */
   extra?: ExtraTraining;
+  /** Who cancelled or moved it, by name. */
+  changedBy?: string;
+  /** Why it is cancelled, when told. */
+  cancelReason?: string;
+  /** What it is instead of a training, like a test match: same slot and posts, named so. */
+  title?: string;
 }
 
 /** A practice at its configured time, or an extra training as it was added, before any override. */
@@ -78,7 +84,10 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
       minAttendance: seasonConfig.minAttendance,
       keyRequestEnabled: seasonConfig.keyRequestEnabled,
       cancelled: override?.cancelled ?? false,
-      ...(extra && { extra })
+      ...(extra && { extra }),
+      ...(override?.changedBy !== undefined && { changedBy: override.changedBy }),
+      ...(override?.cancelReason !== undefined && { cancelReason: override.cancelReason }),
+      ...(override?.title !== undefined && { title: override.title })
     }
   }
 
@@ -158,6 +167,17 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
     nextAnnouncement: (now: Date): { announcesAt: Date; training: Training } => {
       const practice = nextPractice(addDays(now, 1))
       return { announcesAt: addDays(practice.at, -1), training: toTraining(practice) }
+    },
+
+    /**
+     * The trainings whose announcement tick already passed, while their first attendance check is still ahead: what a restart
+     * over the tick may still send. Past that check, a late announcement would get it right away, before anyone could answer.
+     */
+    pastAnnouncements: (now: Date): Array<{ announcesAt: Date; training: Training }> => {
+      const { reminderHoursBefore } = settings().attendance
+      return upcoming(now, 2)
+        .map(training => ({ announcesAt: addDays(training.scheduledAt, -1), training }))
+        .filter(({ announcesAt, training }) => announcesAt <= now && hoursBefore(training.startsAt, reminderHoursBefore) > now)
     },
 
     trainingDaysText: (season: SeasonType): string => settings().seasons[season].practices
