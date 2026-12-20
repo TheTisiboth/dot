@@ -6,6 +6,7 @@ import { clientWith, pick, renderAt } from './render'
 
 const ADD_TRAINING = 'Add a weekly training'
 const WINTER_TAB = 'Winter season'
+const BOT_PAGE = '/settings?tab=bot'
 
 test('an invalid setting is refused in the form, with the schema message, before any call', async () => {
   const calls: unknown[] = []
@@ -75,6 +76,23 @@ test('an admin has the bot\'s settings in their own tab; a trainer has no such t
   expect(calls).toEqual([{ ...BOT_SETTINGS, llmEnabled: true }])
 })
 
+test('an admin sets how long training rows are kept, and the shared calendar\'s public link, https only', async () => {
+  const calls: unknown[] = []
+  renderAt(clientWith(async () => ADMIN, { updateBotSettings: async (input: unknown) => { calls.push(input); return input } }), BOT_PAGE)
+  fireEvent.change(await screen.findByLabelText(/keep the training posts/i), { target: { value: '30' } })
+  fireEvent.click(screen.getByLabelText(/delete them after that/i))
+  const link = screen.getByLabelText(/public link/i)
+  const address = 'cloud.example/p/abc'
+  fireEvent.change(link, { target: { value: `http://${address}` } })
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+
+  fireEvent.change(link, { target: { value: `https://${address}` } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  expect(await screen.findByRole('status')).toBeInTheDocument()
+  expect(calls).toEqual([{ ...BOT_SETTINGS, purge: { enabled: true, retentionDays: 30 }, sharedCalendarLink: `https://${address}` }])
+})
+
 test('after a save, of either half, the settings are read again', async () => {
   const reads = { training: 0, bot: 0 }
   const client = clientWith(async () => ADMIN, {
@@ -87,7 +105,7 @@ test('after a save, of either half, the settings are read again', async () => {
   expect(reads).toEqual({ training: 2, bot: 0 })
   unmount()
 
-  renderAt(client, '/settings?tab=bot')
+  renderAt(client, BOT_PAGE)
   fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
   expect(await screen.findByRole('status')).toBeInTheDocument()
   expect(reads).toEqual({ training: 2, bot: 2 })
@@ -137,7 +155,7 @@ test('a save the server refuses names each field it refuses', async () => {
 })
 
 test('a save refused without details shows its message', async () => {
-  renderAt(clientWith(async () => ADMIN, { updateBotSettings: async () => { throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the quiz has no chat' }) } }), '/settings?tab=bot')
+  renderAt(clientWith(async () => ADMIN, { updateBotSettings: async () => { throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the quiz has no chat' }) } }), BOT_PAGE)
 
   fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
 

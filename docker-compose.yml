@@ -58,8 +58,6 @@ services:
 
       # SQLite database, on the dot_data volume
       - DATABASE_URL=file:/data/dot.db
-      - TRAINING_PURGE_ENABLED=${TRAINING_PURGE_ENABLED:-false}
-      - TRAINING_RETENTION_DAYS=${TRAINING_RETENTION_DAYS:-365}
 
       # Timezone configuration
       - TZ=${TZ:-Europe/Brussels}
@@ -81,7 +79,6 @@ services:
       - CALENDAR_URL=${CALENDAR_URL:-}
       - CALENDAR_USER=${CALENDAR_USER:-}
       - CALENDAR_PASSWORD=${CALENDAR_PASSWORD:-}
-      - CALENDAR_PUBLIC_URL=${CALENDAR_PUBLIC_URL:-}
 
       # Admin panel
       - PANEL_URL=${PANEL_URL}

@@ -25,9 +25,9 @@ npx prisma studio --url "file://$PWD/dot-copy.db"   # or sqlite3 dot-copy.db
 
 ## Training purge
 
-At startup and each Monday 04:30, the log says how many training rows went past their `TRAINING_RETENTION_DAYS`: `🧹 Training
-rows purged: N`, or `🧹 Training purge off, dry run: N rows would be deleted` while `TRAINING_PURGE_ENABLED`
-is off. A failed run is logged; the next one deletes what it left.
+At startup and each Monday 04:30, the log says how many training rows went past their retention (Settings, Data
+retention, on the panel): `🧹 Training rows purged: N`, or `🧹 Training purge off, dry run: N rows would be deleted`
+while "Delete them after that" is off. A failed run is logged; the next one deletes what it left.
 
 ## Attendance history
 
@@ -38,7 +38,7 @@ startup run records before purging. A failed run is logged and records nothing; 
 
 The panel's Stats page shows them for everyone or, with **Just me**, whether you were in: your 👍 on each stored
 announcement. The rows hold counts only, so this goes back as far as the reactions do: to the bot's first database
-release, and at most `TRAINING_RETENTION_DAYS` while the purge is on. Older trainings show as "No data".
+release, and at most the retention while the purge is on. Older trainings show as "No data".
 
 ## Panel audit log
 

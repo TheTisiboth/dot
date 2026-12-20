@@ -21,6 +21,13 @@ export function BotSettings() {
           <form.AppField name="rulesQuiz.answerDelayMinutes">{field => <field.NumberField label="Give the answer" unit="minutes after the question" />}</form.AppField>
           <form.AppField name="rulesQuiz.signalsEveryOther">{field => <field.CheckboxField label="Every other question is a hand signal" />}</form.AppField>
         </Group>
+        <Group title="Data retention">
+          <form.AppField name="purge.retentionDays">{field => <field.NumberField label="Keep the training posts and 👍" unit="days after the training" hint="How far back players see their own attendance." />}</form.AppField>
+          <form.AppField name="purge.enabled">{field => <field.CheckboxField label="Delete them after that" hint="Off: the weekly purge only counts what it would delete." />}</form.AppField>
+        </Group>
+        <Group title="Shared calendar">
+          <form.AppField name="sharedCalendarLink">{field => <field.TextField label="Public link" hint="Shown on the Calendar page, for people to subscribe to." optional />}</form.AppField>
+        </Group>
       </form.SavedForm>
     </form.AppForm>
   )

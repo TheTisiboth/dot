@@ -1,11 +1,11 @@
 # Configuration
 
 All from environment variables (`.env`, read by `docker-compose.yml`). The bot refuses to start
-with a message naming every invalid one. Booleans: `true`, anything else is false; empty means
-the default.
+with a message naming every invalid one. Empty means the default.
 
 Only secrets, chat ids and infrastructure: **team settings** (seasons, attendance, trainer
-messages, AI-written messages, the rules quiz) are set on the panel's Settings page and live in the
+messages, AI-written messages, the rules quiz, data retention, the shared calendar's public link)
+are set on the panel's Settings page and live in the
 database ([ADR DOT-003](../ADR.md#dot-003-explicit-dependencies-one-composition-root)). An empty
 database starts on built-in ones (`DEFAULT_TEAM_SETTINGS` in `src/config/teamSettings.ts`): set the
 team's own on the panel before the first training post.
@@ -21,19 +21,16 @@ team's own on the panel before the first training post.
 | `ADMIN_CHAT_ID` | required | Admin chat: admin commands, failure alerts |
 | **Database** ([setup](setup.md#database)) | | |
 | `DATABASE_URL` | required | SQLite file, `file:<path>`, e.g. `file:./data/dot.db`; Docker sets `file:/data/dot.db`, on the `dot_data` volume |
-| `TRAINING_PURGE_ENABLED` | `false` | `true`: the weekly purge (at startup, then Monday 04:30) deletes training rows `TRAINING_RETENTION_DAYS` after their training ([ADR DOT-012](../ADR.md#dot-012-retention-of-training-rows)); `false`: a dry run that logs how many it would delete |
-| `TRAINING_RETENTION_DAYS` | `365` | Days a training's rows (posts sent, reactions with Telegram user ids) are kept after it started, a whole number from 1: how far back players see their own attendance on the panel |
 | **Rules quiz** ([details](quiz.md)) | | |
 | `RULES_CHAT_ID` | | Group or channel (starts with `-`), not a private chat; the quiz cannot be turned on without it |
 | `RULES_CHAT_THREAD_ID` | | Rules chat topic |
 | **Tournaments** | | |
 | `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, unless whoever adds it unticks the post, and where the team is reminded at 10:00, a week before an application deadline, if it has not applied. No post without it |
 | `TOURNAMENT_CHAT_THREAD_ID` | | Tournament chat topic |
-| **Shared calendar** ([setup](setup.md#shared-calendar)) | | Off unless the first three are set together |
+| **Shared calendar** ([setup](setup.md#shared-calendar)) | | Off unless all three are set together |
 | `CALENDAR_URL` | | The Nextcloud calendar's private CalDAV link (https), where the bot writes trainings and tournaments |
 | `CALENDAR_USER` | | A Nextcloud user who may edit it |
 | `CALENDAR_PASSWORD` | | Secret: an app password of that user |
-| `CALENDAR_PUBLIC_URL` | | The calendar's public link (https), shown on the panel's Calendar page; no link there without it |
 | **Admin panel** | | Where the team settings are set |
 | `PANEL_URL` | required | The panel's https origin, routed to the bot's port 3004 |
 | `PANEL_OIDC_CLIENT_ID` | required | BotFather, the bot, Login Widget: Client ID. Allowed URLs there: `<PANEL_URL>/auth/callback` |

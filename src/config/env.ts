@@ -1,8 +1,6 @@
 import { z } from 'zod'
 import { type TeamSettings } from './teamSettings'
 
-const flag = z.string().transform(value => value === 'true')
-const number = z.coerce.number({ error: 'must be a number' })
 const required = z.string({ error: 'is required' })
 
 export interface TrainingLocation {
@@ -33,8 +31,6 @@ export const envVars = z.object({
   TRAINER_CHAT_THREAD_ID: threadId,
 
   DATABASE_URL: required.startsWith('file:', 'must be a SQLite file URL, e.g. file:./data/dot.db'),
-  TRAINING_PURGE_ENABLED: flag.default(false),
-  TRAINING_RETENTION_DAYS: number.int().min(1).default(365),
 
   OLLAMA_HOST: z.url('must be a valid URL').default('http://localhost:11434'),
   OLLAMA_MODEL: z.string().default('llama3.2:3b'),
@@ -49,7 +45,6 @@ export const envVars = z.object({
   CALENDAR_URL: z.url({ protocol: /^https$/, error: 'must be the calendar\'s https CalDAV link, not its public link' }).transform(url => new URL(url.endsWith('/') ? url : `${url}/`)).optional(),
   CALENDAR_USER: z.string().optional(),
   CALENDAR_PASSWORD: z.string().optional(),
-  CALENDAR_PUBLIC_URL: z.url({ protocol: /^https$/, error: 'must be the calendar\'s https public link' }).optional(),
 
   // The admin panel, where the team settings are set: its URL and the bot's Log in with Telegram credentials (BotFather)
   PANEL_URL: required.pipe(z.url({ protocol: /^https?$/, error: 'must be the panel\'s https URL' })),
@@ -72,14 +67,13 @@ const configSchema = envVars
       trainerChat: { chatId: env.TRAINER_CHAT_ID, threadId: env.TRAINER_CHAT_THREAD_ID },
       adminChatId: env.ADMIN_CHAT_ID
     },
-    database: { url: env.DATABASE_URL, purge: { enabled: env.TRAINING_PURGE_ENABLED, retentionDays: env.TRAINING_RETENTION_DAYS } },
+    database: { url: env.DATABASE_URL },
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
     tournamentChat: env.TOURNAMENT_CHAT_ID === undefined ? undefined : { chatId: env.TOURNAMENT_CHAT_ID, threadId: env.TOURNAMENT_CHAT_THREAD_ID },
     sharedCalendar: env.CALENDAR_URL === undefined || env.CALENDAR_USER === undefined || env.CALENDAR_PASSWORD === undefined
       ? undefined
       : { url: env.CALENDAR_URL, user: env.CALENDAR_USER, password: env.CALENDAR_PASSWORD },
-    sharedCalendarLink: env.CALENDAR_PUBLIC_URL,
     panel: { url: new URL(env.PANEL_URL), clientId: env.PANEL_OIDC_CLIENT_ID, clientSecret: env.PANEL_OIDC_CLIENT_SECRET, ownerTelegramId: env.OWNER_TELEGRAM_ID, guestKey: env.PANEL_GUEST_KEY }
   }))
 

@@ -2,7 +2,6 @@ import { can, permissionsOf } from '#panel/application/permissions'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type NextTraining } from '#quiz/ports'
 import { type AnnouncementStatus } from '#training/application/status'
-import type { Settings } from '#config/env'
 import { type ChatTarget, messageUrl } from '#shared/chat'
 import { readApiFor } from './procedures'
 import { type QuizDeps, quizProcedures } from './quiz'
@@ -14,7 +13,6 @@ import { type TrainingDeps, shownTraining, trainingProcedures } from './training
 interface Check { status: 'ok' | 'disabled' | 'down'; error?: string }
 
 export interface ApiDeps extends TrainingDeps, QuizDeps, SettingsDeps, TournamentDeps {
-  settings: Settings;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
   dependencies: () => Promise<Record<string, Check>>;

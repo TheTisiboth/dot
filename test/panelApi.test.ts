@@ -500,7 +500,7 @@ test('each half of the settings holds nothing of the other', async () => {
 
   const { attendance, seasons, ...bot } = config.team
   assert.deepEqual(await call(router.trainingSettings, undefined, as('trainer')), { attendance, seasons })
-  assert.deepEqual(await call(router.botSettings, undefined, as('admin')), bot)
+  assert.deepEqual(await call(router.botSettings, undefined, as('admin')), { ...bot, sharedCalendarLink: undefined })
 })
 
 test('a user sees their own change requests with the reason of a rejection, not those of others; a trainer sees all', async () => {
