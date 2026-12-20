@@ -187,9 +187,15 @@ function Trainings() {
       header: 'Status',
       sortFn: 'text',
       cell: ({ row: { original: { state, changedBy, cancelReason } } }) => (
-        <span className="inline-flex flex-col items-start gap-0.5 align-top">
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <Pill tone={STATE_TONES[state]}>{TRAINING_STATE_LABELS[state]}</Pill>
-          {cancelReason && <span className="text-xs">{cancelReason}</span>}
+          {cancelReason && (
+            <span className="text-xs">
+              <span className="text-muted-foreground">Reason:</span>
+              {' '}
+              {cancelReason}
+            </span>
+          )}
           {changedBy && <span className="text-xs text-muted-foreground">{`by ${changedBy}`}</span>}
         </span>
       )
