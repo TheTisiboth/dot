@@ -66,7 +66,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
     <form.AppForm>
       <form.Form className={PANEL}>
         <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
-        {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" optional />}</form.AppField>}
+        {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" hint="Public: the shared calendar shows it too." optional />}</form.AppField>}
         {action === 'move' && (
           <>
             <form.AppField name="time">{field => <field.TextField label="New start time, same day" type="time" />}</form.AppField>

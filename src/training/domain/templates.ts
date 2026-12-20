@@ -49,14 +49,14 @@ ${EMOJIS.THUMBS_UP} <b>${count}</b> of the <b>${threshold}</b> needed, ${cancelH
 /** How long a training lasts in the shared calendar: the team only sets its start. */
 export const TRAINING_MS = 2 * HOUR_MS
 
-/** The training in the shared calendar, as plain text. Public: no count, no name (DOT-014). */
-export const trainingEvent = ({ scheduledAt, startsAt, throwingAt, location: { name, url }, cancelled }: Training) => ({
+/** The training in the shared calendar, as plain text. Public: no count, no name, but why it is cancelled (DOT-014). */
+export const trainingEvent = ({ scheduledAt, startsAt, throwingAt, location: { name, url }, cancelled, cancelReason }: Training) => ({
   // Its day, not its time: no season has two a day, and a new practice time must not make a second event
   id: `training-${formatIsoDay(scheduledAt)}`,
   category: 'Training' as const,
   title: cancelled ? 'Training cancelled' : 'Training',
   when: { start: startsAt, end: new Date(startsAt.getTime() + TRAINING_MS) },
   location: name,
-  description: cancelled ? '' : [...throwingAt ? [`Throwing at ${formatClock(throwingAt)}`] : [], ...url ? [`Map: ${url}`] : []].join('\n'),
+  description: cancelled ? cancelReason ?? '' : [...throwingAt ? [`Throwing at ${formatClock(throwingAt)}`] : [], ...url ? [`Map: ${url}`] : []].join('\n'),
   cancelled
 })
