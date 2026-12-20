@@ -57,7 +57,13 @@ function TrainingEntry({ training: { startsAt, location: { name, url }, cancelle
         {' · '}
         {place}
       </span>
-      {cancelReason && <span className="mt-1 block">{cancelReason}</span>}
+      {cancelReason && (
+        <span className="mt-1 block">
+          <span className="text-muted-foreground">Reason:</span>
+          {' '}
+          {cancelReason}
+        </span>
+      )}
     </p>
   )
 }
