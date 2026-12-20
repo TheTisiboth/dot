@@ -76,7 +76,7 @@ const nextTrainingText = (training: Training, count: LiveCount, teamChat: ChatTa
     ? `${EMOJIS.FIRE} Throwing: ${formatClock(training.throwingAt)}\n${EMOJIS.CLOCK} Training: ${formatClock(training.startsAt)}`
     : `${EMOJIS.CLOCK} ${formatClock(training.startsAt)}`
 
-  return `${EMOJIS.RUNNER} Next training, ${countdown(training.startsAt, now)}
+  return `${EMOJIS.RUNNER} Next training, ${countdown(training.startsAt, now)}${training.title ? `\n${EMOJIS.FRISBEE} Instead: <b>${escapeHtml(training.title)}</b>` : ''}
 
 ${EMOJIS.CALENDAR} ${formatDay(training.startsAt)}
 ${timeLines}

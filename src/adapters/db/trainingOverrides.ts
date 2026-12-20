@@ -4,23 +4,25 @@ import { type TrainingOverride } from '#training/domain/overrides'
 
 type Row = Awaited<ReturnType<Database['trainingOverride']['findMany']>>[number]
 
-const toOverride = ({ trainingAt, cancelled, startsAt, locationName, locationUrl, changedBy, cancelReason }: Row): TrainingOverride => ({
+const toOverride = ({ trainingAt, cancelled, startsAt, locationName, locationUrl, changedBy, cancelReason, title }: Row): TrainingOverride => ({
   trainingAt,
   cancelled,
   ...(startsAt && { startsAt }),
   ...(locationName !== null && { location: { name: locationName, ...(locationUrl !== null && { url: locationUrl }) } }),
   ...(changedBy !== null && { changedBy }),
-  ...(cancelReason !== null && { cancelReason })
+  ...(cancelReason !== null && { cancelReason }),
+  ...(title !== null && { title })
 })
 
-const toRow = ({ trainingAt, cancelled, startsAt, location, changedBy, cancelReason }: TrainingOverride) => ({
+const toRow = ({ trainingAt, cancelled, startsAt, location, changedBy, cancelReason, title }: TrainingOverride) => ({
   trainingAt,
   cancelled,
   startsAt: startsAt ?? null,
   locationName: location?.name ?? null,
   locationUrl: location?.url ?? null,
   changedBy: changedBy ?? null,
-  cancelReason: cancelReason ?? null
+  cancelReason: cancelReason ?? null,
+  title: title ?? null
 })
 
 const sameTraining = (trainingAt: Date) => (override: TrainingOverride) => override.trainingAt.getTime() === trainingAt.getTime()

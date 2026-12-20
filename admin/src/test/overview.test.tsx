@@ -7,7 +7,7 @@ test('the overview shows the next training, the count against the players needed
   renderAt(clientWith(async () => ADMIN))
 
   expect(await screen.findByText(PLACE.name)).toBeInTheDocument()
-  expect(screen.getByText(/Summer season · Time or place changed/)).toBeInTheDocument()
+  expect(screen.getByText(/Summer season · Changed/)).toBeInTheDocument()
   expect(screen.getByText(MISSING_PLAYERS)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Posted/ })).toHaveAttribute('href', POST_LINK)
   const ollama = screen.getByText(/Ollama/)

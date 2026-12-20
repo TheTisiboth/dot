@@ -400,11 +400,12 @@ which nothing outside the bot process can do. SQLite takes one writer.
   format and surface, or a question with its photo: no person, count, status, deadline, fee, note
   or group link, and no answer. Telegram keeps a card for a while, so nothing in it may change often.
 - The events the bot writes to the shared calendar (Nextcloud) are as public as a link card: whoever has the
-  calendar's link reads them. They hold when and where, with the map link; a training's throwing start, or
-  that it is cancelled and why, as the team was told; a tournament's division, format, surface, level, website and time plan, which its organisers
+  calendar's link reads them. They hold when and where, with the map link; a training's throwing start, what it is
+  instead of a training (its title), or that it is cancelled and why, as the team was told; a tournament's division, format, surface, level, website and time plan, which its organisers
   publish, and the link to its panel page. Nothing else: no person, count, status, deadline, fee, note or group link. A tournament the team does not play is only taken out.
-  A cancel reason is the one note: whoever cancels types it for the team, and the panel says it is public; a "test game
-  instead" saves a call, a person's name has no place in it.
+  A cancel reason and a training's title are the only notes: whoever changes the training types them for the whole team
+  to read, so the form does not say again that they are public; a "Testspiel vs Disc Devils" saves a call, a person's
+  name has no place in them.
   The panel and the database are the source: the calendar is written, never read for anything but the bot's own events.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.

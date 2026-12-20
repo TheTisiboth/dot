@@ -37,7 +37,7 @@ export interface TrainingDeps {
 
 /** A training as the panel shows it. */
 export const shownTraining = (training: Training, stateOf: TrainingDeps['stateOf']) => ({
-  scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training)
+  scheduledAt: training.scheduledAt, startsAt: training.startsAt, location: training.location, season: training.season, state: stateOf(training), ...(training.title !== undefined && { title: training.title })
 })
 
 export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsOfMonth, attendance, announceOnce, overrides, extras, audit, attendanceYear }: TrainingDeps) => {
@@ -83,11 +83,11 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
       return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, { changedBy: user.name, cancelReason: reason ?? undefined }, now), now)
     }),
 
-    moveTraining: trainingsApi.moveTraining.handler(async ({ input: { scheduledAt, time, location }, context: { user } }) => {
+    moveTraining: trainingsApi.moveTraining.handler(async ({ input: { scheduledAt, time, location, title }, context: { user } }) => {
       const now = new Date()
       const [hour, minute] = time?.split(':').map(Number) ?? []
       const startsAt = time === undefined ? undefined : atTime(scheduledAt, { hour, minute })
-      return await changed('moveTraining', user, await overrides.move(scheduledAt, { startsAt, location }, user.name, now), now)
+      return await changed('moveTraining', user, await overrides.move(scheduledAt, { startsAt, location, title }, user.name, now), now)
     }),
 
     undoOverride: trainingsApi.undoOverride.handler(async ({ input: { scheduledAt }, context: { user } }) => {

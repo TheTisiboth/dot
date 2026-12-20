@@ -267,12 +267,27 @@ test('a move changes the start the same day, and undo restores the regular train
   assert.deepEqual((await audited()).map(({ action }) => action), ['moveTraining', 'undoOverride'])
 })
 
+test('a title from the panel, trimmed, changes the training, which the list and the month show it by', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, context } = await build({ announced: false })
+
+  const changed = await call(router.moveTraining, { scheduledAt: TRAINING, title: '  Testspiel  ' }, context)
+
+  assert.equal(changed.training.state, 'moved')
+  assert.equal(changed.training.title, 'Testspiel')
+  assert.deepEqual(changed.training.startsAt, TRAINING)
+  assert.equal((await call(router.trainings, undefined, as('guest')))[0]?.title, 'Testspiel')
+  const june = await call(router.monthTrainings, { month: '2027-06' }, context)
+  assert.equal(june.find(({ startsAt }) => startsAt.getTime() === TRAINING.getTime())?.title, 'Testspiel')
+})
+
 test('invalid input is refused with what is wrong, nothing stored nor audited', async () => {
   startAt(beforeTraining(30 * HOUR_MS))
   const { router, context, audited } = await build({ announced: false })
 
   await assert.rejects(call(router.moveTraining, { scheduledAt: TRAINING, time: '25:00' }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
   await assert.rejects(call(router.moveTraining, { scheduledAt: TRAINING }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
+  await assert.rejects(call(router.moveTraining, { scheduledAt: TRAINING, title: '   ' }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
   await assert.rejects(call(router.cancelTraining, { scheduledAt: at(2027, 6, 10, 19, 30) }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST' && error.message.includes('no training'))
   const trainings = await call(router.trainings, undefined, context)
 

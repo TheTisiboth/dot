@@ -31,7 +31,8 @@ export interface Written {
 /** The messages the LLM may write, each with its template. */
 export const trainingMessages = (writer: TextWriter) => {
   const write = async (label: string, prompt: string, training: Training, template: string): Promise<Written> => {
-    const text = await writer.write(label, prompt)
+    // The prompts speak of a training: one with its own title gets the template
+    const text = training.title === undefined ? await writer.write(label, prompt) : null
     return { html: text === null ? template : toHtml(text, training), template }
   }
 
