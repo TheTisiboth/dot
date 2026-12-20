@@ -37,6 +37,7 @@ export const llmWriter = ({ model }: Pick<BotConfig['ollama'], 'model'>, client:
         options: {
           temperature: 0.6, // Randomness (0=deterministic, 1=creative)
           num_predict: 150, // Max tokens to generate
+          num_ctx: 2048, // Context window: prompts ~90 tokens; a smaller KV cache keeps the Pi's RAM free
           num_thread: 4, // CPU threads for generation
           frequency_penalty: 0.8, // Reduce repetition based on token frequency
           presence_penalty: 0.2 // Encourage topic diversity

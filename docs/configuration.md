@@ -62,8 +62,8 @@ and changing the variable changes nothing.
 | `TZ` | `Europe/Brussels` | Zone of the schedule and every date (locally: the machine's) |
 | `APP_PORT` | `3004` | Host port of the health server (container: 3004) |
 | `OLLAMA_VERSION` | `0.40.17` | `ollama/ollama` image tag |
-| `OLLAMA_MEMORY_LIMIT` | `5G` | Ollama container memory limit |
-| `OLLAMA_MEMORY_RESERVATION` | `4G` | Ollama container memory reservation |
+| `OLLAMA_MEMORY_LIMIT` | `3.5G` | Ollama container memory limit, swap included: past it Ollama is killed, the Pi keeps running (peak with `qwen3:4b-instruct`: 3.0 GiB) |
+| `OLLAMA_MEMORY_RESERVATION` | `3G` | Ollama container memory reservation; at most the limit, or the container does not start |
 
 
 One training is cancelled or moved from the admin chat (`/cancel`, `/move`, undone with
