@@ -29,6 +29,8 @@ export interface Training {
   changedBy?: string;
   /** Why it is cancelled, when told. */
   cancelReason?: string;
+  /** What it is instead of a training, like a test match: same slot and posts, named so. */
+  title?: string;
 }
 
 /** A practice at its configured time, or an extra training as it was added, before any override. */
@@ -84,7 +86,8 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
       cancelled: override?.cancelled ?? false,
       ...(extra && { extra }),
       ...(override?.changedBy !== undefined && { changedBy: override.changedBy }),
-      ...(override?.cancelReason !== undefined && { cancelReason: override.cancelReason })
+      ...(override?.cancelReason !== undefined && { cancelReason: override.cancelReason }),
+      ...(override?.title !== undefined && { title: override.title })
     }
   }
 

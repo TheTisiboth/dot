@@ -1,7 +1,7 @@
 import { type Meta, type StoryObj } from '@storybook/react-vite'
 import { Tooltip } from './tooltip'
 
-const meta: Meta<typeof Tooltip> = { title: 'Design system/Tooltip', component: Tooltip, args: { children: 'Change time or place' } }
+const meta: Meta<typeof Tooltip> = { title: 'Design system/Tooltip', component: Tooltip, args: { children: 'Change training' } }
 export default meta
 
 export const OnHover: StoryObj<typeof Tooltip> = {

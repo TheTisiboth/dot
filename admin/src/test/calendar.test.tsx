@@ -10,9 +10,10 @@ const tournamentOn = (id: number, name: string, startDate: string, endDate: stri
 /** The days that show `text`, by their number. */
 const daysWith = (text: string) => screen.getAllByRole('listitem').flatMap((day, index) => within(day).queryByText(text) ? [index + 1] : [])
 
-test('a month shows each training on its day with its time and place, the cancelled ones as such, with why', async () => {
+test('a month shows each training on its day with its time and place, or title, the cancelled ones as such, with why', async () => {
   const monthTrainings = async () => [
     { startsAt: new Date(2027, 5, 9, 19, 30), location: PLACE, cancelled: false },
+    { startsAt: new Date(2027, 5, 16, 19, 30), location: PLACE, cancelled: false, title: 'Testspiel' },
     { startsAt: new Date(2027, 5, 13, 18, 0), location: { name: 'Lake', url: 'https://maps.example/lake' }, cancelled: true, cancelReason: 'Test game' }
   ]
   renderAt(clientWith(async () => PLAYER, { monthTrainings, tournaments: async () => [] }), JUNE)
@@ -21,6 +22,7 @@ test('a month shows each training on its day with its time and place, the cancel
   expect(screen.getAllByRole('listitem')).toHaveLength(30)
   expect(daysWith('19:30 Training')).toEqual([9])
   expect(daysWith('18:00 Training')).toEqual([13])
+  expect(daysWith('19:30 Testspiel')).toEqual([16])
   expect(daysWith('Cancelled')).toEqual([13])
   expect(daysWith('Test game')).toEqual([13])
   expect(screen.getByRole('link', { name: 'Lake' })).toHaveAttribute('href', 'https://maps.example/lake')

@@ -116,6 +116,22 @@ test('a training tells when throwing starts and where it is on the map, unless i
   assert.equal(nextcloud.event(TRAINING).DESCRIPTION, 'Test game')
 })
 
+test('a training with a title is its event\'s title, cancelled or not', async t => {
+  const { nextcloud, schedule, sync } = await build(t)
+  const now = beforeTraining(DAY_MS)
+  const training = { scheduledAt: SUMMER_TRAINING.at }
+
+  schedule.overrides = [{ trainingAt: training.scheduledAt, cancelled: false, title: 'Testspiel' }]
+  await sync(now)
+  assert.equal(nextcloud.event(TRAINING).SUMMARY, 'Testspiel')
+  assert.notEqual(nextcloud.event(TRAINING).STATUS, 'CANCELLED')
+
+  schedule.overrides = [{ ...cancelled(training), title: 'Testspiel' }]
+  await sync(now)
+  assert.match(nextcloud.event(TRAINING).SUMMARY, /Testspiel/)
+  assert.equal(nextcloud.event(TRAINING).STATUS, 'CANCELLED')
+})
+
 test('an extra training is added, however far ahead', async t => {
   const { nextcloud, schedule, sync } = await build(t)
   const now = beforeTraining(DAY_MS)

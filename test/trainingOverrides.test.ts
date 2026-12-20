@@ -120,6 +120,41 @@ test('a cancel tells the team its reason, escaped, on the announcement and in /t
   assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelReason, undefined)
 })
 
+test('a title after the announcement tells the team once that their 👍 still count, and the checks name it', async () => {
+  startAt(beforeTraining(4 * HOUR_MS))
+  const { overrides, attendance, bot, lastReply, teamNotices } = build()
+  attendance.armNextChecks(new Date())
+
+  await overrides.move(TRAINING, { title: 'Testspiel <vs Berlin>' }, 'Ana', new Date())
+  await bot.command('/training', PLAYER)
+
+  const [notice] = teamNotices()
+  assert.equal(teamNotices().length, 1)
+  assert.equal(notice.options.reply_to_message_id, TRAINING_POST_ID)
+  assert.ok(notice.text.includes('Testspiel &lt;vs Berlin&gt;'))
+  assert.ok(notice.text.includes(EMOJIS.THUMBS_UP))
+  assert.ok(lastReply(PLAYER).includes('Testspiel &lt;vs Berlin&gt;'))
+  // Same slot: the reminder still comes 3h before the regular start
+  await advance(HOUR_MS)
+  assert.ok(bot.sentTo(TEAM_CHAT).at(-1)?.text.includes('Testspiel &lt;vs Berlin&gt;'))
+})
+
+test('a cancel keeps the earlier changes, title, start and place, and names the title; undo takes them away', async () => {
+  startAt(beforeTraining(4 * HOUR_MS))
+  const { overrides, calendar, teamNotices } = build()
+  await overrides.move(TRAINING, { title: 'Testspiel' }, undefined, new Date())
+
+  await overrides.move(TRAINING, { startsAt: at(2027, 6, 9, 20, 15), location: { name: 'Beach' } }, undefined, new Date())
+  await overrides.cancel(TRAINING, {}, new Date())
+
+  const cancelled = calendar.trainingStartingAt(TRAINING)
+  assert.deepEqual([cancelled?.cancelled, cancelled?.title, cancelled?.startsAt, cancelled?.location.name], [true, 'Testspiel', at(2027, 6, 9, 20, 15), 'Beach'])
+  assert.ok(teamNotices().at(-1)?.text.includes('Testspiel'))
+  await overrides.undo(TRAINING, new Date())
+  const restored = calendar.trainingStartingAt(TRAINING)
+  assert.deepEqual([restored?.title, restored?.startsAt, restored?.location.name], [undefined, TRAINING, config.team.seasons.summer.location.name])
+})
+
 test('undo brings the regular training back and tells the team it was announced', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { overrides, calendar, teamNotices } = build()
@@ -147,7 +182,7 @@ test('an override survives a restart and the purge deletes it with its training 
   const first = overrideRows(database)
   await first.load()
   await first.save({ trainingAt: TRAINING, cancelled: false, startsAt: at(2027, 6, 9, 20, 15), location: { name: 'Beach', url: 'https://maps.example/beach' } })
-  await first.save({ trainingAt: NEXT_TRAINING, cancelled: true, changedBy: 'Ana', cancelReason: 'Test game' })
+  await first.save({ trainingAt: NEXT_TRAINING, cancelled: true, changedBy: 'Ana', cancelReason: 'Test game', title: 'Testspiel' })
 
   const restarted = overrideRows(database)
   await restarted.load()
@@ -157,6 +192,7 @@ test('an override survives a restart and the purge deletes it with its training 
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.cancelled, true)
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.changedBy, 'Ana')
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.cancelReason, 'Test game')
+  assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.title, 'Testspiel')
 
   await sentPosts(database).deleteTrainingsBefore(NEXT_TRAINING)
   const afterPurge = overrideRows(database)

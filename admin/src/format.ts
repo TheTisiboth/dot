@@ -34,7 +34,7 @@ export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday',
 
 export const FLAG_REASON_LABELS = { wrongAnswer: 'Wrong answer', unclear: 'Unclear', typo: 'Typo', other: 'Something else' }
 
-export const TRAINING_STATE_LABELS = { regular: 'As scheduled', extra: 'Extra', moved: 'Time or place changed', cancelled: 'Cancelled' }
+export const TRAINING_STATE_LABELS = { regular: 'As scheduled', extra: 'Extra', moved: 'Changed', cancelled: 'Cancelled' }
 
 /** A whole day, YYYY-MM-DD, as the date it starts on here. */
 export const dayStart = (day: string) => new Date(`${day}T00:00`)

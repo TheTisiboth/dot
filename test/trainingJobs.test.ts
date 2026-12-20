@@ -425,6 +425,17 @@ test('the checks of a moved training fire relative to its new start and quote it
   assert.ok(cancellation.text.includes('20:15'))
 })
 
+test('a training with a title is announced by it, with no trainer request', async () => {
+  startAt(beforeTraining(24 * HOUR_MS + 30_000))
+  const { start, bot } = build({ override: ({ scheduledAt }) => ({ trainingAt: scheduledAt, cancelled: false, title: 'Testspiel' }) })
+  start()
+
+  await advance(30_000)
+
+  assert.ok(bot.sentTo(TEAM_CHAT)[0].text.includes('Testspiel'))
+  assert.deepEqual(bot.sentTo(TRAINER_CHAT), [])
+})
+
 test('a cancelled training sends nothing to team or trainers, but the quiz still goes out', async () => {
   startAt(beforeTraining(24 * HOUR_MS + 30_000))
   const { start, bot, quiz } = build({ override: cancelled })

@@ -5,7 +5,7 @@ import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_
 import { clientWith, pick, pickDay, renderAt } from './render'
 
 const LATER = new Date(2027, 5, 16, 19, 0)
-const MOVE = 'Change time or place'
+const MOVE = 'Change training'
 const CANCEL = 'Cancel training'
 const ANNOUNCE = 'Announce now'
 const UNANNOUNCED = [...TRAININGS, { ...TRAININGS[0], scheduledAt: LATER, startsAt: LATER, announced: null, announceable: true }]
@@ -54,6 +54,34 @@ test('a refused move shows what is wrong and keeps the form open', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent(/new time, a new place/)
   expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
   expect(screen.getByLabelText('New place')).toHaveValue('Gym')
+})
+
+test('a change sends the title typed, trimmed, and the row shows what it is instead', async () => {
+  const calls: unknown[] = []
+  const changed = { ...TRAININGS[0], state: 'moved' as const, title: 'Testspiel' }
+  let trainings = TRAININGS.slice(0, 1)
+  renderAt(clientWith(async () => ADMIN, {
+    trainings: async () => trainings,
+    moveTraining: async (input: unknown) => { calls.push(input); trainings = [changed]; return { training: changed, teamTold: 'told' } }
+  }), TRAININGS_PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: MOVE }))
+  fireEvent.change(screen.getByLabelText(/Instead of a training/), { target: { value: ' Testspiel ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, title: 'Testspiel' }]) })
+  expect(await screen.findByRole('cell', { name: /Changed.*Testspiel/ })).toBeInTheDocument()
+})
+
+test('a change says whether the bot replies to the announcement: only once the training is announced', async () => {
+  renderAt(clientWith(async () => ADMIN, { trainings: async () => UNANNOUNCED }), TRAININGS_PAGE)
+
+  const [announced, unannounced] = await screen.findAllByRole('button', { name: MOVE })
+  fireEvent.click(announced as HTMLElement)
+  expect(screen.getByText(/reply to the announcement/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  fireEvent.click(unannounced as HTMLElement)
+  expect(screen.getByText(/Not announced yet/)).toBeInTheDocument()
 })
 
 test('a cancelled training shows as such at once: the page reads its data again', async () => {

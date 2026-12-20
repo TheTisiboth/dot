@@ -152,6 +152,8 @@ model TrainingOverride {
   changedBy    String?
   /// Why it is cancelled, told to the team: gone with the training (ADR DOT-012)
   cancelReason String?
+  /// What it is instead of a training, like a test match, told to the team: gone with the training (ADR DOT-012)
+  title        String?
 }
 
 /// A one-off training a trainer added, as it was added: cancelling or moving it is an override. A training row, purged with the others (ADR DOT-012)

@@ -168,6 +168,18 @@ test('an LLM-less writer always falls back to the template', async () => {
   assert.equal((await templateOnly.attendanceReminder(training, attendance)).html, templates.attendanceReminder(training, attendance))
 })
 
+test('a training with a title gets the templates, which name it, while the LLM is on', async () => {
+  const testspiel = { ...training, title: 'Testspiel <vs Berlin>' }
+
+  const announcement = await generator.announcement(testspiel, DAY_BEFORE)
+  const reminder = await generator.attendanceReminder(testspiel, attendance)
+
+  assert.equal(announcement.html, templates.announcement(testspiel, DAY_BEFORE))
+  assert.equal(reminder.html, templates.attendanceReminder(testspiel, attendance))
+  for (const html of [announcement.html, reminder.html]) assert.ok(html.includes('Testspiel &lt;vs Berlin&gt;'))
+  assert.ok(templates.cancellationNotice(testspiel, attendance, 1).includes('Testspiel &lt;vs Berlin&gt;'))
+})
+
 test('each LLM message carries its template, for when Telegram cannot parse the LLM text', async () => {
   assert.equal((await generator.announcement(training, DAY_BEFORE)).template, templates.announcement(training, DAY_BEFORE))
   assert.equal((await generator.trainerRequest(training, DAY_BEFORE)).template, templates.trainerRequest(training, DAY_BEFORE))

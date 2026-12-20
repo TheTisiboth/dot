@@ -33,23 +33,26 @@ const OUTCOME = 'flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm
 
 const STATE_TONES = { regular: 'neutral', extra: 'success', moved: 'warning', cancelled: 'danger' } as const satisfies Record<Training['state'], string>
 
-const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change the time or place of this training?', undo: 'Put this training back to the schedule?' }
+const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change this training?', undo: 'Put this training back to the schedule?' }
+/** What the team hears of the change, by whether the bot announced the training already. */
+const ANNOUNCED = 'Already announced: the bot tells the team in a reply to the announcement.'
+const UNANNOUNCED = { cancel: 'Not announced yet: the bot will not announce it.', move: 'Not announced yet: its announcement will show the change.', undo: 'Not announced yet: it will be announced as scheduled.' }
 
 /** A move's fields, blank for what does not change; a cancel's reason, none when left out. */
-interface Fields { time: string; place: string; link: string | undefined; reason: string | undefined }
+interface Fields { title: string | undefined; time: string; place: string; link: string | undefined; reason: string | undefined }
 
-const BLANK: Fields = { time: '', place: '', link: undefined, reason: undefined }
+const BLANK: Fields = { title: undefined, time: '', place: '', link: undefined, reason: undefined }
 
 function Change({ training, action, onDone }: { training: Training; action: Action; onDone: () => void }) {
   const orpc = useOrpc()
   const { scheduledAt } = training
   const change = useMutation({
-    mutationFn: async ({ time, place, link, reason }: Fields) => {
+    mutationFn: async ({ title, time, place, link, reason }: Fields) => {
       if (action === 'cancel') return await orpc.cancelTraining.call({ scheduledAt, reason })
       if (action === 'undo') return await orpc.undoOverride.call({ scheduledAt })
       const name = place.trim()
       // A link alone is sent too, for the API to ask for the place's name
-      return await orpc.moveTraining.call({ scheduledAt, time: time || undefined, location: name || link ? { name, url: link } : undefined })
+      return await orpc.moveTraining.call({ scheduledAt, title: title?.trim() || undefined, time: time || undefined, location: name || link ? { name, url: link } : undefined })
     },
     onSuccess: ({ teamTold }) => { if (teamTold !== 'failed') onDone() }
   })
@@ -65,12 +68,13 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
   return (
     <form.AppForm>
       <form.Form className={PANEL}>
-        <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. If the announcement is already out, the bot tells the team.`}</p>
-        {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" hint="Public: the shared calendar shows it too." optional />}</form.AppField>}
+        <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. ${training.announced ? ANNOUNCED : UNANNOUNCED[action]}`}</p>
+        {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" optional />}</form.AppField>}
         {action === 'move' && (
           <>
+            <form.AppField name="title">{field => <field.TextField label="Instead of a training" placeholder="Testspiel vs Disc Devils" optional />}</form.AppField>
             <form.AppField name="time">{field => <field.TextField label="New start time, same day" type="time" />}</form.AppField>
-            <form.AppField name="place">{field => <field.TextField label="New place" />}</form.AppField>
+            <form.AppField name="place">{field => <field.TextField label="New place" placeholder="Name of the place" />}</form.AppField>
             <form.AppField name="link">{field => <field.TextField label="Map link of the new place" type="url" optional />}</form.AppField>
             <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
           </>
@@ -186,9 +190,16 @@ function Trainings() {
       id: 'status',
       header: 'Status',
       sortFn: 'text',
-      cell: ({ row: { original: { state, changedBy, cancelReason } } }) => (
+      cell: ({ row: { original: { state, changedBy, cancelReason, title } } }) => (
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <Pill tone={STATE_TONES[state]}>{TRAINING_STATE_LABELS[state]}</Pill>
+          {title && (
+            <span className="text-xs">
+              <span className="text-muted-foreground">Instead:</span>
+              {' '}
+              {title}
+            </span>
+          )}
           {cancelReason && (
             <span className="text-xs">
               <span className="text-muted-foreground">Reason:</span>

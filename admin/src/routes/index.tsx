@@ -80,6 +80,7 @@ function TrainingCard() {
   return (
     <Card title="Next training" icon={CalendarDays} color="bg-tram">
       <p className="text-xl font-bold">{formatDateTime(training.startsAt)}</p>
+      {training.title && <p className="font-medium">{training.title}</p>}
       <p>{training.location.url ? <a className="underline" href={training.location.url}>{training.location.name}</a> : training.location.name}</p>
       <p>{`${training.season === 'winter' ? 'Winter' : 'Summer'} season · ${TRAINING_STATE_LABELS[training.state]}`}</p>
     </Card>
