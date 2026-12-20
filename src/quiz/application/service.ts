@@ -51,11 +51,25 @@ export class RulesQuizService {
   /**
    * Called by the day-before run: never throws, so a quiz failure never affects the training posts.
    * A failed post is retried once, later: a network blip at send time must not cost the quiz.
+   * `since`, on a catch-up after a restart: the run it missed, so a quiz posted since then is not posted again.
    */
-  async sendScheduled(now: Date): Promise<PartResult> {
+  async sendScheduled(now: Date, since?: Date): Promise<PartResult> {
     if (!this.deps.settings().rulesQuiz.enabled) {
       log.scheduler('Rules quiz disabled, skipping')
       return { status: 'skipped', reason: 'off' }
+    }
+
+    if (since) {
+      try {
+        const latest = this.lastPosted ?? await this.deps.history.getLatestQuiz(this.rulesChat())
+        if (latest && latest.postedAt >= since) {
+          log.scheduler('⏭️  Rules quiz already posted')
+          return { status: 'skipped', reason: 'already posted' }
+        }
+      } catch (error) {
+        log.error('Looking for the rules quiz before sending it', error)
+        return { status: 'failed', error: errorMessage(error) }
+      }
     }
 
     this.cancelRetry?.()

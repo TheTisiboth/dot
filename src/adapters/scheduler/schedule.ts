@@ -39,8 +39,8 @@ interface ScheduleDeps {
 const PURGE_CRON = '30 4 * * 1'
 // Not the practice times: a training is recorded a while after its start, which an admin can move
 const ATTENDANCE_CRON = '0 * * * *'
-// Not at startup too: a deployment at night would write to the team
-const DEADLINE_CRON = '0 10 * * *'
+const DEADLINE_HOUR = 10
+const DEADLINE_CRON = `0 ${DEADLINE_HOUR} * * *`
 // Often, rather than after each change: the panel, the commands and the settings all move trainings
 const CALENDAR_CRON = '*/5 * * * *'
 
@@ -65,12 +65,15 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
     }
   }
 
-  /** The cron job: skips a training already announced; a failed announcement is retried once, later; whatever still failed is reported to the admin chat. */
-  const runScheduled = async (training: Training): Promise<void> => {
+  /**
+   * The cron job, or its catch-up from `since`: skips each post already sent; a failed announcement is retried once, later;
+   * whatever still failed is reported to the admin chat.
+   */
+  const runScheduled = async (training: Training, since?: Date): Promise<void> => {
     clearTimeout(retryTimer)
-    const parts = await announcer.announceOnce(training, new Date())
+    const parts = await announcer.announceDayBefore(training, new Date())
     // A failed announcement must not skip the quiz, which goes out even if training is cancelled
-    const report = { ...parts, quiz: await rulesQuiz.sendScheduled(new Date()) }
+    const report = { ...parts, quiz: await rulesQuiz.sendScheduled(new Date(), since) }
     if (report.announcement.status !== 'failed') {
       await alertFailures(report)
       return
@@ -78,8 +81,20 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
 
     log.scheduler(`🔁 Announcement retry in ${RETRY_DELAY_MS / 60_000} min`)
     retryTimer = setTimeout(() => {
-      void announcer.announceOnce(training, new Date()).then(parts => alertFailures({ ...parts, quiz: report.quiz }))
+      void announcer.announceDayBefore(training, new Date()).then(parts => alertFailures({ ...parts, quiz: report.quiz }))
     }, RETRY_DELAY_MS)
+  }
+
+  /** At startup: the day-before runs whose tick passed, as a restart over it would have missed; each post goes out unless already sent. Never throws. */
+  const catchUpDayBefore = async (now: Date): Promise<void> => {
+    try {
+      for (const { announcesAt, training } of calendar.pastAnnouncements(now)) {
+        log.scheduler(`🔁 Day-before run of ${formatDateLocale(training.startsAt)} was due at ${formatClock(announcesAt)} - sending what is missing`)
+        await runScheduled(training, announcesAt)
+      }
+    } catch (error) {
+      log.error('Catching up the day-before run', error)
+    }
   }
 
   const logNextAnnouncement = (): void => {
@@ -125,6 +140,9 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
   // Also at startup: a run missed while the bot was down
   void recordAttendance(new Date()).then(() => purgeTrainings(new Date()))
   void syncCalendar(new Date())
+  // Only past its hour: a restart over the tick must not skip a deadline's last day, a deployment at night must not write to the team
+  const remindedAtStartup = new Date().getHours() >= DEADLINE_HOUR ? remindOfDeadlines(new Date()) : undefined
+  const caughtUp = catchUpDayBefore(new Date())
   logNextAnnouncement()
 
   return {
@@ -136,8 +154,10 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
       logNextAnnouncement()
     },
     stop: async () => {
-      clearTimeout(retryTimer)
       await Promise.all([...tasks, purge, recording, reminding, syncing].map(task => task.destroy()))
+      // Still sending, the catch-up would arm a retry once stopped
+      await Promise.all([caughtUp, remindedAtStartup])
+      clearTimeout(retryTimer)
     }
   }
 }
