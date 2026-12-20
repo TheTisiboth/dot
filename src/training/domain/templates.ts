@@ -36,7 +36,7 @@ ${EMOJIS.WARNING} Below ${threshold}, we may have to cancel.`
 
 /** Template-only, a reply on the announcement: the training as an admin changed it after it went out. */
 export const changeNotice = (training: Training): string => training.cancelled
-  ? `${MARKERS.CANCELLATION} <b>Update: training cancelled.</b> Sorry, no training this time.`
+  ? `${MARKERS.CANCELLATION} <b>Update: training cancelled.</b> Sorry, no training this time.${training.cancelReason ? `\nReason: ${escapeHtml(training.cancelReason)}` : ''}`
   : `${EMOJIS.LOCATION} <b>Update: training</b> at ${locationLink(training.location)}, ${startTimeText(training)}.`
 
 /** Deliberately template-only: a cancellation must never be garbled by the LLM. */

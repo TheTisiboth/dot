@@ -55,7 +55,7 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
       const now = new Date()
       return await Promise.all(trainingsAhead(now, WEEKS_AHEAD).map(async training => {
         // A guest gets no name (DOT-014)
-        const listed = { ...shown(training), changedBy: readsOnly(user) ? undefined : training.changedBy }
+        const listed = { ...shown(training), changedBy: readsOnly(user) ? undefined : training.changedBy, cancelReason: training.cancelReason }
         const id = await attendance.announcementSent(training)
         if (id === undefined) return { ...listed, announced: null, announceable: !training.cancelled }
         const count = training.cancelled ? undefined : await attendance.liveCount(now, training)
@@ -78,9 +78,9 @@ export const trainingProcedures = ({ config, stateOf, trainingsAhead, trainingsO
       return posts
     }),
 
-    cancelTraining: trainingsApi.cancelTraining.handler(async ({ input: { scheduledAt }, context: { user } }) => {
+    cancelTraining: trainingsApi.cancelTraining.handler(async ({ input: { scheduledAt, reason }, context: { user } }) => {
       const now = new Date()
-      return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, user.name, now), now)
+      return await changed('cancelTraining', user, await overrides.cancel(scheduledAt, { changedBy: user.name, cancelReason: reason ?? undefined }, now), now)
     }),
 
     moveTraining: trainingsApi.moveTraining.handler(async ({ input: { scheduledAt, time, location }, context: { user } }) => {

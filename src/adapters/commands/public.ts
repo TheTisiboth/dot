@@ -2,7 +2,7 @@ import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type AttendanceMonitor, type LiveCount } from '#training/application/attendance'
 import { EMOJIS } from '#shared/emojis'
 import { countdown, formatClock, formatDay } from '#shared/formatters'
-import { locationLink } from '#shared/html'
+import { escapeHtml, locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
 import { type Command, commandList } from './registry'
 
@@ -71,7 +71,7 @@ const countLine = (count: LiveCount, teamChat: ChatTarget): string => typeof cou
   : ''
 
 const nextTrainingText = (training: Training, count: LiveCount, teamChat: ChatTarget, now: Date): string => {
-  const cancelled = training.cancelled ? `\n\n${EMOJIS.CROSS_MARK} <b>Cancelled</b>` : ''
+  const cancelled = training.cancelled ? `\n\n${EMOJIS.CROSS_MARK} <b>Cancelled</b>${training.cancelReason ? `: ${escapeHtml(training.cancelReason)}` : ''}` : ''
   const timeLines = training.throwingAt
     ? `${EMOJIS.FIRE} Throwing: ${formatClock(training.throwingAt)}\n${EMOJIS.CLOCK} Training: ${formatClock(training.startsAt)}`
     : `${EMOJIS.CLOCK} ${formatClock(training.startsAt)}`

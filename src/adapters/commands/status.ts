@@ -53,10 +53,10 @@ const checkLine = (status: CheckStatus | undefined): string => {
   }
 }
 
-const trainingSection = ({ startsAt, location, season }: Training, state: TrainingStatus['state']): string =>
+const trainingSection = ({ startsAt, location, season, cancelReason }: Training, state: TrainingStatus['state']): string =>
   `${EMOJIS.RUNNER} <b>Next training</b>
 ${formatDayTime(startsAt)}, ${locationLink(location)}
-${capitalize(season)} season${state === 'cancelled' ? ` · ${EMOJIS.CROSS_MARK} <b>Cancelled</b>` : ''}${state === 'moved' || state === 'extra' ? ` · ${state}` : ''}`
+${capitalize(season)} season${state === 'cancelled' ? ` · ${EMOJIS.CROSS_MARK} <b>Cancelled</b>${cancelReason ? `: ${escapeHtml(cancelReason)}` : ''}` : ''}${state === 'moved' || state === 'extra' ? ` · ${state}` : ''}`
 
 const announcementLine = (announcement: AnnouncementStatus, chat: ChatTarget): string => {
   switch (announcement.state) {

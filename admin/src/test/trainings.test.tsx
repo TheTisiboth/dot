@@ -12,11 +12,11 @@ const UNANNOUNCED = [...TRAININGS, { ...TRAININGS[0], scheduledAt: LATER, starts
 const ADD = 'Add a training'
 const FRIDAY = '2027-06-11'
 
-test('the trainings page lists each training with its status, who changed it, and count, and offers what applies to it', async () => {
+test('the trainings page lists each training with its status, why and by whom it changed, and count, and offers what applies to it', async () => {
   renderAt(clientWith(async () => ADMIN), TRAININGS_PAGE)
 
   expect(await screen.findByRole('link', { name: MISSING_PLAYERS })).toHaveAttribute('href', POST_LINK)
-  expect(screen.getByRole('cell', { name: /Cancelled.*Ana/ })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: /Cancelled.*Test game.*Ana/ })).toBeInTheDocument()
   expect(screen.getAllByRole('button', { name: 'Back to the schedule' })).toHaveLength(1)
 })
 
@@ -30,6 +30,17 @@ test('a cancel asks for confirmation first, then calls the API once with the tra
 
   await waitFor(() => { expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument() })
   expect(calls).toEqual([{ scheduledAt: NEXT }])
+})
+
+test('a cancel sends the reason typed', async () => {
+  const calls: unknown[] = []
+  renderAt(clientWith(async () => ADMIN, { cancelTraining: async (input: unknown) => { calls.push(input); return { training: TRAININGS[0], teamTold: 'told' } } }), TRAININGS_PAGE)
+
+  fireEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
+  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Test game' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+  await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, reason: 'Test game' }]) })
 })
 
 test('a refused move shows what is wrong and keeps the form open', async () => {

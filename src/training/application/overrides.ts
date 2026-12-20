@@ -71,14 +71,14 @@ export const trainingOverrides = ({ config, calendar, store, attendance, messeng
       .filter(({ trainingAt, startsAt = trainingAt }) => startsAt > now)
       .sort((a, b) => a.trainingAt.getTime() - b.trainingAt.getTime()),
 
-    /** `changedBy`: who cancels, by name, when known. */
-    cancel: (scheduledAt: Date, changedBy: string | undefined, now: Date): Promise<OverrideResult> =>
-      apply(scheduledAt, { trainingAt: scheduledAt, cancelled: true, changedBy }, now),
+    /** `changedBy`: who cancels, by name, when known; `cancelReason`: why, for the team. */
+    cancel: (scheduledAt: Date, { changedBy, cancelReason }: Pick<TrainingOverride, 'changedBy' | 'cancelReason'>, now: Date): Promise<OverrideResult> =>
+      apply(scheduledAt, { trainingAt: scheduledAt, cancelled: true, changedBy, cancelReason }, now),
 
-    /** A new start (the same day) and/or place; what is left out stays as it is, an earlier move included, but not who made it. */
+    /** A new start (the same day) and/or place; what is left out stays as it is, an earlier move included, but not who made it nor why it was cancelled. */
     move: (scheduledAt: Date, { startsAt, location }: { startsAt?: Date; location?: TrainingLocation }, changedBy: string | undefined, now: Date): Promise<OverrideResult> => {
       const moved = store.all().find(({ trainingAt }) => trainingAt.getTime() === scheduledAt.getTime())
-      return apply(scheduledAt, { ...moved, trainingAt: scheduledAt, cancelled: false, ...(startsAt && { startsAt }), ...(location && { location }), changedBy }, now)
+      return apply(scheduledAt, { ...moved, trainingAt: scheduledAt, cancelled: false, ...(startsAt && { startsAt }), ...(location && { location }), changedBy, cancelReason: undefined }, now)
     },
 
     undo: (scheduledAt: Date, now: Date): Promise<OverrideResult> => apply(scheduledAt, undefined, now)

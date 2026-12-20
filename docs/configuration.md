@@ -69,7 +69,9 @@ and changing the variable changes nothing.
 One training is cancelled or moved from the admin chat (`/cancel`, `/move`, undone with
 `/overrides`), not with a variable. The announcement goes out 24h before the **regular** time even
 when the training is moved; the attendance checks count from the new start. A cancelled training
-still gets its quiz question. A second move keeps what the first changed.
+still gets its quiz question. A second move keeps what the first changed. A cancel from the panel can give a
+reason: the team reads it in the change notice and `/training`, the panel on its Trainings page and calendar
+(days ahead only); a later move drops it.
 
 A training on a day without one is added from the panel's Trainings page: the form starts from the season's
 place and the time of its first weekly training, and changes nothing in the settings. Players needed, throwing

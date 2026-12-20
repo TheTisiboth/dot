@@ -52,7 +52,7 @@ test('cancelling before the announcement stores it and tells no one; only that t
   startAt(beforeTraining(30 * HOUR_MS))
   const { overrides, calendar, teamNotices } = build({ announced: false })
 
-  const result = await overrides.cancel(TRAINING, undefined, new Date())
+  const result = await overrides.cancel(TRAINING, {}, new Date())
 
   assert.ok('training' in result && result.teamTold === 'notAnnounced')
   assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelled, true)
@@ -65,7 +65,7 @@ test('cancelling after the announcement replies on it once, and disarms its chec
   const { overrides, attendance, bot, teamNotices } = build()
   attendance.armNextChecks(new Date())
 
-  await overrides.cancel(TRAINING, undefined, new Date())
+  await overrides.cancel(TRAINING, {}, new Date())
 
   const [notice] = teamNotices()
   assert.equal(teamNotices().length, 1)
@@ -101,16 +101,29 @@ test('moving or cancelling a training announced days ahead tells the team on its
   await attendance.armNextChecks(new Date())
 
   await overrides.move(NEXT_TRAINING, { location: { name: 'Beach' } }, undefined, new Date())
-  await overrides.cancel(NEXT_TRAINING, undefined, new Date())
-  await overrides.cancel(TRAINING, undefined, new Date())
+  await overrides.cancel(NEXT_TRAINING, {}, new Date())
+  await overrides.cancel(TRAINING, {}, new Date())
 
   assert.deepEqual(teamNotices().map(({ options }) => options.reply_to_message_id), [77, 77])
+})
+
+test('a cancel tells the team its reason, escaped, on the announcement and in /training, and a move forgets it', async () => {
+  startAt(beforeTraining(4 * HOUR_MS))
+  const { overrides, bot, calendar, lastReply, teamNotices } = build()
+
+  await overrides.cancel(TRAINING, { cancelReason: 'Test game <vs Berlin>' }, new Date())
+  await bot.command('/training', PLAYER)
+
+  assert.ok(teamNotices()[0]?.text.includes('Test game &lt;vs Berlin&gt;'))
+  assert.ok(lastReply(PLAYER).includes('Test game &lt;vs Berlin&gt;'))
+  await overrides.move(TRAINING, { location: { name: 'Beach' } }, undefined, new Date())
+  assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelReason, undefined)
 })
 
 test('undo brings the regular training back and tells the team it was announced', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
   const { overrides, calendar, teamNotices } = build()
-  await overrides.cancel(TRAINING, undefined, new Date())
+  await overrides.cancel(TRAINING, {}, new Date())
 
   await overrides.undo(TRAINING, new Date())
 
@@ -123,8 +136,8 @@ test('a training that already started, or no training at all, changes nothing', 
   startAt(beforeTraining(-MINUTE_MS))
   const { overrides, store, teamNotices } = build()
 
-  assert.ok('refused' in await overrides.cancel(TRAINING, undefined, new Date()))
-  assert.ok('refused' in await overrides.cancel(at(2027, 6, 10, 19, 30), undefined, new Date()))
+  assert.ok('refused' in await overrides.cancel(TRAINING, {}, new Date()))
+  assert.ok('refused' in await overrides.cancel(at(2027, 6, 10, 19, 30), {}, new Date()))
   assert.deepEqual(store.all(), [])
   assert.deepEqual(teamNotices(), [])
 })
@@ -134,7 +147,7 @@ test('an override survives a restart and the purge deletes it with its training 
   const first = overrideRows(database)
   await first.load()
   await first.save({ trainingAt: TRAINING, cancelled: false, startsAt: at(2027, 6, 9, 20, 15), location: { name: 'Beach', url: 'https://maps.example/beach' } })
-  await first.save({ trainingAt: NEXT_TRAINING, cancelled: true, changedBy: 'Ana' })
+  await first.save({ trainingAt: NEXT_TRAINING, cancelled: true, changedBy: 'Ana', cancelReason: 'Test game' })
 
   const restarted = overrideRows(database)
   await restarted.load()
@@ -143,6 +156,7 @@ test('an override survives a restart and the purge deletes it with its training 
   assert.equal(calendar.trainingStartingAt(TRAINING)?.location.url, 'https://maps.example/beach')
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.cancelled, true)
   assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.changedBy, 'Ana')
+  assert.equal(calendar.trainingStartingAt(NEXT_TRAINING)?.cancelReason, 'Test game')
 
   await sentPosts(database).deleteTrainingsBefore(NEXT_TRAINING)
   const afterPurge = overrideRows(database)
@@ -172,7 +186,7 @@ test('a change keeps who made it, the next change names its own maker or none, a
   const { overrides, calendar } = build({ announced: false })
   const changedBy = () => calendar.trainingStartingAt(TRAINING)?.changedBy
 
-  await overrides.cancel(TRAINING, 'Ana', new Date())
+  await overrides.cancel(TRAINING, { changedBy: 'Ana' }, new Date())
   assert.equal(changedBy(), 'Ana')
   await overrides.move(TRAINING, { location: { name: 'Beach' } }, undefined, new Date())
   assert.equal(changedBy(), undefined)
@@ -298,6 +312,6 @@ test('a training moved later can still be cancelled past its regular start, but 
 
   assert.equal(overrides.active(pastRegularStart).length, 1)
   assert.ok('refused' in await overrides.undo(TRAINING, pastRegularStart))
-  assert.ok('training' in await overrides.cancel(TRAINING, undefined, pastRegularStart))
+  assert.ok('training' in await overrides.cancel(TRAINING, {}, pastRegularStart))
   assert.equal(calendar.trainingStartingAt(TRAINING)?.cancelled, true)
 })

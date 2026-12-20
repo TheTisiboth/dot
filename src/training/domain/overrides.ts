@@ -9,4 +9,6 @@ export interface TrainingOverride {
   location?: TrainingLocation;
   /** Who made it, by name, for the panel's record: never told to the team. */
   changedBy?: string;
+  /** Why it is cancelled, told to the team: a cancel only. */
+  cancelReason?: string;
 }
