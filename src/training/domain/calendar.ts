@@ -1,6 +1,6 @@
 import { type Settings, type TeamSettings, type TrainingLocation } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
-import { type DateConfig, type TimeOfDay, atTime, getDateBefore, minutesBefore } from '#shared/time'
+import { type DateConfig, type TimeOfDay, atTime, getDateBefore, hoursBefore, minutesBefore } from '#shared/time'
 import { capitalize, formatDateShort, formatTime, getDayName } from '#shared/formatters'
 import { locationLink } from '#shared/html'
 import { type TrainingOverride } from './overrides'
@@ -161,6 +161,17 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
     nextAnnouncement: (now: Date): { announcesAt: Date; training: Training } => {
       const practice = nextPractice(addDays(now, 1))
       return { announcesAt: addDays(practice.at, -1), training: toTraining(practice) }
+    },
+
+    /**
+     * The trainings whose announcement tick already passed, while their first attendance check is still ahead: what a restart
+     * over the tick may still send. Past that check, a late announcement would get it right away, before anyone could answer.
+     */
+    pastAnnouncements: (now: Date): Array<{ announcesAt: Date; training: Training }> => {
+      const { reminderHoursBefore } = settings().attendance
+      return upcoming(now, 2)
+        .map(training => ({ announcesAt: addDays(training.scheduledAt, -1), training }))
+        .filter(({ announcesAt, training }) => announcesAt <= now && hoursBefore(training.startsAt, reminderHoursBefore) > now)
     },
 
     trainingDaysText: (season: SeasonType): string => settings().seasons[season].practices

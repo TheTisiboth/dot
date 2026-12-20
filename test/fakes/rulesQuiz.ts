@@ -13,7 +13,9 @@ export const makeFakeRulesQuiz = () => {
 
   const fake = {
     calls: [] as string[],
-    sendScheduled: async () => { fake.calls.push('sendScheduled'); return { status: 'sent' } as const },
+    /** The missed run each catch-up named, undefined for a run on time. */
+    sinces: [] as Array<Date | undefined>,
+    sendScheduled: async (_now: Date, since?: Date) => { fake.calls.push('sendScheduled'); fake.sinces.push(since); return { status: 'sent' } as const },
     armAnswer: async () => { fake.calls.push('armAnswer') },
     answerDue: () => undefined,
     find: async (id: string) => findQuizQuestion(id),

@@ -212,13 +212,15 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
 
   /** Stops every service, giving up after SHUTDOWN_DEADLINE_MS: a hanging one must not hold the exit. */
   const stop = async (): Promise<void> => {
-    attendance.stop()
-    rulesQuiz.stop()
+    // After the schedule: its startup catch-up may still be sending, arming checks and a quiz answer as it goes
+    const scheduleStopped = (schedule?.stop() ?? Promise.resolve()).then(() => {
+      attendance.stop()
+      rulesQuiz.stop()
+    })
     const stopped = Promise.all([
       bot.stop(),
-      schedule?.stop(),
-      new Promise(resolve => { if (health) health.close(resolve); else resolve(undefined) }),
-      database.$disconnect()
+      scheduleStopped.then(() => database.$disconnect()),
+      new Promise(resolve => { if (health) health.close(resolve); else resolve(undefined) })
     ])
     try {
       await withTimeout(stopped, SHUTDOWN_DEADLINE_MS, `Shutdown did not finish within ${SHUTDOWN_DEADLINE_MS / 1000}s`)

@@ -78,8 +78,8 @@ move or cancel undone brings it back as it was added. One training a day, so a d
 
 A trainer can also announce a training of the next 8 weeks, or a later extra one, from the panel's Trainings page:
 the announcement, key request and trainer request go out at once, each naming the
-training's day. The run 24h before then sends its quiz question alone; it does so after `/send_to_team` too,
-which posts no key or trainer request.
+training's day. The run 24h before then sends its quiz question alone. After `/send_to_team`, which posts the
+announcement alone, that run still sends the key and trainer requests.
 
 A settings save from the panel is refused while it would drop an announced, cancelled or moved training, or
 change the place of an announced one: save once that training is over, or undo its change first. Also while it
