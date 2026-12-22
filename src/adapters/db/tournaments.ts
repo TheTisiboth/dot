@@ -75,7 +75,7 @@ export const tournamentRows = (database: Database): TournamentStore => ({
       database.tournamentPlayer.upsert({
         where: { tournamentId_telegramId: { tournamentId, telegramId } },
         create: { tournamentId, telegramId, name, ...answer },
-        update: { name, ...answer, ...(answer.availability !== 'in' && { captain: false }) }
+        update: { name, ...answer }
       }),
       database.tournamentPlayer.updateMany({ where: { telegramId, matching: null }, data: { matching: answer.matching } })
     ])

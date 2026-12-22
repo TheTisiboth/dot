@@ -18,6 +18,6 @@ function EditTournament() {
   // One day is an empty last day, so that moving the first day moves the tournament
   const endDate = details.endDate === details.startDate ? undefined : details.endDate
   const captainIds = players.filter(({ captain }) => captain).map(player => player.id)
-  const candidates = players.filter(({ availability, addedBy }) => availability === 'in' && addedBy === null)
+  const candidates = players.filter(({ addedBy }) => addedBy === null)
   return <TournamentForm draft={{ ...details, endDate, captainIds }} stored={{ id, version, candidates }} />
 }

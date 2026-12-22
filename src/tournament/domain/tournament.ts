@@ -50,7 +50,7 @@ export interface Player extends Answer {
   telegramId: string | null;
   /** Who added the pickup. */
   addedBy: string | null;
-  /** Whether they lead the team there: only a member who is in. */
+  /** Whether they lead the team there, playing or not; never a pickup. */
   captain: boolean;
 }
 
@@ -80,9 +80,6 @@ export interface Headcount {
   unset: { in: number; maybe: number };
   out: number;
 }
-
-/** Whether they can lead the team there: a member who is in. */
-export const canBeCaptain = ({ availability, telegramId }: Player): boolean => availability === 'in' && telegramId !== null
 
 export const headcount = (players: readonly Player[]): Headcount => {
   const count = (availability: Availability, matching: Matching | null) =>

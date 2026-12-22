@@ -477,7 +477,7 @@ test('several people can be put in charge, each taken off again, but never nobod
   await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ id: 1, baseVersion: 1, details: expect.objectContaining({ applicantIds: [2, 1] }) as object })]) })
 })
 
-test('captains are picked among the members who are in, never a pickup, then come first with a tag', async () => {
+test('captains are picked among whoever answered, playing or not, never a pickup, then come first with a tag', async () => {
   const { calls, procedure } = recorder()
   const kim = { ...MINE, name: 'Kim', availability: 'in', captain: true } as const
   const tournament = tournamentWith()
@@ -486,10 +486,10 @@ test('captains are picked among the members who are in, never a pickup, then com
   const captains = within(await screen.findByRole('group', { name: 'Captains' }))
 
   fireEvent.click(captains.getByRole('combobox'))
-  expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['Alex'])
-  fireEvent.click(screen.getByRole('option', { name: 'Alex' }))
+  expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['Alex', 'Robin', 'Jo'])
+  fireEvent.click(screen.getByRole('option', { name: 'Jo' }))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ captainIds: [9, 1] })]) })
+  await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ captainIds: [9, 4] })]) })
   unmount()
 
   renderAt(clientWith(async () => PLAYER, { tournaments }), PAGE)

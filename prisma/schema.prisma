@@ -386,7 +386,7 @@ model TournamentPlayer {
   note         String?
   /// The member who added a pickup
   addedBy      String?
-  /// Whether they lead the team there: only a member who is in, never a pickup
+  /// Whether they lead the team there, playing or not; never a pickup
   captain      Boolean      @default(false)
   tournament   Tournament   @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
 
