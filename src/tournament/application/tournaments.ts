@@ -1,6 +1,6 @@
 import { log } from '#shared/logger'
 import { addedPost, deadlineReminder, tournamentCard, tournamentEvent } from '#tournament/domain/templates'
-import { type Answer, type ApplicationStatus, type Availability, type Tournament, type TournamentDetails, canBeCaptain, dayMovedToPast, deadlineToRemind, headcount, isDeadlineNear, isOff, isPast } from '#tournament/domain/tournament'
+import { type Answer, type ApplicationStatus, type Availability, type Tournament, type TournamentDetails, dayMovedToPast, deadlineToRemind, headcount, isDeadlineNear, isOff, isPast } from '#tournament/domain/tournament'
 import { type TournamentChat, type TournamentStore } from '#tournament/ports'
 import { livePostOf, livePosts } from './livePosts'
 
@@ -106,7 +106,7 @@ export const tournaments = ({ store, record, chat, report, panelUrl }: Tournamen
       const pastDay = dayMovedToPast(details, tournament.details, now)
       if (pastDay) return PAST_DAY[pastDay]
       if (!await membersWith(details.applicantIds)) return NOBODY
-      const captains = captainIds && tournament.players.filter(player => captainIds.includes(player.id) && canBeCaptain(player)).map(player => player.id)
+      const captains = captainIds && tournament.players.filter(({ id: playerId, telegramId }) => captainIds.includes(playerId) && telegramId !== null).map(player => player.id)
       if (!await store.update(id, baseVersion, details, captains)) return { refused: 'someone edited this tournament since you opened it: reload the page to edit it as it is now' }
       await record({ at: now, user, action: 'updateTournament', before: { id, ...tournament.details, captainIds: tournament.players.filter(({ captain }) => captain).map(player => player.id) }, after: { id, ...details, captainIds: captains } })
       void posts.pinnedThenChanged(id, now)

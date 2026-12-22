@@ -237,7 +237,7 @@ test('being in or maybe needs to say as what, not being able to join does not', 
   await answer(LEO, { id, availability: 'out' })
 })
 
-test('only members who are in become captains, until an edit replaces them or they are no longer in; the audit log has their ids, no name', async () => {
+test('any player but a pickup can be captain whatever their answer, now or later, until an edit replaces them; the audit log has their ids, no name', async () => {
   const { api, database, only, answer, id } = await build()
   await answer(LEO, { id, availability: 'in', matching: 'mmp' })
   await answer(KIM, { id, availability: 'in', matching: 'fmp' })
@@ -248,21 +248,20 @@ test('only members who are in become captains, until an edit replaces them or th
   const { players } = await only()
 
   await edit(1, players.map(player => player.id))
-  assert.deepEqual(await captains(), ['Leo', 'Kim'])
+  assert.deepEqual(await captains(), ['Leo', 'Kim', 'Sam'])
   await edit(2)
-  assert.deepEqual(await captains(), ['Leo', 'Kim'])
+  assert.deepEqual(await captains(), ['Leo', 'Kim', 'Sam'])
 
   await answer(LEO, { id, availability: 'in', matching: 'mmp', note: 'only Sunday' })
-  await answer(KIM, { id, availability: 'maybe', matching: 'fmp' })
-  await answer(KIM, { id, availability: 'in', matching: 'fmp' })
-  assert.deepEqual(await captains(), ['Leo'])
+  await answer(KIM, { id, availability: 'out', matching: 'fmp' })
+  assert.deepEqual(await captains(), ['Leo', 'Kim', 'Sam'])
 
   await edit(3, [])
   assert.deepEqual(await captains(), [])
 
   const [entry] = await database.auditEntry.findMany({ where: { action: 'updateTournament' }, orderBy: { id: 'asc' } })
-  const [leo, kim] = players
-  assert.deepEqual((entry?.after as { captainIds?: number[] } | undefined)?.captainIds, [leo?.id, kim?.id])
+  const [leo, kim, sam] = players
+  assert.deepEqual((entry?.after as { captainIds?: number[] } | undefined)?.captainIds, [leo?.id, kim?.id, sam?.id])
   assert.doesNotMatch(JSON.stringify([entry?.before, entry?.after]), /Leo|Kim|Anja|Sam/)
 })
 

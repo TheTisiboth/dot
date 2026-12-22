@@ -40,7 +40,7 @@ export interface TournamentStore {
   remove: (id: number) => Promise<void>;
   /** What they played as in the latest tournament they said it for. */
   lastMatching: (telegramId: string) => Promise<Answer['matching']>;
-  /** Replaces the member's answer, if they gave one. What they play as goes to their answers without it too. No longer in, they are no longer captain. */
+  /** Replaces the member's answer, if they gave one. What they play as goes to their answers without it too. A captain stays one. */
   answer: (id: number, member: { telegramId: string; name: string }, answer: Answer) => Promise<void>;
   addPickup: (id: number, pickup: Answer & { name: string; addedBy: string }) => Promise<void>;
   /** Resolves to the pickup removed; undefined when there is none with this id, a member's answer included. */

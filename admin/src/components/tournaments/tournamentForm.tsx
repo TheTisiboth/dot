@@ -59,7 +59,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
         </Group>
         {stored && stored.candidates.length > 0 && (
           <Group title="Our team">
-            <form.AppField name="captainIds">{field => <field.MembersField label="Captains" members={stored.candidates} hint="Not in the list? They need to answer that they're in." />}</form.AppField>
+            <form.AppField name="captainIds">{field => <field.MembersField label="Captains" members={stored.candidates} hint="Not in the list? They need to answer first, even if they can't join." />}</form.AppField>
           </Group>
         )}
         <Group title="Details, if you know them already">

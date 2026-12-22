@@ -105,7 +105,7 @@ One word per concept, one concept per word, in code, logs and docs.
 | Tournament | One the team may play, with its application; over two weekends, it is two | "event", "cup" |
 | Application status | Where the team's application to a tournament stands, from "Not applied yet" to "Confirmed, we're going" | bare "status" in docs |
 | Applicant | A panel member in charge of the team's application to a tournament, which has one or more; "In charge of applying" on the panel | "responsible", "coordinator" |
-| Captain | A panel member who leads the team at a tournament they are in; usually one or two | "applicant" (who applies) |
+| Captain | A player who leads the team at a tournament, whatever their availability, but no pickup; usually one or two | "applicant" (who applies) |
 | Time plan | When each game of a tournament is played: a link, often known late | "schedule" (trainings) |
 | Panel member | Whoever logged in to the panel, remembered with their Telegram username | |
 | Live post | The tournament's post in the tournament chat, with a button for each availability, rewritten at each change and pinned until the tournament is over; without the buttons, it is an announcement | "poll" (Telegram's own, which a bot cannot correct) |
