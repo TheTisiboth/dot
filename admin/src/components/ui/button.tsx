@@ -11,6 +11,10 @@ export const buttonVariants = cva(
         ghost: 'hover:bg-muted',
         /** Next to a primary one, or alone where a ghost would not read as a button. */
         outline: 'border border-border bg-card hover:bg-muted',
+        /** Opens the form that changes something. */
+        edit: 'bg-tram/50 hover:bg-tram/70',
+        /** Deletes or removes something: no way back but adding it again. */
+        danger: 'bg-red-100 text-red-800 hover:bg-red-200',
         /** In a PillGroup on the green of the page, for links. */
         menu: 'hover:bg-white/15 data-[status=active]:text-foreground',
         /** In a PillGroup on a light background, for buttons with `aria-pressed`. */

@@ -11,7 +11,7 @@ type Player = Tournament['players'][number]
 // From here on, an application not sent yet stands out
 const DEADLINE_NEAR_DAYS = 14
 
-const STATUS_TONES = {
+export const STATUS_TONES = {
   notApplied: 'neutral', applied: 'warning', waitingList: 'warning', acceptedNotReplied: 'warning', acceptedNotConfirmed: 'warning',
   confirmed: 'success', notAccepted: 'danger', cancelled: 'danger'
 } as const satisfies Record<Tournament['status'], string>

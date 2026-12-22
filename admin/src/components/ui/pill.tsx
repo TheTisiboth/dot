@@ -14,6 +14,9 @@ const pillVariants = cva('inline-flex items-center rounded-full px-2 py-0.5 text
   defaultVariants: { tone: 'neutral' }
 })
 
+/** The same colours as a dot, where a filled pill would pass for a button. */
+export const TONE_DOTS = { neutral: 'bg-muted-foreground', warning: 'bg-tram', success: 'bg-primary', danger: 'bg-red-700' }
+
 /** A status, short, in the colour of how it goes. */
 export function Pill({ tone, children }: VariantProps<typeof pillVariants> & { children: ReactNode }) {
   return <span className={pillVariants({ tone })}>{children}</span>
