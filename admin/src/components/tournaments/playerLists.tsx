@@ -20,7 +20,7 @@ function RemovePickup({ player: { id, name } }: { player: Player }) {
   const remove = useMutation(orpc.removePickup.mutationOptions())
   return (
     <>
-      <Button variant="ghost" size="sm" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}>Remove</Button>
+      <Button variant="ghost" size="xs" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}>Remove</Button>
       <Refusal error={remove.error} />
     </>
   )
@@ -30,9 +30,11 @@ function Names({ players }: { players: Player[] }) {
   return (
     <ul>
       {players.map(player => (
-        <li key={player.id} className="flex flex-wrap items-center gap-x-2">
-          {player.mine ? `${player.name} (you)` : player.name}
-          <span className="text-muted-foreground">{[player.note, player.addedBy && `added by ${player.addedBy}`].filter(Boolean).join(' · ')}</span>
+        <li key={player.id} className="flex min-h-6 flex-wrap items-center gap-x-2">
+          <div className="flex min-w-0 flex-1 flex-wrap gap-x-2">
+            {player.mine ? `${player.name} (you)` : player.name}
+            <span className="text-muted-foreground">{[player.note, player.addedBy && `added by ${player.addedBy}`].filter(Boolean).join(' · ')}</span>
+          </div>
           {player.addedBy && <RemovePickup player={player} />}
         </li>
       ))}
