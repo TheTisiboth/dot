@@ -342,13 +342,32 @@ test('the post escapes what people typed', async () => {
   assert.ok(posts[0]?.includes('a &lt; b'))
 })
 
-test('nothing is posted when it is already past, or without a tournament chat', async () => {
+test('a first day in the past is refused, and nothing saved or posted; today is fine', async () => {
   const { add, posts, list } = await build()
-  assert.equal((await add({ startDate: '2027-02-06', endDate: '2027-02-07' })).teamTold, 'notTold')
-  assert.equal((await list()).length, 2)
-  assert.deepEqual(posts, [])
-  mock.timers.reset()
+  const before = (await list()).length
 
+  await assert.rejects(add({ startDate: '2027-02-28', endDate: '2027-03-02' }), refusedWith(/past/))
+  assert.equal((await list()).length, before)
+  assert.deepEqual(posts, [])
+
+  await add({ startDate: '2027-03-01', endDate: '2027-03-01' })
+  assert.equal((await list()).length, before + 1)
+})
+
+test('a tournament that started can still be edited, but neither its first nor its last day moves to the past', async () => {
+  const { api, id, only } = await build()
+  const edit = (baseVersion: number, change: object) => call(api.updateTournament, { id, baseVersion, details: { ...CUP, ...change } }, as(LEO))
+
+  await assert.rejects(edit(1, { startDate: '2027-02-28' }), refusedWith(/past/))
+
+  mock.timers.setTime(new Date(2027, 6, 4, 10).getTime())
+  await edit(1, { teamFee: '200€' })
+  assert.equal((await only()).details.teamFee, '200€')
+  await assert.rejects(edit(2, { startDate: '2027-07-02' }), refusedWith(/first day.*past/))
+  await assert.rejects(edit(2, { endDate: '2027-07-03' }), refusedWith(/last day.*past/))
+})
+
+test('nothing is posted without a tournament chat', async () => {
   const withoutChat = await build('none')
   assert.equal((await withoutChat.add()).teamTold, 'notTold')
   assert.deepEqual([withoutChat.posts, withoutChat.reports], [[], []])

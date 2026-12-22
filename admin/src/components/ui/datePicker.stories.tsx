@@ -23,6 +23,9 @@ export const Default: Story = { render: () => <Day start="2027-03-07" /> }
 /** An optional day: Clear brings it back to none. */
 export const Clearable: Story = { render: () => <Day start="2027-03-07" clearable /> }
 
+/** Days before today cannot be picked. */
+export const NotPast: Story = { render: () => <Labelled label="First day"><DatePicker value="" onPick={() => undefined} notPast /></Labelled> }
+
 export const Empty: Story = { render: () => <Day start="" clearable /> }
 
 /** None stands for another day, shown until one is picked. */

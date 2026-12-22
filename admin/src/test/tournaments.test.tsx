@@ -16,7 +16,7 @@ const OUT = 'Can\'t join'
 const NAME = 'Summer Cup'
 const SUNDAY = 'only Sunday'
 const TODAY = 'Ends today'
-const NEW_DAY = '2027-07-03'
+const NEW_DAY = dayIn(90)
 const FMP = 'Female-matching (FMP)'
 const STATUS = 'Our application'
 const ANSWER = 'Your answer'
@@ -413,6 +413,19 @@ test('moving the first day of a one-day tournament moves it whole', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY }) as object }]) })
+})
+
+test.each([/^First day/, /^Last day/])('a day in the past cannot be picked, today can: %s', async label => {
+  renderAt(clientWith(async () => PLAYER), NEW_PAGE)
+  const picker = await screen.findByRole('combobox', { name: label })
+  const empty = picker.textContent
+
+  await pickDay(picker, dayIn(-1))
+  expect(picker).toHaveTextContent(empty)
+
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  await pickDay(picker, dayIn(0))
+  expect(picker).not.toHaveTextContent(empty)
 })
 
 test('the last day shows the first day until another is picked, and its calendar opens on it', async () => {
