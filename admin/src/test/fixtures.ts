@@ -114,10 +114,10 @@ export const tournamentWith = ({ details, ...rest }: Partial<Omit<Tournament, 'd
   version: 1,
   headcount: { fmp: { in: 1, maybe: 1 }, mmp: { in: 1, maybe: 0 }, unset: { in: 0, maybe: 0 }, out: 1 },
   players: [
-    { id: 1, name: 'Alex', availability: 'in', matching: 'fmp', note: 'only Sunday', addedBy: null, mine: false },
-    { id: 2, name: 'Anja', availability: 'in', matching: 'mmp', note: null, addedBy: 'Alex', mine: false },
-    { id: 3, name: 'Robin', availability: 'maybe', matching: 'fmp', note: null, addedBy: null, mine: false },
-    { id: 4, name: 'Jo', availability: 'out', matching: null, note: null, addedBy: null, mine: false }
+    { id: 1, name: 'Alex', availability: 'in', matching: 'fmp', note: 'only Sunday', addedBy: null, captain: false, mine: false },
+    { id: 2, name: 'Anja', availability: 'in', matching: 'mmp', note: null, addedBy: 'Alex', captain: false, mine: false },
+    { id: 3, name: 'Robin', availability: 'maybe', matching: 'fmp', note: null, addedBy: null, captain: false, mine: false },
+    { id: 4, name: 'Jo', availability: 'out', matching: null, note: null, addedBy: null, captain: false, mine: false }
   ],
   ...rest
 })

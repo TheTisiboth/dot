@@ -93,7 +93,7 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
 
 afterEach(() => { mock.timers.reset() })
 
-const player = (availability: Player['availability'], matching: Player['matching']): Player => ({ id: 0, name: 'Kim', telegramId: null, addedBy: null, note: null, availability, matching })
+const player = (availability: Player['availability'], matching: Player['matching']): Player => ({ id: 0, name: 'Kim', telegramId: null, addedBy: null, captain: false, note: null, availability, matching })
 
 test('the headcount splits who is in and who may be by matching, apart from who never said theirs, and counts together who cannot join', () => {
   const players = [player('in', 'fmp'), player('in', 'mmp'), player('in', 'mmp'), player('maybe', 'fmp'), player('out', 'fmp'), player('out', null), player('in', null)]
@@ -129,7 +129,7 @@ test('the team sees who applies, with their Telegram username as of their last l
   assert.deepEqual((await only(GUEST)).applicants, [])
 })
 
-test('two captains are in charge together, named in the post and the reminder; an edit replaces them, a refused one does not', async () => {
+test('two applicants are in charge together, named in the post and the reminder; an edit replaces them, a refused one does not', async () => {
   const { api, add, list, posts, checkDaily } = await build()
   const pair = { ...CUP, applyBy: DEADLINE, applicantIds: [1, 2] }
   const { id } = await add(pair)
@@ -235,6 +235,35 @@ test('being in or maybe needs to say as what, not being able to join does not', 
 
   await assert.rejects(answer(LEO, { id, availability: 'in' } as never), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
   await answer(LEO, { id, availability: 'out' })
+})
+
+test('only members who are in become captains, until an edit replaces them or they are no longer in; the audit log has their ids, no name', async () => {
+  const { api, database, only, answer, id } = await build()
+  await answer(LEO, { id, availability: 'in', matching: 'mmp' })
+  await answer(KIM, { id, availability: 'in', matching: 'fmp' })
+  await answer(TRAINER, { id, availability: 'maybe', matching: 'mmp' })
+  await call(api.addPickup, { id, name: 'Anja', availability: 'in', matching: 'fmp' }, as(LEO))
+  const captains = async () => (await only()).players.filter(({ captain }) => captain).map(({ name }) => name)
+  const edit = async (baseVersion: number, captainIds?: number[]) => { await call(api.updateTournament, { id, baseVersion, details: CUP, captainIds }, as(KIM)) }
+  const { players } = await only()
+
+  await edit(1, players.map(player => player.id))
+  assert.deepEqual(await captains(), ['Leo', 'Kim'])
+  await edit(2)
+  assert.deepEqual(await captains(), ['Leo', 'Kim'])
+
+  await answer(LEO, { id, availability: 'in', matching: 'mmp', note: 'only Sunday' })
+  await answer(KIM, { id, availability: 'maybe', matching: 'fmp' })
+  await answer(KIM, { id, availability: 'in', matching: 'fmp' })
+  assert.deepEqual(await captains(), ['Leo'])
+
+  await edit(3, [])
+  assert.deepEqual(await captains(), [])
+
+  const [entry] = await database.auditEntry.findMany({ where: { action: 'updateTournament' }, orderBy: { id: 'asc' } })
+  const [leo, kim] = players
+  assert.deepEqual((entry?.after as { captainIds?: number[] } | undefined)?.captainIds, [leo?.id, kim?.id])
+  assert.doesNotMatch(JSON.stringify([entry?.before, entry?.after]), /Leo|Kim|Anja|Sam/)
 })
 
 test('a pickup is added under the name of who brings them, and anyone takes them off', async () => {

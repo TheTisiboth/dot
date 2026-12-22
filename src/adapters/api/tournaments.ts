@@ -21,7 +21,7 @@ export const tournamentProcedures = ({ tournaments }: TournamentDeps) => ({
 
   addTournament: api.addTournament.handler(async ({ input: { details, withAnswers }, context: { user } }) => unlessRefused(await tournaments.add(details, withAnswers, user, new Date()))),
 
-  updateTournament: api.updateTournament.handler(async ({ input: { id, baseVersion, details }, context: { user } }) => unlessRefused(await tournaments.update(id, baseVersion, details, user, new Date()))),
+  updateTournament: api.updateTournament.handler(async ({ input: { id, baseVersion, details, captainIds }, context: { user } }) => unlessRefused(await tournaments.update(id, baseVersion, details, captainIds, user, new Date()))),
 
   setTournamentStatus: api.setTournamentStatus.handler(async ({ input: { id, status }, context: { user } }) => unlessRefused(await tournaments.setStatus(id, status, user, new Date()))),
 

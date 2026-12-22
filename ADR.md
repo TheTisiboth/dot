@@ -328,7 +328,8 @@ So is the attendance history (one row per training: 👍 count, players needed, 
 counts only, no Telegram user id: a chart across seasons needs it, and it protects no one's data.
 Tournaments are kept without expiry too, with who could play them: names, Telegram user ids, notes. It is
 the one place where they are: the team wants the record of who played, as its sheet kept it. A player's
-answer goes when the tournament is deleted, and the audit log never holds it (a pickup's name, it does).
+answer goes when the tournament is deleted. The audit log never holds it, only who was made captain, by the
+id of their answer: no name, and nothing it leads to once the tournament is deleted. A pickup's name, it does hold.
 So is whoever logged in to the panel (name, Telegram user id and username, as of their last login): they are
 who can be put in charge of an application, and their username is how the team reaches them.
 The API sends no Telegram id, and a guest no name (DOT-014).

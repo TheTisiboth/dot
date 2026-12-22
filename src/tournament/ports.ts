@@ -28,8 +28,8 @@ export interface TournamentStore {
   members: () => Promise<Array<{ id: number; telegramId: string; name: string }>>;
   /** Resolves to the new tournament's id. */
   add: (details: TournamentDetails) => Promise<number>;
-  /** False, changing nothing, when the tournament is no longer at `baseVersion`. */
-  update: (id: number, baseVersion: number, details: TournamentDetails) => Promise<boolean>;
+  /** False, changing nothing, when the tournament is no longer at `baseVersion`. The players `captainIds` become its captains, in place of the others; left out, the captains stay. */
+  update: (id: number, baseVersion: number, details: TournamentDetails, captainIds?: number[]) => Promise<boolean>;
   setStatus: (id: number, status: ApplicationStatus) => Promise<void>;
   /** Keeps the message that told the team of it, and whether it is a live post. */
   setPost: (id: number, postId: number, livePost: boolean) => Promise<void>;
@@ -40,7 +40,7 @@ export interface TournamentStore {
   remove: (id: number) => Promise<void>;
   /** What they played as in the latest tournament they said it for. */
   lastMatching: (telegramId: string) => Promise<Answer['matching']>;
-  /** Replaces the member's answer, if they gave one. What they play as goes to their answers without it too. */
+  /** Replaces the member's answer, if they gave one. What they play as goes to their answers without it too. No longer in, they are no longer captain. */
   answer: (id: number, member: { telegramId: string; name: string }, answer: Answer) => Promise<void>;
   addPickup: (id: number, pickup: Answer & { name: string; addedBy: string }) => Promise<void>;
   /** Resolves to the pickup removed; undefined when there is none with this id, a member's answer included. */

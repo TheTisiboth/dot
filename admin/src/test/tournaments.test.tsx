@@ -23,7 +23,7 @@ const ANSWER = 'Your answer'
 const MONTH_VIEW = 'Month view'
 const SHOW_WAITING = /^Show (them|it)$/
 const refused = async () => { throw new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' }) }
-const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, mine: true } as const
+const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, captain: false, mine: true } as const
 
 const headings = (level: number) => () => screen.queryAllByRole('heading', { level }).map(heading => heading.textContent)
 const names = headings(3)
@@ -419,7 +419,7 @@ test('an edit is sent with the version it was opened on, and a refused one keeps
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/someone edited/)
   expect(screen.getByLabelText('City')).toHaveValue('Potsdam')
-  expect(calls).toEqual([{ id: 1, baseVersion: 4, details: { ...tournamentWith().details, location: 'Potsdam' } }])
+  expect(calls).toEqual([{ id: 1, baseVersion: 4, captainIds: [], details: { ...tournamentWith().details, location: 'Potsdam' } }])
 })
 
 test('moving the first day of a one-day tournament moves it whole', async () => {
@@ -430,7 +430,7 @@ test('moving the first day of a one-day tournament moves it whole', async () => 
   await pickDay(await screen.findByRole('combobox', { name: /^First day/ }), NEW_DAY)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-  await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY }) as object }]) })
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, captainIds: [], details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY }) as object }]) })
 })
 
 test.each([/^First day/, /^Last day/])('a day in the past cannot be picked, today can: %s', async label => {
@@ -474,7 +474,27 @@ test('several people can be put in charge, each taken off again, but never nobod
   expect(inCharge.getAllByRole('button', { name: /^Remove/ })).toHaveLength(2)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-  await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, details: expect.objectContaining({ applicantIds: [2, 1] }) as object }]) })
+  await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ id: 1, baseVersion: 1, details: expect.objectContaining({ applicantIds: [2, 1] }) as object })]) })
+})
+
+test('captains are picked among the members who are in, never a pickup, then come first with a tag', async () => {
+  const { calls, procedure } = recorder()
+  const kim = { ...MINE, name: 'Kim', availability: 'in', captain: true } as const
+  const tournament = tournamentWith()
+  const tournaments = async () => [{ ...tournament, players: [...tournament.players, kim] }]
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments, updateTournament: procedure }), EDIT_PAGE)
+  const captains = within(await screen.findByRole('group', { name: 'Captains' }))
+
+  fireEvent.click(captains.getByRole('combobox'))
+  expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['Alex'])
+  fireEvent.click(screen.getByRole('option', { name: 'Alex' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ captainIds: [9, 1] })]) })
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments }), PAGE)
+  expect(await screen.findByRole('region', { name: /^FMP/ })).toHaveTextContent(/Kim.*Captain.*Alex/)
+  expect(screen.getAllByText('Captain')).toHaveLength(1)
 })
 
 test('the time plan is added once it is known, and opens from the tournament\'s page', async () => {
@@ -483,7 +503,7 @@ test('the time plan is added once it is known, and opens from the tournament\'s 
   const { unmount } = renderAt(clientWith(async () => PLAYER, { updateTournament: procedure }), EDIT_PAGE)
   fireEvent.change(await screen.findByLabelText(/time plan/), { target: { value: timePlan } })
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-  await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, details: expect.objectContaining({ timePlan }) as object }]) })
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, captainIds: [], details: expect.objectContaining({ timePlan }) as object }]) })
   unmount()
 
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ details: { website: null, timePlan } })] }), PAGE)

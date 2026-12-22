@@ -30,12 +30,16 @@ export const tournamentRows = (database: Database): TournamentStore => ({
     return (await database.tournament.create({ data: { ...columns, applicants: { connect: applicants } } })).id
   },
 
-  async update(id, baseVersion, details) {
+  async update(id, baseVersion, details, captainIds) {
     const { columns, applicants } = toRow(details)
     return await database.$transaction(async tx => {
       const { count } = await tx.tournament.updateMany({ where: { id, version: baseVersion }, data: { ...columns, version: baseVersion + 1 } })
       if (count === 0) return false
       await tx.tournament.update({ where: { id }, data: { applicants: { set: applicants } } })
+      if (captainIds) {
+        await tx.tournamentPlayer.updateMany({ where: { tournamentId: id }, data: { captain: false } })
+        await tx.tournamentPlayer.updateMany({ where: { tournamentId: id, id: { in: captainIds } }, data: { captain: true } })
+      }
       return true
     })
   },
@@ -71,7 +75,7 @@ export const tournamentRows = (database: Database): TournamentStore => ({
       database.tournamentPlayer.upsert({
         where: { tournamentId_telegramId: { tournamentId, telegramId } },
         create: { tournamentId, telegramId, name, ...answer },
-        update: { name, ...answer }
+        update: { name, ...answer, ...(answer.availability !== 'in' && { captain: false }) }
       }),
       database.tournamentPlayer.updateMany({ where: { telegramId, matching: null }, data: { matching: answer.matching } })
     ])

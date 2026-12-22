@@ -8,6 +8,7 @@ import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Pill } from '@/components/ui/pill'
 import { Count, Headcount, MatchingCounts, type Tournament, matchingsOf, playsAs } from './tournamentSummary'
 import { useOrpc } from '@/orpc'
 
@@ -26,13 +27,15 @@ function RemovePickup({ player: { id, name } }: { player: Player }) {
   )
 }
 
+/** Captains first. */
 function Names({ players }: { players: Player[] }) {
   return (
     <ul>
-      {players.map(player => (
+      {[...players].sort((one, other) => Number(other.captain) - Number(one.captain)).map(player => (
         <li key={player.id} className="flex min-h-6 flex-wrap items-center gap-x-2">
           <div className="flex min-w-0 flex-1 flex-wrap gap-x-2">
             {player.mine ? `${player.name} (you)` : player.name}
+            {player.captain && <Pill tone="warning">Captain</Pill>}
             <span className="text-muted-foreground">{[player.note, player.addedBy && `added by ${player.addedBy}`].filter(Boolean).join(' · ')}</span>
           </div>
           {player.addedBy && <RemovePickup player={player} />}

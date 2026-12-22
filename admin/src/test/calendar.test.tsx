@@ -49,7 +49,7 @@ test('a tournament shows my answer, a different one for each, and nothing until 
   const day = '2027-06-15'
   const answering = (id: number, name: string, availability?: 'in' | 'maybe' | 'out') => tournamentWith({
     id, details: { name, startDate: day, endDate: day },
-    players: availability ? [{ id: 9, name: PLAYER.name, availability, matching: 'fmp', note: null, addedBy: null, mine: true }] : []
+    players: availability ? [{ id: 9, name: PLAYER.name, availability, matching: 'fmp', note: null, addedBy: null, captain: false, mine: true }] : []
   })
   const tournaments = async () => [answering(1, 'Going', 'in'), answering(2, 'Unsure', 'maybe'), answering(3, 'Skipping', 'out'), answering(4, 'Unanswered')]
   renderAt(clientWith(async () => PLAYER, { tournaments }), JUNE)

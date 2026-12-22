@@ -223,6 +223,7 @@ const tournament = z.object({
     id: z.number(), name: z.string(), availability: z.enum(['in', 'maybe', 'out']), matching: matching.nullable(), note: z.string().nullable(),
     /** The member who added a pickup; null for a member, who answered for themselves. */
     addedBy: z.string().nullable(),
+    captain: z.boolean(),
     /** Whether it is the answer of the one asking. */
     mine: z.boolean()
   }))
@@ -332,8 +333,8 @@ export const contract = {
   tournamentMembers: oc.output(z.array(z.object({ id: z.number(), name: z.string(), /** Whether it is the one asking. */ mine: z.boolean() }))),
   /** Refused with a first day in the past. Posted in the tournament chat, if there is one; `withAnswers`: with buttons to answer there. `failed`: it is saved, but not posted. */
   addTournament: oc.input(z.object({ details: tournamentSchema, withAnswers: z.boolean() })).output(tournamentId.extend({ teamTold: z.enum(['told', 'notTold', 'failed']) })),
-  /** Refused when someone edited it since `baseVersion`, or when it moves the first or last day to the past. */
-  updateTournament: oc.input(tournamentId.extend({ baseVersion: z.number().int(), details: tournamentSchema })).output(tournamentId),
+  /** Refused when someone edited it since `baseVersion`, or when it moves the first or last day to the past. `captainIds` are players; left out, the captains stay. */
+  updateTournament: oc.input(tournamentId.extend({ baseVersion: z.number().int(), details: tournamentSchema, captainIds: z.array(z.number().int()).optional() })).output(tournamentId),
   /** Apart from the details: saving a form opened earlier must not put an old status back. */
   setTournamentStatus: oc.input(tournamentId.extend({ status: applicationStatus })).output(tournamentId),
   /** Its players go with it. */
