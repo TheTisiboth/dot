@@ -39,6 +39,9 @@ interface PostButtonContext {
   data: string;
   /** The Telegram id of the person who tapped. */
   userId: string;
+  userName: string;
+  /** A short plain text on top of their screen, which goes by itself; the tap takes one, before any whisper. */
+  toast: (text: string) => Promise<unknown>;
   /** Answers in HTML that only they see, wherever the button is; the answer to a tap on such an answer replaces it. */
   whisper: (html: string, buttons?: InlineKeyboardMarkup) => Promise<unknown>;
 }
@@ -66,6 +69,9 @@ export interface Command {
 }
 
 const nameOf = ({ first_name: firstName, last_name: lastName }: User) => [firstName, lastName].filter(Boolean).join(' ')
+
+// Telegram refuses a longer one
+const TOAST_MAX_LENGTH = 200
 
 const COMMAND = /^\/(\w+)(?:@(\w+))?(?:\s+(.*))?$/s
 
@@ -99,21 +105,34 @@ export const routeCommands = (bot: Bot, commands: readonly Command[], adminChatI
 
   bot.on('callback_query:data', async (ctx) => {
     const { id, data, message, from } = ctx.callbackQuery
-    // Acknowledged first, whatever follows: else the button keeps spinning, through a minutes-long LLM call too
-    await bot.api.answerCallbackQuery(id).catch((error: unknown) => { log.error('Acknowledging a button tap', error) })
-
-    if (!message) return
+    let acknowledged = false
+    /** Once: Telegram takes a single answer, which stops the button from spinning. */
+    const acknowledge = async (text = '') => {
+      if (acknowledged) return
+      acknowledged = true
+      await bot.api.answerCallbackQuery(id, { text: text.slice(0, TOAST_MAX_LENGTH) }).catch((error: unknown) => { log.error('Acknowledging a button tap', error) })
+    }
     const [name = '', ...rest] = data.split(':')
     const buttonData = rest.join(':')
     const ofPost = postButtons.find(buttons => buttons.name === name)
+    // Else first, whatever follows: the button would spin through a minutes-long LLM call
+    if (!message || !ofPost) await acknowledge()
+
+    if (!message) return
     if (ofPost) {
-      const whisper = whisperer(bot.api, ctx.callbackQuery)
+      const send = whisperer(bot.api, ctx.callbackQuery)
+      const whisper: PostButtonContext['whisper'] = async (html, buttons) => {
+        await acknowledge()
+        return await send(html, buttons)
+      }
       log.command(`${name} button ${buttonData}`, message.chat.id, from.username || from.id, message.message_thread_id)
       try {
-        await ofPost.onButton({ data: buttonData, userId: String(from.id), whisper })
+        await ofPost.onButton({ data: buttonData, userId: String(from.id), userName: nameOf(from), toast: acknowledge, whisper })
       } catch (error) {
         log.error(`${name} button ${buttonData}`, error)
         await whisper(`${EMOJIS.CROSS_MARK} Sorry, that failed. Please try again later.`)
+      } finally {
+        await acknowledge()
       }
       return
     }

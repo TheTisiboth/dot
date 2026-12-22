@@ -7,6 +7,12 @@ import { log } from '#shared/logger'
 export interface Sender {
   /** HTML; `fallback` is sent instead when Telegram cannot parse it, so the message is not lost. `replyIfThere` replies too, but is no reply when that message is gone, where `replyTo` fails. */
   text: (html: string, options?: { replyTo?: number; replyIfThere?: number; linkPreview?: boolean; fallback?: string; buttons?: InlineKeyboardMarkup }) => Promise<number>;
+  /** Replaces a text message and its buttons; none given, none left. */
+  edit: (messageId: number, html: string, options?: { linkPreview?: boolean; buttons?: InlineKeyboardMarkup }) => Promise<void>;
+  /** On top of the chat, without a notification. */
+  pin: (messageId: number) => Promise<void>;
+  /** No error when Telegram refuses, as for a message already unpinned or deleted: trying again would not help. */
+  unpin: (messageId: number) => Promise<void>;
   /** Plain text: for content that may hold HTML characters. */
   plain: (text: string, options?: { replyTo?: number }) => Promise<number>;
   /** A local image; the caption is HTML. */
@@ -17,6 +23,10 @@ export interface Sender {
 
 const isParseError = (error: unknown): boolean =>
   error instanceof GrammyError && error.error_code === 400 && error.description.includes("can't parse entities")
+
+/** Telegram refuses an edit that changes nothing. */
+export const isNotModified = (error: unknown): boolean =>
+  error instanceof GrammyError && error.description.includes('message is not modified')
 
 /** The one place the bot sends messages: a sender for each chat. */
 export const senderFor = (api: Api) => ({ chatId, threadId }: ChatTarget): Sender => {
@@ -44,6 +54,25 @@ export const senderFor = (api: Api) => ({ chatId, threadId }: ChatTarget): Sende
         log.error('Telegram rejected the message, sending the template instead', error)
         return (await api.sendMessage(chatId, fallback, options)).message_id
       }
+    },
+
+    edit: async (messageId, html, { linkPreview = true, buttons } = {}) => {
+      await api.editMessageText(chatId, messageId, html, {
+        parse_mode: 'HTML',
+        ...(!linkPreview && { link_preview_options: { is_disabled: true } }),
+        ...(buttons && { reply_markup: buttons })
+      }).catch((error: unknown) => { if (!isNotModified(error)) throw error })
+    },
+
+    pin: async messageId => {
+      await api.pinChatMessage(chatId, messageId, { disable_notification: true })
+    },
+
+    unpin: async messageId => {
+      await api.unpinChatMessage(chatId, messageId).catch((error: unknown) => {
+        if (!(error instanceof GrammyError && error.error_code === 400)) throw error
+        log.error(`Telegram refused to unpin message ${messageId}`, error)
+      })
     },
 
     plain: async (text, { replyTo } = {}) =>

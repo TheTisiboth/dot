@@ -56,7 +56,10 @@ export const makeFakeBot = ({ failingChat }: { failingChat?: string } = {}) => {
     sent: [] as SentMessage[],
     menus: [] as CommandMenu[],
     acknowledged: [] as string[],
+    toasts: [] as string[],
+    pins: [] as Array<{ messageId: number; pinned: boolean }>,
     buttonEdits: [] as Array<{ chatId: string; messageId: number; markup: unknown }>,
+    edits: [] as Array<{ chatId: string; messageId: number; text: string; options: Record<string, unknown> }>,
     whispers: [] as Whisper[],
 
     sentTo: (chatId: string | number) => fake.sent.filter(message => message.chatId === String(chatId)),
@@ -79,12 +82,25 @@ export const makeFakeBot = ({ failingChat }: { failingChat?: string } = {}) => {
         fake.menus.push({ commands, options })
         return true
       },
-      answerCallbackQuery: async (id: string) => {
+      answerCallbackQuery: async (id: string, { text }: { text?: string } = {}) => {
         fake.acknowledged.push(id)
+        if (text) fake.toasts.push(text)
         return true
       },
       editMessageReplyMarkup: async (chatId: string | number, messageId: number, { reply_markup }: { reply_markup: unknown }) => {
         fake.buttonEdits.push({ chatId: String(chatId), messageId, markup: reply_markup })
+        return true
+      },
+      pinChatMessage: async (_chatId: string | number, messageId: number) => {
+        fake.pins.push({ messageId, pinned: true })
+        return true
+      },
+      unpinChatMessage: async (_chatId: string | number, messageId: number) => {
+        fake.pins.push({ messageId, pinned: false })
+        return true
+      },
+      editMessageText: async (chatId: string | number, messageId: number, text: string, options: Record<string, unknown> = {}) => {
+        fake.edits.push({ chatId: String(chatId), messageId, text, options })
         return true
       },
       sendMessageEphemeralForCallback: async (_tapId: string, text: string, { reply_markup }: { reply_markup?: unknown } = {}) => {

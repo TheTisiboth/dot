@@ -86,7 +86,8 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
       <AvailabilityIcon availability={mine.availability} />
       {[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}
       {mine.note && <span className="text-muted-foreground">{mine.note}</span>}
-      <button type="button" className="py-1 underline hover:no-underline" onClick={() => { setEditing(mine.availability) }}>Change</button>
+      {mine.availability !== 'out' && !mine.matching && <strong>Do you play as FMP or MMP?</strong>}
+      <button type="button" className="py-1 underline hover:no-underline" onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Set it' : 'Change'}</button>
     </p>
   )
 

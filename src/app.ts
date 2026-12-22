@@ -45,6 +45,7 @@ import { attendanceYear, recordAttendance } from './training/application/attenda
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
 import { flagButtons, quizFlagButtons } from './adapters/commands/quizFlags'
+import { answerButtons, tournamentAnswerButtons } from './adapters/commands/tournamentAnswers'
 import { requestNotices } from './adapters/commands/quizRequests'
 import { trainingEvents, trainingState, trainingStatus, trainingsAhead, trainingsOfMonth } from './training/application/status'
 import { attendanceHistory } from './adapters/db/attendanceHistory'
@@ -54,6 +55,7 @@ import { sessions } from './adapters/db/sessions'
 import { auditLog } from './adapters/db/auditLog'
 import { tournamentRows } from './adapters/db/tournaments'
 import { tournaments } from './tournament/application/tournaments'
+import { type LivePost } from './tournament/ports'
 import { nextcloudCalendar } from './adapters/caldav/nextcloudCalendar'
 import { calendarSync } from './sharedCalendar/application/sync'
 import { chatMembership } from './adapters/telegram/membership'
@@ -137,10 +139,17 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     rulesChat: config.rulesChat
   })
   const toTournamentChat = config.tournamentChat && messenger(config.tournamentChat)
+  // No preview: its card would repeat the post
+  const liveOptions = (post: LivePost) => ({ linkPreview: false, buttons: answerButtons(post, config.panel.url) })
   const teamTournaments = tournaments({
     store: tournamentRows(database), record: audit, report: toAdmins, panelUrl: config.panel.url,
-    // No preview: its card would repeat the post
-    post: toTournamentChat && ((html, replyIfThere) => toTournamentChat.text(html, { linkPreview: false, replyIfThere }))
+    chat: toTournamentChat && {
+      post: (html, replyIfThere) => toTournamentChat.text(html, { linkPreview: false, replyIfThere }),
+      postLive: post => toTournamentChat.text(post.html, liveOptions(post)),
+      editLive: (postId, post) => toTournamentChat.edit(postId, post.html, liveOptions(post)),
+      pin: toTournamentChat.pin,
+      unpin: toTournamentChat.unpin
+    }
   })
   const syncCalendar = config.sharedCalendar && calendarSync({
     calendar: nextcloudCalendar(config.sharedCalendar),
@@ -172,7 +181,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     recoverVotes: votesRecovery({ chat: config.rulesChat, store: storedQuizzes, readVotes: votesReader(bot.api), buttonsOf: flagButtons }),
     llmEnabled: llm.enabled, dependencies: probeDependencies, startedAt, version
   })
-  routeCommands(bot, commands, adminChatId, messenger, [quizFlagButtons({ bank, store: flags, panelUrl: config.panel.url })])
+  routeCommands(bot, commands, adminChatId, messenger, [quizFlagButtons({ bank, store: flags, panelUrl: config.panel.url }), tournamentAnswerButtons(teamTournaments)])
   routeReactions(bot, teamChat.chatId, update => recordReaction(storedPosts, teamChat, update))
   routePolls(bot, votes => recordVotes(storedQuizzes, votes))
 
@@ -193,7 +202,10 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
       purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, settings().purge),
       recordAttendance: recordStartedTrainings,
-      remindOfDeadlines: async now => { await teamTournaments.remindOfDeadlines(now) },
+      remindOfDeadlines: async now => {
+        await teamTournaments.remindOfDeadlines(now)
+        await teamTournaments.checkPins(now)
+      },
       syncCalendar: async now => { await syncCalendar?.(now) }
     })
 
@@ -205,6 +217,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     })
 
     const now = new Date()
+    await teamTournaments.catchUpLivePosts(now)
     const seasonConfig = calendar.seasonConfigOn(now)
     const llmName = llm.enabled() ? `Ollama (${config.ollama.model})` : 'Template-only'
     log.bot(`${EMOJIS.FRISBEE} Dot started | ${EMOJIS.CALENDAR} ${seasonConfig.season} at ${seasonConfig.location.name} | ${EMOJIS.RUNNER} ${calendar.trainingDaysText(seasonConfig.season)} | ${EMOJIS.ROBOT} LLM: ${llmName} | ${EMOJIS.THUMBS_UP} min ${seasonConfig.minAttendance}`)

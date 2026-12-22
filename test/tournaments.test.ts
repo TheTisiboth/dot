@@ -1,6 +1,7 @@
 import './helpers/testEnv'
 import { afterEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { type contract, tournamentSchema } from '#adapters/api/contract'
 import { tournamentProcedures } from '#adapters/api/tournaments'
 import { auditLog } from '#adapters/db/auditLog'
@@ -10,9 +11,11 @@ import { type PanelUser } from '#panel/domain/access'
 import { HOUR_MS } from '#shared/time'
 import { tournaments } from '#tournament/application/tournaments'
 import { type Player, type TournamentDetails, headcount, isPast } from '#tournament/domain/tournament'
+import { type LivePost } from '#tournament/ports'
 import { type InferContractRouterInputs } from '@orpc/contract'
 import { type ORPCError, call } from '@orpc/server'
-import { startAt } from './helpers/clock'
+import { REWRITE_INTERVAL_MS } from '#tournament/application/livePosts'
+import { advance, settle, startAt } from './helpers/clock'
 import { migratedDatabase } from './helpers/database'
 
 // Leo applies: the first to log in
@@ -36,6 +39,7 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   await logIn(LEO, 'leo_ultimate')
   await logIn(KIM)
   const posts: string[] = []
+  const edits: Array<LivePost & { postId: number }> = []
   const repliesTo: Array<number | undefined> = []
   const reports: string[] = []
   let state = chat
@@ -45,9 +49,23 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
     repliesTo.push(replyTo)
     return FIRST_POST_ID - 1 + posts.push(html)
   }
-  const useCases = tournaments({ store: tournamentRows(database), record: auditLog(database), post: chat === 'none' ? undefined : post, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
+  const pins: Array<[number, 'pinned' | 'unpinned']> = []
+  let mayPin = true
+  const pinning = (as: 'pinned' | 'unpinned') => async (postId: number) => {
+    if (!mayPin) throw new Error('not enough rights')
+    pins.push([postId, as])
+  }
+  const pinsAllowed = (allowed: boolean) => { mayPin = allowed }
+  const editLive = async (postId: number, live: LivePost) => {
+    if (state === 'down') throw new Error('Telegram is down')
+    edits.push({ postId, ...live })
+  }
+  const store = tournamentRows(database)
+  const useCases = tournaments({ store, record: auditLog(database), chat: chat === 'none' ? undefined : { post, postLive: async ({ html }) => await post(html), editLive, pin: pinning('pinned'), unpin: pinning('unpinned') }, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
   const api = tournamentProcedures({ tournaments: useCases })
-  const add = async (details: object = {}, tellTeam = true) => await call(api.addTournament, { details: { ...CUP, ...details }, tellTeam }, as(LEO))
+  const add = async (details: object = {}, withAnswers = true) => await call(api.addTournament, { details: { ...CUP, ...details }, withAnswers }, as(LEO))
+  /** One the chat was never told of. */
+  const addUnposted = async (details: object = {}) => ({ id: await store.add(tournamentSchema.parse({ ...CUP, ...details })) })
   const list = async (user = LEO) => await call(api.tournaments, undefined, as(user))
   const only = async (user = LEO) => {
     const [tournament, ...others] = await list(user)
@@ -57,20 +75,23 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   }
   const answer = async (user: PanelUser, input: InferContractRouterInputs<typeof contract>['setAvailability']) => await call(api.setAvailability, input, as(user))
   const { id } = await add({}, false)
+  // The one every test starts with counts for none of them
+  for (const list of [posts, repliesTo, reports]) list.length = 0
+  const tap = async ({ telegramId, name }: PanelUser, tournamentId: number, availability: Player['availability']) => await useCases.answerFromChat(tournamentId, availability, { telegramId, name }, new Date())
   const actions = async () => (await database.auditEntry.findMany({ orderBy: { id: 'asc' } })).map(({ action }) => action)
   /** The daily checks from one day to another, both included. */
   const checkDaily = async (from: Date, to: Date) => { for (const day = new Date(from); day <= to; day.setDate(day.getDate() + 1)) await useCases.remindOfDeadlines(new Date(day)) }
-  return { api, database, logIn, add, posts, repliesTo, reports, chatIs, checkDaily, list, only, answer, id, actions }
+  return { api, database, useCases, logIn, add, addUnposted, tap, edits, pins, pinsAllowed, posts, repliesTo, reports, chatIs, checkDaily, list, only, answer, id, actions }
 }
 
 afterEach(() => { mock.timers.reset() })
 
 const player = (availability: Player['availability'], matching: Player['matching']): Player => ({ id: 0, name: 'Kim', telegramId: null, addedBy: null, note: null, availability, matching })
 
-test('the headcount splits who is in and who may be by matching, and counts together who cannot join', () => {
-  const players = [player('in', 'fmp'), player('in', 'mmp'), player('in', 'mmp'), player('maybe', 'fmp'), player('out', 'fmp'), player('out', null)]
+test('the headcount splits who is in and who may be by matching, apart from who never said theirs, and counts together who cannot join', () => {
+  const players = [player('in', 'fmp'), player('in', 'mmp'), player('in', 'mmp'), player('maybe', 'fmp'), player('out', 'fmp'), player('out', null), player('in', null)]
 
-  assert.deepEqual(headcount(players), { fmp: { in: 1, maybe: 1 }, mmp: { in: 2, maybe: 0 }, out: 2 })
+  assert.deepEqual(headcount(players), { fmp: { in: 1, maybe: 1 }, mmp: { in: 2, maybe: 0 }, unset: { in: 1, maybe: 0 }, out: 2 })
 })
 
 test('a tournament needs only its name, first day, place and who applies; it starts as not applied, what is left out is not known yet', async () => {
@@ -198,7 +219,7 @@ test('a second answer replaces the first, and each sees which one is theirs', as
     { name: 'Leo', availability: 'out', note: null, mine: false },
     { name: 'Kim', availability: 'maybe', note: 'only Sunday', mine: true }
   ])
-  assert.deepEqual(headcount, { fmp: { in: 0, maybe: 1 }, mmp: { in: 0, maybe: 0 }, out: 1 })
+  assert.deepEqual(headcount, { fmp: { in: 0, maybe: 1 }, mmp: { in: 0, maybe: 0 }, unset: { in: 0, maybe: 0 }, out: 1 })
 })
 
 test('being in or maybe needs to say as what, not being able to join does not', async () => {
@@ -277,10 +298,10 @@ test('each change is audited, a member\'s own answer is not', async () => {
   assert.deepEqual(await actions(), ['addTournament', 'updateTournament', 'setTournamentStatus', 'addPickup', 'removePickup', 'deleteTournament'])
 })
 
-test('a new tournament is posted once, with what is known of it and the link to its page', async () => {
+test('a new tournament is announced once, with what is known of it and the link to its page', async () => {
   const { add, posts, reports } = await build()
 
-  const { id, teamTold } = await add({ surface: 'sand', applyBy: '2027-05-31' })
+  const { id, teamTold } = await add({ surface: 'sand', applyBy: '2027-05-31' }, false)
 
   assert.equal(teamTold, 'told')
   assert.equal(posts.length, 1)
@@ -315,11 +336,10 @@ test('the post escapes what people typed', async () => {
   assert.ok(posts[0]?.includes('a &lt; b'))
 })
 
-test('nothing is posted when whoever adds it says so, when it is already past, or without a tournament chat', async () => {
+test('nothing is posted when it is already past, or without a tournament chat', async () => {
   const { add, posts, list } = await build()
-  assert.equal((await add({}, false)).teamTold, 'notTold')
   assert.equal((await add({ startDate: '2027-02-06', endDate: '2027-02-07' })).teamTold, 'notTold')
-  assert.equal((await list()).length, 3)
+  assert.equal((await list()).length, 2)
   assert.deepEqual(posts, [])
   mock.timers.reset()
 
@@ -361,8 +381,8 @@ const march = (day: number) => new Date(2027, 2, day, 10)
 const may = (day: number) => new Date(2027, 4, day, 10)
 
 test('the team is reminded once, a week before the deadline, of who applies and who can play', async () => {
-  const { add, answer, posts, checkDaily } = await build()
-  const { id } = await add({ name: 'Goose & Cup', applyBy: DEADLINE }, false)
+  const { addUnposted, answer, posts, checkDaily } = await build()
+  const { id } = await addUnposted({ name: 'Goose & Cup', applyBy: DEADLINE })
   await answer(LEO, { id, availability: 'in', matching: 'mmp' })
   await answer(KIM, { id, availability: 'maybe', matching: 'fmp' })
 
@@ -377,9 +397,9 @@ test('the team is reminded once, a week before the deadline, of who applies and 
 })
 
 test('a reminder missed while the bot was down goes out at the next check, the deadline\'s own day included, never after', async () => {
-  const { add, posts, checkDaily } = await build()
-  await add({ name: 'Late', applyBy: DEADLINE }, false)
-  await add({ name: 'Over', applyBy: '2027-05-30' }, false)
+  const { addUnposted, posts, checkDaily } = await build()
+  await addUnposted({ name: 'Late', applyBy: DEADLINE })
+  await addUnposted({ name: 'Over', applyBy: '2027-05-30' })
 
   await checkDaily(may(31), may(31))
 
@@ -388,9 +408,9 @@ test('a reminder missed while the bot was down goes out at the next check, the d
 })
 
 test('nobody is reminded of a tournament applied for, cancelled, or without a known deadline', async () => {
-  const { api, add, posts, checkDaily } = await build()
+  const { api, addUnposted, posts, checkDaily } = await build()
   for (const status of ['applied', 'cancelled'] as const) {
-    const { id } = await add({ applyBy: DEADLINE }, false)
+    const { id } = await addUnposted({ applyBy: DEADLINE })
     await call(api.setTournamentStatus, { id, status }, as(LEO))
   }
 
@@ -400,8 +420,8 @@ test('nobody is reminded of a tournament applied for, cancelled, or without a kn
 })
 
 test('a deadline moved later is reminded of again, a week before the new one', async () => {
-  const { api, add, posts, checkDaily } = await build()
-  const { id } = await add({ applyBy: DEADLINE }, false)
+  const { api, addUnposted, posts, checkDaily } = await build()
+  const { id } = await addUnposted({ applyBy: DEADLINE })
   await checkDaily(may(24), may(26))
   await call(api.updateTournament, { id, baseVersion: 1, details: { ...CUP, applyBy: '2027-06-20' } }, as(LEO))
 
@@ -428,9 +448,9 @@ test('a tournament added within a week of its deadline has no reminder, its own 
 })
 
 test('a reminder that fails is told to the operators, keeps no other one back, and is tried again the next day', async () => {
-  const { add, posts, reports, chatIs, checkDaily } = await build('down')
-  await add({ name: 'First', applyBy: DEADLINE }, false)
-  await add({ name: 'Second', applyBy: DEADLINE }, false)
+  const { addUnposted, posts, reports, chatIs, checkDaily } = await build('down')
+  await addUnposted({ name: 'First', applyBy: DEADLINE })
+  await addUnposted({ name: 'Second', applyBy: DEADLINE })
   await checkDaily(may(24), may(24))
   assert.equal(reports.length, 2)
   assert.ok(reports[0]?.includes('First') && reports[1]?.includes('Second'))
@@ -451,8 +471,8 @@ test('without a tournament chat, no reminder and no error', async () => {
 })
 
 test('a reminder replies to the post about its tournament; without one, it is a message of its own', async () => {
-  const { add, posts, repliesTo, checkDaily } = await build()
-  await add({ name: 'Unposted', applyBy: DEADLINE }, false)
+  const { add, addUnposted, posts, repliesTo, checkDaily } = await build()
+  await addUnposted({ name: 'Unposted', applyBy: DEADLINE })
   await add({ name: 'Other' })
   await add({ name: 'Posted', applyBy: DEADLINE })
   assert.deepEqual(repliesTo, [undefined, undefined])
@@ -461,4 +481,173 @@ test('a reminder replies to the post about its tournament; without one, it is a 
 
   const reminders = posts.slice(2).map((text, index) => [/Unposted|Posted/.exec(text)?.[0], repliesTo[index + 2]])
   assert.deepEqual(new Map(reminders as Array<[string, number | undefined]>), new Map([['Unposted', undefined], ['Posted', FIRST_POST_ID + 1]]))
+})
+
+test('a live post says what the tournament is and where the application stands, then who answered what, without their notes', async () => {
+  const { add, posts, edits, answer, api } = await build()
+  const { id } = await add({ name: 'A & B', applyBy: DEADLINE })
+  for (const part of ['A &amp; B', 'Berlin', 'Leo', 'Not applied yet', 'May 31']) assert.ok(posts[0]?.includes(part), part)
+  assert.equal(posts.length, 1)
+
+  await answer(LEO, { id, availability: 'in', matching: 'mmp', note: 'knee hurts' })
+  await call(api.addPickup, { id, name: '<Anja>', availability: 'maybe', matching: 'fmp' }, as(LEO))
+  await call(api.setTournamentStatus, { id, status: 'confirmed' }, as(LEO))
+  await advance(REWRITE_INTERVAL_MS)
+
+  const last = edits.at(-1)
+  assert.deepEqual([last?.postId, last?.totals], [FIRST_POST_ID, { in: 1, maybe: 1, out: 0 }])
+  assert.match(last?.html ?? '', /Confirmed[^]*In \(1\): Leo\n.*Maybe \(1\): &lt;Anja&gt;/)
+  assert.doesNotMatch(last?.html ?? '', /knee hurts|May 31/)
+})
+
+test('an answer tapped in the chat is on the panel, replaces the one before and keeps its note', async () => {
+  const { add, only, api, id: other, tap, answer } = await build()
+  await call(api.deleteTournament, { id: other }, as(TRAINER))
+  const { id } = await add()
+  await answer(LEO, { id, availability: 'in', matching: 'mmp', note: 'only Sunday' })
+
+  await tap(LEO, id, 'maybe')
+
+  assert.deepEqual((await only()).players.map(({ availability, matching, note, mine }) => ({ availability, matching, note, mine })), [{ availability: 'maybe', matching: 'mmp', note: 'only Sunday', mine: true }])
+  await answer(LEO, { id, availability: 'out', matching: 'mmp' })
+  assert.equal((await only()).players[0]?.availability, 'out')
+})
+
+test('a tap knows what someone plays as from another tournament; saying it once fills it in where it was missing', async () => {
+  const { add, list, answer, tap, id } = await build()
+  const { id: second } = await add({ name: 'Second' })
+  const matchingIn = async (tournamentId: number) => (await list()).find(tournament => tournament.id === tournamentId)?.players[0]?.matching
+
+  const first = await tap(KIM, id, 'in')
+  assert.ok('matching' in first && first.matching === null)
+  assert.deepEqual((await list())[0]?.headcount.unset, { in: 1, maybe: 0 })
+
+  await answer(KIM, { id: second, availability: 'in', matching: 'fmp' })
+  assert.equal(await matchingIn(id), 'fmp')
+
+  const { id: third } = await add({ name: 'Third' })
+  const known = await tap(KIM, third, 'maybe')
+  assert.ok('matching' in known && known.matching === 'fmp')
+})
+
+test('answering without saying what one plays as forgets it nowhere else', async () => {
+  const { add, list, answer, id } = await build()
+  const { id: second } = await add()
+  await answer(LEO, { id, availability: 'in', matching: 'mmp' })
+
+  await answer(LEO, { id: second, availability: 'out' })
+
+  assert.equal((await list()).find(tournament => tournament.id === id)?.players[0]?.matching, 'mmp')
+})
+
+test('many answers at once are few edits, and the last one shows them all', async () => {
+  const { add, tap, edits } = await build()
+  const { id } = await add()
+  for (let voter = 0; voter < 10; voter++) await tap({ ...KIM, telegramId: String(100 + voter) }, id, 'in')
+  await settle()
+  assert.equal(edits.length, 1)
+
+  await advance(REWRITE_INTERVAL_MS)
+
+  assert.equal(edits.length, 2)
+  assert.equal(edits.at(-1)?.totals?.in, 10)
+})
+
+test('an announcement without buttons is never rewritten, and has no list of answers', async () => {
+  const { posts, edits, add, answer } = await build()
+  const { id, teamTold } = await add({}, false)
+  assert.deepEqual([teamTold, posts.length], ['told', 1])
+
+  await answer(LEO, { id, availability: 'out' })
+  await advance(REWRITE_INTERVAL_MS)
+
+  assert.deepEqual(edits, [])
+})
+
+test('the live post of a deleted tournament says so and loses its buttons; a tap on it, or once it is over, is refused', async () => {
+  const { api, add, tap, edits, id: over } = await build()
+  const { id } = await add({ name: 'Gone' })
+  await call(api.deleteTournament, { id }, as(TRAINER))
+  await settle()
+
+  assert.equal(edits.at(-1)?.totals, undefined)
+  assert.match(edits.at(-1)?.html ?? '', /Gone: deleted/)
+  assert.ok('refused' in await tap(LEO, id, 'in'))
+  mock.timers.setTime(new Date(2027, 6, 5, 10).getTime())
+  assert.ok('refused' in await tap(LEO, over, 'in'))
+})
+
+test('an answer is saved while Telegram is down, and the next start brings the posts of the tournaments ahead up to date, not the past ones', async () => {
+  const { database, add, tap, list, edits, chatIs, useCases } = await build()
+  const { id } = await add()
+  const { id: past } = await add({ name: 'Past' })
+  await database.tournament.update({ where: { id: past }, data: { startDate: '2027-02-06', endDate: '2027-02-07' } })
+  chatIs('down')
+  await tap(LEO, id, 'in')
+  await advance(REWRITE_INTERVAL_MS)
+  assert.equal((await list()).find(tournament => tournament.id === id)?.players.length, 1)
+  assert.equal(edits.length, 0)
+
+  chatIs('up')
+  await useCases.catchUpLivePosts(new Date())
+  await advance(REWRITE_INTERVAL_MS)
+
+  assert.deepEqual(edits.map(({ tournamentId, totals }) => [tournamentId, totals?.in]), [[id, 1]])
+})
+
+test('the posts sent before live posts existed become live at the next start, a tournament without one gets none', async () => {
+  const { database, addUnposted, edits, useCases } = await build()
+  const { id } = await addUnposted({ name: 'Posted before' })
+  await database.tournament.updateMany({ data: { postId: null } })
+  await database.tournament.update({ where: { id }, data: { postId: 42 } })
+  const upgrade = readFileSync('prisma/migrations/20261222090000_tournament_live_post/migration.sql', 'utf8').split(/;\s*$/m).find(statement => statement.includes('UPDATE'))
+  await database.$executeRawUnsafe(upgrade ?? '')
+
+  await useCases.catchUpLivePosts(new Date())
+  await advance(REWRITE_INTERVAL_MS)
+
+  assert.deepEqual(edits.map(({ postId, tournamentId }) => [postId, tournamentId]), [[42, id]])
+})
+
+test('a live post is pinned until its tournament is over, an announcement never', async () => {
+  const { add, pins, useCases } = await build()
+  await add({ startDate: '2027-03-06', endDate: '2027-03-06' })
+  await add({}, false)
+  assert.deepEqual(pins, [[FIRST_POST_ID, 'pinned']])
+
+  await useCases.checkPins(new Date(2027, 2, 6, 10))
+  assert.equal(pins.length, 1)
+  await useCases.checkPins(new Date(2027, 2, 7, 10))
+  await useCases.checkPins(new Date(2027, 2, 8, 10))
+
+  assert.deepEqual(pins, [[FIRST_POST_ID, 'pinned'], [FIRST_POST_ID, 'unpinned']])
+})
+
+test('a post is unpinned when the team does not play or the tournament is deleted, and pinned again when it plays after all', async () => {
+  const { api, add, pins } = await build()
+  const { id } = await add()
+  for (const status of ['applied', 'notAccepted', 'confirmed'] as const) {
+    await call(api.setTournamentStatus, { id, status }, as(LEO))
+    await settle()
+  }
+  assert.deepEqual(pins.map(([, state]) => state), ['pinned', 'unpinned', 'pinned'])
+
+  await call(api.deleteTournament, { id }, as(TRAINER))
+  await settle()
+
+  assert.equal(pins.at(-1)?.[1], 'unpinned')
+})
+
+test('a post the bot may not pin is posted all the same, told to the operators once, and pinned once it may', async () => {
+  const { add, pins, pinsAllowed, reports, useCases } = await build()
+  pinsAllowed(false)
+
+  assert.equal((await add()).teamTold, 'told')
+  await useCases.checkPins(new Date())
+  assert.equal(reports.length, 1)
+  assert.match(reports[0] ?? '', /pin/)
+
+  pinsAllowed(true)
+  await useCases.checkPins(new Date())
+  assert.deepEqual(pins, [[FIRST_POST_ID, 'pinned']])
 })

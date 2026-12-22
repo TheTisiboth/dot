@@ -1,7 +1,8 @@
-import { type Api, type Bot, GrammyError } from 'grammy'
+import { type Api, type Bot } from 'grammy'
 import type { Poll } from 'grammy/types'
 import { type PollVotes } from '#quiz/domain/votes'
 import { type VotesReader } from '#quiz/ports'
+import { isNotModified } from './sender'
 
 /** The poll's whole tally; undefined when Telegram does not say which options are right, as for a poll that is no quiz. */
 export const pollVotesOf = ({ id, options, total_voter_count, correct_option_ids: correctIds }: Poll): PollVotes | undefined =>
@@ -14,9 +15,6 @@ export const routePolls = (bot: Bot, onVotes: (votes: PollVotes) => Promise<void
     if (votes) await onVotes(votes)
   })
 }
-
-const isNotModified = (error: unknown): boolean =>
-  error instanceof GrammyError && error.description.includes('message is not modified')
 
 /** The Bot API has no call to read a poll, but an edit of its buttons returns it with its votes. */
 export const votesReader = (api: Api): VotesReader => async ({ chatId }, messageId, buttons) => {

@@ -89,10 +89,17 @@ export function Count({ availability, count, names = [] }: { availability: keyof
 
 const namesOf = (players: Player[], availability: Player['availability']) => players.filter(player => player.availability === availability).map(({ name }) => name)
 
+type Matching = keyof typeof MATCHING_LABELS
+
+export const playsAs = (matching: Matching) => (player: Player) => (player.matching ?? 'unset') === matching
+
+/** The groups to show: who did not say what they play as only when there are some. */
+export const matchingsOf = ({ unset }: Tournament['headcount']): Matching[] => unset.in + unset.maybe > 0 ? ['fmp', 'mmp', 'unset'] : ['fmp', 'mmp']
+
 /** How many join and may, of those who play as `matching`, named when `players` are given. */
-export function MatchingCounts({ matching, headcount, players = [] }: { matching: 'fmp' | 'mmp'; headcount: Tournament['headcount']; players?: Player[] }) {
+export function MatchingCounts({ matching, headcount, players = [] }: { matching: Matching; headcount: Tournament['headcount']; players?: Player[] }) {
   const { in: joining, maybe } = headcount[matching]
-  const playing = players.filter(player => player.matching === matching)
+  const playing = players.filter(playsAs(matching))
   return (
     <>
       <strong>{MATCHING_LABELS[matching]}</strong>
@@ -108,8 +115,7 @@ export function MatchingCounts({ matching, headcount, players = [] }: { matching
 export function Headcount({ headcount, players }: Pick<Tournament, 'headcount' | 'players'>) {
   return (
     <ul className="flex flex-wrap gap-x-5">
-      <li><MatchingCounts matching="fmp" headcount={headcount} players={players} /></li>
-      <li><MatchingCounts matching="mmp" headcount={headcount} players={players} /></li>
+      {matchingsOf(headcount).map(matching => <li key={matching}><MatchingCounts matching={matching} headcount={headcount} players={players} /></li>)}
       {headcount.out > 0 && <li className="border-l border-border pl-5"><Count availability="out" count={headcount.out} names={namesOf(players, 'out')} /></li>}
     </ul>
   )

@@ -17,7 +17,10 @@ import { useOptimisticSave } from '@/useOptimisticSave'
 
 export const Route = createFileRoute('/tournaments/$id')({
   loader: async ({ context: { orpc, queryClient }, params: { id } }) => {
-    if (!(await queryClient.ensureQueryData(orpc.tournaments.queryOptions())).some(tournament => String(tournament.id) === id)) throw notFound()
+    const query = orpc.tournaments.queryOptions()
+    const isIn = (tournaments: Tournament[]) => tournaments.some(tournament => String(tournament.id) === id)
+    // The list in the cache may be older than a tournament just added
+    if (!isIn(await queryClient.ensureQueryData(query)) && !isIn(await queryClient.fetchQuery(query))) throw notFound()
   },
   notFoundComponent: TournamentNotFound,
   component: TournamentPage

@@ -19,7 +19,7 @@ export const tournamentProcedures = ({ tournaments }: TournamentDeps) => ({
   tournamentMembers: readApi.tournamentMembers.handler(async ({ context: { user } }) =>
     readsOnly(user) ? [] : (await tournaments.members()).map(({ telegramId, ...member }) => ({ ...member, mine: telegramId === user.telegramId }))),
 
-  addTournament: api.addTournament.handler(async ({ input: { details, tellTeam }, context: { user } }) => unlessRefused(await tournaments.add(details, tellTeam, user, new Date()))),
+  addTournament: api.addTournament.handler(async ({ input: { details, withAnswers }, context: { user } }) => unlessRefused(await tournaments.add(details, withAnswers, user, new Date()))),
 
   updateTournament: api.updateTournament.handler(async ({ input: { id, baseVersion, details }, context: { user } }) => unlessRefused(await tournaments.update(id, baseVersion, details, user, new Date()))),
 

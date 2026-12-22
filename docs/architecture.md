@@ -27,7 +27,7 @@ src/
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── tournament/          # Tournament hexagon
 │   ├── domain/          # Tournaments, who can play them, the headcount, when a deadline needs a reminder, the posts
-│   ├── application/     # Add, edit, application status, delete, availability, pickups, deadline reminders
+│   ├── application/     # Add, edit, application status, delete, availability, pickups, live posts, deadline reminders
 │   └── ports.ts         # TournamentStore
 ├── sharedCalendar/      # Shared calendar hexagon
 │   ├── domain/          # An event, its iCalendar file, what changed since it was written
@@ -152,6 +152,7 @@ end
 
 subgraph group_tournament_workflow["Tournaments"]
   node_tournaments["Tournaments<br/>[tournament/application/tournaments.ts]"]
+  node_live_posts["Live posts<br/>[tournament/application/livePosts.ts]"]
   node_tournament_templates["Tournament posts<br/>[tournament/domain/templates.ts]"]
 end
 
@@ -184,6 +185,7 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_override_commands["Override commands<br/>[commands/overrides.ts]"]
   node_quiz_request_commands["Quiz request review<br/>[commands/quizRequests.ts]"]
   node_quiz_flag_buttons["Quiz flag buttons<br/>[commands/quizFlags.ts]"]
+  node_tournament_answer_buttons["Tournament answer buttons<br/>[commands/tournamentAnswers.ts]"]
   node_health_server["Health server<br/>[server.ts]"]
 end
 
@@ -295,6 +297,13 @@ node_panel_routes -->|"tournaments and who can play"| node_tournaments
 node_tournaments -->|"reads, stores"| node_tournament_rows
 node_tournaments -->|"formats posts"| node_tournament_templates
 node_tournaments -.->|"posts a new one, deadline reminders"| node_telegram_sender
+node_tournaments -->|"what changed"| node_live_posts
+node_live_posts -->|"reads what is stored"| node_tournament_rows
+node_live_posts -->|"formats posts"| node_tournament_templates
+node_live_posts -.->|"rewrites the post"| node_telegram_sender
+node_app_composition -->|"puts the answer buttons under a live post"| node_tournament_answer_buttons
+node_tournament_answer_buttons -->|"uses registry"| node_command_registry
+node_tournament_answer_buttons -->|"answers"| node_tournaments
 node_scheduler -->|"checks deadlines daily"| node_tournaments
 node_tournaments -->|"records each change, not the answers"| node_audit_log
 node_tournament_rows -->|"queries"| node_database
@@ -361,6 +370,8 @@ click node_team_settings "https://github.com/thetisiboth/dot/blob/main/src/adapt
 click node_attendance_history "https://github.com/thetisiboth/dot/blob/main/src/training/application/attendanceHistory.ts"
 click node_attendance_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/attendanceHistory.ts"
 click node_tournaments "https://github.com/thetisiboth/dot/blob/main/src/tournament/application/tournaments.ts"
+click node_live_posts "https://github.com/thetisiboth/dot/blob/main/src/tournament/application/livePosts.ts"
+click node_tournament_answer_buttons "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/tournamentAnswers.ts"
 click node_tournament_templates "https://github.com/thetisiboth/dot/blob/main/src/tournament/domain/templates.ts"
 click node_calendar_sync "https://github.com/thetisiboth/dot/blob/main/src/sharedCalendar/application/sync.ts"
 click node_nextcloud_calendar "https://github.com/thetisiboth/dot/blob/main/src/adapters/caldav/nextcloudCalendar.ts"
@@ -383,11 +394,11 @@ classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_extra_trainings,node_attendance_history,node_training_status toneAmber
 class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_flag,node_quiz_vote_recovery,node_quiz_data toneMint
-class node_tournaments,node_tournament_templates,node_calendar_sync toneMint
+class node_tournaments,node_live_posts,node_tournament_templates,node_calendar_sync toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_mini_app,node_panel_sessions,node_audit_log,node_membership,node_panel_files,node_link_cards toneRose
 class node_panel_spa toneTeal
-class node_scheduler,node_telegram_sender,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server,node_nextcloud_calendar toneRose
+class node_scheduler,node_telegram_sender,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_tournament_answer_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server,node_nextcloud_calendar toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_nextcloud_service,node_database toneIndigo
 ```
