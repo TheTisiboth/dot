@@ -168,6 +168,9 @@ const day = z.iso.date('pick a day')
 /** Left out, or only spaces: not known yet, which is null. */
 const orUnknown = <Schema extends z.ZodType>(schema: Schema) => schema.nullish().transform(value => value === undefined || value === '' ? null : value)
 
+/** In euros. */
+const fee = z.number().min(0, 'must not be negative')
+
 const division = z.enum(['softMixed', 'realMixed', 'open', 'women'])
 const format = z.enum(['fours', 'fives', 'sixes', 'sevens'])
 const surface = z.enum(['grass', 'sand', 'indoorHall', 'indoorSand', 'astroTurfLong', 'astroTurfShort'])
@@ -186,8 +189,8 @@ export const tournamentSchema = z.object({
   format: orUnknown(format),
   surface: orUnknown(surface),
   level: orUnknown(level),
-  teamFee: orUnknown(remark),
-  playerFee: orUnknown(remark),
+  teamFee: orUnknown(fee),
+  playerFee: orUnknown(fee),
   applyBy: orUnknown(day),
   website: orUnknown(webLink),
   telegramGroup: orUnknown(webLink),
@@ -200,7 +203,7 @@ export const tournamentSchema = z.object({
 const storedTournament = z.object({
   name: z.string(), startDate: z.string(), endDate: z.string(), location: z.string(), locationUrl: z.string().nullable(),
   division: division.nullable(), format: format.nullable(), surface: surface.nullable(), level: level.nullable(),
-  teamFee: z.string().nullable(), playerFee: z.string().nullable(), applyBy: z.string().nullable(),
+  teamFee: z.number().nullable(), playerFee: z.number().nullable(), applyBy: z.string().nullable(),
   website: z.string().nullable(), telegramGroup: z.string().nullable(), timePlan: z.string().nullable(), applicantIds: z.array(z.number()), notes: z.string().nullable()
 })
 

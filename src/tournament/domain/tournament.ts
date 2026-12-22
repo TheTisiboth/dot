@@ -20,8 +20,10 @@ export interface TournamentDetails {
   format: 'fours' | 'fives' | 'sixes' | 'sevens' | null;
   surface: 'grass' | 'sand' | 'indoorHall' | 'indoorSand' | 'astroTurfLong' | 'astroTurfShort' | null;
   level: 'low' | 'medium' | 'high' | 'all' | null;
-  teamFee: string | null;
-  playerFee: string | null;
+  /** In euros. */
+  teamFee: number | null;
+  /** In euros. */
+  playerFee: number | null;
   /** The last day to apply. */
   applyBy: string | null;
   website: string | null;

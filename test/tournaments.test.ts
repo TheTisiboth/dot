@@ -2,6 +2,7 @@ import './helpers/testEnv'
 import { afterEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { type contract, tournamentSchema } from '#adapters/api/contract'
 import { tournamentProcedures } from '#adapters/api/tournaments'
 import { auditLog } from '#adapters/db/auditLog'
@@ -180,16 +181,17 @@ test('a last day before the first, a day that does not exist and a link that is 
   assert.ok(!valid({ telegramGroup: 'ask Leo' }))
   assert.ok(!valid({ locationUrl: 'javascript:alert(1)' }))
   assert.ok(!valid({ timePlan: 'javascript:alert(1)' }))
+  assert.ok(!valid({ teamFee: -1 }))
   assert.ok(!valid({ name: '  ' }))
   assert.ok(!valid({ applicantIds: [] }))
 })
 
 test('anyone on the team edits a tournament, and clears what they blank', async () => {
   const { api, only, id } = await build()
-  await call(api.updateTournament, { id, baseVersion: 1, details: { ...CUP, teamFee: '200€' } }, as(KIM))
-  assert.equal((await only()).details.teamFee, '200€')
+  await call(api.updateTournament, { id, baseVersion: 1, details: { ...CUP, teamFee: 200 } }, as(KIM))
+  assert.equal((await only()).details.teamFee, 200)
 
-  await call(api.updateTournament, { id, baseVersion: 2, details: { ...CUP, teamFee: ' ' } }, as(LEO))
+  await call(api.updateTournament, { id, baseVersion: 2, details: { ...CUP, teamFee: null } }, as(LEO))
 
   assert.equal((await only()).details.teamFee, null)
 })
@@ -361,8 +363,8 @@ test('a tournament that started can still be edited, but neither its first nor i
   await assert.rejects(edit(1, { startDate: '2027-02-28' }), refusedWith(/past/))
 
   mock.timers.setTime(new Date(2027, 6, 4, 10).getTime())
-  await edit(1, { teamFee: '200€' })
-  assert.equal((await only()).details.teamFee, '200€')
+  await edit(1, { teamFee: 200 })
+  assert.equal((await only()).details.teamFee, 200)
   await assert.rejects(edit(2, { startDate: '2027-07-02' }), refusedWith(/first day.*past/))
   await assert.rejects(edit(2, { endDate: '2027-07-03' }), refusedWith(/last day.*past/))
 })
@@ -632,6 +634,26 @@ test('the posts sent before live posts existed become live at the next start, a 
   await advance(REWRITE_INTERVAL_MS)
 
   assert.deepEqual(edits.map(({ postId, tournamentId }) => [postId, tournamentId]), [[42, id]])
+})
+
+test('the migration of fees to euros keeps each one, as a number or else in the notes', () => {
+  const database = new DatabaseSync(':memory:')
+  database.exec('CREATE TABLE "Tournament" ("id" INTEGER PRIMARY KEY, "teamFee" TEXT, "playerFee" TEXT, "notes" TEXT)')
+  const add = database.prepare('INSERT INTO "Tournament" ("teamFee", "playerFee", "notes") VALUES (?, ?, ?)')
+  add.run('80', '12,50 €', 'Party')
+  add.run('200€', null, null)
+  add.run('1400 PLN', '1.200', 'Party')
+  add.run('35€ with food', ' ', null)
+
+  database.exec(readFileSync('prisma/migrations/20261222230000_tournament_fees_in_euros/migration.sql', 'utf8'))
+
+  const rows = database.prepare('SELECT "teamFee", "playerFee", "notes" FROM "Tournament" ORDER BY "id"').all()
+  assert.deepEqual(rows.map(({ teamFee, playerFee, notes }) => [teamFee, playerFee, notes]), [
+    [80, 12.5, 'Party'],
+    [200, null, null],
+    [null, null, 'Party\nTeam fee: 1400 PLN\nPlayer fee: 1.200'],
+    [null, null, 'Team fee: 35€ with food']
+  ])
 })
 
 test('a live post is pinned until its tournament is over, an announcement never', async () => {

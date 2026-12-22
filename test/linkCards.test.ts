@@ -23,7 +23,7 @@ const NOW = new Date(2027, 2, 1)
 const LEO = { telegramId: '11', name: 'Leo Secret' }
 const CUP: TournamentDetails = {
   name: 'Goose Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Göttingen', locationUrl: 'https://maps.example/secret-hall', division: 'realMixed', format: 'fives', surface: 'indoorHall', level: null,
-  teamFee: '1400 PLN', playerFee: '15 EUR', applyBy: '2027-05-31', website: 'https://cup.example', telegramGroup: 'https://t.me/+secret', timePlan: 'https://cup.example/secret-plan', applicantIds: [1], notes: 'Kim is injured'
+  teamFee: 1400, playerFee: 17.25, applyBy: '2027-05-31', website: 'https://cup.example', telegramGroup: 'https://t.me/+secret', timePlan: 'https://cup.example/secret-plan', applicantIds: [1], notes: 'Kim is injured'
 }
 
 /** The page as Telegram gets it, without any login. */
@@ -64,7 +64,7 @@ test('a tournament link tells nobody who applies or plays, how many, the status,
 
   const page = await open(`/tournaments/${id}`)
 
-  assert.doesNotMatch(page, /secret|Kim|Sunday|joining|FMP|MMP|applied|May 31|1400|15 EUR|t\.me/i)
+  assert.doesNotMatch(page, /secret|Kim|Sunday|joining|FMP|MMP|applied|May 31|1400|17\.25|t\.me/i)
 })
 
 test('a quiz link shows the question and its photo, never an option nor the photo that is the answer', async () => {

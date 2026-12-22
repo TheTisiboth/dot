@@ -43,7 +43,7 @@ const build = async (t: TestContext) => {
 
 const DETAILS = {
   name: 'Cup; the 1st, "big"', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Berlin', locationUrl: null, division: 'open' as const, format: null, surface: null, level: null,
-  teamFee: '200€', playerFee: '35€', applyBy: '2027-06-20', website: null, telegramGroup: 'https://t.me/secret', timePlan: null, applicantIds: [1], notes: 'Robin is injured'
+  teamFee: 1400, playerFee: 17.25, applyBy: '2027-06-20', website: null, telegramGroup: 'https://t.me/secret', timePlan: null, applicantIds: [1], notes: 'Robin is injured'
 }
 
 test('the trainings of the next weeks are written in UTC with their place, and a second run writes nothing', async t => {
@@ -230,7 +230,7 @@ test('a tournament\'s event tells anyone its name and link, but no person, statu
   const ics = nextcloud.files.get(CUP) ?? ''
   assert.equal(nextcloud.event(CUP).SUMMARY, 'Cup\\; the 1st\\, "big"')
   assert.match(ics, /https:\/\/panel\.example\/tournaments\/1/)
-  assert.doesNotMatch(ics, /Robin|injured|€|t\.me|06-20|Jun 20|applied/i)
+  assert.doesNotMatch(ics, /Robin|injured|€|1400|17\.25|t\.me|06-20|Jun 20|applied/i)
 })
 
 test('an event someone added by hand is never written nor removed', async t => {

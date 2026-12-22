@@ -28,13 +28,15 @@ function Hint({ children }: { children: string | undefined }) {
   return children && <span className="text-muted-foreground">{children}</span>
 }
 
-/** A number, with the `unit` it counts right after it. */
-function NumberField({ label, unit, hint }: { label: string; unit?: string; hint?: string }) {
-  const field = useFieldContext<number>()
+/** A number, with the `unit` it counts right after it; whole unless `step` says otherwise; blank means none when `optional`. */
+function NumberField({ label, unit, hint, step, optional = false }: { label: string; unit?: string; hint?: string; step?: number; optional?: boolean }) {
+  const field = useFieldContext<number | null | undefined>()
+  const value = field.state.value ?? NaN
+  const change = (number: number) => { field.handleChange(optional && Number.isNaN(number) ? undefined : number) }
   return (
-    <Labelled label={label}>
+    <Labelled label={optional ? `${label} (optional)` : label}>
       <span className="flex items-center gap-2">
-        <Input type="number" name={field.name} value={Number.isNaN(field.state.value) ? '' : field.state.value} onChange={event => { field.handleChange(event.target.valueAsNumber) }} onBlur={field.handleBlur} className="w-20" />
+        <Input type="number" name={field.name} step={step} value={Number.isNaN(value) ? '' : value} onChange={event => { change(event.target.valueAsNumber) }} onBlur={field.handleBlur} className="w-20" />
         {unit}
       </span>
       <Hint>{hint}</Hint>

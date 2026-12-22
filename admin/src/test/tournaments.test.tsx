@@ -246,6 +246,24 @@ test('the city opens the map, and is only a name without a map link', async () =
   expect(screen.queryByRole('link', { name: 'Potsdam' })).not.toBeInTheDocument()
 })
 
+test('fees are shown in euros, with cents only when there are some', async () => {
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ details: { teamFee: 80, playerFee: 12.5 } })] }), PAGE)
+
+  expect(await screen.findByText(/^Team fee/)).toHaveTextContent(/ 80€$/)
+  expect(screen.getByText(/^Player fee/)).toHaveTextContent(/ 12\.50€$/)
+})
+
+test('a fee is saved as a number, and as none once blanked', async () => {
+  const { calls, procedure } = recorder()
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ details: { teamFee: 200, playerFee: null } })], updateTournament: procedure }), EDIT_PAGE)
+
+  fireEvent.change(await screen.findByLabelText(/^Team fee/), { target: { value: '' } })
+  fireEvent.change(screen.getByLabelText(/^Player fee/), { target: { value: '12.5' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ details: expect.objectContaining({ teamFee: null, playerFee: 12.5 }) as object })]) })
+})
+
 test('a tournament\'s page groups who joins and who may by matching, with both counts, then who cannot, and takes only pickups off', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { removePickup: procedure }), PAGE)
