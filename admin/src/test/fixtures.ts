@@ -112,7 +112,7 @@ export const tournamentWith = ({ details, ...rest }: Partial<Omit<Tournament, 'd
   applicants: [{ id: 1, name: 'Sam', username: 'sam_ultimate' }],
   status: 'notApplied',
   version: 1,
-  headcount: { fmp: { in: 1, maybe: 1 }, mmp: { in: 1, maybe: 0 }, out: 1 },
+  headcount: { fmp: { in: 1, maybe: 1 }, mmp: { in: 1, maybe: 0 }, unset: { in: 0, maybe: 0 }, out: 1 },
   players: [
     { id: 1, name: 'Alex', availability: 'in', matching: 'fmp', note: 'only Sunday', addedBy: null, mine: false },
     { id: 2, name: 'Anja', availability: 'in', matching: 'mmp', note: null, addedBy: 'Alex', mine: false },

@@ -10,8 +10,8 @@ import { DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS } from '@/
 import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
 type Added = Parameters<ApiClient['addTournament']>[0]
-/** `tellTeam` is asked when adding only: an edit posts nothing. */
-type Draft = Added['details'] & { tellTeam?: boolean }
+/** `withAnswers` is asked when adding only: an edit posts nothing new. */
+type Draft = Added['details'] & { withAnswers?: boolean }
 type Saved = Pick<ApiOutputs['addTournament'], 'id'> & Partial<ApiOutputs['addTournament']>
 
 /** Add a tournament, or edit the `stored` one. Its status is changed on its page, never here. */
@@ -20,7 +20,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
   const navigate = useNavigate()
   const { data: members } = useSuspenseQuery(orpc.tournamentMembers.queryOptions())
   const save = useMutation({
-    mutationFn: async ({ details, tellTeam }: Added): Promise<Saved> => stored ? await orpc.updateTournament.call({ id: stored.id, baseVersion: stored.version, details }) : await orpc.addTournament.call({ details, tellTeam }),
+    mutationFn: async ({ details, withAnswers }: Added): Promise<Saved> => stored ? await orpc.updateTournament.call({ id: stored.id, baseVersion: stored.version, details }) : await orpc.addTournament.call({ details, withAnswers }),
     onSuccess: async ({ id, teamTold }) => { if (teamTold !== 'failed') await navigate({ to: '/tournaments/$id', params: { id: String(id) } }) }
   })
   const form = useAppForm({
@@ -28,7 +28,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
     // Errors wait for the first Add or Save, then go as each field is fixed
     validationLogic: revalidateLogic(),
     validators: { onDynamic: tournamentSchema },
-    onSubmit: async ({ value }) => { await save.mutateAsync({ details: tournamentSchema.parse(value), tellTeam: value.tellTeam === true }) }
+    onSubmit: async ({ value }) => { await save.mutateAsync({ details: tournamentSchema.parse(value), withAnswers: value.withAnswers === true }) }
   })
 
   if (save.data?.teamTold === 'failed') return (
@@ -71,7 +71,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
           <form.AppField name="timePlan">{field => <field.TextField label="Link to its time plan" optional hint="When each game is played" />}</form.AppField>
           <form.AppField name="notes">{field => <field.TextField label="More info" optional multiline />}</form.AppField>
         </Group>
-        {!stored && <form.AppField name="tellTeam">{field => <field.CheckboxField label="Post it in the tournament chat" hint="Untick if the team already knows" />}</form.AppField>}
+        {!stored && <form.AppField name="withAnswers">{field => <field.CheckboxField label="Let the team answer in the tournament chat" hint="Unticked, the post there only announces it" />}</form.AppField>}
         <form.SubmitButton>{stored ? 'Save' : 'Add'}</form.SubmitButton>
         <Refusal error={save.error} className="text-sm" />
       </form.Form>

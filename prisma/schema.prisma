@@ -348,6 +348,10 @@ model Tournament {
   status        ApplicationStatus   @default(notApplied)
   /// The message that told the team of it, in the tournament chat: reminders reply to it
   postId        Int?
+  /// Whether that message carries the answer buttons and follows each change
+  livePost      Boolean             @default(false)
+  /// Whether the bot pinned it, and has not unpinned it since: someone else's unpinning stays
+  pinned        Boolean             @default(false)
   /// The deadline (applyBy) the team was last reminded of: one reminder each, and again once it moves
   remindedFor   String?
   /// Bumped at each edit: one made on an older version is refused

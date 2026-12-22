@@ -30,7 +30,7 @@ const CUP: TournamentDetails = {
 const build = async (details: Partial<TournamentDetails> = {}) => {
   const database = await migratedDatabase()
   await sessions(database).create({ ...LEO, username: 'leo_secret', expiresAt: NOW }, NOW)
-  const useCases = tournaments({ store: tournamentRows(database), record: auditLog(database), post: undefined, report: async () => {}, panelUrl: PANEL_URL })
+  const useCases = tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, report: async () => {}, panelUrl: PANEL_URL })
   const added = await useCases.add({ ...CUP, ...details }, false, LEO, NOW)
   assert.ok('id' in added)
   await useCases.answer(added.id, { availability: 'in', matching: 'mmp', note: 'only Sunday' }, LEO)

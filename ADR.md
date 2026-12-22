@@ -411,6 +411,10 @@ which nothing outside the bot process can do. SQLite takes one writer.
   to read, so the form does not say again that they are public; a "Testspiel vs Disc Devils" saves a call, a person's
   name has no place in them.
   The panel and the database are the source: the calendar is written, never read for anything but the bot's own events.
+- A tournament's live post, in the tournament chat, is a view of the database too: its buttons save an answer as the
+  panel does, the latest one wins wherever it was given, and each change rewrites the post, pinned until the tournament is over. That chat is the team:
+  it sees the names of who answered what, never their notes. Not a native Telegram poll: Telegram keeps its votes, a bot reads
+  only those of its own polls and changes none, so the poll and the panel would disagree.
 - Code asks what someone may do, never which role they have: `can(user, 'reviewQuizChanges')`.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.
 - The API alone protects: every procedure is declared for a permission (`apiFor` in

@@ -71,4 +71,4 @@ export const APPLICATION_LABELS = {
 
 export const AVAILABILITY_LABELS = { in: 'I\'m in', maybe: 'Maybe', out: 'Can\'t join' }
 
-export const MATCHING_LABELS = { fmp: 'FMP', mmp: 'MMP' }
+export const MATCHING_LABELS = { fmp: 'FMP', mmp: 'MMP', unset: 'FMP or MMP not set' }

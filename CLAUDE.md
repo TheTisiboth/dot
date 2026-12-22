@@ -7,6 +7,8 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 - Node 26 (`mise.toml`): without mise activated in the shell, prefix every command with `mise exec --` (`mise exec -- npm run verify`); an older Node fails ~30 tests and slows the suite to minutes
 - Before every push: `npm run verify` (type-check, lint + format, knip, tests); CI also runs coverage (`npm run test:coverage`), build, ESM smoke and `docker build`
 - `npm run dev` runs the bot locally; `npm run build` compiles to `dist/`
+- `npm run panel:real-telegram` runs the bot and the panel with real Telegram. Safe to run without asking: the local `.env` holds only test things (test bot, test chats, test calendar), nothing the team sees; whatever it posts or writes there is fine
+- Two bots, each an admin of its own chats: the test bot in the test ones, the production bot in the production ones. As an admin a bot gets reactions, and any other right (pinning) once switched on for that bot, see `docs/setup.md`
 
 ## Guidelines ([`ADR.md`](ADR.md))
 

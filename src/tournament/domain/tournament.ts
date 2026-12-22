@@ -2,7 +2,7 @@ import { daysUntil } from '#shared/formatters'
 import { atTime } from '#shared/time'
 
 export type ApplicationStatus = 'notApplied' | 'applied' | 'waitingList' | 'acceptedNotReplied' | 'acceptedNotConfirmed' | 'confirmed' | 'notAccepted' | 'cancelled'
-type Availability = 'in' | 'maybe' | 'out'
+export type Availability = 'in' | 'maybe' | 'out'
 /** Female-matching or male-matching player. */
 type Matching = 'fmp' | 'mmp'
 
@@ -58,6 +58,10 @@ export interface Tournament {
   status: ApplicationStatus;
   /** The message that told the team of it; none when nothing was posted. */
   postId: number | null;
+  /** Whether that message carries the answer buttons and follows each change. */
+  livePost: boolean;
+  /** Whether the bot pinned it and did not unpin it since. */
+  pinned: boolean;
   /** The deadline the team was last reminded of, or did not have to be. */
   remindedFor: string | null;
   /** Bumped at each edit of the details. */
@@ -68,14 +72,16 @@ export interface Tournament {
 export interface Headcount {
   fmp: { in: number; maybe: number };
   mmp: { in: number; maybe: number };
+  /** Who answered in the chat and never said what they play as. */
+  unset: { in: number; maybe: number };
   out: number;
 }
 
 export const headcount = (players: readonly Player[]): Headcount => {
-  const count = (availability: Availability, matching?: Matching) =>
-    players.filter(player => player.availability === availability && (matching === undefined || player.matching === matching)).length
-  const of = (matching: Matching) => ({ in: count('in', matching), maybe: count('maybe', matching) })
-  return { fmp: of('fmp'), mmp: of('mmp'), out: count('out') }
+  const count = (availability: Availability, matching: Matching | null) =>
+    players.filter(player => player.availability === availability && player.matching === matching).length
+  const of = (matching: Matching | null) => ({ in: count('in', matching), maybe: count('maybe', matching) })
+  return { fmp: of('fmp'), mmp: of('mmp'), unset: of(null), out: players.filter(({ availability }) => availability === 'out').length }
 }
 
 export const dayStart = (day: string) => new Date(`${day}T00:00`)
@@ -85,6 +91,9 @@ export const isPast = ({ endDate }: TournamentDetails, now: Date): boolean => da
 
 /** Whether the team does not play it, for sure. */
 export const isOff = (status: ApplicationStatus): boolean => status === 'notAccepted' || status === 'cancelled'
+
+/** Whether its post belongs on top of the chat: the team may still play it. */
+export const isToPin = ({ livePost, details, status }: Tournament, now: Date): boolean => livePost && !isPast(details, now) && !isOff(status)
 
 const REMINDER_DAYS_BEFORE = 7
 

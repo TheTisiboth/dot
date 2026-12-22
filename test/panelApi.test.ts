@@ -61,7 +61,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, readCoun
     settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ questions: [] }), question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
-    dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), post: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') })
+    dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') })
   })
   const context = as('admin')
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => isChangeNotice(text))
@@ -429,7 +429,7 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   updateBotSettings: { needs: 'admin', input: config.team },
   tournaments: { needs: 'user', guest: true },
   tournamentMembers: { needs: 'user', guest: true },
-  addTournament: { needs: 'user', input: { details: TOURNAMENT, tellTeam: true } },
+  addTournament: { needs: 'user', input: { details: TOURNAMENT, withAnswers: true } },
   updateTournament: { needs: 'user', input: { id: 1, baseVersion: 1, details: TOURNAMENT } },
   setTournamentStatus: { needs: 'user', input: { id: 1, status: 'applied' } },
   setAvailability: { needs: 'user', input: { id: 1, availability: 'out' } },

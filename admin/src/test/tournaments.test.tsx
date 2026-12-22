@@ -10,7 +10,7 @@ const LIST = '/tournaments'
 const PAGE = '/tournaments/1'
 const EDIT_PAGE = '/tournaments/edit/1'
 const NEW_PAGE = '/tournaments/new'
-const POST = /^Post it in the tournament chat/
+const POST = /^Let the team answer in the tournament chat/
 const IN = 'I\'m in'
 const OUT = 'Can\'t join'
 const NAME = 'Summer Cup'
@@ -319,7 +319,19 @@ test('a new tournament is applied for by who adds it, lasts one day unless said,
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
-  expect(calls).toEqual([{ tellTeam: true, details: expect.objectContaining({ name: NAME, startDate: NEW_DAY, endDate: NEW_DAY, location: 'Berlin', surface: 'sand', applicantIds: [2] }) as object }])
+  expect(calls).toEqual([{ withAnswers: true, details: expect.objectContaining({ name: NAME, startDate: NEW_DAY, endDate: NEW_DAY, location: 'Berlin', surface: 'sand', applicantIds: [2] }) as object }])
+})
+
+test('a tournament added from the list opens, though the list was read before it existed', async () => {
+  let tournaments: Tournament[] = []
+  const addTournament = async () => { tournaments = [tournamentWith()]; return { id: 1, teamTold: 'told' } }
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => tournaments, addTournament }), LIST)
+
+  fireEvent.click(await screen.findByRole('link', { name: /^Add/ }))
+  await fillIn()
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+  expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
 })
 
 test('unticking the post adds the tournament without one; editing never offers it', async () => {
@@ -329,7 +341,7 @@ test('unticking the post adds the tournament without one; editing never offers i
   await fillIn()
   fireEvent.click(screen.getByLabelText(POST))
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-  await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ tellTeam: false })]) })
+  await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ withAnswers: false })]) })
   unmount()
 
   renderAt(clientWith(async () => PLAYER), EDIT_PAGE)
@@ -503,4 +515,17 @@ test('the month view opens the calendar on the month of the next tournament, or 
 
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [past] }), LIST)
   expect(await screen.findByRole('link', { name: MONTH_VIEW })).toHaveAttribute('href', '/calendar')
+})
+
+test('who answered in the chat without saying what they play as is listed apart, and asked for it on the page', async () => {
+  const { calls, procedure } = recorder()
+  const unset = tournamentWith({ headcount: { fmp: { in: 0, maybe: 0 }, mmp: { in: 0, maybe: 0 }, unset: { in: 1, maybe: 0 }, out: 0 }, players: [{ ...MINE, availability: 'in', matching: null, note: null }] })
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [unset], setAvailability: procedure }), PAGE)
+
+  expect(await screen.findByRole('region', { name: /not set 1 joining/ })).toHaveTextContent(PLAYER.name)
+  fireEvent.click(screen.getByRole('button', { name: 'Set it' }))
+  fireEvent.click(screen.getByLabelText(FMP))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'in', matching: 'fmp', note: null }]) })
 })

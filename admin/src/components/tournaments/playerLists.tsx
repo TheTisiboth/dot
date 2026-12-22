@@ -8,7 +8,7 @@ import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Count, Headcount, MatchingCounts, type Tournament } from './tournamentSummary'
+import { Count, Headcount, MatchingCounts, type Tournament, matchingsOf, playsAs } from './tournamentSummary'
 import { useOrpc } from '@/orpc'
 
 type Player = Tournament['players'][number]
@@ -86,9 +86,9 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
 /** Who joins and who may, by matching, as a line needs both; then who cannot, so that nobody asks them again. */
 export function PlayerLists({ tournament: { id, players, headcount } }: { tournament: Tournament }) {
   const [adding, setAdding] = useState(false)
-  const { fmp, mmp, out } = headcount
+  const { fmp, mmp, unset, out } = headcount
   // Counted but not listed: the API keeps the names from a guest
-  if (players.length === 0 && fmp.in + fmp.maybe + mmp.in + mmp.maybe + out > 0) return (
+  if (players.length === 0 && fmp.in + fmp.maybe + mmp.in + mmp.maybe + unset.in + unset.maybe + out > 0) return (
     <div className="flex flex-col gap-2">
       <Headcount headcount={headcount} players={players} />
       <p className="text-muted-foreground">Only the team sees who the players are.</p>
@@ -103,11 +103,11 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
       </div>
       {adding && <AddPickup id={id} onDone={() => { setAdding(false) }} />}
       <div className="grid gap-3 sm:grid-cols-2">
-        {(['fmp', 'mmp'] as const).map(matching => {
-          const maybe = who('maybe').filter(player => player.matching === matching)
+        {matchingsOf(headcount).map(matching => {
+          const maybe = who('maybe').filter(playsAs(matching))
           return (
             <Section key={matching} title={<MatchingCounts matching={matching} headcount={headcount} />}>
-              <Names players={who('in').filter(player => player.matching === matching)} />
+              <Names players={who('in').filter(playsAs(matching))} />
               {maybe.length > 0 && (
                 <div className="border-t border-border pt-2">
                   <h4 className="font-medium">Maybe</h4>

@@ -18,5 +18,6 @@ export const EMOJIS = {
   COACH: '👨‍🏫',
   MEGAPHONE: '📣',
   KEY: '🔑',
-  CRYING: '😢'
+  CRYING: '😢',
+  THINKING: '🤔'
 } as const

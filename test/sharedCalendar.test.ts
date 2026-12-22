@@ -30,7 +30,7 @@ const build = async (t: TestContext) => {
   nextcloud.files.set(BY_HAND, toIcs(PICNIC, at(2027, 1, 1)).replace('UID:dot-', 'UID:picnic'))
   const database = await migratedDatabase()
   await database.panelMember.create({ data: { telegramId: USER.telegramId, name: USER.name } })
-  const cups = tournaments({ store: tournamentRows(database), record: auditLog(database), post: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') })
+  const cups = tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') })
   const reports: string[] = []
   const schedule: { config: ReturnType<typeof testConfig>; overrides: TrainingOverride[]; extras: ExtraTraining[] } = { config: testConfig(), overrides: [], extras: [] }
   const sync = calendarSync({

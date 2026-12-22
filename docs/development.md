@@ -67,6 +67,9 @@ this machine only and is never in the Docker image.
 npm run panel:real-telegram      # the bot (port 3004) and the panel on Vite over https (port 5173), both reloading on change
 ```
 
+It is safe to run: the local `.env` holds only test things (a test bot, test chats, a test calendar), so nothing it posts
+or writes reaches the team. Keep it so: never a production value in it.
+
 Open <https://dot.localtest.me:5173> and log in with Telegram. The certificate is self-signed: the first time, the
 browser warns, click through (Advanced, then Proceed). Stop both with Ctrl+C. Once, before:
 
@@ -104,6 +107,7 @@ One word per concept, one concept per word, in code, logs and docs.
 | Applicant | A panel member in charge of the team's application to a tournament, which has one or more; "In charge of applying" on the panel | "responsible", "coordinator" |
 | Time plan | When each game of a tournament is played: a link, often known late | "schedule" (trainings) |
 | Panel member | Whoever logged in to the panel, remembered with their Telegram username | |
+| Live post | The tournament's post in the tournament chat, with a button for each availability, rewritten at each change and pinned until the tournament is over; without the buttons, it is an announcement | "poll" (Telegram's own, which a bot cannot correct) |
 | Deadline reminder | Tournament-chat post a week before an application deadline, while the status is "Not applied yet"; one per deadline, as a reply to the post about the tournament when there is one | "reminder" alone |
 | Shared calendar | The Nextcloud calendar the bot writes trainings and tournaments to, for people to subscribe to; public, like a link card. The panel's Calendar page shows the same from the bot's own data | "training calendar" (the schedule) |
 | Link card | What Telegram shows under a link to a tournament or a quiz question on the panel; public, so only what anyone may read | "preview" alone |

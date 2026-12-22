@@ -58,8 +58,8 @@ const answerTo = async (method: string, payload: Record<string, unknown>, signal
     const person = PEOPLE.find(({ telegramId }) => telegramId === String(payload.user_id))
     return { status: person?.chats.includes(String(payload.chat_id)) ? 'member' : 'left' }
   }
-  if (!method.startsWith('send')) return true
-  console.log(`📨 To the ${CHAT_NAMES.get(String(payload.chat_id)) ?? payload.chat_id}:\n${String(payload.text ?? payload.caption ?? payload.question ?? method)}\n`)
+  if (!method.startsWith('send') && method !== 'editMessageText') return true
+  console.log(`${method === 'editMessageText' ? '✏️ Edited in' : '📨 To'} the ${CHAT_NAMES.get(String(payload.chat_id)) ?? payload.chat_id}:\n${String(payload.text ?? payload.caption ?? payload.question ?? method)}\n`)
   return { message_id: nextMessageId++ }
 }
 

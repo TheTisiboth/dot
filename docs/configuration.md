@@ -25,8 +25,8 @@ team's own on the panel before the first training post.
 | `RULES_CHAT_ID` | | Group or channel (starts with `-`), not a private chat; the quiz cannot be turned on without it |
 | `RULES_CHAT_THREAD_ID` | | Rules chat topic |
 | **Tournaments** | | |
-| `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, unless whoever adds it unticks the post, and where the team is reminded at 10:00, a week before an application deadline, if it has not applied. No post without it |
-| `TOURNAMENT_CHAT_THREAD_ID` | | Tournament chat topic |
+| `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, with buttons to answer whether one can play unless whoever adds it unticks them, and where the team is reminded at 10:00, a week before an application deadline, if it has not applied. No post without it |
+| `TOURNAMENT_CHAT_THREAD_ID` | | Tournament chat topic. Moving to another topic of the same group is fine; in another group, the posts sent before can no longer be updated |
 | **Shared calendar** ([setup](setup.md#shared-calendar)) | | Off unless all three are set together |
 | `CALENDAR_URL` | | The Nextcloud calendar's private CalDAV link (https), where the bot writes trainings and tournaments |
 | `CALENDAR_USER` | | A Nextcloud user who may edit it |
