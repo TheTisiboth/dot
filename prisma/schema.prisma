@@ -335,9 +335,9 @@ model Tournament {
   format        TournamentFormat?
   surface       TournamentSurface?
   level         TournamentLevel?
-  /// Free text: currencies and extras vary
-  teamFee       String?
-  playerFee     String?
+  /// In euros
+  teamFee       Float?
+  playerFee     Float?
   /// The last day to apply, as YYYY-MM-DD
   applyBy       String?
   website       String?

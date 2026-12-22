@@ -107,7 +107,7 @@ export const tournamentWith = ({ details, ...rest }: Partial<Omit<Tournament, 'd
   id: 1,
   details: {
     name: 'Summer Cup', startDate: dayIn(60), endDate: dayIn(61), location: 'Berlin', locationUrl: null, division: 'softMixed', format: 'fives', surface: 'sand', level: 'all',
-    teamFee: '200€', playerFee: null, applyBy: dayIn(30), website: 'https://cup.example', telegramGroup: null, timePlan: null, applicantIds: [1], notes: null, ...details
+    teamFee: 200, playerFee: null, applyBy: dayIn(30), website: 'https://cup.example', telegramGroup: null, timePlan: null, applicantIds: [1], notes: null, ...details
   },
   applicants: [{ id: 1, name: 'Sam', username: 'sam_ultimate' }],
   status: 'notApplied',

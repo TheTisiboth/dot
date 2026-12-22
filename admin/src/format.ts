@@ -50,6 +50,9 @@ const DAY_MS = 24 * 60 * 60_000
 /** Negative once it is past; rounded, as a clock change makes one day 23 or 25 hours long. */
 export const daysUntil = (day: string): number => Math.round((dayStart(day).getTime() - new Date().setHours(0, 0, 0, 0)) / DAY_MS)
 
+/** "80€", "12.50€" */
+export const formatFee = (euros: number): string => `${Number.isInteger(euros) ? euros : euros.toFixed(2)}€`
+
 export const DIVISION_LABELS = { softMixed: 'Soft mixed', realMixed: 'Real mixed', open: 'Open', women: 'Women' }
 
 export const FORMAT_LABELS = { fours: '4v4', fives: '5v5', sixes: '6v6', sevens: '7v7' }

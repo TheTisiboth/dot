@@ -63,8 +63,8 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
             <form.AppField name="format">{field => <field.OptionalSelectField label="Players on the field" labels={FORMAT_LABELS} />}</form.AppField>
             <form.AppField name="surface">{field => <field.OptionalSelectField label="Surface" labels={SURFACE_LABELS} />}</form.AppField>
             <form.AppField name="level">{field => <field.OptionalSelectField label="Level" labels={LEVEL_LABELS} />}</form.AppField>
-            <form.AppField name="teamFee">{field => <field.TextField label="Team fee" optional />}</form.AppField>
-            <form.AppField name="playerFee">{field => <field.TextField label="Player fee" optional />}</form.AppField>
+            <form.AppField name="teamFee">{field => <field.NumberField label="Team fee" unit="€" step={0.01} optional />}</form.AppField>
+            <form.AppField name="playerFee">{field => <field.NumberField label="Player fee" unit="€" step={0.01} optional />}</form.AppField>
           </div>
           <form.AppField name="website">{field => <field.TextField label="Website" optional />}</form.AppField>
           <form.AppField name="telegramGroup">{field => <field.TextField label="Link to its Telegram group" optional />}</form.AppField>

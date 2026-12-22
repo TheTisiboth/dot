@@ -11,7 +11,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Labelled } from '@/components/ui/labelled'
 import { Select } from '@/components/ui/select'
-import { APPLICATION_LABELS } from '@/format'
+import { APPLICATION_LABELS, formatFee } from '@/format'
 import { useOrpc } from '@/orpc'
 import { useOptimisticSave } from '@/useOptimisticSave'
 
@@ -67,8 +67,8 @@ function DeleteTournament({ id, onBack }: { id: number; onBack: () => void }) {
 function MoreInfo({ details: { teamFee, playerFee, website, telegramGroup, timePlan, notes } }: Tournament) {
   return (
     <>
-      {teamFee && <p>{`Team fee: ${teamFee}`}</p>}
-      {playerFee && <p>{`Player fee: ${playerFee}`}</p>}
+      {teamFee !== null && <p>{`Team fee: ${formatFee(teamFee)}`}</p>}
+      {playerFee !== null && <p>{`Player fee: ${formatFee(playerFee)}`}</p>}
       {(website ?? telegramGroup ?? timePlan) && (
         <p className="flex flex-wrap gap-x-4">
           {website && <a href={website} target="_blank" rel="noreferrer" className="underline">Website</a>}
