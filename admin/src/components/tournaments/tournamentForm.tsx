@@ -10,17 +10,17 @@ import { DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS } from '@/
 import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
 type Added = Parameters<ApiClient['addTournament']>[0]
-/** `withAnswers` is asked when adding only: an edit posts nothing new. */
-type Draft = Added['details'] & { withAnswers?: boolean }
+/** `withAnswers` is asked when adding only: an edit posts nothing new. `captainIds` when editing only: a new one has no players yet. */
+type Draft = Added['details'] & { withAnswers?: boolean; captainIds?: number[] }
 type Saved = Pick<ApiOutputs['addTournament'], 'id'> & Partial<ApiOutputs['addTournament']>
 
-/** Add a tournament, or edit the `stored` one. Its status is changed on its page, never here. */
-export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id: number; version: number } }) {
+/** Add a tournament, or edit the `stored` one, whose captains are some of `candidates`. Its status is changed on its page, never here. */
+export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id: number; version: number; candidates: Array<{ id: number; name: string }> } }) {
   const orpc = useOrpc()
   const navigate = useNavigate()
   const { data: members } = useSuspenseQuery(orpc.tournamentMembers.queryOptions())
   const save = useMutation({
-    mutationFn: async ({ details, withAnswers }: Added): Promise<Saved> => stored ? await orpc.updateTournament.call({ id: stored.id, baseVersion: stored.version, details }) : await orpc.addTournament.call({ details, withAnswers }),
+    mutationFn: async ({ details, withAnswers, captainIds }: Added & { captainIds?: number[] }): Promise<Saved> => stored ? await orpc.updateTournament.call({ id: stored.id, baseVersion: stored.version, details, captainIds }) : await orpc.addTournament.call({ details, withAnswers }),
     onSuccess: async ({ id, teamTold }) => { if (teamTold !== 'failed') await navigate({ to: '/tournaments/$id', params: { id: String(id) } }) }
   })
   const form = useAppForm({
@@ -28,7 +28,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
     // Errors wait for the first Add or Save, then go as each field is fixed
     validationLogic: revalidateLogic(),
     validators: { onDynamic: tournamentSchema },
-    onSubmit: async ({ value }) => { await save.mutateAsync({ details: tournamentSchema.parse(value), withAnswers: value.withAnswers === true }) }
+    onSubmit: async ({ value }) => { await save.mutateAsync({ details: tournamentSchema.parse(value), withAnswers: value.withAnswers === true, captainIds: value.captainIds }) }
   })
 
   if (save.data?.teamTold === 'failed') return (
@@ -54,9 +54,14 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
           <form.AppField name="locationUrl">{field => <field.TextField label="Map link" optional />}</form.AppField>
         </Group>
         <Group title="Our application">
-          <form.AppField name="applicantIds">{field => <field.MembersField label="In charge of applying" members={members} />}</form.AppField>
+          <form.AppField name="applicantIds">{field => <field.MembersField label="In charge of applying" members={members} hint="Not in the list? They need to log in to the panel once." />}</form.AppField>
           <form.AppField name="applyBy">{field => <field.TextField label="Apply by" type="date" optional hint="Empty if not announced yet" />}</form.AppField>
         </Group>
+        {stored && stored.candidates.length > 0 && (
+          <Group title="Our team">
+            <form.AppField name="captainIds">{field => <field.MembersField label="Captains" members={stored.candidates} hint="Not in the list? They need to answer that they're in." />}</form.AppField>
+          </Group>
+        )}
         <Group title="Details, if you know them already">
           <div className="grid grid-cols-2 gap-3">
             <form.AppField name="division">{field => <field.OptionalSelectField label="Division" labels={DIVISION_LABELS} />}</form.AppField>

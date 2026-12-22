@@ -178,7 +178,7 @@ test('a tournament is there on all its days from when it is added, follows its e
   // The end of whole days is the day after
   assert.deepEqual([nextcloud.event(CUP).DTSTART, nextcloud.event(CUP).DTEND], ['20270703', '20270705'])
 
-  await cups.update(1, 1, { ...DETAILS, location: 'Leipzig' }, USER, now)
+  await cups.update(1, 1, { ...DETAILS, location: 'Leipzig' }, undefined, USER, now)
   await sync(now)
   assert.equal(nextcloud.event(CUP).LOCATION, 'Leipzig')
 

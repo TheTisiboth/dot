@@ -99,7 +99,7 @@ function OptionalSelectField({ label, labels }: { label: string; labels: Record<
 }
 
 /** Some of the `members`, the field holding their ids: the picked ones, each with its Remove, then a select to add one. */
-function MembersField({ label, members }: { label: string; members: ReadonlyArray<{ id: number; name: string }> }) {
+function MembersField({ label, members, hint }: { label: string; members: ReadonlyArray<{ id: number; name: string }>; hint: string }) {
   const field = useFieldContext<number[]>()
   const ids = field.state.value
   const picked = members.filter(({ id }) => ids.includes(id))
@@ -124,7 +124,7 @@ function MembersField({ label, members }: { label: string; members: ReadonlyArra
         onPick={id => { field.handleChange([...ids, Number(id)]) }}
         className="w-48"
       />
-      <Hint>Not in the list? They need to log in to the panel once.</Hint>
+      <Hint>{hint}</Hint>
       <Errors />
     </fieldset>
   )

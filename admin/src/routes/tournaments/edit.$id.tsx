@@ -14,8 +14,10 @@ export const Route = createFileRoute('/tournaments/edit/$id')({
 
 function EditTournament() {
   // As opened, not a live query: a version read again under the form would let Save overwrite someone else's edit
-  const { id, version, details } = Route.useLoaderData()
+  const { id, version, details, players } = Route.useLoaderData()
   // One day is an empty last day, so that moving the first day moves the tournament
   const endDate = details.endDate === details.startDate ? undefined : details.endDate
-  return <TournamentForm draft={{ ...details, endDate }} stored={{ id, version }} />
+  const captainIds = players.filter(({ captain }) => captain).map(player => player.id)
+  const candidates = players.filter(({ availability, addedBy }) => availability === 'in' && addedBy === null)
+  return <TournamentForm draft={{ ...details, endDate, captainIds }} stored={{ id, version, candidates }} />
 }
