@@ -100,8 +100,7 @@ export const tournaments = ({ store, record, chat, report, panelUrl }: Tournamen
       if (!await membersWith(details.applicantIds)) return NOBODY
       if (!await store.update(id, baseVersion, details)) return { refused: 'someone edited this tournament since you opened it: reload the page to edit it as it is now' }
       await record({ at: now, user, action: 'updateTournament', before: { id, ...tournament.details }, after: { id, ...details } })
-      posts.changed(id)
-      void posts.pin(id, now)
+      void posts.pinnedThenChanged(id, now)
       return { id }
     },
 
@@ -110,8 +109,7 @@ export const tournaments = ({ store, record, chat, report, panelUrl }: Tournamen
       if (!tournament) return MISSING
       await store.setStatus(id, status)
       await record({ at: now, user, action: 'setTournamentStatus', before: { id, status: tournament.status }, after: { id, status } })
-      posts.changed(id)
-      void posts.pin(id, now)
+      void posts.pinnedThenChanged(id, now)
       return { id }
     },
 
@@ -119,7 +117,7 @@ export const tournaments = ({ store, record, chat, report, panelUrl }: Tournamen
       const tournament = await store.find(id)
       if (!tournament) return MISSING
       await store.remove(id)
-      posts.deleted(tournament)
+      void posts.deleted(tournament)
       // Not its players: their answers go with it (DOT-012)
       await record({ at: now, user, action: 'deleteTournament', before: { id, status: tournament.status, ...tournament.details }, after: undefined })
       return { id }

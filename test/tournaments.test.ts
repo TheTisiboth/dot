@@ -50,15 +50,21 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
     return FIRST_POST_ID - 1 + posts.push(html)
   }
   const pins: Array<[number, 'pinned' | 'unpinned']> = []
+  /** Pins and rewrites, in the order Telegram finished them. */
+  const done: string[] = []
   let mayPin = true
   const pinning = (as: 'pinned' | 'unpinned') => async (postId: number) => {
     if (!mayPin) throw new Error('not enough rights')
+    // Slower than a rewrite: whatever does not wait for it goes first
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve()
     pins.push([postId, as])
+    done.push(as)
   }
   const pinsAllowed = (allowed: boolean) => { mayPin = allowed }
   const editLive = async (postId: number, live: LivePost) => {
     if (state === 'down') throw new Error('Telegram is down')
     edits.push({ postId, ...live })
+    done.push('rewritten')
   }
   const store = tournamentRows(database)
   const useCases = tournaments({ store, record: auditLog(database), chat: chat === 'none' ? undefined : { post, postLive: async ({ html }) => await post(html), editLive, pin: pinning('pinned'), unpin: pinning('unpinned') }, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
@@ -81,7 +87,7 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   const actions = async () => (await database.auditEntry.findMany({ orderBy: { id: 'asc' } })).map(({ action }) => action)
   /** The daily checks from one day to another, both included. */
   const checkDaily = async (from: Date, to: Date) => { for (const day = new Date(from); day <= to; day.setDate(day.getDate() + 1)) await useCases.remindOfDeadlines(new Date(day)) }
-  return { api, database, useCases, logIn, add, addUnposted, tap, edits, pins, pinsAllowed, posts, repliesTo, reports, chatIs, checkDaily, list, only, answer, id, actions }
+  return { api, database, useCases, logIn, add, addUnposted, tap, edits, pins, done, pinsAllowed, posts, repliesTo, reports, chatIs, checkDaily, list, only, answer, id, actions }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -650,4 +656,20 @@ test('a post the bot may not pin is posted all the same, told to the operators o
   pinsAllowed(true)
   await useCases.checkPins(new Date())
   assert.deepEqual(pins, [[FIRST_POST_ID, 'pinned']])
+})
+
+test('a post is unpinned before it is rewritten, else Telegram apps go on showing it pinned', async () => {
+  const { api, add, done } = await build()
+  const { id } = await add()
+  const { id: deleted } = await add()
+  done.length = 0
+
+  await call(api.setTournamentStatus, { id, status: 'cancelled' }, as(LEO))
+  await settle()
+  assert.deepEqual(done, ['unpinned', 'rewritten'])
+
+  await advance(REWRITE_INTERVAL_MS)
+  await call(api.deleteTournament, { id: deleted }, as(TRAINER))
+  await settle()
+  assert.deepEqual(done, ['unpinned', 'rewritten', 'unpinned', 'rewritten'])
 })

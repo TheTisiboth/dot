@@ -84,36 +84,45 @@ export const livePosts = ({ store, chat }: LivePostsDeps) => {
     }
   }
 
+  const pin = async (id: number, now: Date): Promise<boolean> => {
+    try {
+      const tournament = await store.find(id)
+      return !tournament || await keepPinned(tournament, now)
+    } catch (error) {
+      log.error(`Reading tournament ${id} to pin its post`, error)
+      return false
+    }
+  }
+
   return {
     checkPins,
 
     /** Pins its live post, or unpins it once the team does not play. Never throws; false when that failed. */
-    async pin(id: number, now: Date): Promise<boolean> {
-      try {
-        const tournament = await store.find(id)
-        return !tournament || await keepPinned(tournament, now)
-      } catch (error) {
-        log.error(`Reading tournament ${id} to pin its post`, error)
-        return false
-      }
+    pin,
+
+    /** In this order: a rewrite sent along with the unpinning can leave the post shown as pinned in Telegram's apps. Never throws. */
+    async pinnedThenChanged(id: number, now: Date): Promise<void> {
+      await pin(id, now)
+      changed(id)
     },
 
     /** Rewrites its live post, if it has one: at once, or after those before it. */
     changed: (id: number) => { changed(id) },
 
-    deleted: (tournament: Tournament) => {
+    /** Never throws. */
+    async deleted(tournament: Tournament): Promise<void> {
+      await unpinDeleted(tournament)
       changed(tournament.id, tournament)
-      void unpinDeleted(tournament)
     },
 
     /** At startup: a change stored just before the bot stopped may not be in its post. Never throws. */
     async catchUp(now: Date): Promise<void> {
+      await checkPins(now)
       try {
         for (const { id, details, livePost } of await store.all()) if (livePost && !isPast(details, now)) changed(id)
       } catch (error) {
         log.error('Looking for live posts to rewrite - the next change of each rewrites it', error)
       }
-      await checkPins(now)
     }
   }
 }
