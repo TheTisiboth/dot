@@ -23,6 +23,7 @@ const CALENDAR_CLASSES = {
   day_button: `${ICON_BUTTON} font-normal`,
   today: '[&>button]:font-semibold [&>button]:text-primary',
   outside: 'opacity-40',
+  disabled: 'opacity-40 [&>button]:pointer-events-none',
   selected: '[&>button]:bg-primary [&>button]:text-primary-foreground'
 }
 
@@ -49,8 +50,8 @@ function Picker({ text, placeholder, children }: { text: string | undefined; pla
 
 const isoDay = (date: Date): string => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
 
-/** A day, YYYY-MM-DD, or '' for none, shown as the `fallback` day if any; `clearable` lets it go back to none. */
-export function DatePicker({ value, onPick, clearable = false, fallback = '' }: { value: string; onPick: (day: string) => void; clearable?: boolean; fallback?: string }) {
+/** A day, YYYY-MM-DD, or '' for none, shown as the `fallback` day if any; `clearable` lets it go back to none, `notPast` greys out the days before today. */
+export function DatePicker({ value, onPick, clearable = false, notPast = false, fallback = '' }: { value: string; onPick: (day: string) => void; clearable?: boolean; notPast?: boolean; fallback?: string }) {
   const shown = value === '' ? fallback : value
   const selected = shown === '' ? undefined : dayStart(shown)
   return (
@@ -63,6 +64,7 @@ export function DatePicker({ value, onPick, clearable = false, fallback = '' }: 
             autoFocus
             selected={selected}
             defaultMonth={selected}
+            disabled={notPast && { before: new Date() }}
             onSelect={date => { onPick(isoDay(date)); close() }}
             weekStartsOn={1}
             showOutsideDays

@@ -1,6 +1,6 @@
 import { log } from '#shared/logger'
 import { addedPost, deadlineReminder, tournamentCard, tournamentEvent } from '#tournament/domain/templates'
-import { type Answer, type ApplicationStatus, type Availability, type Tournament, type TournamentDetails, deadlineToRemind, headcount, isDeadlineNear, isOff, isPast } from '#tournament/domain/tournament'
+import { type Answer, type ApplicationStatus, type Availability, type Tournament, type TournamentDetails, dayMovedToPast, deadlineToRemind, headcount, isDeadlineNear, isOff, isPast } from '#tournament/domain/tournament'
 import { type TournamentChat, type TournamentStore } from '#tournament/ports'
 import { livePostOf, livePosts } from './livePosts'
 
@@ -22,6 +22,10 @@ type Outcome = { id: number } | { refused: string }
 type TeamTold = 'told' | 'notTold' | 'failed'
 
 const MISSING = { refused: 'this tournament is no longer there' }
+const PAST_DAY = {
+  startDate: { refused: 'the first day must not be in the past' },
+  endDate: { refused: 'the last day must not be in the past' }
+}
 const NOBODY = { refused: 'whoever applies must have logged in to the panel once' }
 
 /** The tournaments the team may play: any member adds and edits them, and answers whether they can play. */
@@ -83,20 +87,24 @@ export const tournaments = ({ store, record, chat, report, panelUrl }: Tournamen
     /** Those the shared calendar holds, past ones included: all but the ones the team does not play. */
     events: async () => (await store.all()).filter(({ status }) => !isOff(status)).map(({ id, details }) => tournamentEvent(id, details, pageOf(id))),
 
-    /** Posts it in the tournament chat, unless it is already past: as a live post if `withAnswers`, else for information only. */
+    /** Refused with a first day in the past. Posts it in the tournament chat: as a live post if `withAnswers`, else for information only. */
     async add(details: TournamentDetails, withAnswers: boolean, user: Member, now: Date): Promise<{ id: number; teamTold: TeamTold } | { refused: string }> {
+      const pastDay = dayMovedToPast(details, undefined, now)
+      if (pastDay) return PAST_DAY[pastDay]
       const applicants = await membersWith(details.applicantIds)
       if (!applicants) return NOBODY
       const id = await store.add(details)
       await record({ at: now, user, action: 'addTournament', before: undefined, after: { id, ...details } })
       // Its own post just said it, or the team knew already
       if (details.applyBy !== null && isDeadlineNear(details.applyBy, now)) await store.setRemindedFor(id, details.applyBy)
-      return { id, teamTold: isPast(details, now) ? 'notTold' : await tell(id, details, applicants, withAnswers, now) }
+      return { id, teamTold: await tell(id, details, applicants, withAnswers, now) }
     },
 
     async update(id: number, baseVersion: number, details: TournamentDetails, user: Member, now: Date): Promise<Outcome> {
       const tournament = await store.find(id)
       if (!tournament) return MISSING
+      const pastDay = dayMovedToPast(details, tournament.details, now)
+      if (pastDay) return PAST_DAY[pastDay]
       if (!await membersWith(details.applicantIds)) return NOBODY
       if (!await store.update(id, baseVersion, details)) return { refused: 'someone edited this tournament since you opened it: reload the page to edit it as it is now' }
       await record({ at: now, user, action: 'updateTournament', before: { id, ...tournament.details }, after: { id, ...details } })

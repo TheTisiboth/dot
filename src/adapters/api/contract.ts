@@ -327,9 +327,9 @@ export const contract = {
   tournaments: oc.output(z.array(tournament)),
   /** Who can be in charge of applying: whoever logged in to the panel; none for a guest. */
   tournamentMembers: oc.output(z.array(z.object({ id: z.number(), name: z.string(), /** Whether it is the one asking. */ mine: z.boolean() }))),
-  /** Posted in the tournament chat, if there is one and the tournament is not past; `withAnswers`: with buttons to answer there. `failed`: it is saved, but not posted. */
+  /** Refused with a first day in the past. Posted in the tournament chat, if there is one; `withAnswers`: with buttons to answer there. `failed`: it is saved, but not posted. */
   addTournament: oc.input(z.object({ details: tournamentSchema, withAnswers: z.boolean() })).output(tournamentId.extend({ teamTold: z.enum(['told', 'notTold', 'failed']) })),
-  /** Refused when someone edited it since `baseVersion`. */
+  /** Refused when someone edited it since `baseVersion`, or when it moves the first or last day to the past. */
   updateTournament: oc.input(tournamentId.extend({ baseVersion: z.number().int(), details: tournamentSchema })).output(tournamentId),
   /** Apart from the details: saving a form opened earlier must not put an old status back. */
   setTournamentStatus: oc.input(tournamentId.extend({ status: applicationStatus })).output(tournamentId),

@@ -86,8 +86,14 @@ export const headcount = (players: readonly Player[]): Headcount => {
 
 export const dayStart = (day: string) => new Date(`${day}T00:00`)
 
+const isBeforeToday = (day: string, now: Date): boolean => dayStart(day) < atTime(now, { hour: 0, minute: 0 })
+
 /** Whether its last day is over. */
-export const isPast = ({ endDate }: TournamentDetails, now: Date): boolean => dayStart(endDate) < atTime(now, { hour: 0, minute: 0 })
+export const isPast = ({ endDate }: TournamentDetails, now: Date): boolean => isBeforeToday(endDate, now)
+
+/** The day that may not be given to it: past, unless it is the one `stored`, so a tournament that started can still be edited. */
+export const dayMovedToPast = (details: TournamentDetails, stored: TournamentDetails | undefined, now: Date): 'startDate' | 'endDate' | undefined =>
+  (['startDate', 'endDate'] as const).find(day => details[day] !== stored?.[day] && isBeforeToday(details[day], now))
 
 /** Whether the team does not play it, for sure. */
 export const isOff = (status: ApplicationStatus): boolean => status === 'notAccepted' || status === 'cancelled'

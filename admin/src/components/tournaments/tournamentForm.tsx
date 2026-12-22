@@ -44,9 +44,9 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
         <Group title="The tournament">
           <form.AppField name="name">{field => <field.TextField label="Name" />}</form.AppField>
           <div className="grid grid-cols-2 gap-3">
-            <form.AppField name="startDate">{field => <field.TextField label="First day" type="date" />}</form.AppField>
+            <form.AppField name="startDate">{field => <field.TextField label="First day" type="date" notPast />}</form.AppField>
             <form.Subscribe selector={state => state.values.startDate}>
-              {startDate => <form.AppField name="endDate">{field => <field.TextField label="Last day" type="date" optional fallback={startDate} />}</form.AppField>}
+              {startDate => <form.AppField name="endDate">{field => <field.TextField label="Last day" type="date" optional notPast fallback={startDate} />}</form.AppField>}
             </form.Subscribe>
           </div>
           <p className="text-sm text-muted-foreground">Two weekends? Add it twice, so each has its own players.</p>
