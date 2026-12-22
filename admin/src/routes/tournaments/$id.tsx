@@ -5,11 +5,10 @@ import { useCan } from '@/auth'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { PlayerLists } from '@/components/tournaments/playerLists'
 import { TournamentNotFound } from '@/components/tournaments/tournamentNotFound'
-import { StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
+import { STATUS_TONES, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
 import { Refusal } from '@/components/ui/refusal'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Labelled } from '@/components/ui/labelled'
 import { Select } from '@/components/ui/select'
 import { APPLICATION_LABELS, formatFee } from '@/format'
 import { useOrpc } from '@/orpc'
@@ -36,17 +35,16 @@ const useTournament = (id: string): Tournament => {
 const STATUSES = Object.keys(APPLICATION_LABELS) as Tournament['status'][]
 const statusOf = (value: string): Tournament['status'] => STATUSES.find(status => status === value) ?? 'notApplied'
 
+/** The status of our application, changed where it is shown. */
 function StatusSelect({ id, status }: { id: number; status: Tournament['status'] }) {
   const orpc = useOrpc()
   const change = useMutation(orpc.setTournamentStatus.mutationOptions())
   const { shown, pending, save } = useOptimisticSave(status, change.mutateAsync, input => input.status)
   return (
-    <div className="flex flex-col gap-1">
-      <Labelled label="Our application">
-        <Select value={shown} disabled={pending} options={STATUSES.map(value => [value, APPLICATION_LABELS[value]])} onPick={value => { save({ id, status: statusOf(value) }) }} className="w-72 max-w-full" />
-      </Labelled>
-      <Refusal error={change.error} />
-    </div>
+    <>
+      <Select label="Our application" tone={STATUS_TONES[shown]} value={shown} disabled={pending} options={STATUSES.map(value => [value, APPLICATION_LABELS[value]])} onPick={value => { save({ id, status: statusOf(value) }) }} className="max-w-full" />
+      <Refusal error={change.error} className="w-full" />
+    </>
   )
 }
 
@@ -57,7 +55,7 @@ function DeleteTournament({ id, onBack }: { id: number; onBack: () => void }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
       Delete it for good, with everyone's answers?
-      <Button size="sm" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}>Confirm</Button>
+      <Button variant="danger" size="sm" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}>Confirm</Button>
       <Button variant="ghost" size="sm" onClick={onBack}>Back</Button>
       <Refusal error={remove.error} />
     </span>
@@ -91,19 +89,18 @@ function TournamentPage() {
       <Link to="/tournaments" className="self-start underline">Back to the tournaments</Link>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold">{tournament.details.name}</h1>
-        <StatusBadge status={tournament.status} />
+        <StatusSelect id={tournament.id} status={tournament.status} />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>Edit</Link>
+        <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'edit', size: 'sm' })}>Edit</Link>
         {can('deleteTournaments') && (deleting
           ? <DeleteTournament id={tournament.id} onBack={() => { setDeleting(false) }} />
-          : <Button variant="outline" size="sm" onClick={() => { setDeleting(true) }}>Delete</Button>)}
+          : <Button variant="danger" size="sm" onClick={() => { setDeleting(true) }}>Delete</Button>)}
       </div>
       <Card aria-label="About" className="flex flex-col gap-2">
         <TournamentSummary tournament={tournament} />
         <MoreInfo {...tournament} />
       </Card>
-      <StatusSelect id={tournament.id} status={tournament.status} />
       {!isPast(tournament) && <MyAnswer tournament={tournament} />}
       <PlayerLists tournament={tournament} />
     </div>

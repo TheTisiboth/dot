@@ -18,4 +18,7 @@ export const Default: Story = { render: () => <Picked label="Level" options={[['
 /** An option worth '' stands for "any" or "not known". */
 export const WithBlankOption: Story = { render: () => <Picked label="Surface" options={[['', 'Not known yet'], ['grass', 'Grass'], ['sand', 'Sand']]} /> }
 
+/** A status that is changed where it is shown. */
+export const WithTone: Story = { render: () => <Select label="Our application" tone="warning" value="applied" options={[['applied', 'Applied'], ['confirmed', 'Confirmed']]} onPick={() => undefined} /> }
+
 export const Placeholder: Story = { render: () => <Picked label="In charge" options={[['1', 'Alex'], ['2', 'Sam']]} placeholder="Pick someone" /> }

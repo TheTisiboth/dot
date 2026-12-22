@@ -13,6 +13,10 @@ export const Ghost: Story = { args: { variant: 'ghost', children: 'Back' } }
 
 export const Outline: Story = { args: { variant: 'outline', children: 'Edit' } }
 
+export const Edit: Story = { args: { variant: 'edit', children: 'Edit' } }
+
+export const Danger: Story = { args: { variant: 'danger', children: 'Delete' } }
+
 export const Small: Story = { args: { size: 'sm', children: 'Confirm' } }
 
 export const ExtraSmall: Story = { args: { variant: 'ghost', size: 'xs', children: 'Remove' } }

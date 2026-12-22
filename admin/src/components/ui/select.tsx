@@ -1,6 +1,7 @@
 import { Content, Icon, Item, ItemIndicator, ItemText, Portal, Root, Trigger, Value, Viewport } from '@radix-ui/react-select'
 import { Check, ChevronDown } from 'lucide-react'
 import { INPUT } from './input'
+import { TONE_DOTS } from './pill'
 
 /** A value and the text shown for it. */
 export type Option = readonly [value: string, text: string]
@@ -10,9 +11,9 @@ const BLANK = '\u2205'
 
 /**
  * shadcn/ui's select: one of the `options`, the `placeholder` while none is.
- * Named by its `Labelled`, or else by `label`.
+ * Named by its `Labelled`, or else by `label`. With a `tone`, a dot in the colour of the status it changes.
  */
-export function Select({ value, options, onPick, placeholder, disabled, className = '', label }: {
+export function Select({ value, options, onPick, placeholder, disabled, className = '', label, tone }: {
   value: string;
   options: readonly Option[];
   onPick: (value: string) => void;
@@ -20,12 +21,16 @@ export function Select({ value, options, onPick, placeholder, disabled, classNam
   disabled?: boolean;
   className?: string;
   label?: string;
+  tone?: keyof typeof TONE_DOTS;
 }) {
   const picked = options.some(([option]) => option === value) ? value || BLANK : ''
   return (
     <Root value={picked} onValueChange={choice => { onPick(choice === BLANK ? '' : choice) }} disabled={disabled}>
       <Trigger aria-label={label} className={`${INPUT} inline-flex items-center justify-between gap-2 text-left whitespace-nowrap data-placeholder:text-muted-foreground *:first:truncate ${className}`}>
-        <Value placeholder={placeholder} />
+        <span>
+          {tone && <span aria-hidden className={`mr-2 inline-block size-2.5 rounded-full ${TONE_DOTS[tone]}`} />}
+          <Value placeholder={placeholder} />
+        </span>
         <Icon className="shrink-0"><ChevronDown aria-hidden className="size-4 text-muted-foreground" /></Icon>
       </Trigger>
       <Portal>

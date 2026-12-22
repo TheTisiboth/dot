@@ -20,7 +20,7 @@ function RemovePickup({ player: { id, name } }: { player: Player }) {
   const remove = useMutation(orpc.removePickup.mutationOptions())
   return (
     <>
-      <Button variant="ghost" size="xs" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}>Remove</Button>
+      <Button variant="danger" size="xs" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}>Remove</Button>
       <Refusal error={remove.error} />
     </>
   )

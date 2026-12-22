@@ -43,7 +43,7 @@ export function TrainingSettings({ tab }: { tab: TrainingTab }) {
                 <div key={`practice-${String(index)}`} className="flex flex-wrap items-end gap-3">
                   <form.AppField name={`seasons.${season}.practices[${index}].day`}>{field => <field.WeekdayField label="Day" />}</form.AppField>
                   <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeField label="Start time" />}</form.AppField>
-                  <Button variant="ghost" size="sm" onClick={() => { practices.removeValue(index) }}>Remove</Button>
+                  <Button variant="danger" size="sm" onClick={() => { practices.removeValue(index) }}>Remove</Button>
                 </div>
               ))}
               <practices.Errors />

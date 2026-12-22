@@ -50,7 +50,7 @@ function QuizQuestion() {
         <code className="ml-2 text-xs font-normal text-muted-foreground">{question.id}</code>
       </h1>
       <div className="flex gap-2">
-        <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>Edit</Link>
+        <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'edit', size: 'sm' })}>Edit</Link>
         {archiving
           ? <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(false) }} />
           : <Button variant="ghost" size="sm" onClick={() => { setArchiving(true) }}>{archived ? 'Unarchive' : 'Archive'}</Button>}
