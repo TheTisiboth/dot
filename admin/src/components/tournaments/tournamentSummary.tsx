@@ -32,27 +32,28 @@ const deadlineText = (applyBy: string): string => {
 
 function Line({ icon: Icon, className = '', children }: { icon: LucideIcon; className?: string; children: ReactNode }) {
   return (
-    <p className={`flex items-center gap-2 ${className}`}>
-      <Icon aria-hidden className="size-4 shrink-0" />
+    <p className={`flex gap-2 ${className}`}>
+      <Icon aria-hidden className="h-lh w-4 shrink-0" />
       <span>{children}</span>
     </p>
   )
 }
 
-/** By when to apply, while the team still can. */
-function Deadline({ tournament }: { tournament: Tournament }) {
-  const { status, details: { applyBy } } = tournament
-  if (status !== 'notApplied' || isPast(tournament)) return null
-  if (applyBy === null) return <Line icon={CalendarClock}>Application deadline not announced yet</Line>
+/** Whether the team can still apply. */
+export const canApply = (tournament: Tournament) => tournament.status === 'notApplied' && !isPast(tournament)
+
+/** By when to apply; `unknown` is said while it is not announced. */
+export function Deadline({ applyBy, unknown }: { applyBy: string | null; unknown: string }) {
+  if (applyBy === null) return <Line icon={CalendarClock}>{unknown}</Line>
   const near = daysUntil(applyBy) <= DEADLINE_NEAR_DAYS
   return <Line icon={near ? TriangleAlert : CalendarClock} className={near ? 'font-medium text-red-700' : ''}>{deadlineText(applyBy)}</Line>
 }
 
 /** Their names, each opening their Telegram chat when they have a username. */
-function Applicants({ applicants }: Pick<Tournament, 'applicants'>) {
+export function Applicants({ applicants, label = '' }: Pick<Tournament, 'applicants'> & { label?: string }) {
   return (
     <Line icon={User}>
-      {'In charge of applying: '}
+      {label}
       {applicants.map(({ id, name, username }, index) => (
         <Fragment key={id}>
           {index > 0 && ', '}
@@ -69,13 +70,16 @@ const COUNTS = {
   out: { icon: CircleX, label: 'can\'t join', color: 'text-muted-foreground' }
 }
 
+/** The card's tone for each answer. */
+export const AVAILABILITY_TONES = { in: 'joining', maybe: 'maybe', out: 'out' } as const
+
 export function AvailabilityIcon({ availability }: { availability: keyof typeof COUNTS }) {
   const { icon: Icon, color } = COUNTS[availability]
   return <Icon aria-hidden className={`size-4 shrink-0 ${color}`} />
 }
 
 /** An icon and a number, its meaning and the names counted as the tooltip and for screen readers. */
-export function Count({ availability, count, names = [] }: { availability: keyof typeof COUNTS; count: number; names?: string[] }) {
+function Count({ availability, count, names = [] }: { availability: keyof typeof COUNTS; count: number; names?: string[] }) {
   const meaning = `${count} ${COUNTS[availability].label}`
   return (
     // The end: the tooltip grows to the left, never past a phone's right edge. Focusable: a tap shows the tooltip
@@ -97,7 +101,7 @@ export const playsAs = (matching: Matching) => (player: Player) => (player.match
 export const matchingsOf = ({ unset }: Tournament['headcount']): Matching[] => unset.in + unset.maybe > 0 ? ['fmp', 'mmp', 'unset'] : ['fmp', 'mmp']
 
 /** How many join and may, of those who play as `matching`, named when `players` are given. */
-export function MatchingCounts({ matching, headcount, players = [] }: { matching: Matching; headcount: Tournament['headcount']; players?: Player[] }) {
+function MatchingCounts({ matching, headcount, players = [] }: { matching: Matching; headcount: Tournament['headcount']; players?: Player[] }) {
   const { in: joining, maybe } = headcount[matching]
   const playing = players.filter(playsAs(matching))
   return (
@@ -121,17 +125,25 @@ export function Headcount({ headcount, players }: Pick<Tournament, 'headcount' |
   )
 }
 
+export function When({ details: { startDate, endDate } }: Pick<Tournament, 'details'>) {
+  return <Line icon={CalendarDays} className="font-medium">{formatDays(startDate, endDate)}</Line>
+}
+
+export function Where({ details: { location, locationUrl } }: Pick<Tournament, 'details'>) {
+  return <Line icon={MapPin} className="font-medium">{locationUrl ? <a href={locationUrl} target="_blank" rel="noreferrer" title="Open the map" className="underline">{location}</a> : location}</Line>
+}
+
 /** When, where, how it is played, and the application. */
 export function TournamentSummary({ tournament }: { tournament: Tournament }) {
-  const { details: { startDate, endDate, location, locationUrl, division, format, surface, level }, applicants } = tournament
+  const { details: { division, format, surface, level, applyBy }, applicants } = tournament
   const played = [division && DIVISION_LABELS[division], format && FORMAT_LABELS[format], surface && SURFACE_LABELS[surface], level && LEVEL_LABELS[level]].filter(Boolean)
   return (
     <>
-      <Line icon={CalendarDays} className="font-medium">{formatDays(startDate, endDate)}</Line>
-      <Line icon={MapPin} className="font-medium">{locationUrl ? <a href={locationUrl} target="_blank" rel="noreferrer" title="Open the map" className="underline">{location}</a> : location}</Line>
+      <When details={tournament.details} />
+      <Where details={tournament.details} />
       {played.length > 0 && <Line icon={Disc3}>{played.join(' · ')}</Line>}
-      <Deadline tournament={tournament} />
-      {applicants.length > 0 && <Applicants applicants={applicants} />}
+      {canApply(tournament) && <Deadline applyBy={applyBy} unknown="Application deadline not announced yet" />}
+      {applicants.length > 0 && <Applicants applicants={applicants} label="In charge of applying: " />}
     </>
   )
 }

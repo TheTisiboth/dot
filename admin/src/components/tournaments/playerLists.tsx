@@ -1,18 +1,22 @@
 import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { pickupSchema } from '#contract'
 import { useAppForm } from '@/components/form'
 import { MATCHING_CHOICES } from '@/components/tournaments/myAnswer'
+import { ActionIcon } from '@/components/ui/actionIcon'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Pill } from '@/components/ui/pill'
-import { Count, Headcount, MatchingCounts, type Tournament, matchingsOf, playsAs } from './tournamentSummary'
+import { MATCHING_LABELS } from '@/format'
 import { useOrpc } from '@/orpc'
+import { AVAILABILITY_TONES, AvailabilityIcon, Headcount, type Tournament, matchingsOf, playsAs } from './tournamentSummary'
 
 type Player = Tournament['players'][number]
+type Matching = keyof typeof MATCHING_LABELS
 /** A pickup being added: what they play as is picked in the form. */
 interface Pickup { id: number; name: string; availability: 'in' | 'maybe'; matching?: Player['matching']; note?: string | null }
 
@@ -21,22 +25,22 @@ function RemovePickup({ player: { id, name } }: { player: Player }) {
   const remove = useMutation(orpc.removePickup.mutationOptions())
   return (
     <>
-      <Button variant="danger" size="xs" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}>Remove</Button>
-      <Refusal error={remove.error} />
+      <Button variant="remove" size="icon" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}><ActionIcon action="remove" /></Button>
+      <Refusal error={remove.error} className="w-full" />
     </>
   )
 }
 
 /** Captains first. */
-function Names({ players }: { players: Player[] }) {
+function Names({ players, className }: { players: Player[]; className?: string }) {
   return (
-    <ul>
+    <ul className={className}>
       {[...players].sort((one, other) => Number(other.captain) - Number(one.captain)).map(player => (
-        <li key={player.id} className="flex min-h-6 flex-wrap items-center gap-x-2">
-          <div className="flex min-w-0 flex-1 flex-wrap gap-x-2">
+        <li key={player.id} className="flex min-h-9 break-inside-avoid flex-wrap items-center gap-x-2 py-1">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
             {player.mine ? `${player.name} (you)` : player.name}
             {player.captain && <Pill tone="warning">Captain</Pill>}
-            <span className="text-muted-foreground">{[player.note, player.addedBy && `added by ${player.addedBy}`].filter(Boolean).join(' · ')}</span>
+            <span className="w-full text-muted-foreground">{[player.note, player.addedBy && `added by ${player.addedBy}`].filter(Boolean).join(' · ')}</span>
           </div>
           {player.addedBy && <RemovePickup player={player} />}
         </li>
@@ -45,15 +49,37 @@ function Names({ players }: { players: Player[] }) {
   )
 }
 
-function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
+const TITLES = { in: 'In', maybe: 'Maybe', out: 'Can\'t join' }
+
+function Section({ availability, count, className, children }: { availability: Player['availability']; count: number; className?: string; children: ReactNode }) {
   const titleId = useId()
   return (
-    <Card aria-labelledby={titleId} className="flex flex-col gap-2">
-      <h3 id={titleId}>{title}</h3>
+    <Card tone={AVAILABILITY_TONES[availability]} aria-labelledby={titleId} className={className}>
+      <h3 id={titleId} className="mb-2 flex items-center gap-2 text-base font-semibold">
+        <AvailabilityIcon availability={availability} />
+        {TITLES[availability]}
+        {' '}
+        <span className="ml-auto">{count}</span>
+      </h3>
       {children}
     </Card>
   )
 }
+
+const Nobody = () => <p className="py-1.5 text-muted-foreground">Nobody yet</p>
+
+function MatchingGroup({ matching, players, className }: { matching: Matching; players: Player[]; className?: string }) {
+  const titleId = useId()
+  return (
+    <section aria-labelledby={titleId} className={className}>
+      <h4 id={titleId} className="mb-1 border-b border-foreground/15 pb-1 font-semibold">{`${MATCHING_LABELS[matching]} · ${players.length}`}</h4>
+      {players.length > 0 ? <Names players={players} /> : <Nobody />}
+    </section>
+  )
+}
+
+/** Side by side, as a line needs both; who did not say goes under the first. */
+const IN_PLACES: Record<Matching, string> = { fmp: '', mmp: 'sm:col-start-2 sm:row-span-2 sm:row-start-1', unset: 'sm:col-start-1' }
 
 function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
   const orpc = useOrpc()
@@ -88,7 +114,7 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
   )
 }
 
-/** Who joins and who may, by matching, as a line needs both; then who cannot, so that nobody asks them again. */
+/** Who joins, then who may, by matching; then who cannot, so that nobody asks them again. */
 export function PlayerLists({ tournament: { id, players, headcount } }: { tournament: Tournament }) {
   const [adding, setAdding] = useState(false)
   const { fmp, mmp, unset, out } = headcount
@@ -100,41 +126,44 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
     </div>
   )
   const who = (availability: Player['availability']) => players.filter(player => player.availability === availability)
+  const groupsOf = (group: Player[]) => matchingsOf(headcount).map(matching => ({ matching, players: group.filter(playsAs(matching)) }))
+  const joining = who('in')
+  const maybe = who('maybe')
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Players</h2>
-        {!adding && <Button size="sm" onClick={() => { setAdding(true) }}>Add a pickup</Button>}
+        {!adding && (
+          <Button size="sm" onClick={() => { setAdding(true) }}>
+            <Plus aria-hidden className="size-4" />
+            Add a pickup
+          </Button>
+        )}
       </div>
       {adding && <AddPickup id={id} onDone={() => { setAdding(false) }} />}
-      <div className="grid gap-3 sm:grid-cols-2">
-        {matchingsOf(headcount).map(matching => {
-          const maybe = who('maybe').filter(playsAs(matching))
-          return (
-            <Section key={matching} title={<MatchingCounts matching={matching} headcount={headcount} />}>
-              <Names players={who('in').filter(playsAs(matching))} />
-              {maybe.length > 0 && (
-                <div className="border-t border-border pt-2">
-                  <h4 className="font-medium">Maybe</h4>
-                  <Names players={maybe} />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Section availability="in" count={joining.length} className={maybe.length > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}>
+          {joining.length === 0
+            ? <Nobody />
+            : (
+                <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2 sm:grid-rows-[auto_1fr]">
+                  {groupsOf(joining).filter(({ matching, players: group }) => matching !== 'unset' || group.length > 0).map(group => <MatchingGroup key={group.matching} {...group} className={IN_PLACES[group.matching]} />)}
                 </div>
               )}
-            </Section>
-          )
-        })}
-      </div>
-      {out > 0 && (
-        <Section title={(
-          <>
-            <strong>Can&apos;t join</strong>
-            {' '}
-            <Count availability="out" count={out} />
-          </>
-        )}
-        >
-          <Names players={who('out')} />
         </Section>
-      )}
+        {maybe.length > 0 && (
+          <Section availability="maybe" count={maybe.length}>
+            <div className="flex flex-col gap-3">
+              {groupsOf(maybe).filter(({ players: group }) => group.length > 0).map(group => <MatchingGroup key={group.matching} {...group} />)}
+            </div>
+          </Section>
+        )}
+        {out > 0 && (
+          <Section availability="out" count={out} className="lg:col-span-3">
+            <Names players={who('out')} className="gap-x-8 sm:columns-2 lg:columns-3" />
+          </Section>
+        )}
+      </div>
     </div>
   )
 }

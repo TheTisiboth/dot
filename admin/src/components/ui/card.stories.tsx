@@ -13,3 +13,14 @@ export const Default: StoryObj<typeof Card> = {
     </Card>
   )
 }
+
+/** Who joins, who may and who cannot. */
+export const Tones: StoryObj<typeof Card> = {
+  render: () => (
+    <div className="flex max-w-sm flex-col gap-3 text-sm">
+      <Card tone="joining">In</Card>
+      <Card tone="maybe">Maybe</Card>
+      <Card tone="out">Can&apos;t join</Card>
+    </div>
+  )
+}

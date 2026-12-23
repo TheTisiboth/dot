@@ -15,6 +15,8 @@ export const buttonVariants = cva(
         edit: 'bg-tram/50 hover:bg-tram/70',
         /** Deletes or removes something: no way back but adding it again. */
         danger: 'bg-red-100 text-red-800 hover:bg-red-200',
+        /** The same as a bare cross, where a list has many of them. */
+        remove: 'text-red-800 hover:bg-red-100',
         /** In a PillGroup on the green of the page, for links. */
         menu: 'hover:bg-white/15 data-[status=active]:text-foreground',
         /** In a PillGroup on a light background, for buttons with `aria-pressed`. */
@@ -26,8 +28,6 @@ export const buttonVariants = cva(
       size: {
         default: 'h-9 px-4 py-2',
         sm: 'h-8 px-3',
-        /** In a line of text, as in a list of names. */
-        xs: 'h-6 px-2',
         icon: 'group relative size-8'
       }
     },

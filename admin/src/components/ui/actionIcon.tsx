@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Ban, CalendarClock, Eye, Megaphone, Pencil, Undo2 } from 'lucide-react'
+import { Archive, ArchiveRestore, Ban, CalendarClock, Eye, Megaphone, Pencil, Undo2, X } from 'lucide-react'
 import { Tooltip } from './tooltip'
 
 const ACTIONS = {
@@ -9,7 +9,8 @@ const ACTIONS = {
   preview: { icon: Eye, label: 'Preview' },
   edit: { icon: Pencil, label: 'Edit' },
   archive: { icon: Archive, label: 'Archive' },
-  unarchive: { icon: ArchiveRestore, label: 'Unarchive' }
+  unarchive: { icon: ArchiveRestore, label: 'Unarchive' },
+  remove: { icon: X, label: 'Remove' }
 }
 
 /** What a button or link of size `icon` holds: the action's icon, its label as the tooltip and accessible name. */

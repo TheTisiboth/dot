@@ -184,7 +184,7 @@ test('once you played as something, an answer is one tap, on another tournament 
 test('once answered, the buttons make way for one line; Change brings them back, and Back leaves the answer as it was', async () => {
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ players: [MINE] })] }), LIST)
 
-  expect(await screen.findByText(/You may join as FMP/)).toHaveTextContent(SUNDAY)
+  expect((await screen.findByText(/You may join as FMP/)).closest('p')).toHaveTextContent(SUNDAY)
   expect(screen.queryByRole('button', { name: OUT })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Change' }))
   expect(screen.getByRole('button', { name: 'Maybe' })).toHaveAttribute('aria-pressed', 'true')
@@ -249,8 +249,9 @@ test('the city opens the map, and is only a name without a map link', async () =
 test('fees are shown in euros, with cents only when there are some', async () => {
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ details: { teamFee: 80, playerFee: 12.5 } })] }), PAGE)
 
-  expect(await screen.findByText(/^Team fee/)).toHaveTextContent(/ 80€$/)
-  expect(screen.getByText(/^Player fee/)).toHaveTextContent(/ 12\.50€$/)
+  const details = await screen.findByRole('region', { name: 'Details' })
+  expect(details).toHaveTextContent(/Team fee80€/)
+  expect(details).toHaveTextContent(/Player fee12\.50€/)
 })
 
 test('a fee is saved as a number, and as none once blanked', async () => {
@@ -264,14 +265,16 @@ test('a fee is saved as a number, and as none once blanked', async () => {
   await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ details: expect.objectContaining({ teamFee: null, playerFee: 12.5 }) as object })]) })
 })
 
-test('a tournament\'s page groups who joins and who may by matching, with both counts, then who cannot, and takes only pickups off', async () => {
+test('a tournament\'s page counts and groups who joins, then who may, by matching, then who cannot, and takes only pickups off', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { removePickup: procedure }), PAGE)
 
-  expect(await screen.findByRole('region', { name: /^FMP 1 joining 1 maybe/ })).toHaveTextContent(/Alex.*only Sunday.*Maybe.*Robin/)
-  const mmp = screen.getByRole('region', { name: /^MMP 1 joining/ })
-  expect(mmp).toHaveTextContent(/Anja.*added by Alex/)
-  expect(mmp).not.toHaveTextContent(/maybe/i)
+  const joining = within(await screen.findByRole('region', { name: 'In 2' }))
+  expect(joining.getByRole('region', { name: /^FMP.*1/ })).toHaveTextContent(/Alex.*only Sunday/)
+  expect(joining.getByRole('region', { name: /^MMP.*1/ })).toHaveTextContent(/Anja.*added by Alex/)
+  const maybe = within(screen.getByRole('region', { name: 'Maybe 1' }))
+  expect(maybe.getByRole('region', { name: /^FMP.*1/ })).toHaveTextContent(/Robin/)
+  expect(maybe.queryByRole('region', { name: /^MMP/ })).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: /^Can't join 1/ })).toHaveTextContent(/Jo/)
   const removals = screen.getAllByRole('button', { name: /^Remove/ })
   expect(removals).toHaveLength(1)
@@ -493,7 +496,7 @@ test('captains are picked among whoever answered, playing or not, never a pickup
   unmount()
 
   renderAt(clientWith(async () => PLAYER, { tournaments }), PAGE)
-  expect(await screen.findByRole('region', { name: /^FMP/ })).toHaveTextContent(/Kim.*Captain.*Alex/)
+  expect(await screen.findByRole('region', { name: /^In / })).toHaveTextContent(/Kim.*Captain.*Alex/)
   expect(screen.getAllByText('Captain')).toHaveLength(1)
 })
 
@@ -508,6 +511,18 @@ test('the time plan is added once it is known, and opens from the tournament\'s 
 
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ details: { website: null, timePlan } })] }), PAGE)
   expect(await screen.findByRole('link', { name: 'Time plan' })).toHaveAttribute('href', timePlan)
+})
+
+test('long notes are cut until asked for whole; short ones are shown as they are', async () => {
+  const withNotes = (notes: string) => clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ details: { notes } })] })
+  const { unmount } = renderAt(withNotes('Indoor shoes only'), PAGE)
+  await screen.findByText('Indoor shoes only')
+  expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+  unmount()
+
+  renderAt(withNotes('Indoor shoes only. '.repeat(50)), PAGE)
+  fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+  expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('a tournament that is gone says so, with a way back', async () => {
@@ -573,7 +588,7 @@ test('who answered in the chat without saying what they play as is listed apart,
   const unset = tournamentWith({ headcount: { fmp: { in: 0, maybe: 0 }, mmp: { in: 0, maybe: 0 }, unset: { in: 1, maybe: 0 }, out: 0 }, players: [{ ...MINE, availability: 'in', matching: null, note: null }] })
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [unset], setAvailability: procedure }), PAGE)
 
-  expect(await screen.findByRole('region', { name: /not set 1 joining/ })).toHaveTextContent(PLAYER.name)
+  expect(await screen.findByRole('region', { name: /not set.*1/ })).toHaveTextContent(PLAYER.name)
   fireEvent.click(screen.getByRole('button', { name: 'Set it' }))
   fireEvent.click(screen.getByLabelText(FMP))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
