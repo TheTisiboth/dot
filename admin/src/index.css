@@ -51,6 +51,11 @@
   --animate-walk: walk 11s linear both;
 }
 
+/* The page stays put behind a full-screen view */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 @keyframes rise {
   from { opacity: 0; translate: 0 0.75rem; }
 }

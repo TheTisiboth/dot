@@ -19,3 +19,10 @@ globalThis.ResizeObserver = class {
 
 // jsdom has no layout: Radix's select scrolls the picked option into view
 Element.prototype.scrollIntoView = () => {}
+
+// jsdom opens no dialog
+HTMLDialogElement.prototype.showModal = function () { this.open = true }
+HTMLDialogElement.prototype.close = function () {
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}

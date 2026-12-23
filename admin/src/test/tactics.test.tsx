@@ -28,7 +28,10 @@ const answering = (answer: () => Response) => {
 }
 const pickFiles = async (...files: File[]) => { fireEvent.change(await screen.findByLabelText(ADD_FILES), { target: { files } }) }
 
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 test('the search finds a tactic by its title, other names or roles; mode and side narrow it further', async () => {
   renderAt(clientWith(async () => PLAYER, { tactics }), LIST)
@@ -69,6 +72,30 @@ test('the gallery shows the picture picked in place of the video', async () => {
 
   expect(gallery.getByRole('img', { name: 'The trap' })).toHaveAttribute('src', `/files/${PICTURE}`)
   expect(gallery.queryByText('Walkthrough')).not.toBeInTheDocument()
+})
+
+test('the gallery opens over the whole window where it was, a video too; the arrow keys go through it but not from inside a video, and closing stays on the last one', async () => {
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  const media = [{ file: VIDEO, caption: 'Walkthrough' }, { file: PICTURE, caption: 'The trap' }]
+  renderAt(clientWith(async () => PLAYER, { tactics: async () => [tacticWith({ details: { media } })] }), PAGE)
+  const video = await screen.findByLabelText<HTMLVideoElement>('Walkthrough', { selector: 'figure > div > video' })
+  video.currentTime = 42
+
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+  const view = screen.getByRole('dialog', { name: ZONE })
+  const large = within(view).getByLabelText('Walkthrough')
+  expect(pause).toHaveBeenCalled()
+  expect(large).toHaveAttribute('src', `/files/${VIDEO}#t=42`)
+
+  fireEvent.keyDown(large, { key: 'ArrowRight' })
+  expect(large).toBeInTheDocument()
+  fireEvent.keyDown(view, { key: 'ArrowRight' })
+  expect(within(view).getByRole('img', { name: 'The trap' })).toBeInTheDocument()
+
+  fireEvent.click(within(view).getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('img', { name: 'The trap' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent('2 of 2')
 })
 
 test('only a trainer deletes a tactic, after a confirmation', async () => {

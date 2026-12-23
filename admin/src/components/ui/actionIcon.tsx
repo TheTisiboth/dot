@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowUp, Ban, CalendarClock, Eye, Megaphone, Pencil, Undo2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowUp, Ban, CalendarClock, Eye, Maximize, Megaphone, Pencil, Undo2, X } from 'lucide-react'
 import { Tooltip } from './tooltip'
 
 const ACTIONS = {
@@ -6,6 +6,7 @@ const ACTIONS = {
   cancel: { icon: Ban, label: 'Cancel training' },
   move: { icon: CalendarClock, label: 'Change training' },
   undo: { icon: Undo2, label: 'Back to the schedule' },
+  fullScreen: { icon: Maximize, label: 'Full screen' },
   preview: { icon: Eye, label: 'Preview' },
   edit: { icon: Pencil, label: 'Edit' },
   archive: { icon: Archive, label: 'Archive' },
