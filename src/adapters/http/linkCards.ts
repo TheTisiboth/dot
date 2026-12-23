@@ -12,6 +12,7 @@ interface LinkCard {
 
 interface LinkCardDeps {
   tournament: (id: number) => Promise<LinkCard | undefined>;
+  tactic: (id: number) => Promise<LinkCard | undefined>;
   question: (id: string) => Promise<LinkCard | undefined>;
   panelUrl: URL;
 }
@@ -19,10 +20,12 @@ interface LinkCardDeps {
 const tag = (property: string, content: string) => `<meta property="${property}" content="${escapeHtml(content)}" />`
 
 /** The head tags Telegram builds a link's card from, for the panel page at `path`; empty for a page without a card. Never throws: the page matters more. */
-export const linkCards = ({ tournament, question, panelUrl }: LinkCardDeps) => {
+export const linkCards = ({ tournament, tactic, question, panelUrl }: LinkCardDeps) => {
   const cardAt = async (path: string): Promise<LinkCard | undefined> => {
     const tournamentId = /^\/tournaments\/(\d{1,9})$/.exec(path)?.[1]
     if (tournamentId) return await tournament(Number(tournamentId))
+    const tacticId = /^\/tactics\/(\d{1,9})$/.exec(path)?.[1]
+    if (tacticId) return await tactic(Number(tacticId))
     const questionId = /^\/quiz\/([^/]+)$/.exec(path)?.[1]
     return questionId ? await question(questionId) : undefined
   }

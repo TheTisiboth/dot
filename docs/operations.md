@@ -23,6 +23,14 @@ docker cp frisbee-bot:/data/dot.db ./dot-copy.db
 npx prisma studio --url "file://$PWD/dot-copy.db"   # or sqlite3 dot-copy.db
 ```
 
+## Tactic files
+
+The pictures and videos uploaded for the tactics are in `tactics/` next to the database, `/data/tactics` in the
+container: a backup needs that folder too, the database only holds their names. Once a week and at startup, those no
+tactic shows for over a day are deleted: `🧹 Tactic files no longer used, deleted: N`.
+
+An upload that stops midway on a slow connection may be the proxy's time limit for one request, not the bot's.
+
 ## Training purge
 
 At startup and each Monday 04:30, the log says how many training rows went past their retention (Settings, Data

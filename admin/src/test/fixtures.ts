@@ -12,9 +12,10 @@ type Question = ApiOutputs['quizQuestion']
 type Draft = ApiOutputs['quizDraft']
 type Requests = ApiOutputs['quizRequests']
 type Tournament = ApiOutputs['tournaments'][number]
+type Tactic = ApiOutputs['tactics'][number]
 
 export const PLAYER: Me = { telegramId: '3', name: 'Kim', role: 'user', permissions: ['usePanel'] }
-export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments'] }
+export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments', 'deleteTactics'] }
 export const ADMIN: Me = { telegramId: '2', name: 'Alex', role: 'admin', permissions: [...TRAINER.permissions, 'editBotSettings', 'seeBotHealth'] }
 export const PLACE = { name: 'Beach Courts' }
 export const POST_LINK = 'https://t.me/c/1234/42'
@@ -119,5 +120,14 @@ export const tournamentWith = ({ details, ...rest }: Partial<Omit<Tournament, 'd
     { id: 3, name: 'Robin', availability: 'maybe', matching: 'fmp', note: null, addedBy: null, captain: false, mine: false },
     { id: 4, name: 'Jo', availability: 'out', matching: null, note: null, addedBy: null, captain: false, mine: false }
   ],
+  ...rest
+})
+export const tacticWith = ({ details, ...rest }: Partial<Omit<Tactic, 'details'>> & { details?: Partial<Tactic['details']> } = {}): Tactic => ({
+  id: 1,
+  version: 1,
+  details: {
+    title: 'Force-right Zone', side: 'defence', modes: ['indoor'], summary: 'Trap them on the right', description: 'Force the disc to the right.', cover: null,
+    goals: ['Trap the handler'], roles: [{ name: 'Loose Wing', job: 'Poaches overheads' }], aliases: [], media: [], links: [{ label: 'Zone basics', url: 'https://example.com' }], ...details
+  },
   ...rest
 })

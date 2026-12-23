@@ -1,4 +1,7 @@
+import { mkdtempSync } from 'node:fs'
 import { type ServerResponse, createServer, request } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Bot, type Transformer } from 'grammy'
 import { buildApp } from '#app'
 import { attendanceHistory } from '#adapters/db/attendanceHistory'
@@ -7,12 +10,14 @@ import { quizFlags } from '#adapters/db/quizFlags'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { sessions } from '#adapters/db/sessions'
+import { tacticRows } from '#adapters/db/tactics'
 import { tournamentRows } from '#adapters/db/tournaments'
 import { SESSION_TTL_MS } from '#panel/domain/access'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 import { DAY_MS, HOUR_MS } from '#shared/time'
 import { memberActor } from '#training/domain/reaction'
 import { type ApplicationStatus, type TournamentDetails } from '#tournament/domain/tournament'
+import { type TacticDetails } from '#tactic/domain/tactic'
 import { testConfig } from './fixtures/config'
 import { migratedDatabase } from './helpers/database'
 
@@ -27,6 +32,8 @@ const GUEST_KEY = 'demo-guest-key-only-on-this-machine'
 const OWNER = { telegramId: '15', name: 'Owner', chats: [] }
 
 const config = testConfig({
+  // Its folder takes the uploads; the database itself is in memory
+  DATABASE_URL: `file:${join(mkdtempSync(join(tmpdir(), 'dot-demo-')), 'dot.db')}`,
   TOURNAMENT_CHAT_ID: '-500', TOURNAMENT_CHAT_THREAD_ID: '24',
   PANEL_URL, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId, PANEL_GUEST_KEY: GUEST_KEY
 })
@@ -120,6 +127,29 @@ for (const [index, [details, status]] of sampleTournaments.entries()) {
   }
   await tournamentStore.addPickup(id, { name: 'Pickup from Potsdam', availability: 'in', matching: 'mmp', note: null, addedBy: 'Trainer' })
 }
+
+const PLAIN = { cover: null, goals: [], roles: [], aliases: [], media: [], links: [] }
+const LONG_WORD = 'Verteidigungsgeschwindigkeitsoptimierung'.repeat(2)
+const LONG_TEXT = 'When the disc reaches the right handler, the trap is set, and everyone shifts one step towards the sideline. '
+// A usual one, a bare one, and one at every limit, to see that the page holds
+const sampleTactics: TacticDetails[] = [
+  {
+    ...PLAIN, title: 'Force-right Zone', side: 'defence', modes: ['indoor'], summary: 'Push the disc to the right sideline and trap it there.',
+    description: 'Mark and Pressure Mark force the disc hard to the right. Each time it swings, they rotate.\n\nAgainst a box offence\nThe wings cover box left and box right.',
+    goals: ['Trap the handler on the right sideline', 'Make the offence throw overheads'],
+    roles: [{ name: 'Mark', job: 'Forces hard to the right.' }, { name: 'Pressure Mark', job: 'Takes over the mark when the disc moves right.' }, { name: 'Loose Wing', job: 'Poaches the overheads to the iso.' }, { name: 'Pressure Wing', job: 'Closes the space in front on the right.' }, { name: 'Deep', job: 'Covers the deep throw.' }],
+    links: [{ label: 'WFDF rules', url: 'https://rules.wfdf.org' }]
+  },
+  { ...PLAIN, title: 'Stack', side: 'offence', modes: ['outdoor'], summary: 'Line up.', description: 'Cut from the back.' },
+  {
+    title: `${LONG_WORD} at the limit`, side: 'offence', modes: ['indoor', 'outdoor'], cover: null, summary: `${LONG_WORD} in one line`, description: `${LONG_TEXT.repeat(20)}\n\n${LONG_WORD.repeat(3)}\n\n${LONG_TEXT.repeat(20)}`,
+    goals: Array.from({ length: 20 }, (_, index) => `Goal ${index + 1}: ${LONG_TEXT.slice(0, 80)}`),
+    roles: Array.from({ length: 20 }, (_, index) => ({ name: index === 0 ? LONG_WORD : `Role ${index + 1}`, job: LONG_TEXT.repeat(1 + index % 4) })),
+    aliases: Array.from({ length: 20 }, (_, index) => `Other name ${index + 1}`), media: [],
+    links: Array.from({ length: 20 }, (_, index) => ({ label: index === 0 ? LONG_WORD : `Link ${index + 1}`, url: 'https://example.com' }))
+  }
+]
+for (const details of sampleTactics) await tacticRows(database).add(details)
 
 await buildApp(config, { bot, ollama: null, database }, APP_PORT, 'demo')
   .start(error => { console.error('Polling stopped', error) })

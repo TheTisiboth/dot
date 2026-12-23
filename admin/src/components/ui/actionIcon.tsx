@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Ban, CalendarClock, Eye, Megaphone, Pencil, Undo2, X } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowUp, Ban, CalendarClock, Eye, Megaphone, Pencil, Undo2, X } from 'lucide-react'
 import { Tooltip } from './tooltip'
 
 const ACTIONS = {
@@ -10,6 +10,7 @@ const ACTIONS = {
   edit: { icon: Pencil, label: 'Edit' },
   archive: { icon: Archive, label: 'Archive' },
   unarchive: { icon: ArchiveRestore, label: 'Unarchive' },
+  moveUp: { icon: ArrowUp, label: 'Move up' },
   remove: { icon: X, label: 'Remove' }
 }
 

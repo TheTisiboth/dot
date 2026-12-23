@@ -6,6 +6,8 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { type PanelAccess } from '#panel/application/access'
 import { type LoginCheck } from '#panel/ports'
 import { log } from '#shared/logger'
+import { type TacticFiles } from '#tactic/ports'
+import { fileRoutes } from './files'
 import { type ApiDeps, apiRouter } from './router'
 
 const SESSION_COOKIE = 'dot_session'
@@ -38,9 +40,10 @@ const pageAt = (returnTo: string, panelUrl: URL): string => {
  * The panel's routes on the bot's HTTP server: `/auth/login?to=<page>`, `/auth/callback`, `/auth/telegram-app` (GET `?to=<page>` opens
  * the page in the bot's Mini App, POST its launch data logs in there), `/auth/guest?key=<key>`, `/auth/logout`, and the API under `/rpc`
  * (401 without a live session, 403 for a user in none of the chats, or without the permission, or for a call from a page on another origin).
+ * `/files` holds the uploads of the tactics (files.ts).
  * `botUsername` names the bot whose Mini App is the panel.
  */
-export const panelRoutes = (access: PanelAccess, panelUrl: URL, botUsername: () => string | undefined, deps: ApiDeps): Hono => {
+export const panelRoutes = (access: PanelAccess, panelUrl: URL, botUsername: () => string | undefined, deps: ApiDeps & { tacticFiles: TacticFiles }): Hono => {
   const rpc = new RPCHandler(apiRouter(deps), {
     // Refusals are the caller's to read; anything else would only be a 500 nobody hears of
     interceptors: [onError(error => { if (!(error instanceof ORPCError)) log.error('Panel API', error) })]
@@ -53,7 +56,10 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, botUsername: () 
     return c.text('Only the panel may call its API.', 403)
   }
 
+  const callerOf = (c: Context) => access.authenticate({ sessionId: getCookie(c, SESSION_COOKIE), guestKey: getCookie(c, GUEST_COOKIE) }, new Date())
+
   return new Hono()
+    .route('/files', fileRoutes({ files: deps.tacticFiles, callerOf, refuseElsewhere: c => fromElsewhere(c, 'Panel upload') }))
     .all('/auth/login', async c => {
       const { url, check } = await access.startLogin()
       setCookie(c, LOGIN_COOKIE, `${check.state}.${check.codeVerifier}.${c.req.query('to') ?? '/'}`, { ...LOGIN, maxAge: LOGIN_TTL_S })
@@ -115,7 +121,7 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, botUsername: () 
     .all('/rpc/*', async c => {
       const refusal = fromElsewhere(c, 'Panel API')
       if (refusal) return refusal
-      const authentication = await access.authenticate({ sessionId: getCookie(c, SESSION_COOKIE), guestKey: getCookie(c, GUEST_COOKIE) }, new Date())
+      const authentication = await callerOf(c)
       const { matched, response } = await rpc.handle(c.req.raw, { prefix: '/rpc', context: { authentication } })
       return matched ? response : c.text('Not found', 404)
     })

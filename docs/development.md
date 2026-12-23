@@ -111,7 +111,9 @@ One word per concept, one concept per word, in code, logs and docs.
 | Live post | The tournament's post in the tournament chat, with a button for each availability, rewritten at each change and pinned until the tournament is over; without the buttons, it is an announcement | "poll" (Telegram's own, which a bot cannot correct) |
 | Deadline reminder | Tournament-chat post a week before an application deadline, while the status is "Not applied yet"; one per deadline, as a reply to the post about the tournament when there is one | "reminder" alone |
 | Shared calendar | The Nextcloud calendar the bot writes trainings and tournaments to, for people to subscribe to; public, like a link card. The panel's Calendar page shows the same from the bot's own data | "training calendar" (the schedule) |
-| Link card | What Telegram shows under a link to a tournament or a quiz question on the panel; public, so only what anyone may read | "preview" alone |
+| Link card | What Telegram shows under a link to a tournament, a tactic or a quiz question on the panel; public, so only what anyone may read | "preview" alone |
+| Tactic | A way the team plays, in its library on the panel: offence or defence, indoor (5v5), outdoor (7v7) or both | "strategy", "play" |
+| Tactic role | What one player does in a tactic, like the Mark or the Deep | bare "role" outside `tactic/` (what someone may do on the panel) |
 | Availability | Whether someone can play a tournament: in, maybe or out | "attendance" (trainings) |
 | Matching, FMP / MMP | Female-matching or male-matching player: whom someone plays against in mixed | "gender", "women", "men" |
 | Pickup | A player from outside the panel, added to a tournament by name | "guest" |

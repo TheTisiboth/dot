@@ -14,6 +14,7 @@ export const MENU: readonly MenuEntry[] = [
   { to: '/calendar', label: 'Calendar' },
   { to: '/trainings', label: 'Trainings', permission: 'manageTrainings' },
   { to: '/tournaments', label: 'Tournaments' },
+  { to: '/tactics', label: 'Tactics' },
   { to: '/stats', label: 'Stats' },
   { to: '/quiz', label: 'Quiz' },
   { to: '/requests', label: 'Quiz requests' },

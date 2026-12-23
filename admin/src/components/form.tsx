@@ -46,7 +46,7 @@ function NumberField({ label, unit, hint, step, optional = false }: { label: str
 }
 
 /** Text, on several lines when `multiline`, a day or a time by `type`; blank means none when `optional`, which a day shows as its `fallback`; `notPast`: no day before today. */
-function TextField({ label, hint, placeholder, fallback, optional = false, multiline = false, notPast = false, type = 'text' }: { label: string; hint?: string; placeholder?: string; fallback?: string; optional?: boolean; multiline?: boolean; notPast?: boolean; type?: 'text' | 'date' | 'time' | 'url' }) {
+function TextField({ label, hint, placeholder, fallback, optional = false, multiline = false, rows, notPast = false, type = 'text' }: { label: string; hint?: string; placeholder?: string; fallback?: string; optional?: boolean; multiline?: boolean; rows?: number; notPast?: boolean; type?: 'text' | 'date' | 'time' | 'url' }) {
   const field = useFieldContext<string | null | undefined>()
   const value = field.state.value ?? ''
   const change = (text: string) => { field.handleChange(optional && text === '' ? undefined : text) }
@@ -55,7 +55,7 @@ function TextField({ label, hint, placeholder, fallback, optional = false, multi
     <Labelled label={optional ? `${label} (optional)` : label}>
       {type === 'date' && <DatePicker value={value} onPick={change} clearable={optional} notPast={notPast} fallback={fallback} />}
       {type === 'time' && <TimePicker value={value} onPick={change} />}
-      {(type === 'text' || type === 'url') && (multiline ? <Textarea {...control} /> : <Input {...control} type={type} />)}
+      {(type === 'text' || type === 'url') && (multiline ? <Textarea {...control} rows={rows} /> : <Input {...control} type={type} />)}
       <Hint>{hint}</Hint>
       <Errors />
     </Labelled>
@@ -75,7 +75,7 @@ function SelectField({ label, options }: { label: string; options: readonly stri
 function RadioField({ legend, labels }: { legend: string; labels: Record<string, string> }) {
   const field = useFieldContext<string | null | undefined>()
   return (
-    <fieldset className="flex flex-col gap-1">
+    <fieldset className="flex flex-col gap-1 text-sm">
       <legend>{legend}</legend>
       {Object.entries(labels).map(([value, text]) => (
         <label key={value} className="flex items-center gap-2">
@@ -130,8 +130,20 @@ function MembersField({ label, members, hint }: { label: string; members: Readon
   )
 }
 
-/** A checkbox per choice, the field holding the checked ones in `choices` order. */
-function ChoicesField({ label, choices }: { label: string; choices: readonly string[] }) {
+/** Texts, one a line. */
+function LinesField({ label, hint }: { label: string; hint: string }) {
+  const field = useFieldContext<string[]>()
+  return (
+    <Labelled label={label}>
+      <Textarea name={field.name} value={field.state.value.join('\n')} onChange={event => { field.handleChange(event.target.value.split('\n')) }} onBlur={field.handleBlur} />
+      <Hint>{hint}</Hint>
+      <Errors />
+    </Labelled>
+  )
+}
+
+/** A checkbox per choice, shown by its label if there are `labels`, the field holding the checked ones in `choices` order. */
+function ChoicesField({ label, choices, labels = {} }: { label: string; choices: readonly string[]; labels?: Record<string, string> }) {
   const field = useFieldContext<string[]>()
   const toggle = (choice: string, checked: boolean) => { field.handleChange(choices.filter(other => other === choice ? checked : field.state.value.includes(other))) }
   return (
@@ -140,7 +152,7 @@ function ChoicesField({ label, choices }: { label: string; choices: readonly str
       {choices.map(choice => (
         <label key={choice} className="flex items-center gap-2">
           <Checkbox checked={field.state.value.includes(choice)} onChange={event => { toggle(choice, event.target.checked) }} />
-          {choice}
+          {labels[choice] ?? choice}
         </label>
       ))}
       <Errors />
@@ -208,12 +220,12 @@ function Form({ className, children }: { className: string; children: ReactNode 
   )
 }
 
-/** Off while a field is invalid, or the form is being sent. */
-function SubmitButton({ children }: { children: string }) {
+/** Off while a field is invalid, the form is being sent, or `waiting` for something else. */
+function SubmitButton({ waiting = false, children }: { waiting?: boolean; children: string }) {
   const form = useFormContext()
   return (
     <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
-      {([canSubmit, isSubmitting]) => <Button type="submit" disabled={!canSubmit || isSubmitting}>{children}</Button>}
+      {([canSubmit, isSubmitting]) => <Button type="submit" disabled={!canSubmit || isSubmitting || waiting}>{children}</Button>}
     </form.Subscribe>
   )
 }
@@ -235,6 +247,6 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { Errors, NumberField, TextField, SelectField, RadioField, OptionalSelectField, MembersField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
+  fieldComponents: { Errors, NumberField, TextField, SelectField, RadioField, OptionalSelectField, MembersField, LinesField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
   formComponents: { Form, SubmitButton, SavedForm }
 })

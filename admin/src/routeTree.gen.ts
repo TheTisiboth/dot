@@ -19,10 +19,14 @@ import { Route as TrainingsRouteImport } from './routes/trainings'
 import { Route as QuizIndexRouteImport } from './routes/quiz/index'
 import { Route as QuizIdRouteImport } from './routes/quiz/$id'
 import { Route as QuizNewRouteImport } from './routes/quiz/new'
+import { Route as TacticsIndexRouteImport } from './routes/tactics/index'
+import { Route as TacticsIdRouteImport } from './routes/tactics/$id'
+import { Route as TacticsNewRouteImport } from './routes/tactics/new'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments/index'
 import { Route as TournamentsIdRouteImport } from './routes/tournaments/$id'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments/new'
 import { Route as QuizEditIdRouteImport } from './routes/quiz/edit.$id'
+import { Route as TacticsEditIdRouteImport } from './routes/tactics/edit.$id'
 import { Route as TournamentsEditIdRouteImport } from './routes/tournaments/edit.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -75,6 +79,21 @@ const QuizNewRoute = QuizNewRouteImport.update({
   path: '/quiz/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TacticsIndexRoute = TacticsIndexRouteImport.update({
+  id: '/tactics/',
+  path: '/tactics/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TacticsIdRoute = TacticsIdRouteImport.update({
+  id: '/tactics/$id',
+  path: '/tactics/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TacticsNewRoute = TacticsNewRouteImport.update({
+  id: '/tactics/new',
+  path: '/tactics/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TournamentsIndexRoute = TournamentsIndexRouteImport.update({
   id: '/tournaments/',
   path: '/tournaments/',
@@ -95,6 +114,11 @@ const QuizEditIdRoute = QuizEditIdRouteImport.update({
   path: '/quiz/edit/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TacticsEditIdRoute = TacticsEditIdRouteImport.update({
+  id: '/tactics/edit/$id',
+  path: '/tactics/edit/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TournamentsEditIdRoute = TournamentsEditIdRouteImport.update({
   id: '/tournaments/edit/$id',
   path: '/tournaments/edit/$id',
@@ -111,11 +135,15 @@ export interface FileRoutesByFullPath {
   '/trainings': typeof TrainingsRoute
   '/quiz/$id': typeof QuizIdRoute
   '/quiz/new': typeof QuizNewRoute
+  '/tactics/$id': typeof TacticsIdRoute
+  '/tactics/new': typeof TacticsNewRoute
   '/tournaments/$id': typeof TournamentsIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
   '/quiz/': typeof QuizIndexRoute
+  '/tactics/': typeof TacticsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/quiz/edit/$id': typeof QuizEditIdRoute
+  '/tactics/edit/$id': typeof TacticsEditIdRoute
   '/tournaments/edit/$id': typeof TournamentsEditIdRoute
 }
 export interface FileRoutesByTo {
@@ -128,11 +156,15 @@ export interface FileRoutesByTo {
   '/trainings': typeof TrainingsRoute
   '/quiz/$id': typeof QuizIdRoute
   '/quiz/new': typeof QuizNewRoute
+  '/tactics/$id': typeof TacticsIdRoute
+  '/tactics/new': typeof TacticsNewRoute
   '/tournaments/$id': typeof TournamentsIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
   '/quiz': typeof QuizIndexRoute
+  '/tactics': typeof TacticsIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
   '/quiz/edit/$id': typeof QuizEditIdRoute
+  '/tactics/edit/$id': typeof TacticsEditIdRoute
   '/tournaments/edit/$id': typeof TournamentsEditIdRoute
 }
 export interface FileRoutesById {
@@ -146,11 +178,15 @@ export interface FileRoutesById {
   '/trainings': typeof TrainingsRoute
   '/quiz/$id': typeof QuizIdRoute
   '/quiz/new': typeof QuizNewRoute
+  '/tactics/$id': typeof TacticsIdRoute
+  '/tactics/new': typeof TacticsNewRoute
   '/tournaments/$id': typeof TournamentsIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
   '/quiz/': typeof QuizIndexRoute
+  '/tactics/': typeof TacticsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
   '/quiz/edit/$id': typeof QuizEditIdRoute
+  '/tactics/edit/$id': typeof TacticsEditIdRoute
   '/tournaments/edit/$id': typeof TournamentsEditIdRoute
 }
 export interface FileRouteTypes {
@@ -165,11 +201,15 @@ export interface FileRouteTypes {
     | '/trainings'
     | '/quiz/$id'
     | '/quiz/new'
+    | '/tactics/$id'
+    | '/tactics/new'
     | '/tournaments/$id'
     | '/tournaments/new'
     | '/quiz/'
+    | '/tactics/'
     | '/tournaments/'
     | '/quiz/edit/$id'
+    | '/tactics/edit/$id'
     | '/tournaments/edit/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -182,11 +222,15 @@ export interface FileRouteTypes {
     | '/trainings'
     | '/quiz/$id'
     | '/quiz/new'
+    | '/tactics/$id'
+    | '/tactics/new'
     | '/tournaments/$id'
     | '/tournaments/new'
     | '/quiz'
+    | '/tactics'
     | '/tournaments'
     | '/quiz/edit/$id'
+    | '/tactics/edit/$id'
     | '/tournaments/edit/$id'
   id:
     | '__root__'
@@ -199,11 +243,15 @@ export interface FileRouteTypes {
     | '/trainings'
     | '/quiz/$id'
     | '/quiz/new'
+    | '/tactics/$id'
+    | '/tactics/new'
     | '/tournaments/$id'
     | '/tournaments/new'
     | '/quiz/'
+    | '/tactics/'
     | '/tournaments/'
     | '/quiz/edit/$id'
+    | '/tactics/edit/$id'
     | '/tournaments/edit/$id'
   fileRoutesById: FileRoutesById
 }
@@ -217,11 +265,15 @@ export interface RootRouteChildren {
   TrainingsRoute: typeof TrainingsRoute
   QuizIdRoute: typeof QuizIdRoute
   QuizNewRoute: typeof QuizNewRoute
+  TacticsIdRoute: typeof TacticsIdRoute
+  TacticsNewRoute: typeof TacticsNewRoute
   TournamentsIdRoute: typeof TournamentsIdRoute
   TournamentsNewRoute: typeof TournamentsNewRoute
   QuizIndexRoute: typeof QuizIndexRoute
+  TacticsIndexRoute: typeof TacticsIndexRoute
   TournamentsIndexRoute: typeof TournamentsIndexRoute
   QuizEditIdRoute: typeof QuizEditIdRoute
+  TacticsEditIdRoute: typeof TacticsEditIdRoute
   TournamentsEditIdRoute: typeof TournamentsEditIdRoute
 }
 
@@ -297,6 +349,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuizNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tactics/': {
+      id: '/tactics/'
+      path: '/tactics'
+      fullPath: '/tactics/'
+      preLoaderRoute: typeof TacticsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tactics/$id': {
+      id: '/tactics/$id'
+      path: '/tactics/$id'
+      fullPath: '/tactics/$id'
+      preLoaderRoute: typeof TacticsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tactics/new': {
+      id: '/tactics/new'
+      path: '/tactics/new'
+      fullPath: '/tactics/new'
+      preLoaderRoute: typeof TacticsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tournaments/': {
       id: '/tournaments/'
       path: '/tournaments'
@@ -325,6 +398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuizEditIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tactics/edit/$id': {
+      id: '/tactics/edit/$id'
+      path: '/tactics/edit/$id'
+      fullPath: '/tactics/edit/$id'
+      preLoaderRoute: typeof TacticsEditIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tournaments/edit/$id': {
       id: '/tournaments/edit/$id'
       path: '/tournaments/edit/$id'
@@ -345,11 +425,15 @@ const rootRouteChildren: RootRouteChildren = {
   TrainingsRoute: TrainingsRoute,
   QuizIdRoute: QuizIdRoute,
   QuizNewRoute: QuizNewRoute,
+  TacticsIdRoute: TacticsIdRoute,
+  TacticsNewRoute: TacticsNewRoute,
   TournamentsIdRoute: TournamentsIdRoute,
   TournamentsNewRoute: TournamentsNewRoute,
   QuizIndexRoute: QuizIndexRoute,
+  TacticsIndexRoute: TacticsIndexRoute,
   TournamentsIndexRoute: TournamentsIndexRoute,
   QuizEditIdRoute: QuizEditIdRoute,
+  TacticsEditIdRoute: TacticsEditIdRoute,
   TournamentsEditIdRoute: TournamentsEditIdRoute,
 }
 export const routeTree = rootRouteImport

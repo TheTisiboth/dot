@@ -333,6 +333,8 @@ id of their answer: no name, and nothing it leads to once the tournament is dele
 So is whoever logged in to the panel (name, Telegram user id and username, as of their last login): they are
 who can be put in charge of an application, and their username is how the team reaches them.
 The API sends no Telegram id, and a guest no name (DOT-014).
+The tactics are kept without expiry: they hold no personal data. Their uploaded pictures and videos are files next to the
+database; the weekly job, whatever the purge setting, deletes those no tactic has shown for over a day.
 With the purge off (the admin setting's default), the job is a dry run that only counts.
 
 **Why:** less data is less to protect, and a rule in one place with time as an input is
@@ -392,6 +394,10 @@ which nothing outside the bot process can do. SQLite takes one writer.
   `OWNER_TELEGRAM_ID` is an admin in none of them. Leaving a chat ends what it gave. A lookup
   Telegram cannot answer fails the call, it never lowers the role. Sessions live in the database
   (DOT-006).
+- The pictures and videos of the tactics go through plain routes next to the API (`/files`, `src/adapters/api/files.ts`):
+  oRPC would hold a whole video in memory, and a player asks for a video in parts. The same sessions and rules apply: a
+  member uploads, a guest only looks. The server names each file, takes only types that run no script, and at most 50 MB each.
+  They are files on the database's volume, not rows, which would make every backup of the database as big as the videos.
 - A guest signs in with nothing: a link with a secret key (`PANEL_GUEST_KEY`) shows the panel to
   people outside the chats, to review all of it. They see exactly what a trainer sees, names and
   edit actions included, and can try each action, but the API refuses to save: a procedure admits
@@ -399,10 +405,10 @@ which nothing outside the bot process can do. SQLite takes one writer.
   tournament they get the counts, not the names nor the notes, nor who applies, which may be about someone's health
   and are kept without expiry (DOT-012). The browser keeps the key in a
   cookie, checked at each call: a new key ends every guest's access. A member's role always wins.
-- One exception to signing in: the page of a tournament or of a quiz question carries a link card
+- One exception to signing in: the page of a tournament, a tactic or a quiz question carries a link card
   (`src/adapters/http/linkCards.ts`), because Telegram reads a link without a session. Whoever has
   or guesses the address reads it, so it holds only a tournament's name, dates, place, division,
-  format and surface, or a question with its photo: no person, count, status, deadline, fee, note
+  format and surface, a tactic's title, side and mode, never how it is played nor its pictures, or a question with its photo: no person, count, status, deadline, fee, note
   or group link, and no answer. Telegram keeps a card for a while, so nothing in it may change often.
 - The events the bot writes to the shared calendar (Nextcloud) are as public as a link card: whoever has the
   calendar's link reads them. They hold when and where, with the map link; a training's throwing start, what it is
