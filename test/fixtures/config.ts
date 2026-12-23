@@ -10,7 +10,8 @@ const TEST_ENV = {
   TEAM_CHAT_ID: '-100',
   ADMIN_CHAT_ID: '-200',
   TRAINER_CHAT_ID: '-300',
-  DATABASE_URL: 'file:./data/test.db',
+  // Not ./data: at its start the app clears the unused uploads next to its database, which there are the local bot's
+  DATABASE_URL: 'file:./data/test/test.db',
   RULES_CHAT_ID: '-400',
   RULES_CHAT_THREAD_ID: '7',
   PANEL_URL: 'https://panel.example',

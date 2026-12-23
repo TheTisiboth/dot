@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { type TeamSettings } from './teamSettings'
 
@@ -68,6 +69,8 @@ const configSchema = envVars
       adminChatId: env.ADMIN_CHAT_ID
     },
     database: { url: env.DATABASE_URL },
+    // Next to the database: on its volume, so kept across deployments
+    tacticFilesDir: join(dirname(env.DATABASE_URL.slice('file:'.length)), 'tactics'),
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
     tournamentChat: env.TOURNAMENT_CHAT_ID === undefined ? undefined : { chatId: env.TOURNAMENT_CHAT_ID, threadId: env.TOURNAMENT_CHAT_THREAD_ID },

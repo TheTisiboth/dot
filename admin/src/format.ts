@@ -74,4 +74,8 @@ export const APPLICATION_LABELS = {
 
 export const AVAILABILITY_LABELS = { in: 'I\'m in', maybe: 'Maybe', out: 'Can\'t join' }
 
+export const SIDE_LABELS = { offence: 'Offence', defence: 'Defence' }
+
+export const TACTIC_MODE_LABELS = { indoor: 'Indoor 5v5', outdoor: 'Outdoor 7v7' }
+
 export const MATCHING_LABELS = { fmp: 'FMP', mmp: 'MMP', unset: 'FMP or MMP not set' }

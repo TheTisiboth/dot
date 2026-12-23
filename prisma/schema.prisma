@@ -392,3 +392,34 @@ model TournamentPlayer {
 
   @@unique([tournamentId, telegramId])
 }
+
+enum TacticSide {
+  offence
+  defence
+}
+
+/// The team's tactic library, kept without expiry. No personal data: who changed it is in the audit log
+model Tactic {
+  id          Int        @id @default(autoincrement())
+  title       String
+  side        TacticSide
+  /// JSON array of indoor | outdoor
+  modes       Json
+  /// One line, for its card
+  summary     String
+  description String
+  /// Name of an uploaded picture
+  cover       String?
+  /// JSON array of texts
+  goals       Json
+  /// JSON array of { name, job }
+  roles       Json
+  /// JSON array of the other names it is known by
+  aliases     Json
+  /// JSON array of { file, caption }, in the order shown: file is the name of an uploaded picture or video
+  media       Json
+  /// JSON array of { label, url }
+  links       Json
+  /// Bumped at each edit: one made on an older version is refused
+  version     Int        @default(1)
+}

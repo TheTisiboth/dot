@@ -25,7 +25,7 @@ interface ScheduleDeps {
   attendance: AttendanceMonitor;
   rulesQuiz: RulesQuizService;
   messenger: Messenger;
-  /** The training rows' purge; never throws. */
+  /** The training rows' purge, and the unused tactic files'; never throws. */
   purgeTrainings: (now: Date) => Promise<void>;
   /** Records the attendance of the trainings started long enough ago; never throws. */
   recordAttendance: (now: Date) => Promise<void>;

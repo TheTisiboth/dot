@@ -6,13 +6,14 @@ import { type ChatTarget, messageUrl } from '#shared/chat'
 import { readApiFor } from './procedures'
 import { type QuizDeps, quizProcedures } from './quiz'
 import { type SettingsDeps, settingsProcedures } from './settings'
+import { type TacticDeps, tacticProcedures } from './tactics'
 import { type TournamentDeps, tournamentProcedures } from './tournaments'
 import { type TrainingDeps, shownTraining, trainingProcedures } from './trainings'
 
 // The /health probes' shape, declared here: adapters never import each other
 interface Check { status: 'ok' | 'disabled' | 'down'; error?: string }
 
-export interface ApiDeps extends TrainingDeps, QuizDeps, SettingsDeps, TournamentDeps {
+export interface ApiDeps extends TrainingDeps, QuizDeps, SettingsDeps, TournamentDeps, TacticDeps {
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
   nextTraining: NextTraining;
   dependencies: () => Promise<Record<string, Check>>;
@@ -47,6 +48,7 @@ export const apiRouter = (deps: ApiDeps) => {
     ...trainingProcedures(deps),
     ...quizProcedures(deps),
     ...settingsProcedures(deps),
-    ...tournamentProcedures(deps)
+    ...tournamentProcedures(deps),
+    ...tacticProcedures(deps)
   })
 }

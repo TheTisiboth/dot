@@ -9,6 +9,8 @@ import { staticFiles } from '#adapters/http/staticFiles'
 import { auditLog } from '#adapters/db/auditLog'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { sessions } from '#adapters/db/sessions'
+import { tacticRows } from '#adapters/db/tactics'
+import { tactics } from '#tactic/application/tactics'
 import { tournamentRows } from '#adapters/db/tournaments'
 import { quizCatalog } from '#quiz/application/catalog'
 import { QUIZ_QUESTIONS } from '#quiz/data'
@@ -35,11 +37,13 @@ const build = async (details: Partial<TournamentDetails> = {}) => {
   assert.ok('id' in added)
   await useCases.answer(added.id, { availability: 'in', matching: 'mmp', note: 'only Sunday' }, LEO)
   const catalog = quizCatalog({ bank: makeFakeQuizBank(QUIZ_QUESTIONS), store: quizPosts(database), flags: makeFakeQuizFlags(), chat: undefined })
+  const library = tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database) })
+  await library.add({ title: 'Force-right Zone', side: 'defence', modes: ['indoor'], summary: 'Secret summary', description: 'Secret plan', cover: 'secret.png', goals: ['Secret goal'], roles: [{ name: 'Secret role', job: 'Trap' }], aliases: ['Secret name'], media: [{ file: 'secret.mp4', caption: 'Secret' }], links: [{ label: 'Secret', url: 'https://secret.example' }] }, LEO, NOW)
   const root = await mkdtemp(join(tmpdir(), 'cards-'))
   await writeFile(join(root, 'index.html'), PAGE)
 
   const open = async (path: string, tournament = useCases.card) => {
-    const files = staticFiles(root, linkCards({ tournament, question: catalog.card, panelUrl: PANEL_URL }))
+    const files = staticFiles(root, linkCards({ tournament, tactic: library.card, question: catalog.card, panelUrl: PANEL_URL }))
     return await (await files.request(path)).text()
   }
   return { open, id: added.id }
@@ -65,6 +69,16 @@ test('a tournament link tells nobody who applies or plays, how many, the status,
   const page = await open(`/tournaments/${id}`)
 
   assert.doesNotMatch(page, /secret|Kim|Sunday|joining|FMP|MMP|applied|May 31|1400|17\.25|t\.me/i)
+})
+
+test('a tactic link shows its title, side and mode, never how the team plays it', async () => {
+  const { open } = await build()
+
+  const page = await open('/tactics/1')
+
+  assert.equal(contentOf(page, 'og:title'), 'Force-right Zone')
+  assert.match(contentOf(page, 'og:description') ?? '', /defence.*indoor/i)
+  assert.doesNotMatch(page, /secret|trap/i)
 })
 
 test('a quiz link shows the question and its photo, never an option nor the photo that is the answer', async () => {
@@ -96,7 +110,7 @@ test('a page without a card, or whose lookup fails, goes out as it is', async ()
   const errors = mock.method(console, 'error', () => {})
   const { open, id } = await build()
 
-  for (const path of ['/', '/tournaments', '/tournaments/99', '/tournaments/new', '/tournaments/edit/1', '/tournaments/99999999999999999999', '/quiz/nope', '/quiz/edit/ann_01', '/%E0%A4%A']) {
+  for (const path of ['/', '/tournaments', '/tournaments/99', '/tournaments/new', '/tournaments/edit/1', '/tournaments/99999999999999999999', '/tactics', '/tactics/99', '/tactics/edit/1', '/quiz/nope', '/quiz/edit/ann_01', '/%E0%A4%A']) {
     assert.equal(await open(path), PAGE, path)
   }
   assert.equal(errors.mock.callCount(), 0)

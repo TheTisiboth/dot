@@ -1,0 +1,36 @@
+type Side = 'offence' | 'defence'
+type TacticMode = 'indoor' | 'outdoor'
+
+export interface TacticDetails {
+  title: string;
+  side: Side;
+  modes: TacticMode[];
+  /** One line, for its card. */
+  summary: string;
+  description: string;
+  /** An uploaded picture, by its file name. */
+  cover: string | null;
+  goals: string[];
+  /** Who does what in it, such as the Mark or the Deep. */
+  roles: Array<{ name: string; job: string }>;
+  /** Other names it is known by. */
+  aliases: string[];
+  /** Uploaded pictures and videos, by file name, in the order shown. */
+  media: Array<{ file: string; caption: string }>;
+  links: Array<{ label: string; url: string }>;
+}
+
+export interface Tactic {
+  id: number;
+  details: TacticDetails;
+  version: number;
+}
+
+/** The uploaded files it shows. */
+export const filesOf = ({ cover, media }: TacticDetails): string[] => [...cover === null ? [] : [cover], ...media.map(({ file }) => file)]
+
+const SIDES: Record<Side, string> = { offence: 'Offence', defence: 'Defence' }
+const MODES: Record<TacticMode, string> = { indoor: 'Indoor 5v5', outdoor: 'Outdoor 7v7' }
+
+/** What a link to its page shows, to anyone: never how it is played (DOT-014). */
+export const tacticCard = ({ title, side, modes }: TacticDetails) => ({ title, description: [SIDES[side], ...modes.map(mode => MODES[mode])].join(' · ') })

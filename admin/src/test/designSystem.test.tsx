@@ -2,6 +2,7 @@ import { composeStories } from '@storybook/react-vite'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { type ComponentType } from 'react'
 import { expect, test } from 'vitest'
+import * as carouselStories from '@/components/ui/carousel.stories'
 import * as datePickerStories from '@/components/ui/datePicker.stories'
 import * as selectStories from '@/components/ui/select.stories'
 import * as timePickerStories from '@/components/ui/timePicker.stories'
@@ -21,6 +22,7 @@ test.each(stories)('the story %s renders', (_, Story) => {
   expect(() => render(<Story />)).not.toThrow()
 })
 
+const { Default: LongCarousel, Few } = composeStories(carouselStories)
 const { WithBlankOption } = composeStories(selectStories)
 const { OffTheQuarters } = composeStories(timePickerStories)
 const { Clearable, EveryYear } = composeStories(datePickerStories)
@@ -68,4 +70,26 @@ test('a yearly date has no year to pick, and no 29 February', async () => {
   expect(calendar.getByRole('grid', { name: 'February' })).toBeInTheDocument()
   expect(calendar.queryByText(/20\d\d/)).not.toBeInTheDocument()
   expect(calendar.queryByRole('button', { name: '29 February' })).not.toBeInTheDocument()
+})
+
+test('the arrows of a carousel turn its row a page, each off at its end; there are none when all fits', () => {
+  const { unmount } = render(<LongCarousel />)
+  const row = screen.getByRole('list')
+  // jsdom lays nothing out, nor tells of a scroll
+  Object.defineProperties(row, { clientWidth: { value: 400 }, scrollWidth: { value: 1000 } })
+  const arrow = (name: string) => screen.getByRole('button', { name })
+  const scrollTo = (left: number) => { row.scrollLeft = left; fireEvent.scroll(row) }
+  expect(arrow('Previous')).toBeDisabled()
+
+  fireEvent.click(arrow('Next'))
+  expect(row.scrollLeft).toBe(400)
+  fireEvent.scroll(row)
+  expect(arrow('Previous')).toBeEnabled()
+  expect(arrow('Next')).toBeEnabled()
+  scrollTo(600)
+  expect(arrow('Next')).toBeDisabled()
+  unmount()
+
+  render(<Few />)
+  expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })

@@ -29,6 +29,10 @@ src/
 │   ├── domain/          # Tournaments, who can play them, the headcount, when a deadline needs a reminder, the posts
 │   ├── application/     # Add, edit, application status, delete, availability, pickups, live posts, deadline reminders
 │   └── ports.ts         # TournamentStore
+├── tactic/              # Tactic library hexagon
+│   ├── domain/          # A tactic, the files it shows, its link card
+│   ├── application/     # Add, edit, delete, clean-up of unused files
+│   └── ports.ts         # TacticStore, TacticFiles
 ├── sharedCalendar/      # Shared calendar hexagon
 │   ├── domain/          # An event, its iCalendar file, what changed since it was written
 │   ├── application/     # The sync: writes what changed, removes what is gone
@@ -36,12 +40,13 @@ src/
 ├── adapters/
 │   ├── telegram/        # Outbound: sender, polling outage logger, chat membership, votes of older polls, Mini App launch check; inbound: reactions, quiz votes
 │   ├── ollama/          # Outbound: LLM writer
-│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, tournaments, panel sessions and members, audit log; client generated in generated/
+│   ├── db/              # Outbound: SQLite through Prisma: quiz bank, its seed, panel edits and change requests, quiz flags, quiz posts, training posts sent, team settings, training overrides, extra trainings, attendance history, tournaments, tactics, panel sessions and members, audit log; client generated in generated/
+│   ├── files/           # Outbound: the tactics' uploaded pictures and videos, on disk
 │   ├── caldav/          # Outbound: the Nextcloud calendar the bot writes trainings and tournaments to
 │   ├── commands/        # Inbound: registry (routing, admin guard, menus, /help), public, training, overrides, quiz, status and health
 │   ├── scheduler/       # Inbound: daily cron and retry, check timers
 │   ├── oidc/            # Outbound: Log in with Telegram (openid-client)
-│   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc), one file of procedures per feature, the contract `admin/` imports
+│   ├── api/             # Inbound: panel routes (/auth, oRPC under /rpc, uploads under /files), one file of procedures per feature, the contract `admin/` imports
 │   └── http/            # Inbound: health server on Hono, which also serves the panel routes and files
 └── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports
 admin/                   # Admin panel workspace: React SPA, built to admin/dist, served by the bot; imports only the API contract from src/
@@ -68,7 +73,7 @@ subgraph group_inbound["Inbound adapters"]
   node_http["http/"]
 end
 
-subgraph group_feature["Feature hexagon: training, quiz, tournament, shared calendar"]
+subgraph group_feature["Feature hexagon: training, quiz, tournament, tactic, shared calendar"]
   node_application["Use cases<br/>[application/]"]
   node_domain["Pure decisions<br/>[domain/]"]
   node_ports["Interfaces<br/>[ports.ts]"]
@@ -79,6 +84,7 @@ subgraph group_outbound["Outbound adapters"]
   node_ollama["ollama/"]
   node_db["db/"]
   node_caldav["caldav/"]
+  node_files["files/"]
 end
 
 node_main -->|"builds clients, starts"| node_app
@@ -94,7 +100,7 @@ classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 class node_main,node_app,node_commands,node_scheduler,node_http toneBlue
 class node_application,node_domain,node_ports toneAmber
-class node_telegram,node_ollama,node_db,node_caldav toneRose
+class node_telegram,node_ollama,node_db,node_caldav,node_files toneRose
 ```
 
 ## Flows
@@ -156,6 +162,10 @@ subgraph group_tournament_workflow["Tournaments"]
   node_tournament_templates["Tournament posts<br/>[tournament/domain/templates.ts]"]
 end
 
+subgraph group_tactic_workflow["Tactic library"]
+  node_tactics["Tactics<br/>[tactic/application/tactics.ts]"]
+end
+
 subgraph group_shared_calendar["Shared calendar"]
   node_calendar_sync["Calendar sync<br/>[sharedCalendar/application/sync.ts]"]
   node_nextcloud_calendar["Nextcloud calendar<br/>[caldav/nextcloudCalendar.ts]"]
@@ -177,6 +187,8 @@ subgraph group_telegram_adapters["Telegram adapters"]
   node_extra_rows["Extra training rows<br/>[db/extraTrainings.ts]"]
   node_attendance_rows["Attendance rows<br/>[db/attendanceHistory.ts]"]
   node_tournament_rows["Tournament rows<br/>[db/tournaments.ts]"]
+  node_tactic_rows["Tactic rows<br/>[db/tactics.ts]"]
+  node_tactic_files["Tactic files<br/>[files/tacticFiles.ts]"]
   node_command_registry["Command registry<br/>[registry.ts]"]
   node_command_bundle["Command bundle<br/>[index.ts]"]
   node_training_commands["Training commands<br/>[training.ts]"]
@@ -270,11 +282,12 @@ node_health_server -->|"probes database"| node_database
 node_health_server -.->|"probes Ollama"| node_ollama_service
 node_monitor_actor -.->|"probes health"| node_health_server
 node_admin_actor -.->|"signs in, calls the API"| node_health_server
-node_health_server -->|"serves /auth and /rpc"| node_panel_routes
+node_health_server -->|"serves /auth, /rpc and /files"| node_panel_routes
 node_health_server -->|"serves any other path"| node_panel_files
 node_panel_files -->|"admin/dist, index.html for deep links"| node_panel_spa
 node_panel_files -->|"head tags of a deep link"| node_link_cards
 node_link_cards -->|"a tournament's public details"| node_tournaments
+node_link_cards -->|"a tactic's title, side and mode"| node_tactics
 node_link_cards -->|"a question, without its answer"| node_quiz_catalog
 node_panel_spa -.->|"calls through the contract"| node_panel_routes
 node_panel_routes -->|"overview"| node_training_status
@@ -307,6 +320,13 @@ node_tournament_answer_buttons -->|"answers"| node_tournaments
 node_scheduler -->|"checks deadlines daily"| node_tournaments
 node_tournaments -->|"records each change, not the answers"| node_audit_log
 node_tournament_rows -->|"queries"| node_database
+node_panel_routes -->|"tactic library"| node_tactics
+node_panel_routes -->|"uploads, serves"| node_tactic_files
+node_tactics -->|"reads, stores"| node_tactic_rows
+node_tactics -->|"checks, clears unused"| node_tactic_files
+node_tactics -->|"records each change"| node_audit_log
+node_tactic_rows -->|"queries"| node_database
+node_scheduler -->|"clears unused files weekly and at start"| node_tactics
 node_scheduler -->|"every 5 minutes and at start"| node_calendar_sync
 node_calendar_sync -.->|"trainings ahead"| node_training_status
 node_calendar_sync -.->|"tournaments, but those not played"| node_tournaments
@@ -373,6 +393,9 @@ click node_tournaments "https://github.com/thetisiboth/dot/blob/main/src/tournam
 click node_live_posts "https://github.com/thetisiboth/dot/blob/main/src/tournament/application/livePosts.ts"
 click node_tournament_answer_buttons "https://github.com/thetisiboth/dot/blob/main/src/adapters/commands/tournamentAnswers.ts"
 click node_tournament_templates "https://github.com/thetisiboth/dot/blob/main/src/tournament/domain/templates.ts"
+click node_tactics "https://github.com/thetisiboth/dot/blob/main/src/tactic/application/tactics.ts"
+click node_tactic_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/tactics.ts"
+click node_tactic_files "https://github.com/thetisiboth/dot/blob/main/src/adapters/files/tacticFiles.ts"
 click node_calendar_sync "https://github.com/thetisiboth/dot/blob/main/src/sharedCalendar/application/sync.ts"
 click node_nextcloud_calendar "https://github.com/thetisiboth/dot/blob/main/src/adapters/caldav/nextcloudCalendar.ts"
 click node_tournament_rows "https://github.com/thetisiboth/dot/blob/main/src/adapters/db/tournaments.ts"
@@ -394,11 +417,11 @@ classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_main_entry,node_app_composition,node_config_env,node_seed toneBlue
 class node_training_calendar,node_training_messages,node_training_templates,node_training_announcer,node_attendance_checks,node_training_overrides,node_extra_trainings,node_attendance_history,node_training_status toneAmber
 class node_quiz_service,node_quiz_catalog,node_quiz_edits,node_quiz_publisher,node_quiz_flag,node_quiz_vote_recovery,node_quiz_data toneMint
-class node_tournaments,node_live_posts,node_tournament_templates,node_calendar_sync toneMint
+class node_tournaments,node_live_posts,node_tournament_templates,node_tactics,node_calendar_sync toneMint
 class node_panel_access toneTeal
 class node_panel_permissions toneTeal
 class node_panel_routes,node_telegram_login,node_mini_app,node_panel_sessions,node_audit_log,node_membership,node_panel_files,node_link_cards toneRose
 class node_panel_spa toneTeal
-class node_scheduler,node_telegram_sender,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_tournament_answer_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server,node_nextcloud_calendar toneRose
+class node_scheduler,node_telegram_sender,node_llm_writer,node_quiz_bank,node_quiz_changes,node_quiz_posts,node_quiz_flag_rows,node_sent_posts,node_team_settings,node_override_rows,node_extra_rows,node_attendance_rows,node_tournament_rows,node_tactic_rows,node_tactic_files,node_override_commands,node_quiz_request_commands,node_quiz_flag_buttons,node_tournament_answer_buttons,node_reactions,node_quiz_votes,node_command_registry,node_command_bundle,node_training_commands,node_status_commands,node_quiz_commands,node_health_server,node_nextcloud_calendar toneRose
 class node_player_actor,node_monitor_actor,node_admin_actor,node_telegram_oidc,node_telegram_service,node_ollama_service,node_nextcloud_service,node_database toneIndigo
 ```

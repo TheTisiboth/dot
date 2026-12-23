@@ -62,9 +62,9 @@ test('the menu holds the pages the role opens, and the health card is for admins
     return { links, health }
   }
 
-  expect(await menuOf(PLAYER)).toEqual({ links: ['Overview', 'Calendar', 'Tournaments', 'Stats', 'Quiz', REQUESTS_PAGE], health: false })
-  expect(await menuOf(TRAINER)).toEqual({ links: ['Overview', 'Calendar', 'Trainings', 'Tournaments', 'Stats', 'Quiz', REQUESTS_PAGE, 'Settings'], health: false })
-  expect(await menuOf(ADMIN)).toEqual({ links: ['Overview', 'Calendar', 'Trainings', 'Tournaments', 'Stats', 'Quiz', REQUESTS_PAGE, 'Settings'], health: true })
+  expect(await menuOf(PLAYER)).toEqual({ links: ['Overview', 'Calendar', 'Tournaments', 'Tactics', 'Stats', 'Quiz', REQUESTS_PAGE], health: false })
+  expect(await menuOf(TRAINER)).toEqual({ links: ['Overview', 'Calendar', 'Trainings', 'Tournaments', 'Tactics', 'Stats', 'Quiz', REQUESTS_PAGE, 'Settings'], health: false })
+  expect(await menuOf(ADMIN)).toEqual({ links: ['Overview', 'Calendar', 'Trainings', 'Tournaments', 'Tactics', 'Stats', 'Quiz', REQUESTS_PAGE, 'Settings'], health: true })
 })
 
 test('a page the role does not open says so inside the layout, with a way back', async () => {

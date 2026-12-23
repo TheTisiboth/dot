@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => ({
   server: {
     // Telegram refuses localhost: with a real bot, the panel runs on dot.localtest.me
     allowedHosts: ['.localtest.me'],
-    proxy: { '/rpc': BOT, '/auth': BOT }
+    proxy: { '/rpc': BOT, '/auth': BOT, '/files': BOT }
   },
   test: { environment: 'jsdom', setupFiles: ['./src/test/setup.ts'] }
 }))

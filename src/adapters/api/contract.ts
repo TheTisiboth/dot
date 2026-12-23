@@ -16,7 +16,7 @@ const modes = z.array(mode)
 const flagReason = z.enum(['wrongAnswer', 'unclear', 'typo', 'other'])
 
 const role = z.enum(['guest', 'user', 'trainer', 'admin'])
-const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments', 'editBotSettings', 'seeBotHealth'])
+const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments', 'deleteTactics', 'editBotSettings', 'seeBotHealth'])
 
 // Room left in the message for the level and modes before the question
 const HEADER_ROOM = 300
@@ -241,6 +241,50 @@ export const availabilitySchema = z.discriminatedUnion('availability', [
 /** A player from outside the panel, by name. */
 export const pickupSchema = tournamentId.extend({ name: shortText, availability: z.enum(['in', 'maybe']), matching, note })
 
+export const SIDES = ['offence', 'defence'] as const
+export const TACTIC_MODES = ['indoor', 'outdoor'] as const
+/** What an upload may be, for the browser's file picker and the server alike. */
+export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export const VIDEO_TYPES = ['video/mp4', 'video/webm'] as const
+// A few minutes of phone video; the Pi's disk holds them all
+export const UPLOAD_MAX_MB = 50
+
+const TACTIC_TEXT_MAX = 5000
+const JOB_MAX = 500
+const TACTIC_ITEMS_MAX = 20
+const atMost = <Item extends z.ZodType>(item: Item) => z.array(item).max(TACTIC_ITEMS_MAX, `at most ${TACTIC_ITEMS_MAX}`)
+/** One text a line, blank ones left out. Checked as a whole: its errors show under the one field they are typed in. */
+const textLines = z.array(z.string()).transform(lines => lines.map(line => line.trim()).filter(line => line !== ''))
+  .refine(lines => lines.length <= TACTIC_ITEMS_MAX, `at most ${TACTIC_ITEMS_MAX} lines`)
+  .refine(lines => lines.every(line => line.length <= SHORT_TEXT_MAX), `at most ${SHORT_TEXT_MAX} characters a line`)
+// The names the server gives uploads, so never a path out of their folder
+const PICTURE_NAME = /^[\da-f-]{36}\.(jpg|png|webp)$/
+const uploadName = z.string().regex(/^[\da-f-]{36}\.(jpg|png|webp|mp4|webm)$/, 'must be an uploaded picture or video')
+
+/** A tactic as the panel edits it: the lists may be empty, the cover left out. */
+export const tacticSchema = z.object({
+  title: shortText,
+  side: z.enum(SIDES, 'pick one'),
+  modes: z.array(z.enum(TACTIC_MODES)).min(1, 'pick at least one'),
+  summary: shortText,
+  description: z.string().trim().min(1, NOT_BLANK).max(TACTIC_TEXT_MAX, `at most ${TACTIC_TEXT_MAX} characters`),
+  cover: orUnknown(z.string().regex(PICTURE_NAME, 'must be an uploaded picture')),
+  goals: textLines,
+  roles: atMost(z.object({ name: shortText, job: z.string().trim().min(1, NOT_BLANK).max(JOB_MAX, `at most ${JOB_MAX} characters`) })),
+  aliases: textLines,
+  media: atMost(z.object({ file: uploadName, caption: remark })),
+  links: atMost(z.object({ label: shortText, url: webLink }))
+})
+
+// Read back as stored, unchecked: a row older than today's limits must still load
+const storedTactic = z.object({
+  title: z.string(), side: z.enum(SIDES), modes: z.array(z.enum(TACTIC_MODES)), summary: z.string(), description: z.string(), cover: z.string().nullable(),
+  goals: z.array(z.string()), roles: z.array(z.object({ name: z.string(), job: z.string() })), aliases: z.array(z.string()),
+  media: z.array(z.object({ file: z.string(), caption: z.string() })), links: z.array(z.object({ label: z.string(), url: z.string() }))
+})
+
+const tacticId = z.object({ id: z.number().int() })
+
 // Which permission each procedure needs is the router's
 export const contract = {
   /** Who is signed in, and what they may do. The panel hides the rest; the API is what refuses it. */
@@ -344,5 +388,12 @@ export const contract = {
   /** Adds a player from outside the panel, by name. */
   addPickup: oc.input(pickupSchema).output(tournamentId),
   /** Takes a pickup off the list, never a member's answer. */
-  removePickup: oc.input(z.object({ playerId: z.number().int() })).output(tournamentId)
+  removePickup: oc.input(z.object({ playerId: z.number().int() })).output(tournamentId),
+  /** The tactic library, by title. Its pictures and videos are at `/files/<name>`, and uploaded by a POST to `/files`. */
+  tactics: oc.output(z.array(tacticId.extend({ details: storedTactic, /** What an edit is made on. */ version: z.number() }))),
+  /** Refused when one of its files is not there. */
+  addTactic: oc.input(tacticSchema).output(tacticId),
+  /** Refused when someone edited it since `baseVersion`, or when one of its files is not there. */
+  updateTactic: oc.input(tacticId.extend({ baseVersion: z.number().int(), details: tacticSchema })).output(tacticId),
+  deleteTactic: oc.input(tacticId).output(tacticId)
 }

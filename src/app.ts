@@ -55,12 +55,16 @@ import { sessions } from './adapters/db/sessions'
 import { auditLog } from './adapters/db/auditLog'
 import { tournamentRows } from './adapters/db/tournaments'
 import { tournaments } from './tournament/application/tournaments'
+import { tacticRows } from './adapters/db/tactics'
+import { tacticFiles } from './adapters/files/tacticFiles'
+import { tactics } from './tactic/application/tactics'
 import { type LivePost } from './tournament/ports'
 import { nextcloudCalendar } from './adapters/caldav/nextcloudCalendar'
 import { calendarSync } from './sharedCalendar/application/sync'
 import { chatMembership } from './adapters/telegram/membership'
 import { telegramLogin } from './adapters/oidc/telegramLogin'
 import { miniAppLaunch } from './adapters/telegram/miniApp'
+import { UPLOAD_MAX_MB } from './adapters/api/contract'
 import { panelRoutes } from './adapters/api/http'
 
 // Below Docker's 10s stop grace period, so the bot exits on its own before being killed
@@ -156,6 +160,8 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     events: async now => [...trainingEvents(calendar)(now), ...await teamTournaments.events()],
     report: toAdmins
   })
+  const uploads = tacticFiles(config.tacticFilesDir, UPLOAD_MAX_MB * 1024 * 1024)
+  const teamTactics = tactics({ store: tacticRows(database), files: uploads, record: audit })
   const catalog = quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat })
   const api = panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
@@ -170,9 +176,9 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     config, settings, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceRecords),
     attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
     quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
-    tournaments: teamTournaments
+    tournaments: teamTournaments, tactics: teamTactics, tacticFiles: uploads
   })
-  const files = staticFiles(PANEL_DIST_DIR, linkCards({ tournament: teamTournaments.card, question: catalog.card, panelUrl: config.panel.url }))
+  const files = staticFiles(PANEL_DIST_DIR, linkCards({ tournament: teamTournaments.card, tactic: teamTactics.card, question: catalog.card, panelUrl: config.panel.url }))
   const assets = staticFiles(ASSETS_DIR)
   const panel = new Hono().route('/', api).route('/', assets).route('/', files)
   const commands = allCommands({
@@ -200,7 +206,10 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
 
     schedule = startSchedule({
       config, calendar, announcer: trainingAnnouncer, attendance, rulesQuiz, messenger,
-      purgeTrainings: now => purgeExpiredTrainings(storedPosts, now, settings().purge),
+      purgeTrainings: async now => {
+        await purgeExpiredTrainings(storedPosts, now, settings().purge)
+        await teamTactics.removeUnusedFiles(now)
+      },
       recordAttendance: recordStartedTrainings,
       remindOfDeadlines: async now => {
         await teamTournaments.remindOfDeadlines(now)
