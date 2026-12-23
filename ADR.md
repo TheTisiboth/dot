@@ -396,7 +396,7 @@ which nothing outside the bot process can do. SQLite takes one writer.
   (DOT-006).
 - The pictures and videos of the tactics go through plain routes next to the API (`/files`, `src/adapters/api/files.ts`):
   oRPC would hold a whole video in memory, and a player asks for a video in parts. The same sessions and rules apply: a
-  member uploads, a guest only looks. The server names each file, takes only types that run no script, and at most 50 MB each.
+  member uploads, a guest only looks, and only a cover is for anyone (link cards, below). The server names each file, takes only types that run no script, and at most 50 MB each.
   They are files on the database's volume, not rows, which would make every backup of the database as big as the videos.
 - A guest signs in with nothing: a link with a secret key (`PANEL_GUEST_KEY`) shows the panel to
   people outside the chats, to review all of it. They see exactly what a trainer sees, names and
@@ -408,8 +408,10 @@ which nothing outside the bot process can do. SQLite takes one writer.
 - One exception to signing in: the page of a tournament, a tactic or a quiz question carries a link card
   (`src/adapters/http/linkCards.ts`), because Telegram reads a link without a session. Whoever has
   or guesses the address reads it, so it holds only a tournament's name, dates, place, division,
-  format and surface, a tactic's title, side and mode, never how it is played nor its pictures, or a question with its photo: no person, count, status, deadline, fee, note
+  format and surface, a tactic's title, side, mode, summary and cover, or a question with its photo: no person, count, status, deadline, fee, note
   or group link, and no answer. Telegram keeps a card for a while, so nothing in it may change often.
+  A tactic's summary and cover are there so that a link says what it is about; the form says anyone can see them. A cover is
+  the one upload served without a login, for as long as a tactic has it: the description, goals, roles and other files stay behind it.
 - The events the bot writes to the shared calendar (Nextcloud) are as public as a link card: whoever has the
   calendar's link reads them. They hold when and where, with the map link; a training's throwing start, what it is
   instead of a training (its title), or that it is cancelled and why, as the team was told; a tournament's division, format, surface, level, website and time plan, which its organisers

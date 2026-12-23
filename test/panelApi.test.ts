@@ -64,7 +64,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, readCoun
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') }),
-    tactics: tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database) })
+    tactics: tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database), post: async () => {}, report: async () => {}, panelUrl: new URL('https://panel.example') })
   })
   const context = as('admin')
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => isChangeNotice(text))

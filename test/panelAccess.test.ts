@@ -46,7 +46,7 @@ const apiDeps = {
   overrides: { cancel: unused, move: unused, undo: unused }, extras: { usualOn: () => { throw new Error('not read here') }, add: unused }, audit: unused, settingsStore: { current: () => testConfig().team }, updateSettings: unused, attendanceYear: unused, quizCatalog: { list: unused, question: unused, latest: unused, progress: unused, card: unused }, quizEdits: { submit: unused, approve: unused, reject: unused, requests: unused, stored: unused }, rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' as const },
   dependencies: unused, startedAt: new Date(), version: '0.0.0',
   tournaments: { members: unused, events: unused, all: unused, add: unused, update: unused, setStatus: unused, remove: unused, answer: unused, addPickup: unused, removePickup: unused, remindOfDeadlines: unused, card: unused, answerFromChat: unused, catchUpLivePosts: unused, checkPins: unused },
-  tactics: { all: unused, add: unused, update: unused, remove: unused }, tacticFiles: { dir: '', save: unused, have: unused, removeUnused: unused }
+  tactics: { isCover: unused, all: unused, add: unused, update: unused, remove: unused }, tacticFiles: { dir: '', save: unused, have: unused, removeUnused: unused }
 }
 
 const start = async ({ guestKey }: { guestKey?: string } = { guestKey: GUEST_KEY }) => {

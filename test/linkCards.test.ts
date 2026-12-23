@@ -37,8 +37,8 @@ const build = async (details: Partial<TournamentDetails> = {}) => {
   assert.ok('id' in added)
   await useCases.answer(added.id, { availability: 'in', matching: 'mmp', note: 'only Sunday' }, LEO)
   const catalog = quizCatalog({ bank: makeFakeQuizBank(QUIZ_QUESTIONS), store: quizPosts(database), flags: makeFakeQuizFlags(), chat: undefined })
-  const library = tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database) })
-  await library.add({ title: 'Force-right Zone', side: 'defence', modes: ['indoor'], summary: 'Secret summary', description: 'Secret plan', cover: 'secret.png', goals: ['Secret goal'], roles: [{ name: 'Secret role', job: 'Trap' }], aliases: ['Secret name'], media: [{ file: 'secret.mp4', caption: 'Secret' }], links: [{ label: 'Secret', url: 'https://secret.example' }] }, LEO, NOW)
+  const library = tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database), post: async () => {}, report: async () => {}, panelUrl: PANEL_URL })
+  await library.add({ title: 'Force-right Zone', side: 'defence', modes: ['indoor'], summary: 'Push them to the sideline', description: 'Secret plan', cover: 'zone.png', goals: ['Secret goal'], roles: [{ name: 'Secret role', job: 'Trap' }], aliases: ['Secret name'], media: [{ file: 'secret.mp4', caption: 'Secret' }], links: [{ label: 'Secret', url: 'https://secret.example' }] }, LEO, NOW)
   const root = await mkdtemp(join(tmpdir(), 'cards-'))
   await writeFile(join(root, 'index.html'), PAGE)
 
@@ -71,13 +71,14 @@ test('a tournament link tells nobody who applies or plays, how many, the status,
   assert.doesNotMatch(page, /secret|Kim|Sunday|joining|FMP|MMP|applied|May 31|1400|17\.25|t\.me/i)
 })
 
-test('a tactic link shows its title, side and mode, never how the team plays it', async () => {
+test('a tactic link shows its title, side, mode, summary and cover, nothing else of how the team plays it', async () => {
   const { open } = await build()
 
   const page = await open('/tactics/1')
 
   assert.equal(contentOf(page, 'og:title'), 'Force-right Zone')
-  assert.match(contentOf(page, 'og:description') ?? '', /defence.*indoor/i)
+  assert.match(contentOf(page, 'og:description') ?? '', /defence.*indoor[^]*Push them to the sideline/i)
+  assert.equal(contentOf(page, 'og:image'), 'https://panel.example/files/zone.png')
   assert.doesNotMatch(page, /secret|trap/i)
 })
 

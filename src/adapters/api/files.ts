@@ -8,13 +8,15 @@ import { UPLOAD_MAX_MB } from './contract'
 
 interface FileRoutesDeps {
   files: TacticFiles;
+  /** Whether anyone may see it, logged in or not. */
+  isPublic: (file: string) => Promise<boolean>;
   callerOf: (c: Context) => Promise<Authentication>;
   /** The answer to a call from a page on another origin; undefined for one of the panel's. */
   refuseElsewhere: (c: Context) => Response | undefined;
 }
 
-/** The tactics' uploads, apart from oRPC, which would hold a whole video in memory: `POST /` takes one as the body, `GET /<name>` serves it, a guest included. */
-export const fileRoutes = ({ files, callerOf, refuseElsewhere }: FileRoutesDeps): Hono => new Hono()
+/** The tactics' uploads, apart from oRPC, which would hold a whole video in memory: `POST /` takes one as the body, `GET /<name>` serves it, a guest included, a public one to anyone. */
+export const fileRoutes = ({ files, isPublic, callerOf, refuseElsewhere }: FileRoutesDeps): Hono => new Hono()
   .post('/', async c => {
     const refusal = refuseElsewhere(c)
     if (refusal) return refusal
@@ -26,7 +28,7 @@ export const fileRoutes = ({ files, callerOf, refuseElsewhere }: FileRoutesDeps)
       const saved = await files.save(c.req.raw.body, c.req.header('content-type') ?? '')
       if ('file' in saved) return c.text(saved.file)
       return saved.refused === 'type'
-        ? c.text('This file does not work here: only JPG, PNG or WebP pictures, and MP4 or WebM videos.', 415)
+        ? c.text('This file does not work here: only JPG, PNG, WebP or GIF pictures, and MP4 or WebM videos.', 415)
         : c.text(`This file is too big: at most ${UPLOAD_MAX_MB} MB.`, 413)
     } catch (error) {
       log.warn('Tactic upload', errorMessage(error))
@@ -34,7 +36,7 @@ export const fileRoutes = ({ files, callerOf, refuseElsewhere }: FileRoutesDeps)
     }
   })
   .get('/:name{[\\da-f-]{36}\\.\\w+}', async (c, next) => {
-    if ('refused' in await callerOf(c)) return c.text('Log in to the panel first', 401)
+    if ('refused' in await callerOf(c) && !await isPublic(c.req.param('name'))) return c.text('Log in to the panel first', 401)
     // In parts when asked: Safari plays a video no other way
     return await serveStatic({
       root: files.dir,
