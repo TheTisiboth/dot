@@ -26,10 +26,11 @@ const failureOf = (overrides: Record<string, string | undefined>): string => {
 }
 
 test('a valid environment loads into typed values', () => {
-  const config = load({ TEAM_CHAT_THREAD_ID: '5', TOURNAMENT_CHAT_ID: '-500', TOURNAMENT_CHAT_THREAD_ID: '24' })
+  const config = load({ TEAM_CHAT_THREAD_ID: '5', TOURNAMENT_CHAT_ID: '-500', TOURNAMENT_CHAT_THREAD_ID: '24', TACTIC_CHAT_THREAD_ID: '31' })
 
   assert.deepEqual(config.telegram.teamChat, { chatId: '-100', threadId: 5 })
   assert.deepEqual(config.tournamentChat, { chatId: '-500', threadId: 24 })
+  assert.deepEqual(config.tacticChat, { chatId: '-100', threadId: 31 })
   assert.equal(config.rulesChat, undefined)
 })
 

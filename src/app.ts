@@ -161,7 +161,10 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     report: toAdmins
   })
   const uploads = tacticFiles(config.tacticFilesDir, UPLOAD_MAX_MB * 1024 * 1024)
-  const teamTactics = tactics({ store: tacticRows(database), files: uploads, record: audit, post: messenger(teamChat).text, report: toAdmins, panelUrl: config.panel.url })
+  const toTacticTopic = config.tacticChat && messenger(config.tacticChat)
+  const teamTactics = tactics({
+    store: tacticRows(database), files: uploads, record: audit, chat: toTacticTopic && { ...toTacticTopic, post: toTacticTopic.text }, report: toAdmins, panelUrl: config.panel.url
+  })
   const catalog = quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat })
   const api = panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),
@@ -214,6 +217,8 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
       remindOfDeadlines: async now => {
         await teamTournaments.remindOfDeadlines(now)
         await teamTournaments.checkPins(now)
+        // Not awaited: it waits between posts, which must not hold up a shutdown
+        void teamTactics.showMissing()
       },
       syncCalendar: async now => { await syncCalendar?.(now) }
     })

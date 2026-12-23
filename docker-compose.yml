@@ -75,6 +75,9 @@ services:
       - TOURNAMENT_CHAT_ID=${TOURNAMENT_CHAT_ID:-}
       - TOURNAMENT_CHAT_THREAD_ID=${TOURNAMENT_CHAT_THREAD_ID:-}
 
+      # Tactics
+      - TACTIC_CHAT_THREAD_ID=${TACTIC_CHAT_THREAD_ID:-}
+
       # Shared calendar
       - CALENDAR_URL=${CALENDAR_URL:-}
       - CALENDAR_USER=${CALENDAR_USER:-}

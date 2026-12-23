@@ -27,6 +27,8 @@ team's own on the panel before the first training post.
 | **Tournaments** | | |
 | `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, with buttons to answer whether one can play unless whoever adds it unticks them, and where the team is reminded at 10:00, a week before an application deadline, if it has not applied. No post without it |
 | `TOURNAMENT_CHAT_THREAD_ID` | | Tournament chat topic. Moving to another topic of the same group is fine; in another group, the posts sent before can no longer be updated |
+| **Tactics** | | |
+| `TACTIC_CHAT_THREAD_ID` | | Topic of the team chat (`TEAM_CHAT_ID`) where each tactic of the panel is posted and pinned; those already there when it is set are posted too. No post without it. Set to another topic later, the tactics already posted stay in the old one |
 | **Shared calendar** ([setup](setup.md#shared-calendar)) | | Off unless all three are set together |
 | `CALENDAR_URL` | | The Nextcloud calendar's private CalDAV link (https), where the bot writes trainings and tournaments |
 | `CALENDAR_USER` | | A Nextcloud user who may edit it |

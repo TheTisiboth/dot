@@ -12,13 +12,13 @@
    (Telegram answers a conflict while it polls)
 3. Find `"chat":{"id":-100…}` (negative for groups); a topic's id is its `message_thread_id`
 
-The bot posts each tactic added to the panel in the team chat (`TEAM_CHAT_ID`, `TEAM_CHAT_THREAD_ID`).
+The bot posts and pins each tactic of the panel in `TACTIC_CHAT_THREAD_ID`, a topic of the team chat's group, where it needs the right to pin messages. A deleted tactic is unpinned. Each day at 10:00, and at a start after that, it posts and pins those that are not yet, such as the tactics added before the topic was set.
 
 The bot posts new tournaments and deadline reminders in `TOURNAMENT_CHAT_ID`: it must be a member there, allowed to post in the topic, and an admin with the right to pin messages, for the posts of the tournaments ahead. The test bot is an admin of the test chats, the production bot of the production ones. Everyone in that chat sees who answered what for a tournament, and can answer.
 
 ## Team chat admin
 
-Make the bot an admin of the team chat, every right switched off (but Pin messages if the tournament topic is in that group): Telegram sends a bot the reactions of a
+Make the bot an admin of the team chat, every right switched off (but Pin messages if the tactic or the tournament topic is in that group): Telegram sends a bot the reactions of a
 group only while it is an admin there, and the database counts the 👍 from them. As an admin the bot
 receives every message of the chat; it handles only commands and reactions, and logs no message text.
 Reactions must be on in the team chat, with 👍 available.

@@ -34,7 +34,7 @@ const OWNER = { telegramId: '15', name: 'Owner', chats: [] }
 const config = testConfig({
   // Its folder takes the uploads; the database itself is in memory
   DATABASE_URL: `file:${join(mkdtempSync(join(tmpdir(), 'dot-demo-')), 'dot.db')}`,
-  TOURNAMENT_CHAT_ID: '-500', TOURNAMENT_CHAT_THREAD_ID: '24',
+  TOURNAMENT_CHAT_ID: '-500', TOURNAMENT_CHAT_THREAD_ID: '24', TACTIC_CHAT_THREAD_ID: '31',
   PANEL_URL, PANEL_OIDC_CLIENT_ID: 'demo', PANEL_OIDC_CLIENT_SECRET: 'demo', OWNER_TELEGRAM_ID: OWNER.telegramId, PANEL_GUEST_KEY: GUEST_KEY
 })
 const { teamChat: { chatId: team }, trainerChat: { chatId: trainers }, adminChatId: admins } = config.telegram
