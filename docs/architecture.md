@@ -325,9 +325,9 @@ node_panel_routes -->|"uploads, serves"| node_tactic_files
 node_tactics -->|"reads, stores"| node_tactic_rows
 node_tactics -->|"checks, clears unused"| node_tactic_files
 node_tactics -->|"records each change"| node_audit_log
-node_tactics -->|"posts a new one"| node_telegram_sender
+node_tactics -->|"posts, pins, unpins"| node_telegram_sender
 node_tactic_rows -->|"queries"| node_database
-node_scheduler -->|"clears unused files weekly and at start"| node_tactics
+node_scheduler -->|"clears unused files weekly and at start, posts missing ones daily"| node_tactics
 node_scheduler -->|"every 5 minutes and at start"| node_calendar_sync
 node_calendar_sync -.->|"trainings ahead"| node_training_status
 node_calendar_sync -.->|"tournaments, but those not played"| node_tournaments

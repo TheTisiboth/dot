@@ -154,7 +154,7 @@ test('a new tactic the team was not told of says so, and links to its page', asy
 
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(/team chat/)
+  expect(await screen.findByRole('alert')).toHaveTextContent(/could not post/)
   expect(screen.getByRole('link', { name: 'Open the tactic' })).toHaveAttribute('href', PAGE)
 })
 

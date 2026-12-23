@@ -62,7 +62,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
 
   if (save.data?.teamTold === 'failed') return (
     <div className="flex flex-col items-start gap-2 text-sm">
-      <Alert>Saved, but the bot could not tell the team: write to them in the team chat.</Alert>
+      <Alert>Saved, but the bot could not post it in the tactic topic. It tries again each day.</Alert>
       <Link to="/tactics/$id" params={{ id: String(save.data.id) }} className="underline">Open the tactic</Link>
     </div>
   )

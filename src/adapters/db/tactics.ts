@@ -15,7 +15,7 @@ const columns = z.object({
   links: z.array(z.object({ label: z.string(), url: z.string() }))
 })
 
-const toTactic = ({ id, version, ...details }: Row): Tactic => ({ id, version, details: { ...details, ...columns.parse(details) } })
+const toTactic = ({ id, version, postId, pinned, ...details }: Row): Tactic => ({ id, version, postId, pinned, details: { ...details, ...columns.parse(details) } })
 
 /** The Tactic table, kept without expiry. */
 export const tacticRows = (database: Database): TacticStore => ({
@@ -31,6 +31,14 @@ export const tacticRows = (database: Database): TacticStore => ({
   async update(id, baseVersion, details) {
     const { count } = await database.tactic.updateMany({ where: { id, version: baseVersion }, data: { ...details, version: baseVersion + 1 } })
     return count > 0
+  },
+
+  async setPost(id, postId) {
+    await database.tactic.update({ where: { id }, data: { postId } })
+  },
+
+  async setPinned(id) {
+    await database.tactic.update({ where: { id }, data: { pinned: true } })
   },
 
   async remove(id) {

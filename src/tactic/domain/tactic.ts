@@ -1,5 +1,5 @@
 import { EMOJIS } from '#shared/emojis'
-import { link } from '#shared/html'
+import { escapeHtml, link } from '#shared/html'
 
 type Side = 'offence' | 'defence'
 type TacticMode = 'indoor' | 'outdoor'
@@ -27,6 +27,9 @@ export interface Tactic {
   id: number;
   details: TacticDetails;
   version: number;
+  /** The message that told the team of it. */
+  postId: number | null;
+  pinned: boolean;
 }
 
 /** The uploaded files it shows. */
@@ -44,3 +47,6 @@ export const tacticCard = ({ title, side, modes, summary, cover }: TacticDetails
 
 /** Tells the team of a new tactic, as HTML; the link's card says the rest. */
 export const addedPost = ({ title }: TacticDetails, url: URL): string => `${EMOJIS.MEGAPHONE} New tactic: ${link(url.href, title)}`
+
+/** Replaces the post of a deleted tactic, whose link leads nowhere. */
+export const deletedPost = ({ title }: TacticDetails): string => `${EMOJIS.CROSS_MARK} <b>${escapeHtml(title)}: deleted</b>`

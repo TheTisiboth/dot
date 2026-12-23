@@ -391,8 +391,8 @@ export const contract = {
   removePickup: oc.input(z.object({ playerId: z.number().int() })).output(tournamentId),
   /** The tactic library, by title. Its pictures and videos are at `/files/<name>`, and uploaded by a POST to `/files`. */
   tactics: oc.output(z.array(tacticId.extend({ details: storedTactic, /** What an edit is made on. */ version: z.number() }))),
-  /** Refused when one of its files is not there. Posted in the team chat; `failed`: it is saved, but not posted. */
-  addTactic: oc.input(tacticSchema).output(tacticId.extend({ teamTold: z.enum(['told', 'failed']) })),
+  /** Refused when one of its files is not there. Posted in the tactic topic, if there is one; `failed`: it is saved, but not posted. */
+  addTactic: oc.input(tacticSchema).output(tacticId.extend({ teamTold: z.enum(['told', 'notTold', 'failed']) })),
   /** Refused when someone edited it since `baseVersion`, or when one of its files is not there. */
   updateTactic: oc.input(tacticId.extend({ baseVersion: z.number().int(), details: tacticSchema })).output(tacticId),
   deleteTactic: oc.input(tacticId).output(tacticId)

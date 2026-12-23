@@ -420,6 +420,10 @@ model Tactic {
   media       Json
   /// JSON array of { label, url }
   links       Json
+  /// The message that told the team of it, in the tactic topic; none until it is posted
+  postId      Int?
+  /// Whether the bot pinned it: someone else's unpinning stays
+  pinned      Boolean    @default(false)
   /// Bumped at each edit: one made on an older version is refused
   version     Int        @default(1)
 }

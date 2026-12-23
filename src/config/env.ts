@@ -42,6 +42,9 @@ export const envVars = z.object({
   TOURNAMENT_CHAT_ID: groupId,
   TOURNAMENT_CHAT_THREAD_ID: threadId,
 
+  // A topic of the team chat
+  TACTIC_CHAT_THREAD_ID: threadId,
+
   // The shared calendar, off until all three are set. https only: the password goes with each call
   CALENDAR_URL: z.url({ protocol: /^https$/, error: 'must be the calendar\'s https CalDAV link, not its public link' }).transform(url => new URL(url.endsWith('/') ? url : `${url}/`)).optional(),
   CALENDAR_USER: z.string().optional(),
@@ -74,6 +77,7 @@ const configSchema = envVars
     ollama: { host: env.OLLAMA_HOST, model: env.OLLAMA_MODEL },
     rulesChat: env.RULES_CHAT_ID === undefined ? undefined : { chatId: env.RULES_CHAT_ID, threadId: env.RULES_CHAT_THREAD_ID },
     tournamentChat: env.TOURNAMENT_CHAT_ID === undefined ? undefined : { chatId: env.TOURNAMENT_CHAT_ID, threadId: env.TOURNAMENT_CHAT_THREAD_ID },
+    tacticChat: env.TACTIC_CHAT_THREAD_ID === undefined ? undefined : { chatId: env.TEAM_CHAT_ID, threadId: env.TACTIC_CHAT_THREAD_ID },
     sharedCalendar: env.CALENDAR_URL === undefined || env.CALENDAR_USER === undefined || env.CALENDAR_PASSWORD === undefined
       ? undefined
       : { url: env.CALENDAR_URL, user: env.CALENDAR_USER, password: env.CALENDAR_PASSWORD },
