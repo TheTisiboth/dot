@@ -1,20 +1,24 @@
 import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { type z } from 'zod'
 import { PICTURE_TYPES, TACTIC_MODES, UPLOAD_MAX_MB, VIDEO_TYPES, tacticSchema } from '#contract'
 import { useAppForm } from '@/components/form'
 import { ActionIcon } from '@/components/ui/actionIcon'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FileButton } from '@/components/ui/fileButton'
 import { Group } from '@/components/ui/group'
 import { Refusal } from '@/components/ui/refusal'
 import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/format'
-import { useOrpc } from '@/orpc'
+import { type ApiOutputs, useOrpc } from '@/orpc'
 import { fileUrl, isVideo, uploadFile } from '@/upload'
 
 type Draft = Omit<z.input<typeof tacticSchema>, 'side'> & { side?: z.input<typeof tacticSchema>['side'] }
+
+/** An edit posts nothing. */
+type Saved = ApiOutputs['updateTactic'] & Partial<ApiOutputs['addTactic']>
 
 const UPLOADING = 'Uploading…'
 
@@ -41,8 +45,8 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
   const orpc = useOrpc()
   const navigate = useNavigate()
   const save = useMutation({
-    mutationFn: async (details: z.output<typeof tacticSchema>) => stored ? await orpc.updateTactic.call({ id: stored.id, baseVersion: stored.version, details }) : await orpc.addTactic.call(details),
-    onSuccess: async ({ id }) => { await navigate({ to: '/tactics/$id', params: { id: String(id) } }) }
+    mutationFn: async (details: z.output<typeof tacticSchema>): Promise<Saved> => stored ? await orpc.updateTactic.call({ id: stored.id, baseVersion: stored.version, details }) : await orpc.addTactic.call(details),
+    onSuccess: async ({ id, teamTold }) => { if (teamTold !== 'failed') await navigate({ to: '/tactics/$id', params: { id: String(id) } }) }
   })
   // One at a time, each kept as it arrives: a refused one does not lose those before it
   const upload = useMutation({
@@ -56,6 +60,13 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
     onSubmit: async ({ value }) => { await save.mutateAsync(tacticSchema.parse(value)) }
   })
 
+  if (save.data?.teamTold === 'failed') return (
+    <div className="flex flex-col items-start gap-2 text-sm">
+      <Alert>Saved, but the bot could not tell the team: write to them in the team chat.</Alert>
+      <Link to="/tactics/$id" params={{ id: String(save.data.id) }} className="underline">Open the tactic</Link>
+    </div>
+  )
+
   return (
     <form.AppForm>
       <form.Form className="flex flex-col gap-3">
@@ -65,17 +76,17 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
               <form.AppField name="title">{field => <field.TextField label="Title" />}</form.AppField>
               <form.AppField name="side">{field => <field.RadioField legend="Side" labels={SIDE_LABELS} />}</form.AppField>
               <form.AppField name="modes">{field => <field.ChoicesField label="Mode" choices={TACTIC_MODES} labels={TACTIC_MODE_LABELS} />}</form.AppField>
-              <form.AppField name="summary">{field => <field.TextField label="Summary" hint="One line, shown in the list" />}</form.AppField>
+              <form.AppField name="summary">{field => <field.TextField label="Summary" hint="One line, for the list and link previews, which anyone can read" />}</form.AppField>
               <form.AppField name="description">{field => <field.TextField label="How it works" multiline rows={10} hint="Variants go here too, like how it changes against a box offence" />}</form.AppField>
               <form.AppField name="goals">{field => <field.LinesField label="Goals (optional)" hint="One a line" />}</form.AppField>
               <form.AppField name="aliases">{field => <field.LinesField label="Also known as (optional)" hint="One a line. The search finds the tactic by these too" />}</form.AppField>
             </Group>
             <Group wide title="Pictures and videos">
-              <p className="text-sm text-muted-foreground">{`JPG, PNG, WebP, MP4 or WebM, at most ${UPLOAD_MAX_MB} MB each.`}</p>
+              <p className="text-sm text-muted-foreground">{`JPG, PNG, WebP, GIF, MP4 or WebM, at most ${UPLOAD_MAX_MB} MB each.`}</p>
               <form.AppField name="cover">
                 {field => (
                   <div className="flex flex-col gap-2 text-sm">
-                    Cover picture, for the list (optional)
+                    Cover picture, for the list and link previews, which anyone can see (optional)
                     {field.state.value && (
                       <div className="flex items-start gap-2">
                         <Preview file={field.state.value} />

@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises'
 import { type TacticFiles } from '#tactic/ports'
 
 // What every browser shows, never one that runs scripts (SVG, HTML): the extension decides the type it is served with
-const EXTENSIONS = new Map([['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'], ['video/mp4', 'mp4'], ['video/webm', 'webm']])
+const EXTENSIONS = new Map([['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'], ['image/gif', 'gif'], ['video/mp4', 'mp4'], ['video/webm', 'webm']])
 
 class TooLarge extends Error {}
 

@@ -1,3 +1,6 @@
+import { EMOJIS } from '#shared/emojis'
+import { link } from '#shared/html'
+
 type Side = 'offence' | 'defence'
 type TacticMode = 'indoor' | 'outdoor'
 
@@ -32,5 +35,12 @@ export const filesOf = ({ cover, media }: TacticDetails): string[] => [...cover 
 const SIDES: Record<Side, string> = { offence: 'Offence', defence: 'Defence' }
 const MODES: Record<TacticMode, string> = { indoor: 'Indoor 5v5', outdoor: 'Outdoor 7v7' }
 
-/** What a link to its page shows, to anyone: never how it is played (DOT-014). */
-export const tacticCard = ({ title, side, modes }: TacticDetails) => ({ title, description: [SIDES[side], ...modes.map(mode => MODES[mode])].join(' · ') })
+/** What a link to its page shows, to anyone: its summary and cover, nothing else of how it is played (DOT-014). */
+export const tacticCard = ({ title, side, modes, summary, cover }: TacticDetails) => ({
+  title,
+  description: [[SIDES[side], ...modes.map(mode => MODES[mode])].join(' · '), summary].join('\n'),
+  cover
+})
+
+/** Tells the team of a new tactic, as HTML; the link's card says the rest. */
+export const addedPost = ({ title }: TacticDetails, url: URL): string => `${EMOJIS.MEGAPHONE} New tactic: ${link(url.href, title)}`

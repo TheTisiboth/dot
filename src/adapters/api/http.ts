@@ -6,6 +6,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { type PanelAccess } from '#panel/application/access'
 import { type LoginCheck } from '#panel/ports'
 import { log } from '#shared/logger'
+import { type Tactics } from '#tactic/application/tactics'
 import { type TacticFiles } from '#tactic/ports'
 import { fileRoutes } from './files'
 import { type ApiDeps, apiRouter } from './router'
@@ -43,7 +44,7 @@ const pageAt = (returnTo: string, panelUrl: URL): string => {
  * `/files` holds the uploads of the tactics (files.ts).
  * `botUsername` names the bot whose Mini App is the panel.
  */
-export const panelRoutes = (access: PanelAccess, panelUrl: URL, botUsername: () => string | undefined, deps: ApiDeps & { tacticFiles: TacticFiles }): Hono => {
+export const panelRoutes = (access: PanelAccess, panelUrl: URL, botUsername: () => string | undefined, deps: ApiDeps & { tacticFiles: TacticFiles; tactics: Pick<Tactics, 'isCover'> }): Hono => {
   const rpc = new RPCHandler(apiRouter(deps), {
     // Refusals are the caller's to read; anything else would only be a 500 nobody hears of
     interceptors: [onError(error => { if (!(error instanceof ORPCError)) log.error('Panel API', error) })]
@@ -59,7 +60,7 @@ export const panelRoutes = (access: PanelAccess, panelUrl: URL, botUsername: () 
   const callerOf = (c: Context) => access.authenticate({ sessionId: getCookie(c, SESSION_COOKIE), guestKey: getCookie(c, GUEST_COOKIE) }, new Date())
 
   return new Hono()
-    .route('/files', fileRoutes({ files: deps.tacticFiles, callerOf, refuseElsewhere: c => fromElsewhere(c, 'Panel upload') }))
+    .route('/files', fileRoutes({ files: deps.tacticFiles, isPublic: deps.tactics.isCover, callerOf, refuseElsewhere: c => fromElsewhere(c, 'Panel upload') }))
     .all('/auth/login', async c => {
       const { url, check } = await access.startLogin()
       setCookie(c, LOGIN_COOKIE, `${check.state}.${check.codeVerifier}.${c.req.query('to') ?? '/'}`, { ...LOGIN, maxAge: LOGIN_TTL_S })

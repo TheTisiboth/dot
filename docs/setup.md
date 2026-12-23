@@ -12,6 +12,8 @@
    (Telegram answers a conflict while it polls)
 3. Find `"chat":{"id":-100…}` (negative for groups); a topic's id is its `message_thread_id`
 
+The bot posts each tactic added to the panel in the team chat (`TEAM_CHAT_ID`, `TEAM_CHAT_THREAD_ID`).
+
 The bot posts new tournaments and deadline reminders in `TOURNAMENT_CHAT_ID`: it must be a member there, allowed to post in the topic, and an admin with the right to pin messages, for the posts of the tournaments ahead. The test bot is an admin of the test chats, the production bot of the production ones. Everyone in that chat sees who answered what for a tournament, and can answer.
 
 ## Team chat admin

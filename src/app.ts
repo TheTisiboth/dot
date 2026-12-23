@@ -161,7 +161,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
     report: toAdmins
   })
   const uploads = tacticFiles(config.tacticFilesDir, UPLOAD_MAX_MB * 1024 * 1024)
-  const teamTactics = tactics({ store: tacticRows(database), files: uploads, record: audit })
+  const teamTactics = tactics({ store: tacticRows(database), files: uploads, record: audit, post: messenger(teamChat).text, report: toAdmins, panelUrl: config.panel.url })
   const catalog = quizCatalog({ bank, store: storedQuizzes, flags, chat: config.rulesChat })
   const api = panelRoutes(panelAccess({
     provider: telegramLogin({ ...config.panel, redirectUri: new URL('/auth/callback', config.panel.url) }),

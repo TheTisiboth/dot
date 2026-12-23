@@ -244,7 +244,7 @@ export const pickupSchema = tournamentId.extend({ name: shortText, availability:
 export const SIDES = ['offence', 'defence'] as const
 export const TACTIC_MODES = ['indoor', 'outdoor'] as const
 /** What an upload may be, for the browser's file picker and the server alike. */
-export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const
 export const VIDEO_TYPES = ['video/mp4', 'video/webm'] as const
 // A few minutes of phone video; the Pi's disk holds them all
 export const UPLOAD_MAX_MB = 50
@@ -258,8 +258,8 @@ const textLines = z.array(z.string()).transform(lines => lines.map(line => line.
   .refine(lines => lines.length <= TACTIC_ITEMS_MAX, `at most ${TACTIC_ITEMS_MAX} lines`)
   .refine(lines => lines.every(line => line.length <= SHORT_TEXT_MAX), `at most ${SHORT_TEXT_MAX} characters a line`)
 // The names the server gives uploads, so never a path out of their folder
-const PICTURE_NAME = /^[\da-f-]{36}\.(jpg|png|webp)$/
-const uploadName = z.string().regex(/^[\da-f-]{36}\.(jpg|png|webp|mp4|webm)$/, 'must be an uploaded picture or video')
+const PICTURE_NAME = /^[\da-f-]{36}\.(jpg|png|webp|gif)$/
+const uploadName = z.string().regex(/^[\da-f-]{36}\.(jpg|png|webp|gif|mp4|webm)$/, 'must be an uploaded picture or video')
 
 /** A tactic as the panel edits it: the lists may be empty, the cover left out. */
 export const tacticSchema = z.object({
@@ -391,8 +391,8 @@ export const contract = {
   removePickup: oc.input(z.object({ playerId: z.number().int() })).output(tournamentId),
   /** The tactic library, by title. Its pictures and videos are at `/files/<name>`, and uploaded by a POST to `/files`. */
   tactics: oc.output(z.array(tacticId.extend({ details: storedTactic, /** What an edit is made on. */ version: z.number() }))),
-  /** Refused when one of its files is not there. */
-  addTactic: oc.input(tacticSchema).output(tacticId),
+  /** Refused when one of its files is not there. Posted in the team chat; `failed`: it is saved, but not posted. */
+  addTactic: oc.input(tacticSchema).output(tacticId.extend({ teamTold: z.enum(['told', 'failed']) })),
   /** Refused when someone edited it since `baseVersion`, or when one of its files is not there. */
   updateTactic: oc.input(tacticId.extend({ baseVersion: z.number().int(), details: tacticSchema })).output(tacticId),
   deleteTactic: oc.input(tacticId).output(tacticId)

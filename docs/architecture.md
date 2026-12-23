@@ -287,7 +287,7 @@ node_health_server -->|"serves any other path"| node_panel_files
 node_panel_files -->|"admin/dist, index.html for deep links"| node_panel_spa
 node_panel_files -->|"head tags of a deep link"| node_link_cards
 node_link_cards -->|"a tournament's public details"| node_tournaments
-node_link_cards -->|"a tactic's title, side and mode"| node_tactics
+node_link_cards -->|"a tactic's title, side, mode, summary and cover"| node_tactics
 node_link_cards -->|"a question, without its answer"| node_quiz_catalog
 node_panel_spa -.->|"calls through the contract"| node_panel_routes
 node_panel_routes -->|"overview"| node_training_status
@@ -325,6 +325,7 @@ node_panel_routes -->|"uploads, serves"| node_tactic_files
 node_tactics -->|"reads, stores"| node_tactic_rows
 node_tactics -->|"checks, clears unused"| node_tactic_files
 node_tactics -->|"records each change"| node_audit_log
+node_tactics -->|"posts a new one"| node_telegram_sender
 node_tactic_rows -->|"queries"| node_database
 node_scheduler -->|"clears unused files weekly and at start"| node_tactics
 node_scheduler -->|"every 5 minutes and at start"| node_calendar_sync

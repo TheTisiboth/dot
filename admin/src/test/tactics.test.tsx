@@ -90,7 +90,7 @@ test('a new tactic is sent with its roles and uploads, in order', async () => {
   const added: unknown[] = []
   const names = [VIDEO, PICTURE]
   answering(() => new Response(names.shift()))
-  renderAt(clientWith(async () => PLAYER, { tactics, addTactic: async (input: unknown) => { added.push(input); return { id: 1 } } }), '/tactics/new')
+  renderAt(clientWith(async () => PLAYER, { tactics, addTactic: async (input: unknown) => { added.push(input); return { id: 1, teamTold: 'told' } } }), '/tactics/new')
   await screen.findByLabelText('Title')
   type('Title', ZONE)
   fireEvent.click(screen.getByRole('radio', { name: SIDE_LABELS.defence }))
@@ -141,6 +141,21 @@ test('an edit starts from what is stored, and says when someone else was faster'
 
   expect(await screen.findByRole('alert')).toHaveTextContent('someone edited this tactic')
   expect(screen.getByLabelText('Title')).toHaveValue('Trap Zone')
+})
+
+test('a new tactic the team was not told of says so, and links to its page', async () => {
+  renderAt(clientWith(async () => PLAYER, { tactics, addTactic: async () => ({ id: 1, teamTold: 'failed' }) }), '/tactics/new')
+  await screen.findByLabelText('Title')
+  type('Title', ZONE)
+  fireEvent.click(screen.getByRole('radio', { name: SIDE_LABELS.defence }))
+  fireEvent.click(screen.getByRole('checkbox', { name: TACTIC_MODE_LABELS.indoor }))
+  type(/^Summary/, 'Trap them')
+  type(/^How it works/, 'Force right')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(/team chat/)
+  expect(screen.getByRole('link', { name: 'Open the tactic' })).toHaveAttribute('href', PAGE)
 })
 
 test('a tactic that is not there says so', async () => {
