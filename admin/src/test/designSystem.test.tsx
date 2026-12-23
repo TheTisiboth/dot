@@ -4,6 +4,7 @@ import { type ComponentType } from 'react'
 import { expect, test } from 'vitest'
 import * as carouselStories from '@/components/ui/carousel.stories'
 import * as datePickerStories from '@/components/ui/datePicker.stories'
+import * as fullScreenStories from '@/components/ui/fullScreen.stories'
 import * as selectStories from '@/components/ui/select.stories'
 import * as timePickerStories from '@/components/ui/timePicker.stories'
 import { pick } from './render'
@@ -23,9 +24,37 @@ test.each(stories)('the story %s renders', (_, Story) => {
 })
 
 const { Default: LongCarousel, Few } = composeStories(carouselStories)
+const { Several, Alone } = composeStories(fullScreenStories)
 const { WithBlankOption } = composeStories(selectStories)
 const { OffTheQuarters } = composeStories(timePickerStories)
 const { Clearable, EveryYear } = composeStories(datePickerStories)
+
+test('a full-screen view turns with its buttons or the arrow keys, round past either end, and closes', () => {
+  render(<Several />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+  const view = screen.getByRole('dialog', { name: 'Numbers' })
+  expect(view).toHaveFocus()
+  expect(view).toHaveTextContent('1 of 3')
+
+  fireEvent.keyDown(view, { key: 'ArrowLeft' })
+  expect(view).toHaveTextContent('3 of 3')
+  fireEvent.keyDown(view, { key: 'ArrowRight' })
+  expect(view).toHaveTextContent('1 of 3')
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(view).toHaveTextContent('2 of 3')
+  fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+  expect(view).toHaveTextContent('1 of 3')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('a full-screen view of a single thing has no arrows', () => {
+  render(<Alone />)
+  fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+
+  expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument()
+})
 
 test('a select shows the option picked, the blank one too', async () => {
   render(<WithBlankOption />)
