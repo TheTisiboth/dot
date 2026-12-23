@@ -63,8 +63,8 @@ function AnswerForm({ name, draft, first, sending, onSend, onBack }: { name: str
   )
 }
 
-/** My answer for a tournament: one tap, once the panel knows what I play as. */
-export function MyAnswer({ tournament: { id, details: { name }, players } }: { tournament: Tournament }) {
+/** My answer for a tournament: one tap, once the panel knows what I play as. `large` in a card of its own. */
+export function MyAnswer({ tournament: { id, details: { name }, players }, large = false }: { tournament: Tournament; large?: boolean }) {
   const orpc = useOrpc()
   const { data: lastMatching } = useSuspenseQuery(orpc.tournaments.queryOptions({ select: myLastMatching }))
   /** The answer the form opens with, while it is open. */
@@ -83,11 +83,12 @@ export function MyAnswer({ tournament: { id, details: { name }, players } }: { t
   // Answered: one line, so that the card shows the tournament first
   if (mine && !editing) return (
     <p className="flex flex-wrap items-center gap-x-2">
+      {large && <span className="w-full text-muted-foreground">Your answer</span>}
       <AvailabilityIcon availability={mine.availability} />
-      {[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}
-      {mine.note && <span className="text-muted-foreground">{mine.note}</span>}
+      <span className={large ? 'text-base font-semibold' : ''}>{[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}</span>
+      {mine.note && <span className={`text-muted-foreground ${large ? 'order-last w-full' : ''}`}>{mine.note}</span>}
       {mine.availability !== 'out' && !mine.matching && <strong>Do you play as FMP or MMP?</strong>}
-      <button type="button" className="py-1 underline hover:no-underline" onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Set it' : 'Change'}</button>
+      <button type="button" className={`py-1 underline hover:no-underline ${large ? 'ml-auto' : ''}`} onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Set it' : 'Change'}</button>
     </p>
   )
 

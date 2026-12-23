@@ -19,7 +19,7 @@ export const Danger: Story = { args: { variant: 'danger', children: 'Delete' } }
 
 export const Small: Story = { args: { size: 'sm', children: 'Confirm' } }
 
-export const ExtraSmall: Story = { args: { variant: 'ghost', size: 'xs', children: 'Remove' } }
+export const Remove: Story = { args: { variant: 'remove', size: 'icon', children: <ActionIcon action="remove" /> } }
 
 export const Icon: Story = { args: { variant: 'ghost', size: 'icon', children: <ActionIcon action="edit" /> } }
 
