@@ -27,7 +27,9 @@ export const buttonVariants = cva(
         default: 'h-9 px-4 py-2',
         /** Narrower, as high: it stands in line with the fields. */
         sm: 'h-9 px-3',
-        icon: 'group relative size-9'
+        icon: 'group relative size-9',
+        /** For a cross in a pill or a list's row: 24px, the smallest WCAG allows. */
+        iconSm: 'group relative size-6'
       }
     },
     defaultVariants: { variant: 'default', size: 'default' }

@@ -19,6 +19,8 @@ export const Small: Story = { args: { size: 'sm', children: 'Confirm' } }
 
 export const Remove: Story = { args: { variant: 'remove', size: 'icon', children: <ActionIcon action="remove" /> } }
 
+export const RemoveSmall: Story = { args: { variant: 'remove', size: 'iconSm', children: <ActionIcon action="remove" /> } }
+
 export const Icon: Story = { args: { variant: 'outline', size: 'icon', children: <ActionIcon action="edit" /> } }
 
 export const Disabled: Story = { args: { disabled: true } }
