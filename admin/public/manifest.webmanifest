@@ -1,0 +1,10 @@
+{
+  "name": "dot",
+  "description": "Trainings, tournaments, tactics and quiz of the team",
+  "id": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#004b41",
+  "theme_color": "#004b41",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}
