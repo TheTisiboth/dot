@@ -11,6 +11,8 @@
   --muted: #f1ead9;
   --muted-foreground: oklch(0.5 0 0);
   --border: #e4dac4;
+  /* What a control is seen by, where a border only parts things */
+  --control: #857a5e;
   --ring: oklch(0.708 0 0);
   --radius: 0.375rem;
   /* The attendance chart's bars, by outcome: the jersey's green and its tram's yellow */
@@ -36,6 +38,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-control: var(--control);
   --color-ring: var(--ring);
   --radius-md: calc(var(--radius) - 2px);
   --animate-rise: rise 0.4s ease-out;

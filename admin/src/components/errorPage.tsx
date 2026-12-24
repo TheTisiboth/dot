@@ -3,6 +3,7 @@ import { type ErrorComponentProps, Link, useLocation } from '@tanstack/react-rou
 import { type ReactNode } from 'react'
 import clubDisc from '@/assets/clubDisc.svg'
 import { buttonVariants } from '@/components/ui/button'
+import { Page } from '@/components/ui/page'
 import { inTelegram } from '@/telegramApp'
 
 function Centered({ children }: { children: ReactNode }) {
@@ -32,7 +33,7 @@ export function RootError({ error }: ErrorComponentProps) {
       <Centered>
         <p>Only members of the team chat can use the panel.</p>
         <p>Sit, stay, and ask a teammate to add you.</p>
-        <a href="/auth/logout" className={buttonVariants({ variant: 'ghost' })}>Log out</a>
+        <a href="/auth/logout" className={buttonVariants({ variant: 'outline' })}>Log out</a>
       </Centered>
     )
   }
@@ -54,10 +55,9 @@ export function OpenInTab({ href }: { href: string }) {
 export function PageError(props: ErrorComponentProps) {
   if (!(props.error instanceof ORPCError && props.error.code === 'FORBIDDEN')) return <RootError {...props} />
   return (
-    <div className="flex flex-col items-start gap-4">
-      <h1 className="text-xl font-semibold">You do not have access to this page</h1>
+    <Page title="You do not have access to this page">
       <p>It is kept on a short leash.</p>
-      <Link to="/" className={buttonVariants()}>Back to the overview</Link>
-    </div>
+      <Link to="/" className={`${buttonVariants()} self-start`}>Back to the overview</Link>
+    </Page>
   )
 }

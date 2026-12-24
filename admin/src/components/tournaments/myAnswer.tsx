@@ -5,6 +5,7 @@ import { availabilitySchema } from '#contract'
 import { useAppForm } from '@/components/form'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
+import { Panel } from '@/components/ui/panel'
 import { PillGroup } from '@/components/ui/pillGroup'
 import { AVAILABILITY_LABELS, MATCHING_LABELS } from '@/format'
 import { type ApiClient, useOrpc } from '@/orpc'
@@ -28,7 +29,7 @@ const myLastMatching = (tournaments: Tournament[]) => tournaments.flatMap(({ pla
 
 function Choices({ name, shown, disabled, onPick }: { name: string; shown: Availability | undefined; disabled: boolean; onPick: (availability: Availability) => void }) {
   return (
-    <PillGroup role="group" aria-label={`Can you play ${name}?`} className="rounded-full bg-muted p-1">
+    <PillGroup role="group" aria-label={`Can you play ${name}?`} boxed>
       {AVAILABILITIES.map(availability => (
         <Button key={availability} size="sm" variant="choice" aria-pressed={shown === availability} disabled={disabled} onClick={() => { onPick(availability) }}>{AVAILABILITY_LABELS[availability]}</Button>
       ))}
@@ -50,12 +51,14 @@ function AnswerForm({ name, draft, first, sending, onSend, onBack }: { name: str
         {availability => (
           <>
             <Choices name={name} shown={availability} disabled={sending} onPick={picked => { if (first && picked === 'out') onSend({ id: draft.id, availability: picked }); else form.setFieldValue('availability', picked) }} />
-            <form.Form className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3">
-              {availability !== 'out' && <form.AppField name="matching">{field => <field.RadioField legend="You play as" labels={MATCHING_CHOICES} />}</form.AppField>}
-              <form.AppField name="note">{field => <field.TextField label="Note" placeholder="only Sunday" optional />}</form.AppField>
-              <Button type="submit" size="sm" disabled={sending}>Save</Button>
-              <Button variant="ghost" size="sm" onClick={onBack}>Back</Button>
-            </form.Form>
+            <Panel label="Your answer">
+              <form.Form className="contents">
+                {availability !== 'out' && <form.AppField name="matching">{field => <field.RadioField legend="You play as" labels={MATCHING_CHOICES} />}</form.AppField>}
+                <form.AppField name="note">{field => <field.TextField label="Note" placeholder="only Sunday" optional />}</form.AppField>
+                <Button type="submit" size="sm" disabled={sending}>Save</Button>
+                <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
+              </form.Form>
+            </Panel>
           </>
         )}
       </form.Subscribe>

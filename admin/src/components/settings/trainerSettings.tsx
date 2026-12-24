@@ -5,8 +5,9 @@ import { trainerSettingsSchema } from '#contract'
 import { type SectionName, SettingsSection, SettingsSections, isInvalid } from '@/components/settings/settingsSection'
 import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { Alert } from '@/components/ui/alert'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Tabs, tab } from '@/components/ui/tabs'
 import { dayStart, daysUntil, formatDays } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -126,9 +127,9 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
                 <form.AppField name="trainingBreak.to">{field => <field.TextField type="date" label="Last day without training" />}</form.AppField>
               </div>
             )}
-            <nav aria-label="Season" className="flex gap-1">
-              {SEASONS.map(name => <Link key={name} to="/settings" search={previous => ({ ...previous, season: name })} replace resetScroll={false} className={buttonVariants({ variant: 'tab', active: name === season, size: 'sm' })}>{SEASON_LABELS[name]}</Link>)}
-            </nav>
+            <Tabs label="Season">
+              {SEASONS.map(name => <Link key={name} to="/settings" search={previous => ({ ...previous, season: name })} replace resetScroll={false} {...tab(name === season)}>{SEASON_LABELS[name]}</Link>)}
+            </Tabs>
             {isInvalid(errors, [`seasons.${otherSeason}`]) && <Alert>{`Nothing can be saved yet, fix this season first: ${SEASON_LABELS[otherSeason]}`}</Alert>}
             <form.AppField name={`seasons.${season}.startDate`}>{field => <field.YearlyDateField label="Starts every year on" hint="The season runs until the other one starts." />}</form.AppField>
             <form.AppField key={`${season} practices`} name={`seasons.${season}.practices`} mode="array">
@@ -143,7 +144,7 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
                     </div>
                   ))}
                   <practices.Errors />
-                  <Button variant="ghost" size="sm" className="self-start" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }}>Add a weekly training</Button>
+                  <Button variant="outline" size="sm" className="self-start" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }}>Add a weekly training</Button>
                 </fieldset>
               )}
             </form.AppField>

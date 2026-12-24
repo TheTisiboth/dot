@@ -7,6 +7,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Labelled } from '@/components/ui/labelled'
+import { Page } from '@/components/ui/page'
 import { type Option, Select } from '@/components/ui/select'
 import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/format'
 import { useOrpc } from '@/orpc'
@@ -40,7 +41,7 @@ function TacticCard({ id, details }: Tactic) {
       <Card className="relative flex w-full flex-col gap-2 overflow-hidden focus-within:ring-2 focus-within:ring-ring">
         <div className="-mx-4 -mt-4 mb-2 h-44 border-b border-border"><TacticCover {...details} /></div>
         {/* The whole card opens it */}
-        <h2 className="text-base font-semibold wrap-anywhere"><Link to="/tactics/$id" params={{ id: String(id) }} className="outline-none after:absolute after:inset-0 hover:underline">{details.title}</Link></h2>
+        <h2 className="text-base font-semibold wrap-anywhere"><Link to="/tactics/$id" params={{ id: String(id) }} className="underline outline-none after:absolute after:inset-0 hover:no-underline">{details.title}</Link></h2>
         <p className="wrap-anywhere">{details.summary}</p>
         <div className="mt-auto pt-1"><TacticPills {...details} /></div>
       </Card>
@@ -57,7 +58,7 @@ function Tactics() {
   const refine = (change: Filters) => { void navigate({ search: previous => ({ ...previous, ...change }), replace: true }) }
   const { q = '', mode = '', side = '' } = filters
   return (
-    <div className="flex flex-col gap-4 text-sm">
+    <Page title="Tactics" actions={<Link to="/tactics/new" className={buttonVariants({ size: 'sm' })}>Add a tactic</Link>}>
       <div className="flex flex-wrap items-end gap-3">
         <Labelled label="Search">
           <Input type="search" value={q} onChange={event => { refine({ q: event.target.value || undefined }) }} />
@@ -68,7 +69,6 @@ function Tactics() {
         <Labelled label="Offence / defence">
           <Select value={side} options={SIDE_OPTIONS} onPick={value => { refine({ side: searchSchema.shape.side.parse(value) }) }} className="w-36" />
         </Labelled>
-        <Link to="/tactics/new" className={`${buttonVariants({ size: 'sm' })} sm:ml-auto`}>Add a tactic</Link>
       </div>
       {shown.length === 0
         ? (
@@ -78,6 +78,6 @@ function Tactics() {
             </p>
           )
         : <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{shown.map(tactic => <TacticCard key={tactic.id} {...tactic} />)}</ul>}
-    </div>
+    </Page>
   )
 }

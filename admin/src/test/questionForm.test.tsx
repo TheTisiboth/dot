@@ -33,7 +33,7 @@ test('a user proposes a new question from the quiz page, asked for no id, then l
   const changes: Array<{ kind: string; question: object }> = []
   renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: typeof changes[number]) => { changes.push(input); return { requested: 8 } } }), '/quiz')
 
-  fireEvent.click(await screen.findByRole('link', { name: 'New question' }))
+  fireEvent.click(await screen.findByRole('link', { name: 'Add a question' }))
   await fillNewQuestion()
   fireEvent.click(screen.getByRole('button', { name: 'Send for review' }))
 

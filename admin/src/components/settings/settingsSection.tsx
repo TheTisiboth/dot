@@ -14,8 +14,8 @@ export const isInvalid = (errors: readonly unknown[], prefixes: readonly string[
 /** Settings that go together, on one list with the others. */
 export function SettingsSections({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex max-w-3xl flex-col gap-2">
-      <h2 className="px-1 font-semibold">{title}</h2>
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold">{title}</h2>
       <div className="divide-y divide-border rounded-md border border-border bg-card px-4">{children}</div>
     </section>
   )

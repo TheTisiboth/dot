@@ -529,6 +529,11 @@ calendars ignore the panel's colours and font, and look different on every phone
   checkbox and radio, input, card, group, pill, alert. A page composes them, never restyles them, and
   never uses a native `<select>` nor a date or time input.
 - A piece needed twice, or a control the design system lacks, is added there first, then used.
+- Every page is a `Page`: a link back if it was opened from a list, its title, its actions, then content
+  over the full width; a form is in two columns on a wide screen, never a narrow one beside an empty half.
+- What can be pressed looks it before the mouse is on it: a button has a background or a border, a link
+  its underline. Bare (`ghost`) only where the place says it: a day of a calendar, a table's header.
+- What a button opens in place is a `Panel`, below it; the button stays. Views of a page are `Tabs`.
 - Each component has its stories next to it (`button.stories.tsx`), shown by Storybook
   (`npm run storybook -w admin`).
 - Popups (lists, calendars) come from Radix and react-day-picker, for the keyboard and screen readers;

@@ -1,8 +1,9 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, useNavigate} from '@tanstack/react-router'
 import { Bar, CartesianGrid, Cell, ComposedChart, Curve, type CurveProps, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea } from 'recharts'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { PillGroup } from '@/components/ui/pillGroup'
+import { Tabs, tab } from '@/components/ui/tabs'
 import { WEEKDAYS, formatDay, formatPercent } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -80,18 +81,18 @@ const countsOf = ({ records, summary }: Attendance, mine: Attendance['mine']): A
 
 /** The years with a record, and this one even before it has any. */
 function YearTabs({ years, year, who }: { years: number[]; year: number; who: 'me' | undefined }) {
-  const tabs = [...new Set([...years, new Date().getFullYear()])].sort((a, b) => a - b)
+  const shown = [...new Set([...years, new Date().getFullYear()])].sort((a, b) => a - b)
   return (
-    <nav aria-label="Year" className="flex gap-1">
-      {tabs.map(tab => <Link key={tab} to="/stats" search={{ year: tab, who }} className={buttonVariants({ variant: 'tab', active: tab === year, size: 'sm' })}>{String(tab)}</Link>)}
-    </nav>
+    <Tabs label="Year">
+      {shown.map(other => <Link key={other} to="/stats" search={{ year: other, who }} {...tab(other === year)}>{String(other)}</Link>)}
+    </Tabs>
   )
 }
 
 function WhoseAttendance({ year, mine }: { year: number; mine: boolean }) {
   const navigate = useNavigate()
   return (
-    <PillGroup role="group" aria-label="Whose attendance" className="rounded-full bg-muted p-1">
+    <PillGroup role="group" aria-label="Whose attendance" boxed>
       <Button size="sm" variant="choice" aria-pressed={!mine} onClick={() => navigate({ to: '/stats', search: { year } })}>Everyone</Button>
       <Button size="sm" variant="choice" aria-pressed={mine} onClick={() => navigate({ to: '/stats', search: { year, who: 'me' } })}>Just me</Button>
     </PillGroup>

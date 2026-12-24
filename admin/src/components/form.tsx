@@ -112,7 +112,7 @@ function MembersField({ label, members, hint }: { label: string; members: Readon
           {picked.map(({ id, name }) => (
             <li key={id} className="flex items-center gap-1 rounded-full bg-muted py-1 pl-3 pr-1">
               {name}
-              <Button variant="ghost" size="icon" className="size-6 rounded-full" aria-label={`Remove ${name}`} onClick={() => { field.handleChange(ids.filter(other => other !== id)) }}><X aria-hidden className="size-4" /></Button>
+              <Button variant="ghost" size="iconSm" aria-label={`Remove ${name}`} onClick={() => { field.handleChange(ids.filter(other => other !== id)) }}><X aria-hidden className="size-4" /></Button>
             </li>
           ))}
         </ul>
@@ -232,7 +232,7 @@ function SubmitButton({ waiting = false, children }: { waiting?: boolean; childr
   const form = useFormContext()
   return (
     <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
-      {([canSubmit, isSubmitting]) => <Button type="submit" disabled={!canSubmit || isSubmitting || waiting}>{children}</Button>}
+      {([canSubmit, isSubmitting]) => <Button type="submit" disabled={!canSubmit || isSubmitting || waiting} className="sm:self-start">{children}</Button>}
     </form.Subscribe>
   )
 }
@@ -240,8 +240,9 @@ function SubmitButton({ waiting = false, children }: { waiting?: boolean; childr
 /** A form saved as a whole: its fields, then Save and what came of it. */
 function SavedForm({ saved, refused, children }: { saved: boolean; refused: string | undefined; children: ReactNode }) {
   return (
-    <Form className="flex flex-col gap-4">
-      {children}
+    <Form className="@container flex flex-col gap-4">
+      {/* Side by side where the form is wide enough */}
+      <div className="grid items-start gap-6 @4xl:grid-cols-2">{children}</div>
       <div className="flex items-center gap-3">
         <SubmitButton>Save</SubmitButton>
         {saved && <p role="status" className="text-sm">Saved, good human! The bot uses it from now on.</p>}

@@ -27,9 +27,9 @@ function Row({ onMoveUp, onRemove, children }: { onMoveUp?: () => void; onRemove
   return (
     <li className="flex items-start gap-2 border-b border-border pb-3">
       <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
-      <div className="flex flex-col">
+      <div className="flex flex-col gap-1">
         <Button variant="remove" size="icon" onClick={onRemove}><ActionIcon action="remove" /></Button>
-        {onMoveUp && <Button variant="ghost" size="icon" onClick={onMoveUp}><ActionIcon action="moveUp" /></Button>}
+        {onMoveUp && <Button variant="outline" size="icon" onClick={onMoveUp}><ActionIcon action="moveUp" /></Button>}
       </div>
     </li>
   )
@@ -69,10 +69,10 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
 
   return (
     <form.AppForm>
-      <form.Form className="flex flex-col gap-3">
-        <div className="grid items-start gap-3 lg:grid-cols-[3fr_2fr] lg:gap-4">
-          <div className="flex min-w-0 flex-col gap-3">
-            <Group wide title="The tactic">
+      <form.Form className="flex flex-col gap-4">
+        <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <Group title="The tactic">
               <form.AppField name="title">{field => <field.TextField label="Title" />}</form.AppField>
               <form.AppField name="side">{field => <field.RadioField legend="Side" labels={SIDE_LABELS} />}</form.AppField>
               <form.AppField name="modes">{field => <field.ChoicesField label="Mode" choices={TACTIC_MODES} labels={TACTIC_MODE_LABELS} />}</form.AppField>
@@ -81,7 +81,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
               <form.AppField name="goals">{field => <field.LinesField label="Goals (optional)" hint="One a line" />}</form.AppField>
               <form.AppField name="aliases">{field => <field.LinesField label="Also known as (optional)" hint="One a line. The search finds the tactic by these too" />}</form.AppField>
             </Group>
-            <Group wide title="Pictures and videos">
+            <Group title="Pictures and videos">
               <p className="text-sm text-muted-foreground">{`JPG, PNG, WebP, GIF, MP4 or WebM, at most ${UPLOAD_MAX_MB} MB each.`}</p>
               <form.AppField name="cover">
                 {field => (
@@ -118,8 +118,8 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
               <Refusal error={upload.error} />
             </Group>
           </div>
-          <div className="flex min-w-0 flex-col gap-3">
-            <Group wide title="Roles">
+          <div className="flex min-w-0 flex-col gap-4">
+            <Group title="Roles">
               <form.AppField name="roles" mode="array">
                 {field => (
                   <>
@@ -137,7 +137,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
                 )}
               </form.AppField>
             </Group>
-            <Group wide title="Links">
+            <Group title="Links">
               <form.AppField name="links" mode="array">
                 {field => (
                   <>
@@ -157,10 +157,8 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
             </Group>
           </div>
         </div>
-        <div className="flex flex-col gap-3 sm:self-start">
-          <form.SubmitButton waiting={upload.isPending}>{stored ? 'Save' : 'Add'}</form.SubmitButton>
-          <Refusal error={save.error} className="text-sm" />
-        </div>
+        <form.SubmitButton waiting={upload.isPending}>{stored ? 'Save' : 'Add'}</form.SubmitButton>
+        <Refusal error={save.error} />
       </form.Form>
     </form.AppForm>
   )

@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { ANSWERED } from '@/components/tournaments/myAnswer'
 import { AvailabilityIcon, type Tournament } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
+import { Page } from '@/components/ui/page'
 import { Pill } from '@/components/ui/pill'
 import { APPLICATION_LABELS, WEEKDAYS, dayStart, formatDay, formatMonth, formatTime, twoDigits } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
@@ -72,9 +73,9 @@ function TrainingEntry({ training: { startsAt, location: { name, url }, cancelle
 function TournamentEntry({ tournament: { id, status, details: { name, location }, players } }: { tournament: Tournament }) {
   const mine = players.find(player => player.mine)?.availability
   return (
-    <Link to="/tournaments/$id" params={{ id: String(id) }} title={APPLICATION_LABELS[status]} className={`${ENTRY} block hover:underline ${status === 'confirmed' ? 'bg-primary text-primary-foreground' : 'bg-tram/50'}`}>
+    <Link to="/tournaments/$id" params={{ id: String(id) }} title={APPLICATION_LABELS[status]} className={`${ENTRY} block ${status === 'confirmed' ? 'bg-primary text-primary-foreground' : 'bg-tram/50'}`}>
       {mine && <span role="img" aria-label={ANSWERED[mine]} className="mr-1 inline-flex rounded-full bg-card align-text-bottom"><AvailabilityIcon availability={mine} /></span>}
-      <strong>{name}</strong>
+      <strong className="underline">{name}</strong>
       {` · ${location}`}
     </Link>
   )
@@ -108,24 +109,24 @@ function Calendar() {
   const { data: sharedCalendarLink } = useSuspenseQuery(orpc.sharedCalendarLink.queryOptions())
 
   const days = monthDays(month, trainings, tournaments)
-  const arrow = buttonVariants({ variant: 'ghost', size: 'icon' })
-  const action = buttonVariants({ variant: 'ghost', size: 'sm' })
+  const arrow = buttonVariants({ variant: 'outline', size: 'icon' })
+  const action = buttonVariants({ variant: 'outline', size: 'sm' })
 
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      <div className="flex flex-wrap items-center gap-1">
+    <Page
+      title="Calendar"
+      actions={sharedCalendarLink && (
+        <a href={sharedCalendarLink} target="_blank" rel="noreferrer" title="Open it, or subscribe to it in your own calendar" className={action}>
+          Shared calendar
+          <ExternalLink aria-hidden className="size-4" />
+        </a>
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2">
         <Link to="/calendar" search={{ month: monthOf(dayOfMonth(month, -1, 1)) }} aria-label="Previous month" className={arrow}><ChevronLeft aria-hidden className="size-4" /></Link>
         <Link to="/calendar" search={{ month: monthOf(dayOfMonth(month, 1, 1)) }} aria-label="Next month" className={arrow}><ChevronRight aria-hidden className="size-4" /></Link>
-        <h1 className="px-1 text-base font-semibold">{formatMonth(dayOfMonth(month, 0, 1))}</h1>
-        <div className="ml-auto flex items-center gap-1">
-          {month !== monthOf(new Date()) && <Link to="/calendar" className={action}>This month</Link>}
-          {sharedCalendarLink && (
-            <a href={sharedCalendarLink} target="_blank" rel="noreferrer" title="Open it, or subscribe to it in your own calendar" className={action}>
-              Shared calendar
-              <ExternalLink aria-hidden className="size-4" />
-            </a>
-          )}
-        </div>
+        <h2 className="px-1 text-base font-semibold">{formatMonth(dayOfMonth(month, 0, 1))}</h2>
+        {month !== monthOf(new Date()) && <Link to="/calendar" className={action}>This month</Link>}
       </div>
       <div aria-hidden className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground max-sm:hidden">
         {WEEK.map(weekday => <span key={weekday}>{weekday.slice(0, 3)}</span>)}
@@ -134,6 +135,6 @@ function Calendar() {
         {days.map(day => <Day key={day.day.getTime()} {...day} />)}
       </ol>
       {days.every(day => day.trainings.length + day.tournaments.length === 0) && <p className="py-6 text-center text-muted-foreground">No training and no tournament this month.</p>}
-    </div>
+    </Page>
   )
 }

@@ -10,6 +10,7 @@ import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Panel } from '@/components/ui/panel'
 import { Pill } from '@/components/ui/pill'
 import { MATCHING_LABELS } from '@/format'
 import { useOrpc } from '@/orpc'
@@ -25,7 +26,7 @@ function RemovePickup({ player: { id, name } }: { player: Player }) {
   const remove = useMutation(orpc.removePickup.mutationOptions())
   return (
     <>
-      <Button variant="remove" size="icon" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}><ActionIcon action="remove" /></Button>
+      <Button variant="remove" size="iconSm" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}><ActionIcon action="remove" /></Button>
       <Refusal error={remove.error} className="w-full" />
     </>
   )
@@ -93,23 +94,25 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
   })
   return (
     <form.AppForm>
-      <form.Form className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3">
-        <p className="w-full font-medium">Add a player who is not on the panel. Teammates answer for themselves.</p>
-        <form.AppField name="name">{field => <field.TextField label="Name" />}</form.AppField>
-        <form.AppField name="matching">{field => <field.RadioField legend="Plays as" labels={MATCHING_CHOICES} />}</form.AppField>
-        <form.AppField name="note">{field => <field.TextField label="Note" optional />}</form.AppField>
-        <form.Field name="availability">
-          {field => (
-            <label className="flex h-9 items-center gap-2">
-              <Checkbox checked={field.state.value === 'maybe'} onChange={event => { field.handleChange(event.target.checked ? 'maybe' : 'in') }} />
-              Not sure yet
-            </label>
-          )}
-        </form.Field>
-        <Button type="submit" size="sm" disabled={add.isPending}>Add</Button>
-        <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-        <Refusal error={add.error} className="w-full" />
-      </form.Form>
+      <Panel label="Add a pickup">
+        <form.Form className="contents">
+          <p className="w-full font-medium">Add a player who is not on the panel. Teammates answer for themselves.</p>
+          <form.AppField name="name">{field => <field.TextField label="Name" />}</form.AppField>
+          <form.AppField name="matching">{field => <field.RadioField legend="Plays as" labels={MATCHING_CHOICES} />}</form.AppField>
+          <form.AppField name="note">{field => <field.TextField label="Note" optional />}</form.AppField>
+          <form.Field name="availability">
+            {field => (
+              <label className="flex h-9 items-center gap-2">
+                <Checkbox checked={field.state.value === 'maybe'} onChange={event => { field.handleChange(event.target.checked ? 'maybe' : 'in') }} />
+                Not sure yet
+              </label>
+            )}
+          </form.Field>
+          <Button type="submit" size="sm" disabled={add.isPending}>Add</Button>
+          <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
+          <Refusal error={add.error} className="w-full" />
+        </form.Form>
+      </Panel>
     </form.AppForm>
   )
 }
@@ -133,12 +136,10 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">Players</h2>
-        {!adding && (
-          <Button size="sm" onClick={() => { setAdding(true) }}>
-            <Plus aria-hidden className="size-4" />
-            Add a pickup
-          </Button>
-        )}
+        <Button size="sm" aria-expanded={adding} onClick={() => { setAdding(!adding) }}>
+          <Plus aria-hidden className="size-4" />
+          Add a pickup
+        </Button>
       </div>
       {adding && <AddPickup id={id} onDone={() => { setAdding(false) }} />}
       <div className="grid gap-4 lg:grid-cols-3">
