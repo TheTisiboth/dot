@@ -7,12 +7,13 @@ import { type RulesQuizDeps, RulesQuizService } from '#quiz/application/service'
 import { quizPublisher } from '#quiz/application/publisher'
 import { answerTimeFor } from '#quiz/domain/answer'
 import { type LatestQuiz, type QuizHistory } from '#quiz/ports'
-import { type QuizMode } from '#quiz/domain/question'
+import { type SeasonType } from '#training/domain/calendar'
 import { type BankQuestion } from '#quiz/domain/question'
 import { makeFakeQuizBank, makeFakeQuizStore } from './fakes/rulesQuiz'
 import { testConfig } from './fixtures/config'
 import { flagButtons } from '#adapters/commands/quizFlags'
 import { senderFor } from '#adapters/telegram/sender'
+import { type NextTraining } from '#quiz/ports'
 import { type ChatTarget } from '#shared/chat'
 import { timer } from '#adapters/scheduler/timer'
 import { quizPosts } from '#adapters/db/quizPosts'
@@ -54,6 +55,8 @@ const bot = (() => {
   }
 })() as unknown as Api
 
+const seasonOf = (season: SeasonType): NextTraining => ({ mode: () => season === 'winter' ? 'indoor' : 'outdoor' })
+
 const reader = {
   getAskedQuizIds: async ({ chatId, threadId }: ChatTarget) => {
     historyReads.push({ chatId, threadId })
@@ -68,13 +71,13 @@ const bank = makeFakeQuizBank()
 let store = makeFakeQuizStore()
 
 const CONFIG = testConfig()
-const RULES_QUIZ = { ...CONFIG.team.rulesQuiz, mode: 'indoor' as QuizMode }
+const RULES_QUIZ = CONFIG.team.rulesQuiz
 const quizSettings = (rulesQuiz: typeof RULES_QUIZ) => () => ({ ...CONFIG.team, rulesQuiz })
 const DISABLED = { ...RULES_QUIZ, enabled: false }
 
 const serviceWith = (given: Partial<RulesQuizDeps>) =>
-  new RulesQuizService({ chat: CONFIG.rulesChat, settings: quizSettings(RULES_QUIZ), publisher, history: reader, timer, bank, store, ...given })
-const service = (rulesQuiz = RULES_QUIZ) => serviceWith({ settings: quizSettings(rulesQuiz) })
+  new RulesQuizService({ chat: CONFIG.rulesChat, settings: quizSettings(RULES_QUIZ), publisher, nextTraining: seasonOf('winter'), history: reader, timer, bank, store, ...given })
+const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => serviceWith({ nextTraining: seasonOf(season), settings: quizSettings(rulesQuiz) })
 
 const question = (id: string): BankQuestion => {
   const q = findQuizQuestion(id)
@@ -142,7 +145,7 @@ test('no topic: no thread option', async () => {
 test('postNext reads the rules chat\'s history and picks for the season mode', async () => {
   for (let i = 0; i < 20; i++) {
     calls = []
-    const posted = await service().postNext(new Date())
+    const posted = await service('winter').postNext(new Date())
     assert.ok(posted.modes.includes('indoor'), posted.id)
     assert.ok(!askedIds.includes(posted.id), `${posted.id} repeated`)
     askedIds.unshift(posted.id)
@@ -152,7 +155,7 @@ test('postNext reads the rules chat\'s history and picks for the season mode', a
 })
 
 test('summer picks outdoor questions', async () => {
-  for (let i = 0; i < 20; i++) assert.ok((await service({ ...RULES_QUIZ, mode: 'outdoor' }).postNext(new Date())).modes.includes('outdoor'))
+  for (let i = 0; i < 20; i++) assert.ok((await service('summer').postNext(new Date())).modes.includes('outdoor'))
 })
 
 test('postNext fails without RULES_CHAT_ID', async () => {
@@ -160,7 +163,7 @@ test('postNext fails without RULES_CHAT_ID', async () => {
 })
 
 test('sendScheduled does nothing when disabled', async () => {
-  await service(DISABLED).sendScheduled(new Date())
+  await service('winter', DISABLED).sendScheduled(new Date())
   assert.equal(historyReads.length, 0)
   assert.equal(calls.length, 0)
 })
@@ -364,7 +367,7 @@ test('arming: nothing when the latest poll is already answered, or the quiz is d
   latestQuiz = latest({ answered: true, postedAt: new Date(0) })
   await service().armAnswer(new Date())
   latestQuiz = latest({ postedAt: new Date(0) })
-  await service(DISABLED).armAnswer(new Date())
+  await service('winter', DISABLED).armAnswer(new Date())
   mock.timers.tick(0)
   await flush()
   assert.equal(calls.length, 0)

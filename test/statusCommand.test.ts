@@ -36,9 +36,9 @@ const build = ({ history: chat = {}, unreadable = false, override }: { history?:
   const calendar = calendarWith(config, override)
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: unreadable ? { ...history, findAnnouncement: failingRead, getThumbsUpCount: failingRead } : history })
-  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher: makeFakeQuizPublisher(), history: { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, bank: makeFakeQuizBank(), store: makeFakeQuizStore() })
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher: makeFakeQuizPublisher(), nextTraining: { mode: () => 'outdoor' }, history: { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, bank: makeFakeQuizBank(), store: makeFakeQuizStore() })
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, database: { status: 'ok' }, ollama: { status: 'disabled' } }
-  routeCommands(bot, [statusCommand({ config, settings: () => config.team, status: trainingStatus(calendar, attendance, () => config.team), rulesQuiz, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
+  routeCommands(bot, [statusCommand({ config, settings: () => config.team, status: trainingStatus(calendar, attendance, () => config.team), rulesQuiz, nextTraining: { mode: () => 'outdoor' }, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 
   const admin = { chatId: Number(config.telegram.adminChatId) }
   const status = async (): Promise<string> => {

@@ -74,10 +74,9 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
             name={rulesQuiz.enabled ? 'quiz' : undefined}
             opened={opened}
             invalid={isInvalid(errors, ['rulesQuiz'])}
-            summary={rulesQuiz.enabled ? `${rulesQuiz.mode === 'indoor' ? 'Indoor' : 'Outdoor'} rules, the day before each training, at its time` : 'Off. No question'}
+            summary={rulesQuiz.enabled ? 'A question the day before each training, at its time' : 'Off. No question'}
             toggle={<form.AppField name="rulesQuiz.enabled">{field => <field.SwitchField label="Post quiz questions" />}</form.AppField>}
           >
-            <form.AppField name="rulesQuiz.mode">{field => <field.RadioField legend="Rules" labels={{ indoor: 'Indoor', outdoor: 'Outdoor' }} />}</form.AppField>
             <form.AppField name="rulesQuiz.answerDelayMinutes">{field => <field.NumberField label="Give the answer" unit="minutes after the question" />}</form.AppField>
             <form.AppField name="rulesQuiz.signalsEveryOther">{field => <field.CheckboxField label="Every other question is a hand signal" />}</form.AppField>
             <form.AppField name="rulesQuiz.requestNoticesEnabled">{field => <field.CheckboxField label="Tell the trainer chat when someone asks to change a question" />}</form.AppField>

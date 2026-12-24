@@ -11,7 +11,7 @@ share of right votes per quiz, its trend over the last 10 quizzes (from 5 quizze
 level, and the questions missed the most (at least 3 voters). Rates count votes, not quizzes, and votes cast after
 the answer too. A poll posted before version 2.5.0 is left out until its votes are recovered.
 
-- Indoor (EUF) or outdoor questions, as set in Settings: they do not follow the season.
+- Indoor (EUF) questions in winter, outdoor ones in summer.
 - The least-asked questions come first, counted from the quiz history; the difficulty
   changes from one question to the next when possible.
 - "Every other question is a hand signal" (Settings) alternates hand signals and the rest, each with its own round.
@@ -32,7 +32,7 @@ the buttons under it, which returns it: each poll read ends up with the `🚩 Fl
 
 ## Practice
 
-In a private chat, `/quiz` sends a random question of the rules set in Settings, with its answer.
+In a private chat, `/quiz` sends a random question of the next training's mode, with its answer.
 Buttons: `Another`, `Indoor`, `Outdoor`, `Signals`. One question every 5 s per chat. Practice
 never reads or posts in the rules chat, so the rotation is unchanged.
 

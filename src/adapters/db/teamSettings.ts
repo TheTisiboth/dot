@@ -16,7 +16,6 @@ const toRows = ({ attendance, seasons, trainingBreak, rulesQuiz, tournaments, ta
     breakFrom: trainingBreak?.from ?? null,
     breakTo: trainingBreak?.to ?? null,
     rulesQuizEnabled: rulesQuiz.enabled,
-    rulesQuizMode: rulesQuiz.mode,
     rulesAnswerDelayMinutes: rulesQuiz.answerDelayMinutes,
     rulesSignalsEveryOther: rulesQuiz.signalsEveryOther,
     requestNoticesEnabled: rulesQuiz.requestNoticesEnabled,
@@ -73,7 +72,6 @@ const read = async (database: Database): Promise<TeamSettings | undefined> => {
     ...(team.breakFrom !== null && { trainingBreak: { from: team.breakFrom, to: team.breakTo } }),
     rulesQuiz: {
       enabled: team.rulesQuizEnabled,
-      mode: team.rulesQuizMode,
       answerDelayMinutes: team.rulesAnswerDelayMinutes,
       signalsEveryOther: team.rulesSignalsEveryOther,
       requestNoticesEnabled: team.requestNoticesEnabled
