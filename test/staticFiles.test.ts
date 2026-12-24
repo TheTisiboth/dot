@@ -49,6 +49,13 @@ test('a deep link gets the page, so the router draws it; health still answers', 
   } finally { server.close() }
 })
 
+test('an asset of an older build is a 404, never the page in its place', async () => {
+  const { server, base } = await serve()
+  try {
+    assert.equal((await fetch(`${base}/assets/index-old.js`)).status, 404)
+  } finally { server.close() }
+})
+
 test('a path climbing out of the build gets the page, never the file outside', async () => {
   const { server, base } = await serve()
   try {

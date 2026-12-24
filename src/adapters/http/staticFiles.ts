@@ -11,12 +11,14 @@ const SAFETY = {
 
 /**
  * The panel's built files under `dir`; any other path gets its index.html, so a deep link loads its
- * page (the router draws the 404), with `headTags` of that path in its head. Vite fingerprints `assets/`: those are cached for good.
+ * page (the router draws the 404; a missing asset is a plain one), with `headTags` of that path in its head. Vite fingerprints `assets/`: those are cached for good.
  */
 export const staticFiles = (dir: string, headTags?: (path: string) => Promise<string>): Hono => {
   const page = async (c: Context, next: Next) => {
     const index = await readFile(join(dir, 'index.html'), 'utf8').catch(() => undefined)
     if (index === undefined) return await next()
+    // A file of an older build: the router reloads on a failed import, not on a page in its place
+    if (c.req.path.startsWith('/assets/')) return c.notFound()
     const tags = await headTags?.(c.req.path)
     // A function: in a string, replace() would expand a `$&` someone typed in a name
     return c.html(tags ? index.replace('</head>', () => `${tags}</head>`) : index, 200, { ...SAFETY, 'Cache-Control': 'no-cache' })

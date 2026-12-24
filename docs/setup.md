@@ -80,6 +80,9 @@ In Dokploy, route the panel's domain (https) to the bot container's port 3004 an
 `PANEL_URL` to it, exactly as the browser's address bar shows it: the API refuses calls from any other
 origin, and no other site may show the panel in a frame (Telegram Web gets only a link to open it in a tab). Set `OWNER_TELEGRAM_ID` to your Telegram user id.
 
+On a phone, the panel installs as an app: **Add to Home Screen** in the browser's menu (on an iPhone, Safari's share menu).
+It needs the network, like the page. Left open, it takes a new version when one comes back to it, but never under an open form.
+
 Who may do what comes from the chats, the highest role winning; leaving a chat ends its role within
 5 minutes.
 
