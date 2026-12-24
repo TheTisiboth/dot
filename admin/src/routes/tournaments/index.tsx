@@ -119,16 +119,12 @@ function Tournaments() {
               {inTab.length > 0 && <Link from={Route.fullPath} search={previous => ({ ...previous, answer: undefined, status: undefined })} className="underline">Show all</Link>}
             </p>
           )
-        : (
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              {byMonth(shown).map(({ month, tournaments: inMonth }) => (
-                <section key={month} className="flex min-w-0 flex-col gap-2">
-                  <h2 className="font-semibold text-muted-foreground">{month}</h2>
-                  <ul className="flex flex-col gap-3">{inMonth.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>
-                </section>
-              ))}
-            </div>
-          )}
+        : byMonth(shown).map(({ month, tournaments: inMonth }) => (
+            <section key={month} className="flex flex-col gap-2">
+              <h2 className="font-semibold text-muted-foreground">{month}</h2>
+              <ul className="grid gap-3 lg:grid-cols-2">{inMonth.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>
+            </section>
+          ))}
     </Page>
   )
 }
