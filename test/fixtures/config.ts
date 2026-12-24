@@ -33,7 +33,7 @@ const season = (startDate: Season['startDate'], location: string, week: string):
 const TEST_TEAM: TeamSettings = {
   attendance: { postsEnabled: true, reminderEnabled: true, reminderHoursBefore: 3, cancelNoticeEnabled: true, cancelHoursBefore: 1, trainerRequestEnabled: true },
   seasons: { winter: season({ month: 9, day: 15 }, 'Hall', '2:20:30,6:21:00'), summer: season({ month: 5, day: 20 }, 'Park', '0:19:00,3:19:30') },
-  rulesQuiz: { enabled: true, mode: 'outdoor', answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
+  rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
   tournaments: { postsEnabled: true, deadlineReminderEnabled: true, reminderDaysBefore: 7 },
   tactics: { postsEnabled: true },
   llmEnabled: false,

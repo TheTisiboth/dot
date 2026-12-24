@@ -13,6 +13,7 @@ import { AttendanceMonitor } from './training/application/attendance'
 import { announcer } from './training/application/announcer'
 import { type Schedule, startSchedule } from './adapters/scheduler/schedule'
 import { RulesQuizService } from './quiz/application/service'
+import { type NextTraining } from './quiz/ports'
 import { quizPublisher } from './quiz/application/publisher'
 import { purgeExpiredTrainings } from './training/application/purge'
 import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './adapters/http/server'
@@ -113,7 +114,8 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   const storedPosts = sentPosts(database)
   const attendanceRecords = attendanceHistory(database)
   const audit = auditLog(database)
-  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings, publisher, history: storedQuizzes, timer, bank, store: storedQuizzes })
+  const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings, publisher, nextTraining, history: storedQuizzes, timer, bank, store: storedQuizzes })
   const attendance = new AttendanceMonitor({ config, settings, calendar, messages, messenger, timer, store: storedPosts, history: storedPosts })
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
@@ -176,14 +178,14 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   }), config.panel.url, () => bot.botInfo.username, {
     config, settings, status: trainingStatus(calendar, attendance, settings), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceRecords),
     attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
-    quizCatalog: catalog, quizEdits: edits, rulesQuiz, dependencies: probeDependencies, startedAt, version,
+    quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
     tournaments: teamTournaments, tactics: teamTactics, tacticFiles: uploads
   })
   const files = staticFiles(PANEL_DIST_DIR, linkCards({ tournament: teamTournaments.card, tactic: teamTactics.card, question: catalog.card, panelUrl: config.panel.url }))
   const assets = staticFiles(ASSETS_DIR)
   const panel = new Hono().route('/', api).route('/', assets).route('/', files)
   const commands = allCommands({
-    config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, bank,
+    config, settings, calendar, messages, announcer: trainingAnnouncer, overrides, attendance, rulesQuiz, publisher, nextTraining, bank,
     quizReview: ownerTelegramId === undefined ? undefined : { edits, ownerTelegramId },
     recoverVotes: votesRecovery({ chat: config.rulesChat, store: storedQuizzes, readVotes: votesReader(bot.api), buttonsOf: flagButtons }),
     llmEnabled: llm.enabled, dependencies: probeDependencies, startedAt, version

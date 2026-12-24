@@ -144,7 +144,6 @@ model TeamSetting {
   breakFrom               String?
   breakTo                 String?
   /// JSON array of weekdays, 0 = Sunday; parsed at the boundary
-  rulesQuizMode           String  @default("indoor")
   /// The trainers hear of a quiz change request
   requestNoticesEnabled   Boolean @default(true)
   tournamentPostsEnabled  Boolean @default(true)

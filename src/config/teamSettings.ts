@@ -68,7 +68,6 @@ export const trainerSettingsSchema = z.object({
   trainingBreak: trainingBreakSchema.optional(),
   rulesQuiz: z.object({
     enabled: z.boolean(),
-    mode: z.enum(['indoor', 'outdoor']),
     answerDelayMinutes: wholeNumber.nonnegative('must be 0 or more'),
     signalsEveryOther: z.boolean(),
     requestNoticesEnabled: z.boolean()
@@ -113,7 +112,7 @@ export const DEFAULT_TEAM_SETTINGS: TeamSettings = {
       throwingMinutesBefore: 0
     }
   },
-  rulesQuiz: { enabled: false, mode: 'indoor', answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
+  rulesQuiz: { enabled: false, answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
   tournaments: { postsEnabled: true, deadlineReminderEnabled: true, reminderDaysBefore: 7 },
   tactics: { postsEnabled: true },
   llmEnabled: false,

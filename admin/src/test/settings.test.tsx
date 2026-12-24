@@ -29,7 +29,7 @@ test('each section says what the bot does now, and opens on its settings one at 
   asTrainer('/settings')
 
   const trainings = await screen.findByRole('link', { name: /trainings.*3 h before.*1 h before/i })
-  expect(section(QUIZ).getByRole('link')).toHaveTextContent(/outdoor rules, the day before/i)
+  expect(section(QUIZ).getByRole('link')).toHaveTextContent(/the day before each training/i)
   expect(screen.queryByLabelText(REMIND)).not.toBeInTheDocument()
 
   fireEvent.click(trainings)
@@ -72,15 +72,6 @@ test('without the reminder, the alert may be as early as wanted', async () => {
   await save()
 
   expect(calls.map(({ attendance }) => [attendance.reminderEnabled, attendance.cancelHoursBefore])).toEqual([[false, 5]])
-})
-
-test('the quiz rules are picked apart from the season', async () => {
-  const calls = asTrainer('/settings?section=quiz')
-
-  fireEvent.click(await screen.findByLabelText('Indoor'))
-  await save()
-
-  expect(calls.map(({ rulesQuiz }) => rulesQuiz.mode)).toEqual(['indoor'])
 })
 
 test('a break needs both its days, and is gone once unticked', async () => {

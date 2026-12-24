@@ -87,7 +87,7 @@ export const REQUESTS: Requests = [
 export const TRAINER_SETTINGS: TrainerSettings = {
   attendance: { postsEnabled: true, reminderEnabled: true, reminderHoursBefore: 3, cancelNoticeEnabled: true, cancelHoursBefore: 1, trainerRequestEnabled: true },
   seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON },
-  rulesQuiz: { enabled: true, mode: 'outdoor', answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
+  rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
   tournaments: { postsEnabled: true, deadlineReminderEnabled: true, reminderDaysBefore: 7 },
   tactics: { postsEnabled: true }
 }

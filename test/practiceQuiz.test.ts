@@ -17,6 +17,7 @@ import { askedIn } from './helpers/posts'
 import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
+import { type NextTraining } from '#quiz/ports'
 import { attendanceMonitor } from './attendanceMonitor'
 
 const config = testConfig()
@@ -37,17 +38,20 @@ const recordingHistory = () => {
   return { reads, history }
 }
 
+// Summer in the test config: outdoor rules
+const nextTraining: NextTraining = { mode: () => 'outdoor' }
+
 const build = ({ random }: { random?: () => number } = {}) => {
   const bot = makeFakeBot()
   const calendar = calendarOf(config)
   const publisher = quizPublisher(senderFor(bot.api), flagButtons)
   const { reads, history } = recordingHistory()
   const bank = makeFakeQuizBank()
-  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher, history, timer, bank, store: makeFakeQuizStore() })
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher, nextTraining, history, timer, bank, store: makeFakeQuizStore() })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar })
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance }),
-    practiceCommand({ publisher, settings: () => config.team, bank, random }),
+    practiceCommand({ publisher, nextTraining, bank, random }),
     ...quizCommands(rulesQuiz, publisher)
   ]
   routeCommands(bot, commands, config.telegram.adminChatId, senderFor(bot.api))

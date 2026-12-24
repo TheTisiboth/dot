@@ -5,8 +5,7 @@ import { type VotesRecovery } from '#quiz/application/recoverVotes'
 import { EMOJIS } from '#shared/emojis'
 import { formatDayTime } from '#shared/formatters'
 import { type ChatTarget } from '#shared/chat'
-import type { Settings } from '#config/env'
-import { type Buttons, type QuizBank } from '#quiz/ports'
+import { type Buttons, type NextTraining, type QuizBank } from '#quiz/ports'
 import { type Command } from './registry'
 
 /** Admin commands to drive the rules quiz by hand. */
@@ -98,7 +97,7 @@ const practiceButtons = (pool: PracticePool): Buttons => ({
 
 interface PracticeDeps {
   publisher: QuizPublisher;
-  settings: Settings;
+  nextTraining: NextTraining;
   bank: QuizBank;
   random?: () => number;
 }
@@ -107,7 +106,7 @@ interface PracticeDeps {
  * /quiz in a private chat: a random question and its answer, never the rules chat's. Its history
  * is the quiz memory and is read in the rules chat only, so practice changes nothing there.
  */
-export const practiceCommand = ({ publisher, settings, bank, random = Math.random }: PracticeDeps): Command => {
+export const practiceCommand = ({ publisher, nextTraining, bank, random = Math.random }: PracticeDeps): Command => {
   // shortcut: lost on restart, which only lifts the limit for a few seconds
   const lastSentAt = new Map<string, number>()
 
@@ -122,7 +121,7 @@ export const practiceCommand = ({ publisher, settings, bank, random = Math.rando
     name: 'quiz',
     description: 'Practise with a random rules quiz question (private chat)',
     privateOnly: true,
-    run: ({ chat }) => practise(chat, settings().rulesQuiz.mode),
+    run: ({ chat }) => practise(chat, nextTraining.mode()),
     onButton: async ({ data, chat }) => { if (isPracticePool(data)) await practise(chat, data) }
   }
 }
