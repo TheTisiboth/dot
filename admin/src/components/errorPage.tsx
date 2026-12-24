@@ -20,7 +20,7 @@ export function RootError({ error }: ErrorComponentProps) {
   if (error instanceof ORPCError && error.code === 'UNAUTHORIZED') {
     return (
       <Centered>
-        <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" className="w-[76%] motion-safe:group-has-[a:hover]:animate-flip" />
+        <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" width={320} height={320} className="h-auto w-[76%] motion-safe:group-has-[a:hover]:animate-flip" />
         <h1 className="text-2xl font-semibold">dot admin</h1>
         <p lang="de" className="text-balance">Alles für den Dackel, alles für den Club</p>
         {/* Inside Telegram, its login page cannot hand over to the app it is already in: the bot's Mini App knows who opens it */}
@@ -44,7 +44,7 @@ export function RootError({ error }: ErrorComponentProps) {
 export function OpenInTab({ href }: { href: string }) {
   return (
     <Centered>
-      <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" className="w-[76%] motion-safe:group-has-[a:hover]:animate-flip" />
+      <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" width={320} height={320} className="h-auto w-[76%] motion-safe:group-has-[a:hover]:animate-flip" />
       <h1 className="text-2xl font-semibold">dot admin</h1>
       <a href={href} target="_blank" rel="noopener" className={buttonVariants()}>Open the panel in a new tab</a>
     </Centered>
