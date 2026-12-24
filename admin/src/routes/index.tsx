@@ -5,6 +5,7 @@ import { type ReactNode } from 'react'
 import { PlayersIn } from '@/components/playersIn'
 import { matchesFilters } from '@/components/quizFilters'
 import { CARD } from '@/components/ui/card'
+import { Page } from '@/components/ui/page'
 import { Pill } from '@/components/ui/pill'
 import { useJump } from '@/components/ui/useJump'
 import { TRAINING_STATE_LABELS, formatDateTime, formatVotes } from '@/format'
@@ -35,7 +36,7 @@ function Card({ title, icon: Icon, color, children }: { title: string; icon: Luc
   const { jump, land, jumpClass } = useJump()
   return (
     <section onMouseEnter={jump} className={`${CARD} grow basis-80`}>
-      <h2 className="mb-3 flex items-center gap-2 font-semibold">
+      <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
         <span onAnimationEnd={land} className={`flex size-9 items-center justify-center rounded-full ${jumpClass} ${color}`}><Icon aria-hidden className="size-5" /></span>
         {title}
       </h2>
@@ -151,12 +152,14 @@ function HealthCard() {
 
 function Overview() {
   return (
-    <div className="flex flex-wrap gap-4">
-      <TrainingCard />
-      <AnnouncementCard />
-      <QuizCard />
-      <ReviewCard />
-      <HealthCard />
-    </div>
+    <Page title="Overview">
+      <div className="flex flex-wrap gap-4">
+        <TrainingCard />
+        <AnnouncementCard />
+        <QuizCard />
+        <ReviewCard />
+        <HealthCard />
+      </div>
+    </Page>
   )
 }

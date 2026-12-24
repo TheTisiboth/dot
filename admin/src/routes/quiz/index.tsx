@@ -7,12 +7,13 @@ import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
 import { type Filters, QuizFilters, matchesFilters, quizFiltersSchema } from '@/components/quizFilters'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { Page } from '@/components/ui/page'
 import { formatDay } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]
 
-const ICON = buttonVariants({ variant: 'ghost', size: 'icon' })
+const ICON = buttonVariants({ variant: 'outline', size: 'icon' })
 
 export const Route = createFileRoute('/quiz/')({
   validateSearch: tableSearchSchema.extend(quizFiltersSchema.shape),
@@ -35,7 +36,7 @@ function QuizTable() {
     column.accessor('question', {
       header: 'Question',
       sortFn: 'text',
-      cell: ({ row: { original: { id, question } } }) => <Link to="/quiz/$id" params={{ id }} className="line-clamp-2 min-w-64 hover:underline">{question}</Link>
+      cell: ({ row: { original: { id, question } } }) => <Link to="/quiz/$id" params={{ id }} className="line-clamp-2 min-w-64 underline hover:no-underline">{question}</Link>
     }),
     column.accessor(({ difficulty }) => DIFFICULTIES.indexOf(difficulty), { id: 'difficulty', header: 'Level', sortFn: 'basic', cell: ({ row }) => row.original.difficulty }),
     column.accessor(({ modes }) => modes.length === MODES.length ? 'both' : modes.join(', '), { id: 'modes', header: 'Indoor / outdoor', sortFn: 'text' }),
@@ -50,30 +51,25 @@ function QuizTable() {
       id: 'actions',
       header: 'Actions',
       cell: ({ row: { original: { id, archived } } }) => (
-        <span className="whitespace-nowrap">
+        <span className="inline-flex gap-1">
           <Link to="/quiz/$id" params={{ id }} className={ICON}><ActionIcon action="preview" /></Link>
           <Link to="/quiz/edit/$id" params={{ id }} className={ICON}><ActionIcon action="edit" /></Link>
-          <Button variant="ghost" size="icon" onClick={() => { setArchiving(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>
+          <Button variant="outline" size="icon" onClick={() => { setArchiving(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>
         </span>
       )
     })
   ])
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link to="/quiz/new" className={`${buttonVariants({ size: 'sm' })} self-start`}>New question</Link>
+    <Page title="Quiz" actions={<Link to="/quiz/new" className={buttonVariants({ size: 'sm' })}>Add a question</Link>}>
       <QuizFilters filters={filters} onChange={refine} />
       <DataTable
         columns={columns}
         data={questions.filter(matchesFilters(filters))}
         rowId={({ id }) => id}
         noun="questions"
-        detail={({ id, version, archived }) => archiving === id && (
-          <div className="rounded-md bg-muted p-3">
-            <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(undefined) }} />
-          </div>
-        )}
+        detail={({ id, version, archived }) => archiving === id && <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(undefined) }} />}
       />
-    </div>
+    </Page>
   )
 }

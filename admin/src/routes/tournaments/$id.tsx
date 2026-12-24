@@ -3,7 +3,7 @@ import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-ro
 import { Clock, Globe, Pencil, Send, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useCan } from '@/auth'
-import { BackToTournaments } from '@/components/tournaments/backToTournaments'
+import { BackLink } from '@/components/backLink'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { PlayerLists } from '@/components/tournaments/playerLists'
 import { TournamentNotFound } from '@/components/tournaments/tournamentNotFound'
@@ -11,6 +11,8 @@ import { AVAILABILITY_TONES, Applicants, Deadline, STATUS_TONES, type Tournament
 import { Refusal } from '@/components/ui/refusal'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Page } from '@/components/ui/page'
+import { Panel } from '@/components/ui/panel'
 import { Select } from '@/components/ui/select'
 import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS, formatFee } from '@/format'
 import { useOrpc } from '@/orpc'
@@ -55,12 +57,12 @@ function DeleteTournament({ id, onBack }: { id: number; onBack: () => void }) {
   const navigate = useNavigate()
   const remove = useMutation(orpc.deleteTournament.mutationOptions({ onSuccess: async () => { await navigate({ to: '/tournaments' }) } }))
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      Delete it for good, with everyone's answers?
+    <Panel label="Delete">
+      <p className="w-full font-medium">Delete it for good, with everyone's answers?</p>
       <Button variant="danger" size="sm" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}>Confirm</Button>
-      <Button variant="ghost" size="sm" onClick={onBack}>Back</Button>
+      <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
       <Refusal error={remove.error} />
-    </span>
+    </Panel>
   )
 }
 
@@ -157,28 +159,26 @@ function TournamentPage() {
   const mine = tournament.players.find(player => player.mine)
   const answerable = !isPast(tournament)
   return (
-    <div className="flex flex-col gap-4 text-sm">
-      <BackToTournaments />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-2xl font-semibold wrap-anywhere">{tournament.details.name}</h1>
-          <StatusSelect id={tournament.id} status={tournament.status} />
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+    <Page
+      back={<BackLink to="/tournaments" />}
+      title={tournament.details.name}
+      beside={<StatusSelect id={tournament.id} status={tournament.status} />}
+      actions={(
+        <>
           <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'edit', size: 'sm' })}>
             <Pencil aria-hidden className="size-4" />
             Edit
           </Link>
-          {can('deleteTournaments') && (deleting
-            ? <DeleteTournament id={tournament.id} onBack={() => { setDeleting(false) }} />
-            : (
-                <Button variant="danger" size="sm" onClick={() => { setDeleting(true) }}>
-                  <Trash2 aria-hidden className="size-4" />
-                  Delete
-                </Button>
-              ))}
-        </div>
-      </div>
+          {can('deleteTournaments') && (
+            <Button variant="danger" size="sm" aria-expanded={deleting} onClick={() => { setDeleting(!deleting) }}>
+              <Trash2 aria-hidden className="size-4" />
+              Delete
+            </Button>
+          )}
+        </>
+      )}
+    >
+      {deleting && <DeleteTournament id={tournament.id} onBack={() => { setDeleting(false) }} />}
       {/* While the answer's form is open, the card next to it keeps its height */}
       <div className="grid gap-4 has-[form]:items-start lg:grid-cols-3">
         <KeyFacts tournament={tournament} className={answerable ? 'lg:col-span-2' : 'lg:col-span-3'} />
@@ -186,6 +186,6 @@ function TournamentPage() {
       </div>
       <Details {...tournament} />
       <PlayerLists tournament={tournament} />
-    </div>
+    </Page>
   )
 }

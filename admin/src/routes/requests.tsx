@@ -6,6 +6,7 @@ import { useAppForm } from '@/components/form'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Page } from '@/components/ui/page'
 import { Pill } from '@/components/ui/pill'
 import { formatDateTime } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
@@ -34,7 +35,7 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
         <form.Field name="reason">
           {field => <Input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="max-sm:order-first max-sm:w-full" />}
         </form.Field>
-        <Button type="submit" variant="ghost" size="sm" disabled={review.isPending}>Reject</Button>
+        <Button type="submit" variant="outline" size="sm" disabled={review.isPending}>Reject</Button>
         <Refusal error={review.error} className="w-full" />
       </form.Form>
     </form.AppForm>
@@ -63,7 +64,7 @@ function ChangeText({ kind, questionId, question, answer }: Request) {
       {`${KIND_LABELS[kind]} `}
       <code className="text-xs text-muted-foreground">{questionId}</code>
       {' '}
-      {kind === 'create' ? question : <Link to="/quiz/$id" params={{ id: questionId }} className="hover:underline">{question}</Link>}
+      {kind === 'create' ? question : <Link to="/quiz/$id" params={{ id: questionId }} className="underline hover:no-underline">{question}</Link>}
       {answer && <p className="text-muted-foreground">{`✅ ${answer}`}</p>}
     </div>
   )
@@ -100,5 +101,5 @@ const columns = column.columns([
 function Requests() {
   const orpc = useOrpc()
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
-  return <DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} />
+  return <Page title="Quiz requests"><DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} /></Page>
 }

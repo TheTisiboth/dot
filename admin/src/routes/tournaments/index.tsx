@@ -7,7 +7,9 @@ import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } fr
 import { buttonVariants } from '@/components/ui/button'
 import { CARD } from '@/components/ui/card'
 import { Labelled } from '@/components/ui/labelled'
+import { Page } from '@/components/ui/page'
 import { type Option, Select } from '@/components/ui/select'
+import { Tabs, tab } from '@/components/ui/tabs'
 import { APPLICATION_LABELS, AVAILABILITY_LABELS, dayStart, formatMonth } from '@/format'
 import { useOrpc } from '@/orpc'
 
@@ -54,7 +56,7 @@ function TournamentCard({ tournament }: { tournament: Tournament }) {
   return (
     <li className={`${CARD} flex flex-col gap-2`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold"><Link to="/tournaments/$id" params={{ id: String(id) }} className="hover:underline">{name}</Link></h3>
+        <h3 className="text-base font-semibold"><Link to="/tournaments/$id" params={{ id: String(id) }} className="underline hover:no-underline">{name}</Link></h3>
         <StatusBadge status={status} />
       </div>
       <TournamentSummary tournament={tournament} />
@@ -79,18 +81,22 @@ function Tournaments() {
   const waiting = when === 'past' ? 0 : inTab.filter(toAnswer).length
   const nextMonth = tournaments.find(tournament => !isPast(tournament))?.details.startDate.slice(0, 7)
   return (
-    <div className="flex flex-col gap-4 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Which tournaments" className="flex gap-1">
-          <Link from={Route.fullPath} search={previous => ({ ...previous, when: undefined })} className={buttonVariants({ variant: 'tab', active: when !== 'past', size: 'sm' })}>Upcoming</Link>
-          <Link from={Route.fullPath} search={previous => ({ ...previous, when: 'past' })} className={buttonVariants({ variant: 'tab', active: when === 'past', size: 'sm' })}>Past</Link>
-          <Link to="/calendar" search={{ month: nextMonth }} className={buttonVariants({ variant: 'tab', active: false, size: 'sm' })}>
+    <Page
+      title="Tournaments"
+      actions={(
+        <>
+          <Link to="/calendar" search={{ month: nextMonth }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             <CalendarDays aria-hidden className="size-4" />
-            <span className="max-sm:sr-only">Month view</span>
+            Month view
           </Link>
-        </nav>
-        <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>Add a tournament</Link>
-      </div>
+          <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>Add a tournament</Link>
+        </>
+      )}
+    >
+      <Tabs label="Which tournaments">
+        <Link from={Route.fullPath} search={previous => ({ ...previous, when: undefined })} {...tab(when !== 'past')}>Upcoming</Link>
+        <Link from={Route.fullPath} search={previous => ({ ...previous, when: 'past' })} {...tab(when === 'past')}>Past</Link>
+      </Tabs>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <Labelled label="Your answer">
           <Select value={answer ?? ''} options={ANSWER_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, answer: searchSchema.shape.answer.parse(value) }), replace: true }) }} className="w-36" />
@@ -113,12 +119,16 @@ function Tournaments() {
               {inTab.length > 0 && <Link from={Route.fullPath} search={previous => ({ ...previous, answer: undefined, status: undefined })} className="underline">Show all</Link>}
             </p>
           )
-        : byMonth(shown).map(({ month, tournaments: inMonth }) => (
-            <section key={month} className="flex flex-col gap-2">
-              <h2 className="font-semibold text-muted-foreground">{month}</h2>
-              <ul className="grid gap-3 lg:grid-cols-2">{inMonth.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>
-            </section>
-          ))}
-    </div>
+        : (
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {byMonth(shown).map(({ month, tournaments: inMonth }) => (
+                <section key={month} className="flex min-w-0 flex-col gap-2">
+                  <h2 className="font-semibold text-muted-foreground">{month}</h2>
+                  <ul className="flex flex-col gap-3">{inMonth.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>
+                </section>
+              ))}
+            </div>
+          )}
+    </Page>
   )
 }

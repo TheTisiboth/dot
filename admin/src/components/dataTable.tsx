@@ -97,7 +97,7 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
                         ? (
                             <Button variant="ghost" size="sm" onClick={header.column.getToggleSortingHandler()} className="-ml-3">
                               <table.FlexRender header={header} />
-                              <SortIcon aria-hidden className={sorted ? 'size-4' : 'size-4 text-muted-foreground/50'} />
+                              <SortIcon aria-hidden className={sorted ? 'size-4' : 'size-4 text-muted-foreground'} />
                             </Button>
                           )
                         : <table.FlexRender header={header} />}
@@ -130,9 +130,9 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
       {pages > 1 && (
         <nav aria-label="Pages" className="flex items-center justify-end gap-2">
           <span className="mr-auto text-muted-foreground">{`${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, data.length)} of ${data.length} ${noun}`}</span>
-          <Button variant="ghost" size="icon" aria-label="Previous page" disabled={page === 1} onClick={() => { show({ page: page - 1 }) }}><ChevronLeft aria-hidden className="size-4" /></Button>
+          <Button variant="outline" size="icon" aria-label="Previous page" disabled={page === 1} onClick={() => { show({ page: page - 1 }) }}><ChevronLeft aria-hidden className="size-4" /></Button>
           <span>{`Page ${page} of ${pages}`}</span>
-          <Button variant="ghost" size="icon" aria-label="Next page" disabled={page === pages} onClick={() => { show({ page: page + 1 }) }}><ChevronRight aria-hidden className="size-4" /></Button>
+          <Button variant="outline" size="icon" aria-label="Next page" disabled={page === pages} onClick={() => { show({ page: page + 1 }) }}><ChevronRight aria-hidden className="size-4" /></Button>
         </nav>
       )}
     </div>

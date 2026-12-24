@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
+import { BackLink } from '@/components/backLink'
 import { type QuestionDraft, QuestionForm } from '@/components/questionForm'
+import { Page } from '@/components/ui/page'
 
 const EMPTY: QuestionDraft = {
   difficulty: 'easy',
@@ -12,5 +14,5 @@ const EMPTY: QuestionDraft = {
 }
 
 export const Route = createFileRoute('/quiz/new')({
-  component: () => <QuestionForm draft={EMPTY} />
+  component: () => <Page back={<BackLink to="/quiz" />} title="Add a question"><QuestionForm draft={EMPTY} /></Page>
 })

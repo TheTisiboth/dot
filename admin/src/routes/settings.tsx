@@ -4,6 +4,7 @@ import { useCan } from '@/auth'
 import { BotSettings } from '@/components/settings/botSettings'
 import { SECTIONS } from '@/components/settings/settingsSection'
 import { SEASONS, TrainerSettings } from '@/components/settings/trainerSettings'
+import { Page } from '@/components/ui/page'
 
 const DEFAULT_SEASON = 'winter'
 
@@ -26,11 +27,13 @@ export const Route = createFileRoute('/settings')({
 
 function Settings() {
   const { section, season } = Route.useSearch()
-  const can = useCan()
+  const both = useCan()('editBotSettings')
   return (
-    <div className="flex flex-col gap-8">
-      <TrainerSettings opened={section} season={season} />
-      {can('editBotSettings') && <BotSettings opened={section} />}
-    </div>
+    <Page title="Settings">
+      <div className={`grid items-start gap-x-6 gap-y-8 ${both ? 'lg:grid-cols-2' : ''}`}>
+        <TrainerSettings opened={section} season={season} />
+        {both && <BotSettings opened={section} />}
+      </div>
+    </Page>
   )
 }

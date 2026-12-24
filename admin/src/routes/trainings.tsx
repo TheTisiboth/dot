@@ -13,6 +13,8 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DatePicker } from '@/components/ui/datePicker'
 import { Labelled } from '@/components/ui/labelled'
+import { Page } from '@/components/ui/page'
+import { Panel } from '@/components/ui/panel'
 import { Pill } from '@/components/ui/pill'
 import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
@@ -26,13 +28,9 @@ export const Route = createFileRoute('/trainings')({
 type Training = ApiOutputs['trainings'][number]
 type Action = 'cancel' | 'move' | 'undo'
 
-/** Opened under a training's row, or above the table: a question, its fields and its buttons. */
-const PANEL = 'flex contain-inline-size flex-wrap items-end gap-2 rounded-md bg-muted p-3 text-sm'
-/** What came of it, in place of the panel, until closed. */
-const OUTCOME = 'flex flex-col items-start gap-2 rounded-md bg-muted p-3 text-sm'
-
 const STATE_TONES = { regular: 'neutral', extra: 'success', moved: 'warning', cancelled: 'danger' } as const satisfies Record<Training['state'], string>
 
+const LABELS = { cancel: 'Cancel', move: 'Change', undo: 'Back to the schedule' }
 const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change this training?', undo: 'Put this training back to the schedule?' }
 /** What the team hears of the change, by whether the bot announced the training already. */
 const ANNOUNCED = 'Already announced: the bot tells the team in a reply to the announcement.'
@@ -59,30 +57,32 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
   const form = useAppForm({ defaultValues: BLANK, onSubmit: async ({ value }) => { await change.mutateAsync(value) } })
   if (change.data?.teamTold === 'failed') {
     return (
-      <div className={OUTCOME}>
-        <Alert>Saved, but the bot could not tell the team: write to them in the team chat.</Alert>
-        <Button variant="ghost" size="sm" onClick={onDone}>Close</Button>
-      </div>
+      <Panel label={LABELS[action]}>
+        <Alert className="w-full">Saved, but the bot could not tell the team: write to them in the team chat.</Alert>
+        <Button variant="outline" size="sm" onClick={onDone}>Close</Button>
+      </Panel>
     )
   }
   return (
     <form.AppForm>
-      <form.Form className={PANEL}>
-        <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. ${training.announced ? ANNOUNCED : UNANNOUNCED[action]}`}</p>
-        {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" optional />}</form.AppField>}
-        {action === 'move' && (
-          <>
-            <form.AppField name="title">{field => <field.TextField label="Instead of a training" placeholder="Testspiel vs Disc Devils" optional />}</form.AppField>
-            <form.AppField name="time">{field => <field.TextField label="New start time, same day" type="time" />}</form.AppField>
-            <form.AppField name="place">{field => <field.TextField label="New place" placeholder="Name of the place" />}</form.AppField>
-            <form.AppField name="link">{field => <field.TextField label="Map link of the new place" type="url" optional />}</form.AppField>
-            <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
-          </>
-        )}
-        <Button type="submit" size="sm" disabled={change.isPending}>Confirm</Button>
-        <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
-        <Refusal error={change.error} className="w-full" />
-      </form.Form>
+      <Panel label={LABELS[action]}>
+        <form.Form className="contents">
+          <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. ${training.announced ? ANNOUNCED : UNANNOUNCED[action]}`}</p>
+          {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" optional />}</form.AppField>}
+          {action === 'move' && (
+            <>
+              <form.AppField name="title">{field => <field.TextField label="Instead of a training" placeholder="Testspiel vs Disc Devils" optional />}</form.AppField>
+              <form.AppField name="time">{field => <field.TextField label="New start time, same day" type="time" />}</form.AppField>
+              <form.AppField name="place">{field => <field.TextField label="New place" placeholder="Name of the place" />}</form.AppField>
+              <form.AppField name="link">{field => <field.TextField label="Map link of the new place" type="url" optional />}</form.AppField>
+              <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
+            </>
+          )}
+          <Button type="submit" size="sm" disabled={change.isPending}>Confirm</Button>
+          <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
+          <Refusal error={change.error} className="w-full" />
+        </form.Form>
+      </Panel>
     </form.AppForm>
   )
 }
@@ -99,24 +99,24 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
   if (posts) {
     const names = Object.keys(POSTS) as (keyof Posts)[]
     return (
-      <div className={OUTCOME}>
-        <ul>{names.map(name => <li key={name}>{`${POSTS[name]}: ${postText(posts[name])}`}</li>)}</ul>
+      <Panel label="Announce">
+        <ul className="w-full">{names.map(name => <li key={name}>{`${POSTS[name]}: ${postText(posts[name])}`}</li>)}</ul>
         {names.some(name => posts[name].status === 'failed') && (
-          <Alert>
+          <Alert className="w-full">
             {posts.announcement.status === 'failed' ? 'The team was not told: try Announce again.' : 'The bot will not send the failed one again: write it in the chat yourself.'}
           </Alert>
         )}
-        <Button variant="ghost" size="sm" onClick={onDone}>Close</Button>
-      </div>
+        <Button variant="outline" size="sm" onClick={onDone}>Close</Button>
+      </Panel>
     )
   }
   return (
-    <div className={PANEL}>
+    <Panel label="Announce">
       <p className="w-full font-medium">{`Announce this training now? ${formatDateTime(startsAt)}. The team and the trainers get now what the bot sends the day before.`}</p>
       <Button size="sm" disabled={announce.isPending} onClick={() => { announce.mutate({ scheduledAt }) }}>{announce.isPending ? 'Sending…' : 'Confirm'}</Button>
-      <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
+      <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
       <Refusal error={announce.error} className="w-full" />
-    </div>
+    </Panel>
   )
 }
 
@@ -145,7 +145,7 @@ function ExtraTraining({ date, usual, onDone }: { date: string; usual: ApiOutput
         )}
         <p className="w-full text-muted-foreground">The bot announces it 24h before. If it starts sooner than that, use "Announce now" in the list.</p>
         <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add</Button>
-        <Button variant="ghost" size="sm" onClick={onDone}>Back</Button>
+        <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
         <Refusal error={add.error} className="w-full" />
       </form.Form>
     </form.AppForm>
@@ -157,7 +157,7 @@ function AddTraining({ onDone }: { onDone: () => void }) {
   const [date, setDate] = useState('')
   const { data: usual, error } = useQuery(orpc.usualTraining.queryOptions({ input: { date }, enabled: date !== '', placeholderData: keepPreviousData }))
   return (
-    <div className={PANEL}>
+    <Panel label="Add a training">
       <p className="w-full font-medium">Add a training on a day without one. The weekly trainings stay as they are.</p>
       <Labelled label="Date">
         <DatePicker value={date} onPick={setDate} />
@@ -165,7 +165,7 @@ function AddTraining({ onDone }: { onDone: () => void }) {
       {/* Another season's usual time and place replace the fields; within one, what was typed stays */}
       <ExtraTraining key={JSON.stringify(usual)} date={date} usual={usual} onDone={onDone} />
       <Refusal error={error} className="w-full" />
-    </div>
+    </Panel>
   )
 }
 
@@ -216,9 +216,9 @@ function Trainings() {
       id: 'actions',
       header: 'Actions',
       cell: ({ row: { original: { state, scheduledAt, announceable } } }) => (
-        <span className="whitespace-nowrap">
+        <span className="inline-flex gap-1">
           {[...(announceable ? ['announce' as const] : []), ...ACTIONS[state]].map(action => (
-            <Button key={action} variant="ghost" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}>
+            <Button key={action} variant="outline" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}>
               <ActionIcon action={action} />
             </Button>
           ))}
@@ -227,10 +227,8 @@ function Trainings() {
     })
   ])
   return (
-    <div className="flex flex-col gap-3">
-      {adding
-        ? <AddTraining onDone={() => { setAdding(false) }} />
-        : <Button size="sm" className="self-start" onClick={() => { setAdding(true) }}>Add a training</Button>}
+    <Page title="Trainings" actions={<Button size="sm" aria-expanded={adding} onClick={() => { setAdding(!adding) }}>Add a training</Button>}>
+      {adding && <AddTraining onDone={() => { setAdding(false) }} />}
       <DataTable
         columns={columns}
         data={trainings}
@@ -242,6 +240,6 @@ function Trainings() {
             : <Change key={open.action} training={training} action={open.action} onDone={() => { setOpen(undefined) }} />
         )}
       />
-    </div>
+    </Page>
   )
 }

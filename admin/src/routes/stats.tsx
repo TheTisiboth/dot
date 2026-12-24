@@ -2,7 +2,8 @@ import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router
 import { z } from 'zod'
 import { AttendanceStats } from '@/components/stats/attendanceStats'
 import { QuizStats } from '@/components/stats/quizStats'
-import { buttonVariants } from '@/components/ui/button'
+import { Page } from '@/components/ui/page'
+import { Tabs, tab } from '@/components/ui/tabs'
 
 const TABS = ['attendance', 'quiz'] as const
 type Tab = typeof TABS[number]
@@ -25,14 +26,14 @@ export const Route = createFileRoute('/stats')({
 })
 
 function Stats() {
-  const { tab, year } = Route.useLoaderDeps()
+  const { tab: shown, year } = Route.useLoaderDeps()
   const { who } = Route.useSearch()
   return (
-    <div className="flex flex-col gap-4">
-      <nav aria-label="Stats" className="flex gap-1">
-        {TABS.map(name => <Link key={name} to="/stats" search={{ tab: name }} className={buttonVariants({ variant: 'tab', active: name === tab, size: 'sm' })}>{TAB_LABELS[name]}</Link>)}
-      </nav>
-      {tab === 'quiz' ? <QuizStats /> : <AttendanceStats year={year} who={who} />}
-    </div>
+    <Page title="Stats">
+      <Tabs label="Stats">
+        {TABS.map(name => <Link key={name} to="/stats" search={{ tab: name }} {...tab(name === shown)}>{TAB_LABELS[name]}</Link>)}
+      </Tabs>
+      {shown === 'quiz' ? <QuizStats /> : <AttendanceStats year={year} who={who} />}
+    </Page>
   )
 }

@@ -8,19 +8,20 @@ import { INPUT } from './input'
 
 export type MonthDay = { month: number; day: number }
 
-const ICON_BUTTON = buttonVariants({ variant: 'ghost', size: 'icon' })
+const DAY_BUTTON = buttonVariants({ variant: 'ghost', size: 'icon' })
+const ARROW = buttonVariants({ variant: 'outline', size: 'icon' })
 
 /** shadcn/ui's calendar look, for both pickers. */
 const CALENDAR_CLASSES = {
   months: 'relative',
   nav: 'absolute inset-x-0 top-0 flex justify-between',
-  button_previous: `${ICON_BUTTON} aria-disabled:opacity-50`,
-  button_next: `${ICON_BUTTON} aria-disabled:opacity-50`,
-  month_caption: 'mb-2 flex h-8 items-center justify-center text-sm font-medium',
+  button_previous: `${ARROW} aria-disabled:opacity-50`,
+  button_next: `${ARROW} aria-disabled:opacity-50`,
+  month_caption: 'mb-2 flex h-9 items-center justify-center text-sm font-medium',
   chevron: 'size-4',
-  weekday: 'size-8 text-xs font-normal text-muted-foreground',
+  weekday: 'size-9 text-xs font-normal text-muted-foreground',
   day: 'p-0 text-center',
-  day_button: `${ICON_BUTTON} font-normal`,
+  day_button: `${DAY_BUTTON} font-normal`,
   today: '[&>button]:font-semibold [&>button]:text-primary',
   outside: 'opacity-40',
   disabled: 'opacity-40 [&>button]:pointer-events-none',
@@ -71,7 +72,7 @@ export function DatePicker({ value, onPick, clearable = false, notPast = false, 
             labels={{ labelDayButton: formatWholeDay }}
             classNames={CALENDAR_CLASSES}
           />
-          {clearable && value !== '' && <Button variant="ghost" size="sm" onClick={() => { onPick(''); close() }}>Clear</Button>}
+          {clearable && value !== '' && <Button variant="outline" size="sm" onClick={() => { onPick(''); close() }}>Clear</Button>}
         </>
       )}
     </Picker>

@@ -5,6 +5,7 @@ import { useCan } from '@/auth'
 import { useAppForm } from '@/components/form'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Group } from '@/components/ui/group'
 import { errorText } from '@/errors'
 import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -41,30 +42,36 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
 
   return (
     <form.AppForm>
-      <form.Form className="flex max-w-xl flex-col gap-3">
-        <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={DIFFICULTIES} />}</form.AppField>
-        <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={MODES} />}</form.AppField>
-        <form.AppField name="question">{field => <field.TextField label="Question" multiline />}</form.AppField>
-        <form.AppField name="answer">{field => <field.TextField label="Right option" />}</form.AppField>
-        <form.AppField name="wrong" mode="array">
-          {options => (
-            <div className="flex flex-col gap-2">
-              {options.state.value.map((_, index) => (
-                <div key={`wrong-${String(index)}`} className="flex items-end gap-2 max-sm:*:first:min-w-0 max-sm:*:first:grow">
-                  <form.AppField name={`wrong[${index}]`}>{field => <field.TextField label={`Wrong option ${index + 1}`} />}</form.AppField>
-                  <Button variant="danger" size="sm" onClick={() => { options.removeValue(index) }}>Remove</Button>
+      <form.Form className="flex flex-col gap-4">
+        <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+          <Group title="The question">
+            <form.AppField name="question">{field => <field.TextField label="Question" multiline />}</form.AppField>
+            <form.AppField name="answer">{field => <field.TextField label="Right option" />}</form.AppField>
+            <form.AppField name="wrong" mode="array">
+              {options => (
+                <div className="flex flex-col gap-3">
+                  {options.state.value.map((_, index) => (
+                    <div key={`wrong-${String(index)}`} className="flex items-end gap-2 *:first:min-w-0 *:first:grow">
+                      <form.AppField name={`wrong[${index}]`}>{field => <field.TextField label={`Wrong option ${index + 1}`} />}</form.AppField>
+                      <Button variant="danger" size="sm" onClick={() => { options.removeValue(index) }}>Remove</Button>
+                    </div>
+                  ))}
+                  <options.Errors />
+                  <Button variant="outline" size="sm" className="self-start" onClick={() => { options.pushValue('') }}>Add a wrong option</Button>
                 </div>
-              ))}
-              <options.Errors />
-              <Button variant="ghost" size="sm" onClick={() => { options.pushValue('') }}>Add a wrong option</Button>
-            </div>
-          )}
-        </form.AppField>
-        <form.AppField name="explanation">{field => <field.TextField label="Explanation" optional multiline />}</form.AppField>
-        <form.AppField name="ref">{field => <field.TextField label="WFDF rule number, e.g. 9.5.1" optional />}</form.AppField>
-        <form.AppField name="source.title">{field => <field.TextField label="Source" />}</form.AppField>
-        <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
-        <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
+              )}
+            </form.AppField>
+            <form.AppField name="explanation">{field => <field.TextField label="Explanation" optional multiline />}</form.AppField>
+          </Group>
+          <Group title="About it">
+            <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={DIFFICULTIES} />}</form.AppField>
+            <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={MODES} />}</form.AppField>
+            <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
+            <form.AppField name="ref">{field => <field.TextField label="WFDF rule number, e.g. 9.5.1" optional />}</form.AppField>
+            <form.AppField name="source.title">{field => <field.TextField label="Source" />}</form.AppField>
+            <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
+          </Group>
+        </div>
         <form.SubmitButton>{can('reviewQuizChanges') ? saveLabel : 'Send for review'}</form.SubmitButton>
         {outcome && (submit.error ? <Alert>{outcome}</Alert> : <p role="status" className="text-sm">{outcome}</p>)}
       </form.Form>

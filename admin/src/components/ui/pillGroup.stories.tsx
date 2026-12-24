@@ -11,7 +11,7 @@ const ANSWERS = ['I\'m in', 'Maybe', 'Can\'t join']
 function Choices() {
   const [answer, setAnswer] = useState(ANSWERS[0])
   return (
-    <PillGroup role="group" aria-label="Can you play?" className="w-fit rounded-full bg-muted p-1">
+    <PillGroup role="group" aria-label="Can you play?" boxed>
       {ANSWERS.map(text => <Button key={text} size="sm" variant="choice" aria-pressed={answer === text} onClick={() => { setAnswer(text) }}>{text}</Button>)}
     </PillGroup>
   )

@@ -3,12 +3,14 @@ import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-ro
 import { Link as LinkIcon, Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useCan } from '@/auth'
-import { BackToTactics } from '@/components/tactics/backToTactics'
+import { BackLink } from '@/components/backLink'
 import { Gallery } from '@/components/tactics/gallery'
 import { TacticNotFound } from '@/components/tactics/tacticNotFound'
 import { type Tactic, TacticPills } from '@/components/tactics/tacticSummary'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Page } from '@/components/ui/page'
+import { Panel } from '@/components/ui/panel'
 import { Refusal } from '@/components/ui/refusal'
 import { useOrpc } from '@/orpc'
 
@@ -28,12 +30,12 @@ function DeleteTactic({ id, onBack }: { id: number; onBack: () => void }) {
   const navigate = useNavigate()
   const remove = useMutation(orpc.deleteTactic.mutationOptions({ onSuccess: async () => { await navigate({ to: '/tactics' }) } }))
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      Delete it for good, with its pictures and videos?
+    <Panel label="Delete">
+      <p className="w-full font-medium">Delete it for good, with its pictures and videos?</p>
       <Button variant="danger" size="sm" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}>Confirm</Button>
-      <Button variant="ghost" size="sm" onClick={onBack}>Back</Button>
+      <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
       <Refusal error={remove.error} />
-    </span>
+    </Panel>
   )
 }
 
@@ -94,30 +96,28 @@ function TacticPage() {
   const shown = media.length > 0 ? media : coverAlone
   const aside = goals.length + roles.length + links.length > 0
   return (
-    <div className="flex flex-col gap-4 text-sm">
-      <BackToTactics />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-col gap-2 wrap-anywhere">
-          <h1 className="text-2xl font-semibold">{title}</h1>
-          <TacticPills {...tactic.details} />
-          <p>{summary}</p>
-          {aliases.length > 0 && <p className="text-muted-foreground">{`Also known as ${aliases.join(', ')}`}</p>}
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+    <Page
+      back={<BackLink to="/tactics" />}
+      title={title}
+      beside={<TacticPills {...tactic.details} />}
+      actions={(
+        <>
           <Link to="/tactics/edit/$id" params={{ id }} className={buttonVariants({ variant: 'edit', size: 'sm' })}>
             <Pencil aria-hidden className="size-4" />
             Edit
           </Link>
-          {can('deleteTactics') && (deleting
-            ? <DeleteTactic id={tactic.id} onBack={() => { setDeleting(false) }} />
-            : (
-                <Button variant="danger" size="sm" onClick={() => { setDeleting(true) }}>
-                  <Trash2 aria-hidden className="size-4" />
-                  Delete
-                </Button>
-              ))}
-        </div>
-      </div>
+          {can('deleteTactics') && (
+            <Button variant="danger" size="sm" aria-expanded={deleting} onClick={() => { setDeleting(!deleting) }}>
+              <Trash2 aria-hidden className="size-4" />
+              Delete
+            </Button>
+          )}
+        </>
+      )}
+    >
+      {deleting && <DeleteTactic id={tactic.id} onBack={() => { setDeleting(false) }} />}
+      <p className="wrap-anywhere">{summary}</p>
+      {aliases.length > 0 && <p className="text-muted-foreground wrap-anywhere">{`Also known as ${aliases.join(', ')}`}</p>}
       <div className={`grid items-start gap-4 ${aside ? 'lg:grid-cols-[3fr_2fr]' : ''}`}>
         <div className="flex min-w-0 flex-col gap-4">
           {shown.length > 0 && <Card aria-label="Pictures and videos"><Gallery key={id} title={title} items={shown} /></Card>}
@@ -131,6 +131,6 @@ function TacticPage() {
           </div>
         )}
       </div>
-    </div>
+    </Page>
   )
 }
