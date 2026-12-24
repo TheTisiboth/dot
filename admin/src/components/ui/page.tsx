@@ -1,7 +1,8 @@
-import { type ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 
-/** Every page: the `back` link of one opened from a list, its title with what stands `beside` it, its `actions`, then its content over the full width. */
+/** Every page, its title the browser tab's too: the `back` link of one opened from a list, its title with what stands `beside` it, its `actions`, then its content over the full width. */
 export function Page({ title, back, beside, actions, children }: { title: string; back?: ReactNode; beside?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+  useEffect(() => { document.title = `${title} · dot` }, [title])
   return (
     <div className="flex flex-col gap-4 text-sm">
       {back}

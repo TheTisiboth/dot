@@ -139,9 +139,10 @@ function HealthCard() {
     <Card title="Bot health" icon={HeartPulse} color="bg-[#7fc4cc]">
       <ul>
         {Object.entries(bot.health).map(([name, { status, error }]) => (
-          <li key={name} title={error} className="flex items-center justify-between gap-2 py-0.5">
+          <li key={name} className="flex flex-wrap items-center justify-between gap-x-2 py-0.5">
             {DEPENDENCY_NAMES[name] ?? name}
             <Pill tone={HEALTH_TONES[status]}>{HEALTH_LABELS[status]}</Pill>
+            {error && <span className="w-full text-xs text-muted-foreground wrap-anywhere">{error}</span>}
           </li>
         ))}
       </ul>

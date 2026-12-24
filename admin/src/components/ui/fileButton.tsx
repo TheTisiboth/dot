@@ -10,7 +10,7 @@ export function FileButton({ children, accept, multiple = false, disabled = fals
   onPick: (files: File[]) => void;
 }) {
   return (
-    <label className={buttonVariants({ variant: 'outline', size: 'sm', className: 'cursor-pointer self-start has-focus-visible:ring-2 has-focus-visible:ring-ring has-disabled:pointer-events-none has-disabled:opacity-50' })}>
+    <label className={buttonVariants({ variant: 'outline', size: 'sm', className: 'cursor-pointer self-start has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:pointer-events-none has-disabled:opacity-50' })}>
       <input
         type="file"
         accept={accept.join(',')}

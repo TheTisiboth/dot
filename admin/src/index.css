@@ -9,11 +9,12 @@
   --primary: #004b41;
   --primary-foreground: #fff;
   --muted: #f1ead9;
-  --muted-foreground: oklch(0.5 0 0);
+  --muted-foreground: #636363;
   --border: #e4dac4;
-  /* What a control is seen by, where a border only parts things */
+  /* What a field or a button is seen by; a `border` only parts things, too pale for that */
   --control: #857a5e;
-  --ring: oklch(0.708 0 0);
+  /* Around what has the keyboard's focus; the tram's yellow where the background is dark */
+  --ring: var(--primary);
   --radius: 0.375rem;
   /* The attendance chart's bars, by outcome: the jersey's green and its tram's yellow */
   --chart-held: var(--primary);
@@ -119,6 +120,14 @@ html {
 
 body {
   @apply bg-primary text-foreground accent-primary antialiased;
+}
+
+/* On everything, so that no component has to think of it */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 /* Tailwind leaves them the arrow, unlike links */

@@ -7,6 +7,7 @@ import { RootError } from '@/components/errorPage'
 import { Logo } from '@/components/logo'
 import { buttonVariants } from '@/components/ui/button'
 import { MenuButton } from '@/components/ui/menuButton'
+import { Page } from '@/components/ui/page'
 import { PillGroup } from '@/components/ui/pillGroup'
 import { MENU } from '@/menu'
 import { type Orpc } from '@/orpc'
@@ -34,7 +35,8 @@ function Layout() {
   return (
     // Its margins let the mouse through to the scene behind
     <div className="pointer-events-none mx-auto w-full max-w-[75rem] p-3 *:pointer-events-auto sm:p-6">
-      <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground sm:mb-6 lg:gap-x-6">
+      <a href="#content" className={`${buttonVariants({ variant: 'outline' })} fixed top-2 left-2 z-20 not-focus:sr-only`}>Skip to the content</a>
+      <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground [--ring:var(--tram)] sm:mb-6 lg:gap-x-6">
         <Logo />
         <nav className="-mx-3 max-lg:hidden">
           <PillGroup className="flex-wrap [--pill:var(--tram)]">
@@ -70,7 +72,7 @@ function Layout() {
           )}
         </MenuButton>
       </header>
-      <main className="rounded-2xl bg-background p-4 shadow-xl sm:p-6 motion-safe:*:animate-rise">
+      <main id="content" tabIndex={-1} className="rounded-2xl outline-none bg-background p-4 shadow-xl sm:p-6 motion-safe:*:animate-rise">
         <Outlet />
       </main>
     </div>
@@ -79,11 +81,10 @@ function Layout() {
 
 function NotFound() {
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
+    <Page title="Page not found">
       <img src={dackel} alt="Alles für den Dackel, alles für den Club" lang="de" className="w-80 max-w-full motion-safe:transition-[scale] motion-safe:duration-700 motion-safe:sm:hover:scale-x-150" />
-      <h1 className="text-xl font-semibold">Page not found</h1>
       <p>The Dackel must have buried it.</p>
-      <Link to="/" className={buttonVariants()}>Back to the overview</Link>
-    </div>
+      <Link to="/" className={`${buttonVariants()} self-start`}>Back to the overview</Link>
+    </Page>
   )
 }

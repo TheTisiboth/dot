@@ -69,14 +69,15 @@ function TrainingEntry({ training: { startsAt, location: { name, url }, cancelle
   )
 }
 
-/** Its colour says whether the team goes; the icon, on white to show on either colour, my answer. */
+/** Its colour says whether the team goes, as its last line; the icon, on white to show on either colour, my answer. */
 function TournamentEntry({ tournament: { id, status, details: { name, location }, players } }: { tournament: Tournament }) {
   const mine = players.find(player => player.mine)?.availability
   return (
-    <Link to="/tournaments/$id" params={{ id: String(id) }} title={APPLICATION_LABELS[status]} className={`${ENTRY} block ${status === 'confirmed' ? 'bg-primary text-primary-foreground' : 'bg-tram/50'}`}>
+    <Link to="/tournaments/$id" params={{ id: String(id) }} className={`${ENTRY} block ${status === 'confirmed' ? 'bg-primary text-primary-foreground' : 'bg-tram/50'}`}>
       {mine && <span role="img" aria-label={ANSWERED[mine]} className="mr-1 inline-flex rounded-full bg-card align-text-bottom"><AvailabilityIcon availability={mine} /></span>}
       <strong className="underline">{name}</strong>
       {` · ${location}`}
+      <span className="block">{APPLICATION_LABELS[status]}</span>
     </Link>
   )
 }
