@@ -4,8 +4,6 @@ import { type AnnouncementStatus, type TrainingStatus, type TrainingStatusReader
 import { POST_NAMES } from '#training/application/messages'
 import { type CheckStatus } from '#training/domain/attendance'
 import { type RulesQuizService } from '#quiz/application/service'
-import { type QuizMode } from '#quiz/domain/question'
-import { type NextTraining } from '#quiz/ports'
 import type { BotConfig, Settings, TeamSettings } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { capitalize, formatDayTime } from '#shared/formatters'
@@ -22,7 +20,6 @@ interface StatusDeps {
   settings: Settings;
   status: TrainingStatusReader;
   rulesQuiz: Pick<RulesQuizService, 'answerDue'>;
-  nextTraining: NextTraining;
   /** The `/health` probes. */
   dependencies: Dependencies;
   startedAt: Date;
@@ -30,7 +27,6 @@ interface StatusDeps {
 }
 
 interface Snapshot extends TrainingStatus {
-  quizMode: QuizMode;
   answerDue: ReturnType<RulesQuizService['answerDue']>;
   dependencies: Record<string, Check>;
 }
@@ -62,6 +58,7 @@ const announcementLine = (announcement: AnnouncementStatus, chat: ChatTarget): s
   switch (announcement.state) {
     case 'posted': return `Posted: ${messageLink(chat, announcement.id)}`
     case 'due': return `Due ${formatDayTime(announcement.at)}`
+    case 'off': return 'Off in the settings: none goes out by itself'
     case 'missing': return `${EMOJIS.WARNING} Not found in the team chat`
     case 'unreadable': return 'Can\'t tell: the database can\'t be read'
   }
@@ -73,10 +70,10 @@ const countLine = (count: LiveCount): string => {
   return `Players in: <b>${count.count}</b> / ${count.threshold}`
 }
 
-const quizSection = (config: TeamSettings['rulesQuiz'], mode: QuizMode, answerDue: Snapshot['answerDue']): string => {
+const quizSection = (config: TeamSettings['rulesQuiz'], answerDue: Snapshot['answerDue']): string => {
   if (!config.enabled) return '<b>Rules quiz</b>: off'
   const answer = answerDue ? `Answer to <code>${answerDue.questionId}</code> due ${formatDayTime(answerDue.at)}` : 'No answer pending'
-  return `<b>Rules quiz</b>: on, ${mode} questions\n${answer}`
+  return `<b>Rules quiz</b>: on, ${config.mode} questions\n${answer}`
 }
 
 const dependencyLines = (dependencies: Record<string, Check>): string =>
@@ -93,7 +90,7 @@ ${countLine(snapshot.count)}
 ${POST_NAMES.attendanceReminder}: ${checkLine(snapshot.checks.attendanceReminder)}
 ${POST_NAMES.cancellationNotice}: ${checkLine(snapshot.checks.cancellationNotice)}
 
-${quizSection(settings().rulesQuiz, snapshot.quizMode, snapshot.answerDue)}
+${quizSection(settings().rulesQuiz, snapshot.answerDue)}
 
 <b>Dependencies</b>
 ${dependencyLines(snapshot.dependencies)}
@@ -101,7 +98,7 @@ ${dependencyLines(snapshot.dependencies)}
 ${EMOJIS.CLOCK} dot ${version}, up ${uptime(startedAt, now)}`
 
 /** Admin command: what the bot will do next, read from the services; it changes nothing. */
-export const statusCommand = ({ config, settings, status, rulesQuiz, nextTraining, dependencies, startedAt, version }: StatusDeps): Command => ({
+export const statusCommand = ({ config, settings, status, rulesQuiz, dependencies, startedAt, version }: StatusDeps): Command => ({
   name: 'status',
   description: 'Show what the bot will do next',
   adminOnly: true,
@@ -109,7 +106,6 @@ export const statusCommand = ({ config, settings, status, rulesQuiz, nextTrainin
     const now = new Date()
     const snapshot: Snapshot = {
       ...await status(now),
-      quizMode: nextTraining.mode(),
       answerDue: rulesQuiz.answerDue(),
       dependencies: await dependencies()
     }

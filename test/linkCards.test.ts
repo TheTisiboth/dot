@@ -17,6 +17,7 @@ import { QUIZ_QUESTIONS } from '#quiz/data'
 import { tournaments } from '#tournament/application/tournaments'
 import { type TournamentDetails } from '#tournament/domain/tournament'
 import { makeFakeQuizBank, makeFakeQuizFlags } from './fakes/rulesQuiz'
+import { testConfig } from './fixtures/config'
 import { migratedDatabase } from './helpers/database'
 
 const PAGE = '<html><head><title>dot</title></head><body></body></html>'
@@ -32,12 +33,12 @@ const CUP: TournamentDetails = {
 const build = async (details: Partial<TournamentDetails> = {}) => {
   const database = await migratedDatabase()
   await sessions(database).create({ ...LEO, username: 'leo_secret', expiresAt: NOW }, NOW)
-  const useCases = tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, report: async () => {}, panelUrl: PANEL_URL })
+  const useCases = tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, settings: () => testConfig().team.tournaments, report: async () => {}, panelUrl: PANEL_URL })
   const added = await useCases.add({ ...CUP, ...details }, false, LEO, NOW)
   assert.ok('id' in added)
   await useCases.answer(added.id, { availability: 'in', matching: 'mmp', note: 'only Sunday' }, LEO)
   const catalog = quizCatalog({ bank: makeFakeQuizBank(QUIZ_QUESTIONS), store: quizPosts(database), flags: makeFakeQuizFlags(), chat: undefined })
-  const library = tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database), chat: undefined, report: async () => {}, panelUrl: PANEL_URL })
+  const library = tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database), chat: undefined, settings: () => testConfig().team.tactics, report: async () => {}, panelUrl: PANEL_URL })
   await library.add({ title: 'Force-right Zone', side: 'defence', modes: ['indoor'], summary: 'Push them to the sideline', description: 'Secret plan', cover: 'zone.png', goals: ['Secret goal'], roles: [{ name: 'Secret role', job: 'Trap' }], aliases: ['Secret name'], media: [{ file: 'secret.mp4', caption: 'Secret' }], links: [{ label: 'Secret', url: 'https://secret.example' }] }, LEO, NOW)
   const root = await mkdtemp(join(tmpdir(), 'cards-'))
   await writeFile(join(root, 'index.html'), PAGE)

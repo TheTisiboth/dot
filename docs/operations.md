@@ -67,6 +67,9 @@ database could not be migrated, seeded or opened (is `/data` on the volume, writ
 **Messages not sent:** chat ids correct (negative for groups), bot a member (admin in a channel).
 Failed scheduled posts are reported in the admin chat.
 
+**Nothing posted for trainings, tournaments, tactics or the quiz:** its switch on in the panel's Settings, and for
+trainings no break over those days?
+
 **No attendance reminder or cancellation notice:** `/status` (checks armed?), `/health` (reactions
 `ok`: is the bot an admin of the team chat?), `/attendance` (announcement found? count?).
 

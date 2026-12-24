@@ -1,33 +1,46 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
+import { useStore } from '@tanstack/react-form'
 import { botSettingsSchema } from '#contract'
-import { Group } from '@/components/ui/group'
+import { type SectionName, SettingsSection, SettingsSections, isInvalid } from '@/components/settings/settingsSection'
 import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { useOrpc } from '@/orpc'
 
-export function BotSettings() {
+/** How the bot works: for admins only. */
+export function BotSettings({ opened }: { opened: SectionName | undefined }) {
   const orpc = useOrpc()
   const { data: settings } = useSuspenseQuery(orpc.botSettings.queryOptions())
   const save = useMutation(orpc.updateBotSettings.mutationOptions())
   const { form, outcome } = useSettingsForm(settings, botSettingsSchema, save)
+  const { values: { llmEnabled, purge, sharedCalendarLink }, errors } = useStore(form.store)
   return (
     <form.AppForm>
       <form.SavedForm {...outcome}>
-        <Group title="Messages">
-          <form.AppField name="enableTrainerMessages">{field => <field.CheckboxField label="Write to the trainer chat" hint="Who can coach, too few players, quiz requests." />}</form.AppField>
-          <form.AppField name="llmEnabled">{field => <field.CheckboxField label="Let AI write the messages" hint="Off: the bot uses its fixed texts." />}</form.AppField>
-        </Group>
-        <Group title="Rules quiz">
-          <form.AppField name="rulesQuiz.enabled">{field => <field.CheckboxField label="Ask a question the day before each training" />}</form.AppField>
-          <form.AppField name="rulesQuiz.answerDelayMinutes">{field => <field.NumberField label="Give the answer" unit="minutes after the question" />}</form.AppField>
-          <form.AppField name="rulesQuiz.signalsEveryOther">{field => <field.CheckboxField label="Every other question is a hand signal" />}</form.AppField>
-        </Group>
-        <Group title="Data retention">
-          <form.AppField name="purge.retentionDays">{field => <field.NumberField label="Keep the training posts and 👍" unit="days after the training" hint="How far back players see their own attendance." />}</form.AppField>
-          <form.AppField name="purge.enabled">{field => <field.CheckboxField label="Delete them after that" hint="Off: the weekly purge only counts what it would delete." />}</form.AppField>
-        </Group>
-        <Group title="Shared calendar">
-          <form.AppField name="sharedCalendarLink">{field => <field.TextField label="Public link" hint="Shown on the Calendar page, for people to subscribe to." optional />}</form.AppField>
-        </Group>
+        <SettingsSections title="Technical, for admins">
+          <SettingsSection
+            title="AI-written messages"
+            summary={llmEnabled ? 'AI writes the training messages' : 'Off. The bot uses its fixed texts'}
+            toggle={<form.AppField name="llmEnabled">{field => <field.SwitchField label="Let AI write the messages" />}</form.AppField>}
+          />
+          <SettingsSection
+            title="Data retention"
+            name="data"
+            opened={opened}
+            invalid={isInvalid(errors, ['purge'])}
+            summary={purge.enabled ? `Training posts and 👍 deleted after ${purge.retentionDays} days` : 'Training posts and 👍 are never deleted'}
+          >
+            <form.AppField name="purge.enabled">{field => <field.CheckboxField label="Delete old training posts and 👍" hint="Off: the weekly purge only counts what it would delete." />}</form.AppField>
+            <form.AppField name="purge.retentionDays">{field => <field.NumberField label="Keep them" unit="days after the training" hint="How far back players see their own attendance." />}</form.AppField>
+          </SettingsSection>
+          <SettingsSection
+            title="Shared calendar"
+            name="calendar"
+            opened={opened}
+            invalid={isInvalid(errors, ['sharedCalendarLink'])}
+            summary={sharedCalendarLink === undefined ? 'No public link' : 'Its public link is on the Calendar page'}
+          >
+            <form.AppField name="sharedCalendarLink">{field => <field.TextField label="Public link" hint="Shown on the Calendar page, for people to subscribe to." optional />}</form.AppField>
+          </SettingsSection>
+        </SettingsSections>
       </form.SavedForm>
     </form.AppForm>
   )

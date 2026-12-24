@@ -28,13 +28,14 @@ test('a saved change is served at once, and read back after a restart', async ()
   await store.load(SEED)
   const calendar = trainingCalendar(store.current, () => [], () => [])
 
-  await store.save(withSummerMinimum(3))
+  const saved = { ...withSummerMinimum(3), trainingBreak: { from: '2026-12-24', to: '2027-01-04' }, tactics: { postsEnabled: false } }
+  await store.save(saved)
 
   assert.equal(store.current().seasons.summer.minAttendance, 3)
   assert.equal(calendar.nextTraining(SUMMER_TRAINING.at).minAttendance, 3)
   const restarted = teamSettings(database)
   await restarted.load(SEED)
-  assert.deepEqual(restarted.current(), withSummerMinimum(3))
+  assert.deepEqual(restarted.current(), saved)
 })
 
 test('an invalid change is refused and changes nothing', async () => {
@@ -42,7 +43,7 @@ test('an invalid change is refused and changes nothing', async () => {
   const store = teamSettings(database)
   await store.load(SEED)
 
-  await assert.rejects(store.save({ ...SEED, attendance: { reminderHoursBefore: 1, cancelHoursBefore: 2 } }), /cancelHoursBefore/)
+  await assert.rejects(store.save({ ...SEED, attendance: { ...SEED.attendance, reminderHoursBefore: 1, cancelHoursBefore: 2 } }), /cancelHoursBefore/)
 
   assert.deepEqual(store.current(), SEED)
   const restarted = teamSettings(database)
@@ -77,7 +78,10 @@ test('a season the calendar cannot hold is refused, naming the setting at fault'
     ['seasons.winter.location.name', withWinter({ location: { name: '  ' } })],
     ['seasons.winter.location.url', withWinter({ location: { name: 'Hall', url: 'not a url' } })],
     ['seasons.winter.minAttendance', withWinter({ minAttendance: 0 })],
-    ['seasons.winter.throwingMinutesBefore', withWinter({ throwingMinutesBefore: -5 })]
+    ['seasons.winter.throwingMinutesBefore', withWinter({ throwingMinutesBefore: -5 })],
+    ['trainingBreak.from', { ...SEED, trainingBreak: { from: '', to: '2027-01-04' } }],
+    ['trainingBreak.to', { ...SEED, trainingBreak: { from: '2026-12-24', to: '2026-12-23' } }],
+    ['trainingBreak.to', { ...SEED, trainingBreak: { from: '2026-12-24', to: '9999-01-01' } }]
   ]
   for (const [path, settings] of cases) {
     const result = teamSettingsSchema.safeParse(settings)

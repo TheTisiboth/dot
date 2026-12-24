@@ -312,8 +312,8 @@ test('the guest link opens the panel without a login, to read only; a wrong key,
     assert.ok(!opened.headers.get('location')?.includes(GUEST_KEY))
     const guest = await guestCookie()
     assert.equal(await roleOf(guest), 'guest')
-    assert.equal((await post('trainingSettings', guest)).status, 200)
-    assert.equal((await post('updateTrainingSettings', guest)).status, 403)
+    assert.equal((await post('trainerSettings', guest)).status, 200)
+    assert.equal((await post('updateTrainerSettings', guest)).status, 403)
 
     for (const refused of [await openGuestLink('wrong'), await openGuestLink(''), await closed.openGuestLink(GUEST_KEY), await closed.openGuestLink('')]) {
       assert.equal(refused.status, 403)

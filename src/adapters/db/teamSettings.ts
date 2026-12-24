@@ -4,16 +4,27 @@ import { type TeamSettings, teamSettingsSchema } from '#config/teamSettings'
 const SEASONS = ['winter', 'summer'] as const
 const TEAM_ROW_ID = 1
 
-const toRows = ({ attendance, seasons, enableTrainerMessages, llmEnabled, rulesQuiz, purge, sharedCalendarLink }: TeamSettings) => ({
+const toRows = ({ attendance, seasons, trainingBreak, rulesQuiz, tournaments, tactics, llmEnabled, purge, sharedCalendarLink }: TeamSettings) => ({
   team: {
     id: TEAM_ROW_ID,
+    trainingPostsEnabled: attendance.postsEnabled,
+    reminderEnabled: attendance.reminderEnabled,
     reminderHoursBefore: attendance.reminderHoursBefore,
+    cancelNoticeEnabled: attendance.cancelNoticeEnabled,
     cancelHoursBefore: attendance.cancelHoursBefore,
-    enableTrainerMessages,
-    llmEnabled,
+    trainerRequestEnabled: attendance.trainerRequestEnabled,
+    breakFrom: trainingBreak?.from ?? null,
+    breakTo: trainingBreak?.to ?? null,
     rulesQuizEnabled: rulesQuiz.enabled,
+    rulesQuizMode: rulesQuiz.mode,
     rulesAnswerDelayMinutes: rulesQuiz.answerDelayMinutes,
     rulesSignalsEveryOther: rulesQuiz.signalsEveryOther,
+    requestNoticesEnabled: rulesQuiz.requestNoticesEnabled,
+    tournamentPostsEnabled: tournaments.postsEnabled,
+    deadlineReminderEnabled: tournaments.deadlineReminderEnabled,
+    deadlineReminderDays: tournaments.reminderDaysBefore,
+    tacticPostsEnabled: tactics.postsEnabled,
+    llmEnabled,
     trainingPurgeEnabled: purge.enabled,
     trainingRetentionDays: purge.retentionDays,
     sharedCalendarLink: sharedCalendarLink ?? null
@@ -50,11 +61,26 @@ const read = async (database: Database): Promise<TeamSettings | undefined> => {
     throwingMinutesBefore: row.throwingMinutesBefore
   })
   const result = teamSettingsSchema.safeParse({
-    attendance: { reminderHoursBefore: team.reminderHoursBefore, cancelHoursBefore: team.cancelHoursBefore },
+    attendance: {
+      postsEnabled: team.trainingPostsEnabled,
+      reminderEnabled: team.reminderEnabled,
+      reminderHoursBefore: team.reminderHoursBefore,
+      cancelNoticeEnabled: team.cancelNoticeEnabled,
+      cancelHoursBefore: team.cancelHoursBefore,
+      trainerRequestEnabled: team.trainerRequestEnabled
+    },
     seasons: { winter: season(winter), summer: season(summer) },
-    enableTrainerMessages: team.enableTrainerMessages,
+    ...(team.breakFrom !== null && { trainingBreak: { from: team.breakFrom, to: team.breakTo } }),
+    rulesQuiz: {
+      enabled: team.rulesQuizEnabled,
+      mode: team.rulesQuizMode,
+      answerDelayMinutes: team.rulesAnswerDelayMinutes,
+      signalsEveryOther: team.rulesSignalsEveryOther,
+      requestNoticesEnabled: team.requestNoticesEnabled
+    },
+    tournaments: { postsEnabled: team.tournamentPostsEnabled, deadlineReminderEnabled: team.deadlineReminderEnabled, reminderDaysBefore: team.deadlineReminderDays },
+    tactics: { postsEnabled: team.tacticPostsEnabled },
     llmEnabled: team.llmEnabled,
-    rulesQuiz: { enabled: team.rulesQuizEnabled, answerDelayMinutes: team.rulesAnswerDelayMinutes, signalsEveryOther: team.rulesSignalsEveryOther },
     purge: { enabled: team.trainingPurgeEnabled, retentionDays: team.trainingRetentionDays },
     ...(team.sharedCalendarLink !== null && { sharedCalendarLink: team.sharedCalendarLink })
   })

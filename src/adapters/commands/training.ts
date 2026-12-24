@@ -3,13 +3,14 @@ import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { POST_NAMES, type TrainingMessages } from '#training/application/messages'
 import { LLM_WRITTEN, type Writer, draft, notSentReason } from '#training/application/preview'
 import { type Announcer } from '#training/application/announcer'
+import { type CheckStatus } from '#training/domain/attendance'
 import { type TrainingPost } from '#training/domain/posts'
 import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
 import { describeReport, hasFailure } from '#shared/report'
 import { type AttendanceMonitor } from '#training/application/attendance'
 import type { Settings } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
-import { formatClock, formatDate } from '#shared/formatters'
+import { formatClock, formatDate, formatDayTime } from '#shared/formatters'
 import { type Command } from './registry'
 
 const WRITING = `${EMOJIS.ROBOT} Writing it with the LLM...`
@@ -125,7 +126,8 @@ export const trainingCommands = ({ settings, calendar, messages, announcer, rule
 
         const { count, threshold, announcementId, training } = check
         const status = count >= threshold ? `${EMOJIS.CHECK_MARK} Enough players` : `${EMOJIS.WARNING} Not enough yet`
-        const { reminderHoursBefore, cancelHoursBefore } = settings().attendance
+        const checks = attendance.plannedChecks(training, new Date())
+        const planned = (check: CheckStatus) => check.state === 'armed' ? formatDayTime(check.at) : 'not sent'
 
         await reply.text(`${EMOJIS.THUMBS_UP} <b>Attendance</b>
 
@@ -133,7 +135,7 @@ ${status}: <b>${count}</b> / <b>${threshold}</b>
 
 ${EMOJIS.CALENDAR} Training: ${formatDate(training.startsAt)} at ${formatClock(training.startsAt)}
 ${EMOJIS.MEMO} Announcement id: <code>${announcementId}</code>
-${EMOJIS.CLOCK} Reminder ${reminderHoursBefore}h before, cancellation notice ${cancelHoursBefore}h before`)
+${EMOJIS.CLOCK} Reminder: ${planned(checks.attendanceReminder)}, cancellation notice: ${planned(checks.cancellationNotice)}`)
       }
     }
   ]

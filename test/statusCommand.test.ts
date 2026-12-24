@@ -19,7 +19,6 @@ import { HOUR_MS, startAt } from './helpers/clock'
 import { calendarWith, cancelled, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
 import { timer } from '#adapters/scheduler/timer'
-import { type NextTraining } from '#quiz/ports'
 import { attendanceMonitor } from './attendanceMonitor'
 
 // A supergroup id, so the announcement gets a t.me link
@@ -35,12 +34,11 @@ const build = ({ history: chat = {}, unreadable = false, override }: { history?:
   const config = testConfig({ TEAM_CHAT_ID })
   const bot = makeFakeBot()
   const calendar = calendarWith(config, override)
-  const nextTraining: NextTraining = { mode: () => 'outdoor' }
   const history = makeFakeTrainingHistory({ thumbsUp: ATTENDING, ...chat })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: unreadable ? { ...history, findAnnouncement: failingRead, getThumbsUpCount: failingRead } : history })
-  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher: makeFakeQuizPublisher(), nextTraining, history: { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, bank: makeFakeQuizBank(), store: makeFakeQuizStore() })
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher: makeFakeQuizPublisher(), history: { getAskedQuizIds: async () => [], getLatestQuiz: async () => undefined }, timer, bank: makeFakeQuizBank(), store: makeFakeQuizStore() })
   const dependencies: Record<string, Check> = { telegram: { status: 'ok' }, database: { status: 'ok' }, ollama: { status: 'disabled' } }
-  routeCommands(bot, [statusCommand({ config, settings: () => config.team, status: trainingStatus(calendar, attendance), rulesQuiz, nextTraining, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
+  routeCommands(bot, [statusCommand({ config, settings: () => config.team, status: trainingStatus(calendar, attendance, () => config.team), rulesQuiz, dependencies: async () => dependencies, startedAt: new Date(), version: '9.9.9' })], config.telegram.adminChatId, senderFor(bot.api))
 
   const admin = { chatId: Number(config.telegram.adminChatId) }
   const status = async (): Promise<string> => {

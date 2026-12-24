@@ -90,8 +90,8 @@ Who may do what comes from the chats, the highest role winning; leaving a chat e
 |---|---|---|---|
 | Overview, calendar, attendance (the team's and their own), quiz questions | yes | yes | yes, with the health |
 | Quiz changes | proposes, sees their own requests | applies, reviews all requests | same |
-| Trainings, training settings | no | yes | yes |
-| Bot settings | no | no | yes |
+| Trainings, settings of the seasons and of what the bot posts | no | yes | yes |
+| Technical settings: AI, data retention, shared calendar link | no | no | yes |
 
 A [guest](#guest-link) sees what a trainer sees, and saves nothing; having no attendance, only the team's.
 

@@ -137,6 +137,11 @@ export class AttendanceMonitor {
     if (!this.timers.has(training.scheduledAt.getTime())) this.arm(training, now)
   }
 
+  /** When the checks of `training` run, or why they do not, armed yet or not. */
+  plannedChecks(training: Training, now: Date): ReturnType<typeof planChecks> {
+    return planChecks(training, this.deps.settings().attendance, now)
+  }
+
   private forgetStarted(now: Date): void {
     // A day late: a training moved later is still ahead past its regular start
     const before = now.getTime() - DAY_MS
@@ -154,7 +159,7 @@ export class AttendanceMonitor {
     this.timers.get(key)?.forEach(cancel => { cancel() })
     this.timers.delete(key)
 
-    const plan = planChecks(training, this.deps.settings().attendance, now)
+    const plan = this.plannedChecks(training, now)
     if (training.cancelled) {
       log.scheduler('⏭️  Attendance checks skipped - training cancelled')
       this.statuses.set(key, plan)
@@ -245,7 +250,7 @@ export class AttendanceMonitor {
       const count = await this.readAttendance(training)
       if (!count) return
 
-      const reason = checkSkipReason(name, training, count, this.deps.settings().enableTrainerMessages)
+      const reason = checkSkipReason(name, training, count, this.deps.settings().attendance)
       if (reason) {
         log.scheduler(`⏭️  ${label} skipped - ${reason}`)
         return

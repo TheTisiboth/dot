@@ -58,11 +58,11 @@ const startBot = async (database: Database) => {
     purgeTrainings: async () => {}, recordAttendance: async () => {}, remindOfDeadlines: async () => {}, syncCalendar: async () => {}
   })
   const extras = extraTrainings({ calendar, store: extraStore, practiceTimesChanged: schedule.practiceTimesChanged })
-  const status = trainingStatus(calendar, attendance)
+  const status = trainingStatus(calendar, attendance, settings)
   routeCommands(bot, [
     ...publicCommands({ teamChat, calendar, attendance }),
     ...overrideCommands({ calendar, overrides }),
-    statusCommand({ config, settings, status, rulesQuiz, nextTraining: { mode: () => 'outdoor' }, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9' })
+    statusCommand({ config, settings, status, rulesQuiz, dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9' })
   ], config.telegram.adminChatId, messenger)
   const toTeam = () => bot.sentTo(teamChat.chatId)
   return {

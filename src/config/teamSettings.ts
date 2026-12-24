@@ -4,6 +4,8 @@ import { z } from 'zod'
 
 const anyNumber = z.number('must be a number')
 const wholeNumber = anyNumber.int('must be a whole number')
+const atLeastOne = wholeNumber.min(1, 'must be at least 1')
+const positiveHours = anyNumber.positive('must be more than 0')
 
 const timeOfDay = z.object({ hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) })
 
@@ -24,17 +26,17 @@ const seasonSchema = z.object({
   startDate: monthDaySchema,
   location: locationSchema,
   practices: practicesSchema,
-  minAttendance: wholeNumber.min(1, 'must be at least 1'),
+  minAttendance: atLeastOne,
   keyRequestEnabled: z.boolean(),
   throwingMinutesBefore: wholeNumber.min(0, 'must be 0 or more')
 })
 
-type Attendance = { reminderHoursBefore: number; cancelHoursBefore: number }
+type Attendance = { reminderEnabled: boolean; reminderHoursBefore: number; cancelNoticeEnabled: boolean; cancelHoursBefore: number }
 type MonthDay = z.output<typeof monthDaySchema>
 
-/** The cancellation notice comes after the reminder. */
+/** The cancellation notice comes after the reminder, when both are sent. */
 export const CANCEL_AFTER_REMINDER = {
-  holds: ({ reminderHoursBefore, cancelHoursBefore }: Attendance) => cancelHoursBefore < reminderHoursBefore,
+  holds: ({ reminderEnabled, reminderHoursBefore, cancelNoticeEnabled, cancelHoursBefore }: Attendance) => !reminderEnabled || !cancelNoticeEnabled || cancelHoursBefore < reminderHoursBefore,
   message: 'must be fewer hours than the reminder: the trainers are alerted after the team is reminded'
 }
 
@@ -44,32 +46,55 @@ export const DISTINCT_SEASON_STARTS = {
   message: 'must differ from the winter start date'
 }
 
-/** What trainers tune: seasons, attendance timings. */
-export const trainingSettingsSchema = z.object({
-  attendance: z.object({ reminderHoursBefore: anyNumber.positive('must be more than 0'), cancelHoursBefore: anyNumber.positive('must be more than 0') }),
-  seasons: z.object({ winter: seasonSchema, summer: seasonSchema })
+const BREAK_DAYS_MAX = 366
+
+/** Days without weekly trainings, both included. */
+const trainingBreakSchema = z.object({ from: z.iso.date({ error: 'pick the first day', abort: true }), to: z.iso.date({ error: 'pick the last day', abort: true }) })
+  .refine(({ from, to }) => from <= to, { path: ['to'], message: 'must not be before the first day' })
+  // The calendar walks over them day by day
+  .refine(({ from, to }) => (Date.parse(to) - Date.parse(from)) / 86_400_000 < BREAK_DAYS_MAX, { path: ['to'], message: 'must be within a year of the first day' })
+
+/** What trainers tune: the seasons, and what the bot posts in the chats. In each part, the first switch off means the bot posts nothing of it by itself. */
+export const trainerSettingsSchema = z.object({
+  attendance: z.object({
+    postsEnabled: z.boolean(),
+    reminderEnabled: z.boolean(),
+    reminderHoursBefore: positiveHours,
+    cancelNoticeEnabled: z.boolean(),
+    cancelHoursBefore: positiveHours,
+    trainerRequestEnabled: z.boolean()
+  }),
+  seasons: z.object({ winter: seasonSchema, summer: seasonSchema }),
+  trainingBreak: trainingBreakSchema.optional(),
+  rulesQuiz: z.object({
+    enabled: z.boolean(),
+    mode: z.enum(['indoor', 'outdoor']),
+    answerDelayMinutes: wholeNumber.nonnegative('must be 0 or more'),
+    signalsEveryOther: z.boolean(),
+    requestNoticesEnabled: z.boolean()
+  }),
+  tournaments: z.object({ postsEnabled: z.boolean(), deadlineReminderEnabled: z.boolean(), reminderDaysBefore: atLeastOne }),
+  tactics: z.object({ postsEnabled: z.boolean() })
 })
   .refine(({ attendance }) => CANCEL_AFTER_REMINDER.holds(attendance), { path: ['attendance', 'cancelHoursBefore'], message: CANCEL_AFTER_REMINDER.message })
   .refine(({ seasons }) => DISTINCT_SEASON_STARTS.holds(seasons.winter.startDate, seasons.summer.startDate), { path: ['seasons', 'summer', 'startDate'], message: DISTINCT_SEASON_STARTS.message })
 
-/** What only admins tune: feature toggles, quiz timing, how long training rows are kept, the shared calendar's public link. */
+/** What only admins tune, how the bot works: who writes its texts, how long training rows are kept, the shared calendar's public link. */
 export const botSettingsSchema = z.object({
-  enableTrainerMessages: z.boolean(),
   llmEnabled: z.boolean(),
-  rulesQuiz: z.object({ enabled: z.boolean(), answerDelayMinutes: wholeNumber.nonnegative('must be 0 or more'), signalsEveryOther: z.boolean() }),
-  purge: z.object({ enabled: z.boolean(), retentionDays: wholeNumber.min(1, 'must be at least 1') }),
+  purge: z.object({ enabled: z.boolean(), retentionDays: atLeastOne }),
   sharedCalendarLink: z.url({ protocol: /^https$/, error: 'must be the calendar\'s https public link' }).optional()
 })
 
-export const teamSettingsSchema = trainingSettingsSchema.and(botSettingsSchema)
+export const teamSettingsSchema = trainerSettingsSchema.and(botSettingsSchema)
 
-export type TrainingSettings = z.output<typeof trainingSettingsSchema>
+export type TrainerSettings = z.output<typeof trainerSettingsSchema>
 export type BotSettings = z.output<typeof botSettingsSchema>
-export type TeamSettings = TrainingSettings & BotSettings
+export type TeamSettings = TrainerSettings & BotSettings
 
 /** What an empty database starts with, until an admin sets the team's own on the panel. */
 export const DEFAULT_TEAM_SETTINGS: TeamSettings = {
-  attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
+  attendance: { postsEnabled: true, reminderEnabled: true, reminderHoursBefore: 3, cancelNoticeEnabled: true, cancelHoursBefore: 1, trainerRequestEnabled: true },
   seasons: {
     winter: {
       startDate: { month: 9, day: 15 },
@@ -88,8 +113,9 @@ export const DEFAULT_TEAM_SETTINGS: TeamSettings = {
       throwingMinutesBefore: 0
     }
   },
-  enableTrainerMessages: true,
+  rulesQuiz: { enabled: false, mode: 'indoor', answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
+  tournaments: { postsEnabled: true, deadlineReminderEnabled: true, reminderDaysBefore: 7 },
+  tactics: { postsEnabled: true },
   llmEnabled: false,
-  rulesQuiz: { enabled: false, answerDelayMinutes: 60, signalsEveryOther: false },
   purge: { enabled: false, retentionDays: 365 }
 }

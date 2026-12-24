@@ -1,7 +1,7 @@
 import { type Training } from '#training/domain/calendar'
 import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
-import { type TrainingPost, skipReason } from '#training/domain/posts'
+import { POSTS_OFF, type TrainingPost, skipReason } from '#training/domain/posts'
 import { type AttendanceMonitor } from './attendance'
 import type { BotConfig, Settings } from '#config/env'
 import { errorMessage, log } from '#shared/logger'
@@ -31,7 +31,7 @@ export const announcer = ({ config, settings, messages, attendance, messenger, s
 
   /** Sends `post` unless `training` skips it. */
   const sendUnlessSkipped = async (post: TrainingPost, training: Training, send: () => Promise<void>): Promise<PartResult> => {
-    const reason = skipReason(post, training, settings().enableTrainerMessages)
+    const reason = skipReason(post, training, settings().attendance)
     if (reason) {
       log.scheduler(`⏭️  ${POST_NAMES[post]} skipped - ${reason}`)
       return { status: 'skipped', reason }
@@ -75,7 +75,7 @@ export const announcer = ({ config, settings, messages, attendance, messenger, s
 
   /** Key and trainer requests wait for the announcement, so a retry never posts them twice. */
   const announce = async (training: Training, now: Date): Promise<AnnounceReport> => {
-    const reason = skipReason('announcement', training, settings().enableTrainerMessages)
+    const reason = skipReason('announcement', training, settings().attendance)
     if (reason) return nothingSent(reason)
 
     const announcement = await attempt('Sending announcement', async () => {
@@ -117,9 +117,10 @@ export const announcer = ({ config, settings, messages, attendance, messenger, s
   const announceOnce = (training: Training, now: Date): Promise<AnnounceReport> =>
     once(training, now, async () => nothingSent('already announced'))
 
-  /** The day-before run, on time or caught up: the announcement, else the requests that did not go out yet. */
-  const announceDayBefore = (training: Training, now: Date): Promise<AnnounceReport> =>
-    once(training, now, async () => {
+  /** The day-before run, on time or caught up: the announcement, else the requests that did not go out yet; nothing with the training posts off. */
+  const announceDayBefore = async (training: Training, now: Date): Promise<AnnounceReport> => {
+    if (!settings().attendance.postsEnabled) return nothingSent(POSTS_OFF)
+    return await once(training, now, async () => {
       log.scheduler('⏭️  Announcement already sent')
       return {
         announcement: { status: 'skipped', reason: 'already announced' },
@@ -127,6 +128,7 @@ export const announcer = ({ config, settings, messages, attendance, messenger, s
         trainerRequest: await requestOnce('trainerRequest', training, now)
       }
     })
+  }
 
   return { announce, announceOnce, announceDayBefore, postAnnouncement }
 }

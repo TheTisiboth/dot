@@ -9,6 +9,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Labelled } from '@/components/ui/labelled'
 import { Select } from '@/components/ui/select'
 import { TimePicker } from '@/components/ui/timePicker'
+import { Switch } from '@/components/ui/switch'
 import { WEEKDAYS, twoDigits } from '@/format'
 
 // The form fields of the panel, bound to TanStack Form: each reads and writes its field, and shows its errors
@@ -173,6 +174,12 @@ function CheckboxField({ label, hint }: { label: string; hint?: string }) {
   )
 }
 
+/** The main switch of a feature, named by `label` alone: its section says the rest. */
+function SwitchField({ label }: { label: string }) {
+  const field = useFieldContext<boolean>()
+  return <Switch name={field.name} aria-label={label} checked={field.state.value} onChange={event => { field.handleChange(event.target.checked) }} onBlur={field.handleBlur} />
+}
+
 function TimeField({ label }: { label: string }) {
   const field = useFieldContext<TimeOfDay>()
   const { hour, minute } = field.state.value
@@ -247,6 +254,6 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
 export const { useAppForm } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { Errors, NumberField, TextField, SelectField, RadioField, OptionalSelectField, MembersField, LinesField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField },
+  fieldComponents: { Errors, NumberField, TextField, SelectField, RadioField, OptionalSelectField, MembersField, LinesField, ChoicesField, CheckboxField, TimeField, YearlyDateField, WeekdayField, SwitchField },
   formComponents: { Form, SubmitButton, SavedForm }
 })

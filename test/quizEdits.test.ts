@@ -277,7 +277,7 @@ const noticesSent = async ({ trainerMessages = true, ownerTelegramId }: { traine
   const request = notified[0]?.request
   assert.ok(request)
 
-  const notices = requestNotices({ settings: () => ({ ...team, enableTrainerMessages: trainerMessages }), messenger: senderFor(bot.api), trainerChat: telegram.trainerChat, panelUrl: new URL('https://panel.example'), ownerTelegramId })
+  const notices = requestNotices({ settings: () => ({ ...team, rulesQuiz: { ...team.rulesQuiz, requestNoticesEnabled: trainerMessages } }), messenger: senderFor(bot.api), trainerChat: telegram.trainerChat, panelUrl: new URL('https://panel.example'), ownerTelegramId })
   for (const { send } of notices) await send(request)
   return { request, sent: bot.sent, toTrainers: bot.sentTo(telegram.trainerChat.chatId) }
 }
@@ -294,7 +294,7 @@ test('a request reaches the trainer chat with a link to the panel, and the owner
   assert.ok(['approve', 'reject'].every(decision => JSON.stringify(toOwner.options.reply_markup).includes(`quiz_requests:${decision}:${request.id}`)))
 })
 
-test('with trainer messages off, a request is told to the owner only', async () => {
+test('with the notices to trainers off, a request is told to the owner only', async () => {
   const { sent } = await noticesSent({ trainerMessages: false, ownerTelegramId: REVIEWER.telegramId })
 
   assert.deepEqual(sent.map(({ chatId }) => chatId), [REVIEWER.telegramId])

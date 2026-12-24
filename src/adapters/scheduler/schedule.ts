@@ -1,7 +1,7 @@
 import * as cron from 'node-cron'
 import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type AttendanceMonitor } from '#training/application/attendance'
-import { type AnnounceReport, type Announcer } from '#training/application/announcer'
+import { type Announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
 import type { BotConfig } from '#config/env'
 import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
@@ -15,8 +15,8 @@ import { type Messenger } from '#training/ports'
 // Long enough for a network blip to pass, short enough that the team still reads the post the day before
 const RETRY_DELAY_MS = 10 * 60_000
 
-const DAY_BEFORE_PARTS = { ...POST_NAMES, ...QUIZ_PART_NAMES }
-type DayBeforeReport = AnnounceReport & Record<keyof typeof QUIZ_PART_NAMES, PartResult>
+const PART_NAMES = { ...POST_NAMES, ...QUIZ_PART_NAMES }
+type Report = Partial<Record<keyof typeof PART_NAMES, PartResult>>
 
 interface ScheduleDeps {
   config: Pick<BotConfig, 'telegram'>;
@@ -55,25 +55,24 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
   const toAdmin = messenger({ chatId: config.telegram.adminChatId })
   let retryTimer: NodeJS.Timeout | undefined
 
-  const alertFailures = async (report: DayBeforeReport): Promise<void> => {
-    if (!hasFailure(report)) return
+  const alertFailures = async (report: Report): Promise<void> => {
+    const failed = Object.fromEntries(Object.entries(report).filter(([, part]) => part.status === 'failed'))
+    if (!hasFailure(failed)) return
 
     try {
-      await toAdmin.plain(`${EMOJIS.WARNING} Some scheduled posts failed:\n\n${describeReport(report, DAY_BEFORE_PARTS, true)}`)
+      await toAdmin.plain(`${EMOJIS.WARNING} Some scheduled posts failed:\n\n${describeReport(failed, PART_NAMES)}`)
     } catch (error) {
       log.error('Alerting the admin chat', error)
     }
   }
 
   /**
-   * The cron job, or its catch-up from `since`: skips each post already sent; a failed announcement is retried once, later;
+   * The cron job, or its catch-up: skips each post already sent; a failed announcement is retried once, later;
    * whatever still failed is reported to the admin chat.
    */
-  const runScheduled = async (training: Training, since?: Date): Promise<void> => {
+  const runScheduled = async (training: Training): Promise<void> => {
     clearTimeout(retryTimer)
-    const parts = await announcer.announceDayBefore(training, new Date())
-    // A failed announcement must not skip the quiz, which goes out even if training is cancelled
-    const report = { ...parts, quiz: await rulesQuiz.sendScheduled(new Date(), since) }
+    const report = await announcer.announceDayBefore(training, new Date())
     if (report.announcement.status !== 'failed') {
       await alertFailures(report)
       return
@@ -81,16 +80,20 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
 
     log.scheduler(`🔁 Announcement retry in ${RETRY_DELAY_MS / 60_000} min`)
     retryTimer = setTimeout(() => {
-      void announcer.announceDayBefore(training, new Date()).then(parts => alertFailures({ ...parts, quiz: report.quiz }))
+      void announcer.announceDayBefore(training, new Date()).then(alertFailures)
     }, RETRY_DELAY_MS)
   }
+
+  /** The quiz, on the day before each training, cancelled or not; `since`, on a catch-up, the run it missed. */
+  const runQuiz = async (since?: Date): Promise<void> => { await alertFailures({ quiz: await rulesQuiz.sendScheduled(new Date(), since) }) }
 
   /** At startup: the day-before runs whose tick passed, as a restart over it would have missed; each post goes out unless already sent. Never throws. */
   const catchUpDayBefore = async (now: Date): Promise<void> => {
     try {
       for (const { announcesAt, training } of calendar.pastAnnouncements(now)) {
         log.scheduler(`🔁 Day-before run of ${formatDateLocale(training.startsAt)} was due at ${formatClock(announcesAt)} - sending what is missing`)
-        await runScheduled(training, announcesAt)
+        await runScheduled(training)
+        await runQuiz(announcesAt)
       }
     } catch (error) {
       log.error('Catching up the day-before run', error)
@@ -117,13 +120,16 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
       tomorrow.setDate(tomorrow.getDate() + 1)
 
       // The tick knows which training it is for: "the next one" can be an earlier one today
-      const training = calendar.trainingStartingAt(atTime(tomorrow, practiceTime))
+      const startsAt = atTime(tomorrow, practiceTime)
+      const training = calendar.trainingStartingAt(startsAt)
       if (training) {
         log.scheduler(`✅ Training tomorrow (${formatDateLocale(tomorrow)}) at ${time} - sending announcement`)
         await runScheduled(training)
       } else {
         log.scheduler(`⏭️  No training tomorrow (${formatDateLocale(tomorrow)}) at ${time} - skipping`)
       }
+      // Also over a break: only its own switch stops the quiz
+      if (calendar.isPlannedAt(startsAt)) await runQuiz()
       logNextAnnouncement()
     })
   })

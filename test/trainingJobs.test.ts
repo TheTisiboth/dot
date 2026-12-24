@@ -32,6 +32,7 @@ const TEAM_CHAT = config.telegram.teamChat.chatId
 const TRAINER_CHAT = config.telegram.trainerChat.chatId
 const ADMIN_CHAT = config.telegram.adminChatId
 const RETRY_DELAY_MS = 10 * MINUTE_MS
+const ATTENDANCE = config.team.attendance
 const THRESHOLD = config.team.seasons.summer.minAttendance
 
 const attendanceFor = (bot: Api, reader: TrainingHistory) =>
@@ -158,9 +159,9 @@ test('the key request is skipped when the season disables it', async () => {
   assert.equal(bot.sent.some(message => isKeyRequest(message.text)), false)
 })
 
-test('the trainer request is skipped when trainer messages are disabled', async () => {
+test('the trainer request is skipped when it is off', async () => {
   startAt(beforeTraining(24 * HOUR_MS))
-  const { announceNext, bot } = build({ team: { enableTrainerMessages: false } })
+  const { announceNext, bot } = build({ team: { attendance: { ...ATTENDANCE, trainerRequestEnabled: false } } })
 
   await announceNext()
 
@@ -168,14 +169,38 @@ test('the trainer request is skipped when trainer messages are disabled', async 
   assert.equal(bot.sentTo(TEAM_CHAT).length, 2)
 })
 
-test('the quiz goes out even when the announcement fails', async () => {
+test('with the training posts off, nothing goes out by itself; announced by hand, a training gets its posts but no reminder nor alert', async () => {
   startAt(beforeTraining(24 * HOUR_MS + 30_000))
-  const { start, quiz } = build({ failingChat: TEAM_CHAT })
+  const { start, announcer: { announceOnce }, calendar, attendance, bot } = build({ history: { postId: undefined, thumbsUp: 1 }, team: { attendance: { ...ATTENDANCE, postsEnabled: false } } })
   start()
-
   await advance(30_000)
+  await advance(RETRY_DELAY_MS)
+  assert.deepEqual(bot.sent, [])
 
-  assert.deepEqual(quiz.calls, ['armAnswer', 'sendScheduled'])
+  const training = calendar.nextTraining(new Date())
+  await announceOnce(training, new Date())
+  assert.equal(attendance.checksOf(training).attendanceReminder?.state, 'skipped')
+  await advance(24 * HOUR_MS)
+
+  assert.equal(bot.sentTo(TEAM_CHAT).length, 2)
+  assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
+})
+
+test('the quiz goes out the day before a training whatever keeps the announcement back: a failure, the posts off, a break', async () => {
+  const kept: Array<Parameters<typeof build>[0]> = [
+    { failingChat: TEAM_CHAT },
+    { team: { attendance: { ...ATTENDANCE, postsEnabled: false } } },
+    { team: { trainingBreak: { from: '2027-06-01', to: '2027-06-30' } } }
+  ]
+  for (const given of kept) {
+    startAt(beforeTraining(24 * HOUR_MS + 30_000))
+    const { start, bot, quiz } = build(given)
+    start()
+    await advance(30_000)
+    assert.equal(bot.sentTo(TEAM_CHAT).length, 0)
+    assert.deepEqual(quiz.calls, ['armAnswer', 'sendScheduled'])
+    mock.timers.reset()
+  }
 })
 
 test('a failed scheduled announcement is retried once, then one admin alert names it and the error', async () => {
@@ -320,9 +345,9 @@ test('a cancellation already in the trainer chat is not sent again', async () =>
   assert.equal(bot.sent.length, 0)
 })
 
-test('no cancellation is sent when trainer messages are disabled', async () => {
+test('no cancellation is sent when the alert is off', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
-  const { attendance, bot } = build({ history: { attendanceReminder: true }, team: { enableTrainerMessages: false } })
+  const { attendance, bot } = build({ history: { attendanceReminder: true }, team: { attendance: { ...ATTENDANCE, cancelNoticeEnabled: false } } })
   attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
@@ -542,18 +567,19 @@ test('a due check sends nothing once attendance reaches the threshold', () => {
   const training = calendarOf(config).nextTraining(at(2027, 6, 1))
   const reached = { count: training.minAttendance, threshold: training.minAttendance }
 
-  assert.ok(checkSkipReason('attendanceReminder', training, reached, true))
-  assert.ok(checkSkipReason('cancellationNotice', training, reached, true))
+  assert.ok(checkSkipReason('attendanceReminder', training, reached, ATTENDANCE))
+  assert.ok(checkSkipReason('cancellationNotice', training, reached, ATTENDANCE))
 })
 
-test('below the threshold both checks send, but trainer requests off keep the cancellation notice back', () => {
+test('below the threshold both checks send, but the alert off keeps the cancellation notice back', () => {
   const training = calendarOf(config).nextTraining(at(2027, 6, 1))
   const below = { count: training.minAttendance - 1, threshold: training.minAttendance }
+  const noNotice = { ...ATTENDANCE, cancelNoticeEnabled: false }
 
-  assert.equal(checkSkipReason('attendanceReminder', training, below, true), undefined)
-  assert.equal(checkSkipReason('cancellationNotice', training, below, true), undefined)
-  assert.equal(checkSkipReason('attendanceReminder', training, below, false), undefined)
-  assert.ok(checkSkipReason('cancellationNotice', training, below, false))
+  assert.equal(checkSkipReason('attendanceReminder', training, below, ATTENDANCE), undefined)
+  assert.equal(checkSkipReason('cancellationNotice', training, below, ATTENDANCE), undefined)
+  assert.equal(checkSkipReason('attendanceReminder', training, below, noNotice), undefined)
+  assert.ok(checkSkipReason('cancellationNotice', training, below, noNotice))
 })
 
 test('each check writes the row of the post it sends, in its chat, for its training', async () => {

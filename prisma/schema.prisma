@@ -131,11 +131,26 @@ model TeamSetting {
   id                      Int     @id @default(1)
   reminderHoursBefore     Float
   cancelHoursBefore       Float
-  enableTrainerMessages   Boolean
   llmEnabled              Boolean
   rulesQuizEnabled        Boolean
   rulesAnswerDelayMinutes Int
   rulesSignalsEveryOther  Boolean
+  /// Off: the bot posts nothing of a training by itself
+  trainingPostsEnabled    Boolean @default(true)
+  reminderEnabled         Boolean @default(true)
+  cancelNoticeEnabled     Boolean @default(true)
+  trainerRequestEnabled   Boolean @default(true)
+  /// Days without weekly trainings, YYYY-MM-DD, both included; both set or none
+  breakFrom               String?
+  breakTo                 String?
+  /// JSON array of weekdays, 0 = Sunday; parsed at the boundary
+  rulesQuizMode           String  @default("indoor")
+  /// The trainers hear of a quiz change request
+  requestNoticesEnabled   Boolean @default(true)
+  tournamentPostsEnabled  Boolean @default(true)
+  deadlineReminderEnabled Boolean @default(true)
+  deadlineReminderDays    Int     @default(7)
+  tacticPostsEnabled      Boolean @default(true)
   /// Off: the weekly purge only counts the training rows past their retention (ADR DOT-012)
   trainingPurgeEnabled    Boolean @default(false)
   trainingRetentionDays   Int     @default(365)
@@ -422,7 +437,7 @@ model Tactic {
   links       Json
   /// The message that told the team of it, in the tactic topic; none until it is posted
   postId      Int?
-  /// Whether the bot pinned it: someone else's unpinning stays
+  /// Whether the bot pinned it: someone else's unpinning stays. Also true, without a postId, when added while the posts are off: never to post
   pinned      Boolean    @default(false)
   /// Bumped at each edit: one made on an older version is refused
   version     Int        @default(1)

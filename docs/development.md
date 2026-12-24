@@ -109,7 +109,7 @@ One word per concept, one concept per word, in code, logs and docs.
 | Time plan | When each game of a tournament is played: a link, often known late | "schedule" (trainings) |
 | Panel member | Whoever logged in to the panel, remembered with their Telegram username | |
 | Live post | The tournament's post in the tournament chat, with a button for each availability, rewritten at each change and pinned until the tournament is over; without the buttons, it is an announcement | "poll" (Telegram's own, which a bot cannot correct) |
-| Deadline reminder | Tournament-chat post a week before an application deadline, while the status is "Not applied yet"; one per deadline, as a reply to the post about the tournament when there is one | "reminder" alone |
+| Deadline reminder | Tournament-chat post some days (Settings, 7 by default) before an application deadline, while the status is "Not applied yet"; one per deadline, as a reply to the post about the tournament when there is one | "reminder" alone |
 | Shared calendar | The Nextcloud calendar the bot writes trainings and tournaments to, for people to subscribe to; public, like a link card. The panel's Calendar page shows the same from the bot's own data | "training calendar" (the schedule) |
 | Link card | What Telegram shows under a link to a tournament, a tactic or a quiz question on the panel; public, so only what anyone may read | "preview" alone |
 | Tactic | A way the team plays, in its library on the panel: offence or defence, indoor (5v5), outdoor (7v7) or both | "strategy", "play" |

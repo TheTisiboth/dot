@@ -1,7 +1,7 @@
 import { type Training } from '#training/domain/calendar'
 import * as templates from '#training/domain/templates'
 import { type Attendance } from '#training/domain/attendance'
-import { type TrainingPost, skipReason } from '#training/domain/posts'
+import { POSTS_OFF, type TrainingPost, skipReason } from '#training/domain/posts'
 import type { TeamSettings } from '#config/env'
 import { hoursBefore } from '#shared/time'
 import { type TrainingMessages } from './messages'
@@ -16,8 +16,8 @@ export const LLM_WRITTEN: readonly TrainingPost[] = ['announcement', 'trainerReq
 const sampleAttendance = ({ minAttendance }: Training): Attendance => ({ count: Math.floor(minAttendance / 2), threshold: minAttendance })
 
 /** Why the scheduler would not send `post` for `training`: the rule the announcer and attendance checks follow. */
-export const notSentReason = (post: TrainingPost, training: Training, settings: Pick<TeamSettings, 'enableTrainerMessages'>): string | undefined =>
-  skipReason(post, training, settings.enableTrainerMessages)
+export const notSentReason = (post: TrainingPost, training: Training, settings: Pick<TeamSettings, 'attendance'>): string | undefined =>
+  settings.attendance.postsEnabled ? skipReason(post, training, settings.attendance) : POSTS_OFF
 
 /** A post as a training would get it; `sample` is the made-up attendance it shows, if it shows one. */
 export interface Draft {

@@ -58,13 +58,13 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, readCoun
   const attendance = attendanceMonitor({ config, api: bot.api, calendar, history: { ...makeFakeTrainingHistory(), getThumbsUpCount: readCount, findAnnouncement: findAnnouncement ?? posts.findAnnouncement }, store: posts })
   const { announceOnce } = announcer({ config, settings: () => config.team, messages: templateMessages(config), attendance, messenger: senderFor(bot.api), store: posts })
   const router = apiRouter({
-    config, settings: () => config.team, status: trainingStatus(calendar, attendance), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceHistory(database)), attendance, announceOnce,
+    config, settings: () => config.team, status: trainingStatus(calendar, attendance, () => config.team), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceHistory(database)), attendance, announceOnce,
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: async () => {} }), audit: auditLog(database),
     settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ questions: [] }), question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
-    rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
-    dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') }),
-    tactics: tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database), chat: undefined, report: async () => {}, panelUrl: new URL('https://panel.example') })
+    rulesQuiz: { answerDue: () => undefined },
+    dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, settings: () => testConfig().team.tournaments, report: async () => {}, panelUrl: new URL('https://panel.example') }),
+    tactics: tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database), chat: undefined, settings: () => testConfig().team.tactics, report: async () => {}, panelUrl: new URL('https://panel.example') })
   })
   const context = as('admin')
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => isChangeNotice(text))
@@ -427,8 +427,8 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   monthTrainings: { needs: 'user', guest: true, input: { month: '2027-06' } },
   sharedCalendarLink: { needs: 'user', guest: true },
   addTraining: { needs: 'trainer', input: EXTRA },
-  trainingSettings: { needs: 'trainer', guest: true },
-  updateTrainingSettings: { needs: 'trainer', input: config.team },
+  trainerSettings: { needs: 'trainer', guest: true },
+  updateTrainerSettings: { needs: 'trainer', input: config.team },
   botSettings: { needs: 'admin' },
   updateBotSettings: { needs: 'admin', input: config.team },
   tournaments: { needs: 'user', guest: true },
@@ -485,7 +485,7 @@ test('a guest sees exactly what a trainer sees', async () => {
     permissions: (await call(router.me, undefined, as(role))).permissions,
     overview: await call(router.overview, undefined, as(role)),
     trainings: await call(router.trainings, undefined, as(role)),
-    settings: await call(router.trainingSettings, undefined, as(role)),
+    settings: await call(router.trainerSettings, undefined, as(role)),
     requests: await call(router.quizRequests, undefined, as(role))
   })
 
@@ -506,9 +506,9 @@ test('each half of the settings holds nothing of the other', async () => {
   startAt(beforeTraining(20 * HOUR_MS))
   const { router } = await build()
 
-  const { attendance, seasons, ...bot } = config.team
-  assert.deepEqual(await call(router.trainingSettings, undefined, as('trainer')), { attendance, seasons })
-  assert.deepEqual(await call(router.botSettings, undefined, as('admin')), { ...bot, sharedCalendarLink: undefined })
+  const { llmEnabled, purge, ...trainer } = config.team
+  assert.deepEqual(await call(router.trainerSettings, undefined, as('trainer')), { ...trainer, trainingBreak: undefined })
+  assert.deepEqual(await call(router.botSettings, undefined, as('admin')), { llmEnabled, purge, sharedCalendarLink: undefined })
 })
 
 test('a user sees their own change requests with the reason of a rejection, not those of others; a trainer sees all', async () => {

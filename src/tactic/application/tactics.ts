@@ -1,3 +1,4 @@
+import type { TeamSettings } from '#config/env'
 import { log } from '#shared/logger'
 import { DAY_MS } from '#shared/time'
 import { type Tactic, type TacticDetails, addedPost, deletedPost, filesOf, tacticCard } from '#tactic/domain/tactic'
@@ -12,6 +13,7 @@ interface TacticsDeps {
   record: (change: { at: Date; user: Member; action: string; before: unknown; after: unknown }) => Promise<void>;
   /** None: the team is told of no tactic. */
   chat: TacticChat | undefined;
+  settings: () => TeamSettings['tactics'];
   /** Tells the operators a post failed. */
   report: (text: string) => Promise<unknown>;
   panelUrl: URL;
@@ -19,7 +21,7 @@ interface TacticsDeps {
 
 type Outcome = { id: number } | { refused: string }
 
-/** Whether the team was told of a new tactic; `notTold`: there is no topic for it; `failed`: it is saved, but its post did not go out. */
+/** Whether the team was told of a new tactic; `notTold`: there is no topic for it, or the posts are off; `failed`: it is saved, but its post did not go out. */
 type TeamTold = 'told' | 'notTold' | 'failed'
 
 const MISSING = { refused: 'this tactic is no longer there' }
@@ -31,7 +33,7 @@ const PIN_RIGHT = 'it needs the right to pin messages there. It tries again each
 export const POST_INTERVAL_MS = 4_000
 
 /** The team's tactic library: any member adds and edits them. */
-export const tactics = ({ store, files, record, chat, report, panelUrl }: TacticsDeps) => {
+export const tactics = ({ store, files, record, chat, settings, report, panelUrl }: TacticsDeps) => {
   const postFor = (id: number, details: TacticDetails) => addedPost(details, new URL(`/tactics/${id}`, panelUrl))
 
   /** Never throws: the tactic is stored already. */
@@ -58,6 +60,11 @@ export const tactics = ({ store, files, record, chat, report, panelUrl }: Tactic
 
   const tell = async (id: number, details: TacticDetails): Promise<TeamTold> => {
     if (!chat) return 'notTold'
+    if (!settings().postsEnabled) {
+      // Nothing left to pin: the daily check would post it once the posts are back on
+      await store.setPinned(id).catch((error: unknown) => { log.error(`Marking tactic ${id} as not to post`, error) })
+      return 'notTold'
+    }
     const shown = await show({ id, details, postId: null }, chat)
     if (shown === 'notPosted') await tellOperators(`The tactic "${details.title}" is on the panel, but the bot could not post it in the tactic topic. It tries again each day.`)
     if (shown === 'notPinned') await tellOperators(`The bot posted the tactic "${details.title}" but could not pin it: ${PIN_RIGHT}`)
@@ -113,7 +120,7 @@ export const tactics = ({ store, files, record, chat, report, panelUrl }: Tactic
 
     /** Daily: posts and pins, oldest first, those that are not: added before the topic was set, or whose post failed. Never throws. */
     async showMissing(): Promise<void> {
-      if (!chat) return
+      if (!chat || !settings().postsEnabled) return
       try {
         let unpinned = 0
         for (const { id } of (await store.all()).filter(({ pinned }) => !pinned).sort((a, b) => a.id - b.id)) {

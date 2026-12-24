@@ -20,5 +20,5 @@ export const MENU: readonly MenuEntry[] = [
   { to: '/stats', label: 'Stats', icon: ChartColumn },
   { to: '/quiz', label: 'Quiz', icon: CircleQuestionMark },
   { to: '/requests', label: 'Quiz requests', icon: Inbox },
-  { to: '/settings', label: 'Settings', icon: Settings, permission: 'editTrainingSettings' }
+  { to: '/settings', label: 'Settings', icon: Settings, permission: 'editTrainerSettings' }
 ]

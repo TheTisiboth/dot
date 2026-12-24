@@ -1,7 +1,7 @@
 import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { formatDateShort, formatTime } from '#shared/formatters'
+import { formatDateShort, formatIsoDay, formatTime } from '#shared/formatters'
 import { trainingCalendar } from '#training/domain/calendar'
 import { SEASON_DATES, SUMMER_TRAINING, at } from './fixtures/dates'
 import { HOUR_MS } from './helpers/clock'
@@ -175,4 +175,22 @@ test('a settings change applies at the next call, with no new calendar', () => {
 
   team = { ...team, seasons: { ...team.seasons, summer: { ...team.seasons.summer, location: { name: 'Moved park' } } } }
   assert.equal(calendar.nextTraining(SUMMER_TRAINING.at).location.name, 'Moved park')
+})
+
+test('a break takes away the weekly trainings of its days, both ends included, however long it is; an extra one stays', () => {
+  const wednesday = at(2027, 6, 9, 10)
+  const [first, second, third] = seasons.upcoming(wednesday, 3)
+  const breakOver = (to: string) => testConfig({}, { trainingBreak: { from: formatIsoDay(first.scheduledAt), to } })
+  const short = calendarOf(breakOver(formatIsoDay(second.scheduledAt)))
+
+  assert.deepEqual(short.nextTraining(wednesday), third)
+  assert.equal(short.trainingOn(first.scheduledAt), undefined)
+  assert.equal(short.trainingStartingAt(second.scheduledAt), undefined)
+
+  const long = calendarOf(breakOver('2027-12-31'))
+  assert.ok(long.nextTraining(wednesday).startsAt >= at(2028, 1, 1))
+  assert.ok(long.nextAnnouncement(wednesday).training.startsAt >= at(2028, 1, 1))
+
+  const extra = { trainingAt: at(2027, 6, 11, 10, 15), location: { name: 'Beach' } }
+  assert.deepEqual(calendarOf(breakOver('2027-12-31'), [], [extra]).nextTraining(wednesday).startsAt, extra.trainingAt)
 })
