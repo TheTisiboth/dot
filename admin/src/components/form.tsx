@@ -112,7 +112,7 @@ function MembersField({ label, members, hint }: { label: string; members: Readon
           {picked.map(({ id, name }) => (
             <li key={id} className="flex items-center gap-1 rounded-full bg-muted py-1 pl-3 pr-1">
               {name}
-              <Button variant="ghost" size="icon" className="size-6 rounded-full" aria-label={`Remove ${name}`} onClick={() => { field.handleChange(ids.filter(other => other !== id)) }}><X aria-hidden className="size-4" /></Button>
+              <Button variant="ghost" size="iconSm" aria-label={`Remove ${name}`} onClick={() => { field.handleChange(ids.filter(other => other !== id)) }}><X aria-hidden className="size-4" /></Button>
             </li>
           ))}
         </ul>
