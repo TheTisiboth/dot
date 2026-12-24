@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { ADMIN, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
@@ -65,6 +65,22 @@ test('the menu holds the pages the role opens, and the health card is for admins
   expect(await menuOf(PLAYER)).toEqual({ links: ['Overview', 'Calendar', 'Tournaments', 'Tactics', 'Stats', 'Quiz', REQUESTS_PAGE], health: false })
   expect(await menuOf(TRAINER)).toEqual({ links: ['Overview', 'Calendar', 'Trainings', 'Tournaments', 'Tactics', 'Stats', 'Quiz', REQUESTS_PAGE, 'Settings'], health: false })
   expect(await menuOf(ADMIN)).toEqual({ links: ['Overview', 'Calendar', 'Trainings', 'Tournaments', 'Tactics', 'Stats', 'Quiz', REQUESTS_PAGE, 'Settings'], health: true })
+})
+
+test('the menu button opens the pages of the role, who is logged in and the logout, and closes once a page is picked', async () => {
+  renderAt(clientWith(async () => PLAYER))
+  await screen.findByText(PLACE.name)
+  const pages = within(screen.getByRole('navigation')).getAllByRole('link').map(link => link.textContent)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
+  expect(within(menu.getByRole('navigation')).getAllByRole('link').map(link => link.textContent)).toEqual([...pages, 'Log out'])
+  expect(menu.getByText(/Kim · user/)).toBeInTheDocument()
+  expect(menu.getByRole('link', { name: /log out/i })).toHaveAttribute('href', '/auth/logout')
+
+  fireEvent.click(menu.getByRole('link', { name: 'Quiz' }))
+  await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
+  expect(await screen.findByRole('link', { name: 'Quiz' })).toHaveAttribute('data-status', 'active')
 })
 
 test('a page the role does not open says so inside the layout, with a way back', async () => {
