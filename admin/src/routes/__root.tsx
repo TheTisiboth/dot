@@ -1,10 +1,12 @@
 import { type QueryClient } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext } from '@tanstack/react-router'
+import { LogOut } from 'lucide-react'
 import dackel from '@/assets/dackel.png'
 import { useCan, useMe } from '@/auth'
 import { RootError } from '@/components/errorPage'
 import { Logo } from '@/components/logo'
 import { buttonVariants } from '@/components/ui/button'
+import { MenuButton } from '@/components/ui/menuButton'
 import { PillGroup } from '@/components/ui/pillGroup'
 import { MENU } from '@/menu'
 import { type Orpc } from '@/orpc'
@@ -14,6 +16,7 @@ interface RouterContext {
   queryClient: QueryClient;
 }
 
+const MENU_ROW = buttonVariants({ variant: 'menu' })
 const MENU_LINK = buttonVariants({ variant: 'menu', size: 'sm' })
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -26,23 +29,46 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function Layout() {
   const { name, picture, role } = useMe()
   const can = useCan()
+  const pages = MENU.filter(({ permission }) => permission === undefined || can(permission))
+  const account = `${name} · ${role}`
   return (
     // Its margins let the mouse through to the scene behind
     <div className="pointer-events-none mx-auto w-full max-w-[75rem] p-3 *:pointer-events-auto sm:p-6">
       <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground sm:mb-6 lg:gap-x-6">
         <Logo />
-        <nav className="order-last w-full lg:order-none lg:-mx-3 lg:w-auto">
+        <nav className="-mx-3 max-lg:hidden">
           <PillGroup className="flex-wrap [--pill:var(--tram)]">
-            {MENU.filter(({ permission }) => permission === undefined || can(permission)).map(({ to, label }) => (
+            {pages.map(({ to, label }) => (
               <Link key={to} to={to} className={MENU_LINK} activeOptions={{ exact: to === '/' }}>{label}</Link>
             ))}
           </PillGroup>
         </nav>
         <span className="flex min-w-0 flex-1 items-center justify-end gap-2 text-sm">
           {picture && <img src={picture} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full bg-muted object-cover" />}
-          <span className="truncate">{`${name} · ${role}`}</span>
+          <span className="truncate max-lg:hidden">{account}</span>
         </span>
-        <a href="/auth/logout" className={MENU_LINK}>Log out</a>
+        <a href="/auth/logout" className={`${MENU_LINK} max-lg:hidden`}>Log out</a>
+        <MenuButton className="lg:hidden">
+          {close => (
+            <>
+              <p className="truncate px-4 py-2 text-sm text-white/80">{account}</p>
+              <nav>
+                <PillGroup className="flex-col [--pill:var(--tram)] *:h-11 *:justify-start">
+                  {pages.map(({ to, label, icon: Icon }) => (
+                    <Link key={to} to={to} onClick={close} className={MENU_ROW} activeOptions={{ exact: to === '/' }}>
+                      <Icon aria-hidden className="size-4" />
+                      {label}
+                    </Link>
+                  ))}
+                  <a href="/auth/logout" className={MENU_ROW}>
+                    <LogOut aria-hidden className="size-4" />
+                    Log out
+                  </a>
+                </PillGroup>
+              </nav>
+            </>
+          )}
+        </MenuButton>
       </header>
       <main className="rounded-2xl bg-background p-4 shadow-xl sm:p-6 motion-safe:*:animate-rise">
         <Outlet />
