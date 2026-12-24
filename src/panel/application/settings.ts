@@ -1,4 +1,4 @@
-import { type BotSettings, type TeamSettings, type TrainingSettings } from '#config/teamSettings'
+import { type BotSettings, type TeamSettings, type TrainerSettings } from '#config/teamSettings'
 import { type ChatTarget } from '#shared/chat'
 import { type PanelUser } from '#panel/domain/access'
 import { type AuditLog, type SettingsStore } from '#panel/ports'
@@ -15,9 +15,10 @@ interface SettingsDeps {
 }
 
 /** A save of one half of the settings, the other kept: stored (or refused, changing nothing), audited with before and after, then re-armed. */
-export const updateSettings = ({ store, audit, conflict, rearm, rulesChat }: SettingsDeps) => async (half: TrainingSettings | BotSettings, { telegramId, name }: PanelUser, now: Date): Promise<{ refused: string } | { settings: TeamSettings }> => {
-  if ('rulesQuiz' in half && half.rulesQuiz.enabled && !rulesChat) return { refused: 'the rules quiz needs RULES_CHAT_ID in the bot\'s environment' }
+export const updateSettings = ({ store, audit, conflict, rearm, rulesChat }: SettingsDeps) => async (half: TrainerSettings | BotSettings, { telegramId, name }: PanelUser, now: Date): Promise<{ refused: string } | { settings: TeamSettings }> => {
   const before = store.current()
+  // Only turning it on: left on when the chat went away, it must not keep the other settings from being saved
+  if ('rulesQuiz' in half && half.rulesQuiz.enabled && !before.rulesQuiz.enabled && !rulesChat) return { refused: 'the rules quiz needs RULES_CHAT_ID in the bot\'s environment' }
   const next = { ...before, ...half }
   const refused = await conflict(next, now)
   if (refused) return { refused }

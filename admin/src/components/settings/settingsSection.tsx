@@ -1,0 +1,63 @@
+import { Link } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
+import { type ReactNode } from 'react'
+
+export const SECTIONS = ['trainings', 'quiz', 'tournaments', 'season', 'data', 'calendar'] as const
+export type SectionName = typeof SECTIONS[number]
+
+const isUnder = (path: string, prefixes: readonly string[]): boolean => prefixes.some(prefix => path === prefix || path.startsWith(`${prefix}.`) || path.startsWith(`${prefix}[`))
+
+/** Whether a field under one of `prefixes` is invalid, from a form's errors. */
+export const isInvalid = (errors: readonly unknown[], prefixes: readonly string[]): boolean =>
+  errors.flatMap(error => Object.keys(error ?? {})).some(path => isUnder(path, prefixes))
+
+/** Settings that go together, on one list with the others. */
+export function SettingsSections({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex max-w-3xl flex-col gap-2">
+      <h2 className="px-1 font-semibold">{title}</h2>
+      <div className="divide-y divide-border rounded-md border border-border bg-card px-4">{children}</div>
+    </section>
+  )
+}
+
+interface SectionProps {
+  title: string;
+  /** What the bot does now, in one line. */
+  summary: string;
+  /** Its main switch, if it has one. */
+  toggle?: ReactNode;
+  /** Its name in the page's address, if it opens. */
+  name?: SectionName;
+  opened?: SectionName;
+  /** Opened whatever the address says: a hidden invalid field would keep Save off with nothing to see. */
+  invalid?: boolean;
+  children?: ReactNode;
+}
+
+/** One line saying what the bot does, which opens on its settings in place. */
+export function SettingsSection({ title, summary, toggle, name, opened, invalid = false, children }: SectionProps) {
+  const open = invalid || (name !== undefined && name === opened)
+  const heading = (
+    <span className="flex min-w-0 flex-col">
+      <span className="font-medium">{title}</span>
+      <span className="text-sm text-muted-foreground">{invalid ? 'Something to fix below' : summary}</span>
+    </span>
+  )
+  return (
+    <section aria-label={title} className="py-3">
+      <div className="flex items-start justify-between gap-3">
+        {name
+          ? (
+              <Link to="/settings" search={previous => ({ ...previous, section: open ? undefined : name })} replace resetScroll={false} aria-expanded={open} className="flex min-w-0 flex-1 gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                <ChevronRight aria-hidden className={`mt-1 size-4 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+                {heading}
+              </Link>
+            )
+          : <div className="min-w-0 flex-1 pl-6">{heading}</div>}
+        {toggle}
+      </div>
+      {open && <div className="flex flex-col gap-4 pt-4 pl-6">{children}</div>}
+    </section>
+  )
+}

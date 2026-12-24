@@ -1,11 +1,11 @@
 // The panel's only import from src/ (DOT-014): zod schemas and oRPC, nothing else
 import { oc } from '@orpc/contract'
 import { z } from 'zod'
-import { botSettingsSchema, trainingSettingsSchema } from '#config/teamSettings'
+import { botSettingsSchema, trainerSettingsSchema } from '#config/teamSettings'
 import { POLL_LIMITS } from '#shared/pollLimits'
 
 // The panel validates its settings forms with the schemas the bot validates with
-export { botSettingsSchema, trainingSettingsSchema }
+export { botSettingsSchema, trainerSettingsSchema }
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const
 export const MODES = ['outdoor', 'indoor'] as const
@@ -16,7 +16,7 @@ const modes = z.array(mode)
 const flagReason = z.enum(['wrongAnswer', 'unclear', 'typo', 'other'])
 
 const role = z.enum(['guest', 'user', 'trainer', 'admin'])
-const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments', 'deleteTactics', 'editBotSettings', 'seeBotHealth'])
+const permission = z.enum(['usePanel', 'manageTrainings', 'editTrainerSettings', 'reviewQuizChanges', 'deleteTournaments', 'deleteTactics', 'editBotSettings', 'seeBotHealth'])
 
 // Room left in the message for the level and modes before the question
 const HEADER_ROOM = 300
@@ -137,7 +137,9 @@ const overview = z.object({
     z.object({ state: z.literal('posted'), link: z.string().optional() }),
     z.object({ state: z.literal('due'), at: z.date() }),
     z.object({ state: z.literal('missing') }),
-    z.object({ state: z.literal('unreadable') })
+    z.object({ state: z.literal('unreadable') }),
+    /** The training posts are off: none goes out by itself. */
+    z.object({ state: z.literal('off') })
   ]),
   /** The 👍 so far against the players needed, once the announcement is out and the history readable; none for a cancelled training. */
   count: z.object({ count: z.number(), threshold: z.number() }).nullable(),
@@ -366,8 +368,8 @@ export const contract = {
   /** One year of the attendance history, for the chart, and which trainings the one asking joined. */
   attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
   /** Seasons and attendance checks. Validated with the bot's own schema, so a refusal reads as the bot's. */
-  trainingSettings: oc.output(trainingSettingsSchema),
-  updateTrainingSettings: oc.input(trainingSettingsSchema).output(trainingSettingsSchema),
+  trainerSettings: oc.output(trainerSettingsSchema),
+  updateTrainerSettings: oc.input(trainerSettingsSchema).output(trainerSettingsSchema),
   /** Feature toggles and the quiz. */
   botSettings: oc.output(botSettingsSchema),
   updateBotSettings: oc.input(botSettingsSchema).output(botSettingsSchema),

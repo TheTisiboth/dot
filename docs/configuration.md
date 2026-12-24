@@ -3,8 +3,8 @@
 All from environment variables (`.env`, read by `docker-compose.yml`). The bot refuses to start
 with a message naming every invalid one. Empty means the default.
 
-Only secrets, chat ids and infrastructure: **team settings** (seasons, attendance, trainer
-messages, AI-written messages, the rules quiz, data retention, the shared calendar's public link)
+Only secrets, chat ids and infrastructure: **team settings** (what the bot posts and when,
+seasons, a break, AI-written messages, data retention, the shared calendar's public link)
 are set on the panel's Settings page and live in the
 database ([ADR DOT-003](../ADR.md#dot-003-explicit-dependencies-one-composition-root)). An empty
 database starts on built-in ones (`DEFAULT_TEAM_SETTINGS` in `src/config/teamSettings.ts`): set the
@@ -25,7 +25,7 @@ team's own on the panel before the first training post.
 | `RULES_CHAT_ID` | | Group or channel (starts with `-`), not a private chat; the quiz cannot be turned on without it |
 | `RULES_CHAT_THREAD_ID` | | Rules chat topic |
 | **Tournaments** | | |
-| `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, with buttons to answer whether one can play unless whoever adds it unticks them, and where the team is reminded at 10:00, a week before an application deadline, if it has not applied. No post without it |
+| `TOURNAMENT_CHAT_ID` | | Group or channel (starts with `-`) where a tournament added on the panel is posted, with buttons to answer whether one can play unless whoever adds it unticks them, and where the team is reminded at 10:00, a week before an application deadline (Settings), if it has not applied. No post without it |
 | `TOURNAMENT_CHAT_THREAD_ID` | | Tournament chat topic. Moving to another topic of the same group is fine; in another group, the posts sent before can no longer be updated |
 | **Tactics** | | |
 | `TACTIC_CHAT_THREAD_ID` | | Topic of the team chat (`TEAM_CHAT_ID`) where each tactic of the panel is posted and pinned; those already there when it is set are posted too. No post without it. Set to another topic later, the tactics already posted stay in the old one |

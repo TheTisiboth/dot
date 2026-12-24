@@ -39,8 +39,9 @@ const build = async ({ topic = true } = {}) => {
   const pins = new Set<number>()
   const reports: string[] = []
   const refuses = { post: false, pin: false }
+  const settings = { postsEnabled: true }
   const useCasesWith = (withTopic: boolean) => tactics({
-    store: tacticRows(database), files, record: auditLog(database), panelUrl: new URL('https://panel.example'), report: async text => { reports.push(text) },
+    store: tacticRows(database), files, record: auditLog(database), panelUrl: new URL('https://panel.example'), report: async text => { reports.push(text) }, settings: () => settings,
     chat: withTopic
       ? {
           post: async html => { if (refuses.post) throw new Error('topic closed'); posts.set(posts.size + 1, html); return posts.size },
@@ -57,7 +58,7 @@ const build = async ({ topic = true } = {}) => {
   const upload = async (body: string, type = 'image/png', headers = {}) => await routes.request('/', { method: 'POST', body, headers: { 'content-type': type, ...headers } })
   const uploaded = async (body = 'pixels', type?: string) => await (await upload(body, type)).text()
   const kept = () => readdir(dir).catch(() => [])
-  return { posts, pins, reports, refuses, useCasesWith, router: tacticProcedures({ tactics: useCases }), useCases, dir, routes, callAs, upload, uploaded, kept, audited: () => database.auditEntry.findMany({ orderBy: { id: 'asc' } }) }
+  return { posts, pins, reports, refuses, settings, useCasesWith, router: tacticProcedures({ tactics: useCases }), useCases, dir, routes, callAs, upload, uploaded, kept, audited: () => database.auditEntry.findMany({ orderBy: { id: 'asc' } }) }
 }
 
 afterEach(() => { mock.restoreAll() })
@@ -125,6 +126,20 @@ test('without a topic no tactic is posted; once it is set, those already there a
   assert.equal(posts.size, 2)
   assert.ok(posts.get(1)?.includes(ZONE.title) && posts.get(2)?.includes('A stack'))
   assert.deepEqual([...pins], [1, 2])
+})
+
+test('with the posts off a new tactic is not posted, nor once they are back on; the next one is', async () => {
+  const { router, useCases, posts, settings } = await build()
+  settings.postsEnabled = false
+  assert.equal((await call(router.addTactic, ZONE, as(LEO))).teamTold, 'notTold')
+  await showMissing(useCases)
+
+  settings.postsEnabled = true
+  await showMissing(useCases)
+  assert.equal(posts.size, 0)
+
+  await call(router.addTactic, { ...ZONE, title: 'A stack' }, as(LEO))
+  assert.deepEqual([...posts.values()].map(html => html.includes('A stack')), [true])
 })
 
 test('a tactic that could not be posted is saved, says so, the operators hear of it, and the daily check posts it', async () => {

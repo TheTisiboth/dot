@@ -21,7 +21,7 @@ export type CheckStatuses = Partial<Record<CheckName, CheckStatus>>
 /** When each attendance check of `training` runs, or why it does not. A time already passed means at once (catch-up). */
 export const planChecks = (
   training: Training,
-  { reminderHoursBefore, cancelHoursBefore }: TeamSettings['attendance'],
+  settings: TeamSettings['attendance'],
   now: Date
 ): Record<CheckName, Exclude<CheckStatus, { state: 'fired' }>> => {
   if (training.cancelled) {
@@ -32,12 +32,16 @@ export const planChecks = (
     const skipped = { state: 'skipped', reason: 'training already started' } as const
     return { attendanceReminder: skipped, cancellationNotice: skipped }
   }
+  const planned = (name: CheckName, hours: number) => {
+    const reason = skipReason(name, training, settings)
+    return reason ? { state: 'skipped', reason } as const : { state: 'armed', at: hoursBefore(training.startsAt, hours) } as const
+  }
   return {
-    attendanceReminder: { state: 'armed', at: hoursBefore(training.startsAt, reminderHoursBefore) },
-    cancellationNotice: { state: 'armed', at: hoursBefore(training.startsAt, cancelHoursBefore) }
+    attendanceReminder: planned('attendanceReminder', settings.reminderHoursBefore),
+    cancellationNotice: planned('cancellationNotice', settings.cancelHoursBefore)
   }
 }
 
 /** Why a due check sends nothing, or undefined when it sends its post: only below the threshold, and only when the training gets that post. */
-export const checkSkipReason = (name: CheckName, training: Training, { count, threshold }: Attendance, trainerMessages: boolean): string | undefined =>
-  count >= threshold ? `attendance reached (${count}/${threshold})` : skipReason(name, training, trainerMessages)
+export const checkSkipReason = (name: CheckName, training: Training, { count, threshold }: Attendance, settings: TeamSettings['attendance']): string | undefined =>
+  count >= threshold ? `attendance reached (${count}/${threshold})` : skipReason(name, training, settings)

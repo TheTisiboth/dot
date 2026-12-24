@@ -8,7 +8,7 @@ import { withTimeout } from '#shared/async'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { errorMessage, log } from '#shared/logger'
 import { type ChatTarget } from '#shared/chat'
-import { type LatestQuiz, type NextTraining, type QuizBank, type QuizHistory, type QuizStore, type Timer } from '#quiz/ports'
+import { type LatestQuiz, type QuizBank, type QuizHistory, type QuizStore, type Timer } from '#quiz/ports'
 
 // A stuck post ends in a logged error rather than silence, and frees the queue for the next one
 const POST_TIMEOUT_MS = 3 * 60_000
@@ -21,7 +21,6 @@ export interface RulesQuizDeps {
   chat: ChatTarget | undefined;
   settings: Settings;
   publisher: QuizPublisher;
-  nextTraining: NextTraining;
   history: QuizHistory;
   timer: Timer;
   bank: QuizBank;
@@ -49,7 +48,7 @@ export class RulesQuizService {
   }
 
   /**
-   * Called by the day-before run: never throws, so a quiz failure never affects the training posts.
+   * Called by the scheduler: never throws.
    * A failed post is retried once, later: a network blip at send time must not cost the quiz.
    * `since`, on a catch-up after a restart: the run it missed, so a quiz posted since then is not posted again.
    */
@@ -234,12 +233,12 @@ export class RulesQuizService {
     return await this.deps.bank.find(id)
   }
 
-  /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
+  /** Picks the way the scheduler does: a question for the rules of the settings, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
   async pickNext(): Promise<BankQuestion> {
-    const mode = this.deps.nextTraining.mode()
+    const { mode, signalsEveryOther } = this.deps.settings().rulesQuiz
     const [questions, askedIds] = await Promise.all([this.deps.bank.all(), this.deps.history.getAskedQuizIds(this.rulesChat())])
     const signalIds = new Set(questions.filter(q => q.signal).map(q => q.id))
-    const isFocus = this.deps.settings().rulesQuiz.signalsEveryOther ? (id: string) => signalIds.has(id) : undefined
+    const isFocus = signalsEveryOther ? (id: string) => signalIds.has(id) : undefined
     return pickQuestion(questions, mode, askedIds, Math.random, isFocus)
   }
 

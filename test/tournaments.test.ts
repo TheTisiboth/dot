@@ -16,6 +16,7 @@ import { type LivePost } from '#tournament/ports'
 import { type InferContractRouterInputs } from '@orpc/contract'
 import { type ORPCError, call } from '@orpc/server'
 import { REWRITE_INTERVAL_MS } from '#tournament/application/livePosts'
+import { testConfig } from './fixtures/config'
 import { advance, settle, startAt } from './helpers/clock'
 import { migratedDatabase } from './helpers/database'
 
@@ -67,8 +68,9 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
     edits.push({ postId, ...live })
     done.push('rewritten')
   }
+  const settings = { ...testConfig().team.tournaments }
   const store = tournamentRows(database)
-  const useCases = tournaments({ store, record: auditLog(database), chat: chat === 'none' ? undefined : { post, postLive: async ({ html }) => await post(html), editLive, pin: pinning('pinned'), unpin: pinning('unpinned') }, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
+  const useCases = tournaments({ store, settings: () => settings, record: auditLog(database), chat: chat === 'none' ? undefined : { post, postLive: async ({ html }) => await post(html), editLive, pin: pinning('pinned'), unpin: pinning('unpinned') }, report: async text => { reports.push(text) }, panelUrl: PANEL_URL })
   const api = tournamentProcedures({ tournaments: useCases })
   const add = async (details: object = {}, withAnswers = true) => await call(api.addTournament, { details: { ...CUP, ...details }, withAnswers }, as(LEO))
   /** One the chat was never told of. */
@@ -88,7 +90,7 @@ const build = async (chat: 'up' | 'down' | 'none' = 'up') => {
   const actions = async () => (await database.auditEntry.findMany({ orderBy: { id: 'asc' } })).map(({ action }) => action)
   /** The daily checks from one day to another, both included. */
   const checkDaily = async (from: Date, to: Date) => { for (const day = new Date(from); day <= to; day.setDate(day.getDate() + 1)) await useCases.remindOfDeadlines(new Date(day)) }
-  return { api, database, useCases, logIn, add, addUnposted, tap, edits, pins, done, pinsAllowed, posts, repliesTo, reports, chatIs, checkDaily, list, only, answer, id, actions }
+  return { api, settings, database, useCases, logIn, add, addUnposted, tap, edits, pins, done, pinsAllowed, posts, repliesTo, reports, chatIs, checkDaily, list, only, answer, id, actions }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -514,6 +516,31 @@ test('a reminder that fails is told to the operators, keeps no other one back, a
   await checkDaily(may(25), may(26))
 
   assert.equal(posts.length, 2)
+})
+
+test('the reminder goes out as many days ahead as the settings say, and not at all when it is off', async () => {
+  const { addUnposted, posts, checkDaily, settings } = await build()
+  await addUnposted({ applyBy: DEADLINE })
+  settings.reminderDaysBefore = 3
+  settings.deadlineReminderEnabled = false
+  await checkDaily(may(20), may(29))
+  assert.equal(posts.length, 0)
+
+  settings.deadlineReminderEnabled = true
+  await checkDaily(may(27), may(27))
+  assert.equal(posts.length, 0)
+  await checkDaily(may(28), may(29))
+  assert.equal(posts.length, 1)
+})
+
+test('with the posts off, a new tournament is saved without a post, nor a reminder', async () => {
+  const { add, posts, checkDaily, settings } = await build()
+  settings.postsEnabled = false
+
+  assert.equal((await add({ applyBy: DEADLINE })).teamTold, 'notTold')
+  await checkDaily(may(20), may(31))
+
+  assert.deepEqual(posts, [])
 })
 
 test('without a tournament chat, no reminder and no error', async () => {

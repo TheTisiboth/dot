@@ -4,8 +4,8 @@ import { type SettingsStore } from '#panel/ports'
 import type { TeamSettings } from '#config/env'
 import { apiFor, readApiFor, unlessRefused } from './procedures'
 
-const trainingReadApi = readApiFor('editTrainingSettings')
-const trainingApi = apiFor('editTrainingSettings')
+const trainerReadApi = readApiFor('editTrainerSettings')
+const trainerApi = apiFor('editTrainerSettings')
 const botApi = apiFor('editBotSettings')
 
 export interface SettingsDeps {
@@ -13,8 +13,8 @@ export interface SettingsDeps {
   updateSettings: ReturnType<typeof updateSettings>;
 }
 
-const trainingHalf = ({ attendance, seasons }: TeamSettings) => ({ attendance, seasons })
-const botHalf = ({ enableTrainerMessages, llmEnabled, rulesQuiz, purge, sharedCalendarLink }: TeamSettings) => ({ enableTrainerMessages, llmEnabled, rulesQuiz, purge, sharedCalendarLink })
+const trainerHalf = ({ attendance, seasons, trainingBreak, rulesQuiz, tournaments, tactics }: TeamSettings) => ({ attendance, seasons, trainingBreak, rulesQuiz, tournaments, tactics })
+const botHalf = ({ llmEnabled, purge, sharedCalendarLink }: TeamSettings) => ({ llmEnabled, purge, sharedCalendarLink })
 
 export const settingsProcedures = ({ settingsStore, updateSettings }: SettingsDeps) => {
   const saved = async (half: Parameters<typeof updateSettings>[0], user: PanelUser): Promise<TeamSettings> => {
@@ -22,9 +22,10 @@ export const settingsProcedures = ({ settingsStore, updateSettings }: SettingsDe
   }
 
   return {
-    trainingSettings: trainingReadApi.trainingSettings.handler(() => trainingHalf(settingsStore.current())),
+    trainerSettings: trainerReadApi.trainerSettings.handler(() => trainerHalf(settingsStore.current())),
 
-    updateTrainingSettings: trainingApi.updateTrainingSettings.handler(async ({ input, context: { user } }) => trainingHalf(await saved(input, user))),
+    // A break taken away arrives without its key: it must clear the stored one, not keep it
+    updateTrainerSettings: trainerApi.updateTrainerSettings.handler(async ({ input, context: { user } }) => trainerHalf(await saved({ trainingBreak: undefined, ...input }, user))),
 
     botSettings: botApi.botSettings.handler(() => botHalf(settingsStore.current())),
 

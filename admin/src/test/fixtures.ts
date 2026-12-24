@@ -3,7 +3,7 @@ import { type ApiOutputs } from '@/orpc'
 export type Me = ApiOutputs['me']
 type Overview = ApiOutputs['overview']
 type Trainings = ApiOutputs['trainings']
-export type TrainingSettings = ApiOutputs['trainingSettings']
+export type TrainerSettings = ApiOutputs['trainerSettings']
 type BotSettings = ApiOutputs['botSettings']
 type AttendanceYear = ApiOutputs['attendance']
 type QuizProgress = ApiOutputs['quizProgress']
@@ -15,13 +15,12 @@ type Tournament = ApiOutputs['tournaments'][number]
 type Tactic = ApiOutputs['tactics'][number]
 
 export const PLAYER: Me = { telegramId: '3', name: 'Kim', role: 'user', permissions: ['usePanel'] }
-export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainingSettings', 'reviewQuizChanges', 'deleteTournaments', 'deleteTactics'] }
+export const TRAINER: Me = { telegramId: '1', name: 'Sam', role: 'trainer', permissions: [...PLAYER.permissions, 'manageTrainings', 'editTrainerSettings', 'reviewQuizChanges', 'deleteTournaments', 'deleteTactics'] }
 export const ADMIN: Me = { telegramId: '2', name: 'Alex', role: 'admin', permissions: [...TRAINER.permissions, 'editBotSettings', 'seeBotHealth'] }
 export const PLACE = { name: 'Beach Courts' }
 export const POST_LINK = 'https://t.me/c/1234/42'
 export const TRAININGS_PAGE = '/trainings'
 export const MISSING_PLAYERS = '5 players in, 3 more needed (of 8)'
-export const BOT_TAB = 'Messages and quiz'
 export const REQUESTS_PAGE = 'Quiz requests'
 export const QUESTION_PAGE = '/quiz/pick_up'
 export const OVERVIEW: Overview = {
@@ -85,11 +84,14 @@ export const REQUESTS: Requests = [
   { id: 7, kind: 'update', questionId: 'pick_up', question: PICK_UP_QUESTION, answer: RIGHT_OPTION, effect: EFFECT, requester: 'Alex', status: 'pending', reason: null, createdAt: new Date(2027, 4, 2), reviewedAt: null },
   { id: 6, kind: 'archive', questionId: 'stall_count', question: STALL_QUESTION, answer: null, effect: null, requester: 'Alex', status: 'rejected', reason: REJECTED_REASON, createdAt: new Date(2027, 4, 1), reviewedAt: new Date(2027, 4, 1) }
 ]
-export const TRAINING_SETTINGS: TrainingSettings = {
-  attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
-  seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON }
+export const TRAINER_SETTINGS: TrainerSettings = {
+  attendance: { postsEnabled: true, reminderEnabled: true, reminderHoursBefore: 3, cancelNoticeEnabled: true, cancelHoursBefore: 1, trainerRequestEnabled: true },
+  seasons: { winter: { ...SEASON, startDate: { month: 10, day: 1 } }, summer: SEASON },
+  rulesQuiz: { enabled: true, mode: 'outdoor', answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
+  tournaments: { postsEnabled: true, deadlineReminderEnabled: true, reminderDaysBefore: 7 },
+  tactics: { postsEnabled: true }
 }
-export const BOT_SETTINGS: BotSettings = { enableTrainerMessages: true, llmEnabled: false, rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false }, purge: { enabled: false, retentionDays: 365 } }
+export const BOT_SETTINGS: BotSettings = { llmEnabled: false, purge: { enabled: false, retentionDays: 365 } }
 export const USUAL: ApiOutputs['usualTraining'] = { time: '19:30', location: { name: PLACE.name, url: 'https://maps.example/beach' } }
 export const TRAININGS: Trainings = [
   { scheduledAt: NEXT, startsAt: NEXT, location: PLACE, season: 'summer', state: 'regular', announced: { link: POST_LINK, count: 5, threshold: 8 }, announceable: false },

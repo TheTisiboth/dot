@@ -34,7 +34,7 @@ technology. Inbound adapters (commands, scheduler, HTTP) call use cases; outboun
 (Telegram, Ollama, the database, CalDAV) implement ports. `main.ts` is the entry point (environment, real
 clients, process signals), and `seed.ts` the one that fills the database; `app.ts` is the composition root
 that plugs adapters into ports. Only these import adapters. Features never import each other: what one needs from another comes
-through a port (quiz gets the season mode through `NextTraining`). `shared/` knows no domain.
+through a port, or the adapter that calls both (the scheduler posts the quiz the day before a training). `shared/` knows no domain.
 
 Import rules:
 - `domain/` imports its own domain, `shared/` and `config/`.
@@ -117,7 +117,7 @@ is.
 
 **Consequence:** the environment is read once, by the config module the entry point loads.
 
-Team settings (seasons, attendance timings, feature toggles, quiz timing, retention, the shared calendar link) are edited at runtime
+Team settings (seasons, a break, what the bot posts and when, quiz rules, retention, the shared calendar link) are edited at runtime
 (#220): they reach the code as `Settings`, a getter read before each decision and never kept.
 The database holds them; the bot loads them at start, storing built-in defaults on an empty
 database, and serves them from memory: it is their only writer (DOT-014), and each write goes

@@ -21,6 +21,7 @@ For a training at time T:
 | T-3h | **Attendance reminder**, if 👍 < threshold | Team chat |
 | T-1h | **Cancellation notice**, if still below | Trainer chat |
 
+- Trainers turn each of these on or off on the panel's Settings page, as well as the posts of tournaments and tactics.
 - Only 👍 counts, against the season's players needed (panel Settings).
 - With Ollama on, an LLM writes the announcement, trainer request and attendance reminder;
   templates otherwise, and whenever the LLM fails.

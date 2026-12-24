@@ -2,14 +2,15 @@ import { type TrainingCalendar, type Training } from '#training/domain/calendar'
 import { type CheckStatuses } from '#training/domain/attendance'
 import { TRAINING_MS, trainingEvent } from '#training/domain/templates'
 import { type AttendanceStore } from '#training/ports'
+import type { Settings } from '#config/env'
 import { formatIsoDay } from '#shared/formatters'
 import { atTime } from '#shared/time'
 import { type AttendanceMonitor, type LiveCount } from './attendance'
 
 type TrainingState = 'regular' | 'extra' | 'moved' | 'cancelled'
 
-/** Where a training's announcement stands; `unreadable` when the history that would tell cannot be read. */
-export type AnnouncementStatus = { state: 'posted'; id: number } | { state: 'due'; at: Date } | { state: 'missing' } | { state: 'unreadable' }
+/** Where a training's announcement stands; `off`: none comes by itself; `unreadable` when the history that would tell cannot be read. */
+export type AnnouncementStatus = { state: 'posted'; id: number } | { state: 'due'; at: Date } | { state: 'missing' } | { state: 'unreadable' } | { state: 'off' }
 
 /** The next training as the bot sees it at `now`: its announcement, the live count, the checks. */
 export interface TrainingStatus {
@@ -57,7 +58,7 @@ export const trainingEvents = (calendar: TrainingCalendar) => (now: Date) =>
   trainingsAhead(calendar)(new Date(now.getTime() - TRAINING_MS), EVENT_WEEKS_AHEAD).map(trainingEvent)
 
 /** What `/status` and the panel's overview show of the next training: one reading, two renderings. */
-export const trainingStatus = (calendar: TrainingCalendar, attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>) =>
+export const trainingStatus = (calendar: TrainingCalendar, attendance: Pick<AttendanceMonitor, 'liveCount' | 'checksOf' | 'announcementOf'>, settings: Settings) =>
   async (now: Date): Promise<TrainingStatus> => {
     const training = calendar.nextTraining(now)
     const count = await attendance.liveCount(now)
@@ -65,6 +66,7 @@ export const trainingStatus = (calendar: TrainingCalendar, attendance: Pick<Atte
     const next = calendar.nextAnnouncement(now)
     const announcement = (): AnnouncementStatus => {
       if (id !== undefined) return { state: 'posted', id }
+      if (count !== 'unreadable' && !settings().attendance.postsEnabled) return { state: 'off' }
       if (next.training.scheduledAt.getTime() === training.scheduledAt.getTime()) return { state: 'due', at: next.announcesAt }
       return { state: count === 'unreadable' ? 'unreadable' : 'missing' }
     }

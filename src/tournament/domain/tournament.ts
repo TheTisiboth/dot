@@ -105,14 +105,12 @@ export const isOff = (status: ApplicationStatus): boolean => status === 'notAcce
 /** Whether its post belongs on top of the chat: the team may still play it. */
 export const isToPin = ({ livePost, details, status }: Tournament, now: Date): boolean => livePost && !isPast(details, now) && !isOff(status)
 
-const REMINDER_DAYS_BEFORE = 7
-
-/** Whether a deadline is close enough for a reminder, and not over: its own day still counts. */
-export const isDeadlineNear = (applyBy: string, now: Date): boolean => {
+/** Whether a deadline is `daysBefore` or fewer days ahead, and not over: its own day still counts. */
+export const isDeadlineNear = (applyBy: string, daysBefore: number, now: Date): boolean => {
   const days = daysUntil(dayStart(applyBy), now)
-  return days >= 0 && days <= REMINDER_DAYS_BEFORE
+  return days >= 0 && days <= daysBefore
 }
 
 /** The deadline to remind the team of now: near, not applied for, and not reminded of yet. */
-export const deadlineToRemind = ({ details: { applyBy }, status, remindedFor }: Tournament, now: Date): string | undefined =>
-  applyBy !== null && status === 'notApplied' && applyBy !== remindedFor && isDeadlineNear(applyBy, now) ? applyBy : undefined
+export const deadlineToRemind = ({ details: { applyBy }, status, remindedFor }: Tournament, daysBefore: number, now: Date): string | undefined =>
+  applyBy !== null && status === 'notApplied' && applyBy !== remindedFor && isDeadlineNear(applyBy, daysBefore, now) ? applyBy : undefined

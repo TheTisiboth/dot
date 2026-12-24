@@ -1,7 +1,7 @@
 import { type Settings, type TeamSettings, type TrainingLocation } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { type DateConfig, type TimeOfDay, atTime, getDateBefore, hoursBefore, minutesBefore } from '#shared/time'
-import { capitalize, formatDateShort, formatTime, getDayName } from '#shared/formatters'
+import { capitalize, formatDateShort, formatIsoDay, formatTime, getDayName } from '#shared/formatters'
 import { locationLink } from '#shared/html'
 import { type TrainingOverride } from './overrides'
 import { type ExtraTraining } from './extraTraining'
@@ -91,8 +91,14 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
     }
   }
 
-  /** The one practice of `day`: the extra training added that day, else its season's weekly one. */
-  const practiceOn = (day: Date): Practice | undefined => {
+  const inBreak = (day: Date): boolean => {
+    const { trainingBreak } = settings()
+    const isoDay = formatIsoDay(day)
+    return trainingBreak !== undefined && trainingBreak.from <= isoDay && isoDay <= trainingBreak.to
+  }
+
+  /** The one practice planned on `day`, whatever the break: the extra training added that day, else its season's weekly one. */
+  const plannedOn = (day: Date): Practice | undefined => {
     const seasonConfig = seasonConfigOn(day)
     const extra = extras().find(({ trainingAt }) => trainingAt.toDateString() === day.toDateString())
     if (extra) return { at: extra.trainingAt, seasonConfig, extra }
@@ -100,13 +106,21 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
     return practice && { at: atTime(day, practice.time), seasonConfig }
   }
 
+  /** The practice that takes place on `day`: a break takes the weekly ones away, not an extra one. */
+  const practiceOn = (day: Date): Practice | undefined => {
+    const planned = plannedOn(day)
+    return planned?.extra || !inBreak(day) ? planned : undefined
+  }
+
   /** Walks day by day so each candidate uses its own season's practices (season switches change the weekdays). */
   const nextPractice = (after: Date): Practice => {
-    for (let offset = 0; offset < SEARCH_DAYS; offset++) {
-      const practice = practiceOn(addDays(after, offset))
+    // The days of a break do not count: however long it is, a practice follows it
+    for (let day = after, left = SEARCH_DAYS; left > 0; day = addDays(day, 1)) {
+      const practice = practiceOn(day)
       if (practice && practice.at > after) return practice
+      if (!inBreak(day)) left--
     }
-    throw new Error(`No practice within ${SEARCH_DAYS} days after ${after.toISOString()}`)
+    throw new Error(`No practice within ${SEARCH_DAYS} days outside a break after ${after.toISOString()}`)
   }
 
   const trainingOn = (day: Date): Training | undefined => {
@@ -148,6 +162,9 @@ export const trainingCalendar = (settings: Settings, overrides: () => readonly T
       const extraTimes = extras().map(({ trainingAt }) => ({ hour: trainingAt.getHours(), minute: trainingAt.getMinutes() }))
       return [...new Map([...times, ...extraTimes].map(time => [formatTime(time), time])).values()]
     },
+
+    /** Whether a practice is planned at `at`, even if a break takes it away. */
+    isPlannedAt: (at: Date): boolean => plannedOn(at)?.at.getTime() === at.getTime(),
 
     /** The extra trainings from `from` on, however far, soonest first. */
     extrasFrom: (from: Date): Training[] => extras()

@@ -54,7 +54,8 @@ export const requestNotices = ({ settings, messenger, trainerChat, panelUrl, own
   {
     to: 'the trainer chat',
     send: async request => {
-      if (settings().enableTrainerMessages) await messenger(trainerChat).text(`${requestText(request)}\n\n<a href="${new URL('/requests', panelUrl).href}">Review it on the panel</a>`)
+      const { enabled, requestNoticesEnabled } = settings().rulesQuiz
+      if (enabled && requestNoticesEnabled) await messenger(trainerChat).text(`${requestText(request)}\n\n<a href="${new URL('/requests', panelUrl).href}">Review it on the panel</a>`)
     }
   },
   ...ownerTelegramId === undefined

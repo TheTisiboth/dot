@@ -31,11 +31,12 @@ const season = (startDate: Season['startDate'], location: string, week: string):
 
 // The team settings of every test, as the database serves them to the bot
 const TEST_TEAM: TeamSettings = {
-  attendance: { reminderHoursBefore: 3, cancelHoursBefore: 1 },
+  attendance: { postsEnabled: true, reminderEnabled: true, reminderHoursBefore: 3, cancelNoticeEnabled: true, cancelHoursBefore: 1, trainerRequestEnabled: true },
   seasons: { winter: season({ month: 9, day: 15 }, 'Hall', '2:20:30,6:21:00'), summer: season({ month: 5, day: 20 }, 'Park', '0:19:00,3:19:30') },
-  enableTrainerMessages: true,
+  rulesQuiz: { enabled: true, mode: 'outdoor', answerDelayMinutes: 60, signalsEveryOther: false, requestNoticesEnabled: true },
+  tournaments: { postsEnabled: true, deadlineReminderEnabled: true, reminderDaysBefore: 7 },
+  tactics: { postsEnabled: true },
   llmEnabled: false,
-  rulesQuiz: { enabled: true, answerDelayMinutes: 60, signalsEveryOther: false },
   purge: { enabled: false, retentionDays: 365 }
 }
 

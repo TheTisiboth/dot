@@ -1,5 +1,5 @@
 import { type ChatTarget } from '#shared/chat'
-import { type BankQuestion, type QuizMode } from '#quiz/domain/question'
+import { type BankQuestion } from '#quiz/domain/question'
 import { type QuizFlag } from '#quiz/domain/flag'
 import { type PollVotes, type QuizVotes } from '#quiz/domain/votes'
 import { type Editor, type QuizChange, type QuizChangeRequest, type StoredQuestion } from '#quiz/domain/edits'
@@ -103,12 +103,6 @@ export interface QuizFlagStore {
   record: (flag: QuizFlag, telegramId: string) => Promise<void>;
   /** Every flag, newest first. */
   flags: () => Promise<QuizFlag[]>;
-}
-
-/** What the quiz needs to know of the next training. */
-export interface NextTraining {
-  /** The rules its questions are asked for. */
-  mode: () => QuizMode;
 }
 
 /** Runs `run` once at `at`, at once when `at` already passed, passing it the time it fired. Returns its cancel. */

@@ -23,7 +23,7 @@ src/
 ├── quiz/                # Rules quiz hexagon
 │   ├── domain/          # Questions, picker, poll and answer formatting, votes, progress over time
 │   ├── application/     # Quiz service (post question, post answer), publisher, practice, flags, votes and their recovery, catalog and edits for the panel
-│   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer, NextTraining (season mode, implemented in app.ts)
+│   ├── ports.ts         # Messenger, QuizHistory, QuizBank, Timer
 │   └── data/            # Question bank fixture, loaded by the seed
 ├── tournament/          # Tournament hexagon
 │   ├── domain/          # Tournaments, who can play them, the headcount, when a deadline needs a reminder, the posts

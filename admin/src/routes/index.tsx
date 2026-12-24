@@ -69,6 +69,7 @@ function Announcement({ announcement }: { announcement: OverviewData['announceme
   switch (announcement.state) {
     case 'posted': return announcement.link ? <a className="underline" href={announcement.link}>{POSTED}</a> : <p>{POSTED}</p>
     case 'due': return <p>{`Goes out ${formatDateTime(announcement.at)}`}</p>
+    case 'off': return <p>Off in the settings</p>
     case 'missing': return <p>Not found in the team chat</p>
     case 'unreadable': return <p>Can't tell right now</p>
   }
@@ -105,7 +106,7 @@ function QuizCard() {
   const { data: quiz } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ quiz }) => quiz }))
   return (
     <Card title="Rules quiz" icon={CircleQuestionMark} color="bg-[#8cbf5a]">
-      <p>{quiz.enabled ? `An ${quiz.mode} question goes out the day before each training` : 'Off'}</p>
+      <p>{quiz.enabled ? `An ${quiz.mode} question goes out the day before each training, at its time` : 'Off'}</p>
       {quiz.latest && (
         <>
           <p>{`Last asked ${formatDateTime(quiz.latest.askedAt)}:`}</p>
