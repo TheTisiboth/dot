@@ -11,7 +11,7 @@ test('the overview shows the next training, the count against the players needed
   expect(screen.getByText(MISSING_PLAYERS)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Posted/ })).toHaveAttribute('href', POST_LINK)
   const ollama = screen.getByText(/Ollama/)
-  expect(ollama).toHaveAttribute('title', 'disconnected')
+  expect(ollama).toHaveTextContent('disconnected')
   expect(ollama).toHaveTextContent(/not working/)
   expect(screen.getByRole('link', { name: '1 change waiting for a review' })).toHaveAttribute('href', '/requests')
 })

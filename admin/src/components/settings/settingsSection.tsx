@@ -49,7 +49,7 @@ export function SettingsSection({ title, summary, toggle, name, opened, invalid 
       <div className="flex items-start justify-between gap-3">
         {name
           ? (
-              <Link to="/settings" search={previous => ({ ...previous, section: open ? undefined : name })} replace resetScroll={false} aria-expanded={open} className="flex min-w-0 flex-1 gap-2 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <Link to="/settings" search={previous => ({ ...previous, section: open ? undefined : name })} replace resetScroll={false} aria-expanded={open} className="flex min-w-0 flex-1 gap-2 rounded-md">
                 <ChevronRight aria-hidden className={`mt-1 size-4 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
                 {heading}
               </Link>

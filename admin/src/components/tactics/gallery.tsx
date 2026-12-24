@@ -77,7 +77,7 @@ export function Gallery({ title, items }: { title: string; items: Item[] }) {
                 aria-label={nameOf(item, index)}
                 aria-pressed={index === shown}
                 onClick={() => { setPicked(index) }}
-                className="relative block h-16 w-full overflow-hidden rounded-md border border-border bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:outline-3 aria-pressed:outline-primary sm:h-20"
+                className="relative block h-16 w-full overflow-hidden rounded-md border border-border bg-card aria-pressed:ring-3 aria-pressed:ring-primary sm:h-20"
               >
                 <Thumbnail file={item.file} />
               </button>

@@ -7,8 +7,6 @@ import { useJump } from '@/components/ui/useJump'
 
 const BARKS = ['Wuff!', 'Throw it!', 'Again!', 'Once more!', 'Here comes the Dackel!']
 
-const FOCUS_RING = 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-
 /** The dog jumps under the mouse and barks when petted; its last bark brings the club's Dackel, who walks along the tram's roof. The name leads home. */
 export function Logo() {
   const [pets, setPets] = useState(0)
@@ -21,13 +19,13 @@ export function Logo() {
         aria-label="Pet the dog"
         onClick={() => { setPets(pets + 1) }}
         onMouseEnter={jump}
-        className={`cursor-pointer rounded-full ${FOCUS_RING}`}
+        className="cursor-pointer rounded-full"
       >
         <span onAnimationEnd={land} className={`block origin-bottom ${jumpClass}`}>
           <img key={pets} src={dog} alt="" className={`size-10 sm:size-14 ${pets > 0 ? 'motion-safe:animate-flip' : ''}`} />
         </span>
       </button>
-      <Link to="/" className={`rounded-full ${FOCUS_RING}`}>dot</Link>
+      <Link to="/" className="rounded-full">dot</Link>
       <span aria-live="polite">
         {pets > 0 && <Bubble key={pets} text={BARKS[(pets - 1) % BARKS.length] ?? ''} className="-top-1 left-full" />}
       </span>

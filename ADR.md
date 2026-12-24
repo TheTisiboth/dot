@@ -549,3 +549,41 @@ the design system lacks adds it there first.
 
 **Enforced by:** lint (no `input`, `select` nor `textarea` element outside `components/ui/`), test (each
 component has stories, each story renders), review.
+
+---
+
+## DOT-018: Accessible panel, WCAG 2.2 level AA
+
+**Status:** Accepted
+
+**Context:** the team opens the panel on phones, outside, some with a keyboard or a screen reader. Field
+borders and focus rings were too pale to see, pages had no title, an "Add" button was plain text until
+hovered, and nothing checked any of it.
+
+**Decision:** the panel follows WCAG 2.2 AA. In practice:
+- **Seen:** text at least 4.5:1 on its background; what tells a control, its state or its focus at least
+  3:1. Colours come from the tokens of `index.css`: `control` around fields and buttons, `border` only to
+  part things.
+- **Seen without hovering:** see DOT-017. A tooltip or a `title` only repeats what is said elsewhere.
+- **Not by colour alone:** a status also has its words or an icon with a name.
+- **Named:** every control has a label, an icon button its action, a picture its `alt` (empty if it only
+  decorates). A page has one `h1`, also the browser tab's title, and headings in order.
+- **Keyboard:** everything works without a mouse. The focus outline is set once in `index.css`; a component
+  never removes it without showing the focus another way. The first link skips the menu. What a button
+  opens takes the focus, and gives it back when it closes (`Panel`).
+- **Said:** a refused field is `aria-invalid`, its reason an `Alert`; what came of an action is a `status` or
+  an `alert`.
+- **Big enough:** at least 24 by 24 px to press, 36 px for buttons and fields.
+- **Calm:** movement only under `motion-safe`.
+- The browser's own element first, then Radix; never a `div` that is clicked, but in the scene, which is
+  decoration and hidden from screen readers.
+
+**Why:** AA is what the law asks of public services and what most teams aim for; AAA would rule out the
+team's colours. Rejected: `eslint-plugin-jsx-a11y` (does not support our ESLint yet, and axe checks the
+result rather than the source).
+
+**Consequence:** axe-core is a dev dependency of the panel. Known gaps: a tooltip cannot be closed with
+Escape (1.4.13); the kite and the dog's disc only stop with the device's reduced motion setting (2.2.2).
+
+**Enforced by:** test (axe on every page and every story, contrast of the tokens, focus of a panel),
+review with a keyboard for the rest: axe finds only part of the problems.

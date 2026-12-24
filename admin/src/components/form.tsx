@@ -37,7 +37,7 @@ function NumberField({ label, unit, hint, step, optional = false }: { label: str
   return (
     <Labelled label={optional ? `${label} (optional)` : label}>
       <span className="flex items-center gap-2">
-        <Input type="number" name={field.name} step={step} value={Number.isNaN(value) ? '' : value} onChange={event => { change(event.target.valueAsNumber) }} onBlur={field.handleBlur} className="w-20" />
+        <Input type="number" name={field.name} step={step} value={Number.isNaN(value) ? '' : value} onChange={event => { change(event.target.valueAsNumber) }} onBlur={field.handleBlur} aria-invalid={!field.state.meta.isValid} className="w-20" />
         {unit}
       </span>
       <Hint>{hint}</Hint>
@@ -51,11 +51,12 @@ function TextField({ label, hint, placeholder, fallback, optional = false, multi
   const field = useFieldContext<string | null | undefined>()
   const value = field.state.value ?? ''
   const change = (text: string) => { field.handleChange(optional && text === '' ? undefined : text) }
-  const control = { name: field.name, value, onChange: ({ target }: { target: { value: string } }) => { change(target.value) }, onBlur: field.handleBlur, placeholder }
+  const invalid = !field.state.meta.isValid
+  const control = { 'name': field.name, value, 'onChange': ({ target }: { target: { value: string } }) => { change(target.value) }, 'onBlur': field.handleBlur, placeholder, 'aria-invalid': invalid }
   return (
     <Labelled label={optional ? `${label} (optional)` : label}>
-      {type === 'date' && <DatePicker value={value} onPick={change} clearable={optional} notPast={notPast} fallback={fallback} />}
-      {type === 'time' && <TimePicker value={value} onPick={change} />}
+      {type === 'date' && <DatePicker value={value} onPick={change} clearable={optional} notPast={notPast} fallback={fallback} invalid={invalid} />}
+      {type === 'time' && <TimePicker value={value} onPick={change} invalid={invalid} />}
       {(type === 'text' || type === 'url') && (multiline ? <Textarea {...control} rows={rows} /> : <Input {...control} type={type} />)}
       <Hint>{hint}</Hint>
       <Errors />
@@ -136,7 +137,7 @@ function LinesField({ label, hint }: { label: string; hint: string }) {
   const field = useFieldContext<string[]>()
   return (
     <Labelled label={label}>
-      <Textarea name={field.name} value={field.state.value.join('\n')} onChange={event => { field.handleChange(event.target.value.split('\n')) }} onBlur={field.handleBlur} />
+      <Textarea name={field.name} value={field.state.value.join('\n')} onChange={event => { field.handleChange(event.target.value.split('\n')) }} onBlur={field.handleBlur} aria-invalid={!field.state.meta.isValid} />
       <Hint>{hint}</Hint>
       <Errors />
     </Labelled>

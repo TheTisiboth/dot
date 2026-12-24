@@ -32,11 +32,11 @@ const CALENDAR_CLASSES = {
  * A field that shows `text`, the `placeholder` while there is none, and opens `children` under it,
  * which get what closes it. A combobox, so that its label names it and its text says its value.
  */
-function Picker({ text, placeholder, children }: { text: string | undefined; placeholder: string; children: (close: () => void) => ReactNode }) {
+function Picker({ text, placeholder, invalid, children }: { text: string | undefined; placeholder: string; invalid?: boolean; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger role="combobox" className={`${INPUT} flex w-44 items-center justify-between gap-2 whitespace-nowrap ${text === undefined ? 'text-muted-foreground' : ''}`}>
+      <PopoverTrigger role="combobox" aria-invalid={invalid} className={`${INPUT} flex w-44 items-center justify-between gap-2 whitespace-nowrap ${text === undefined ? 'text-muted-foreground' : ''}`}>
         {text ?? placeholder}
         <CalendarIcon aria-hidden className="size-4 text-muted-foreground" />
       </PopoverTrigger>
@@ -52,11 +52,11 @@ function Picker({ text, placeholder, children }: { text: string | undefined; pla
 const isoDay = (date: Date): string => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
 
 /** A day, YYYY-MM-DD, or '' for none, shown as the `fallback` day if any; `clearable` lets it go back to none, `notPast` greys out the days before today. */
-export function DatePicker({ value, onPick, clearable = false, notPast = false, fallback = '' }: { value: string; onPick: (day: string) => void; clearable?: boolean; notPast?: boolean; fallback?: string }) {
+export function DatePicker({ value, onPick, clearable = false, notPast = false, fallback = '', invalid }: { value: string; onPick: (day: string) => void; clearable?: boolean; notPast?: boolean; fallback?: string; invalid?: boolean }) {
   const shown = value === '' ? fallback : value
   const selected = shown === '' ? undefined : dayStart(shown)
   return (
-    <Picker text={selected && formatWholeDay(selected)} placeholder="Pick a day">
+    <Picker text={selected && formatWholeDay(selected)} placeholder="Pick a day" invalid={invalid}>
       {close => (
         <>
           <DayPicker

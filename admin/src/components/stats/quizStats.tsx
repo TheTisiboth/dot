@@ -52,7 +52,7 @@ function Charts({ quizzes }: { quizzes: Quiz[] }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <h3 className="px-4 pt-2 text-sm font-medium">People voting</h3>
+      <h2 className="px-4 pt-2 text-sm font-medium">People voting</h2>
       <div className="h-32" role="img" aria-label="Voters per quiz">
         <ResponsiveContainer>
           <BarChart data={points} syncId="quiz">

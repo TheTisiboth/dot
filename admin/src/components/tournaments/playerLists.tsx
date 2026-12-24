@@ -72,10 +72,10 @@ const Nobody = () => <p className="py-1.5 text-muted-foreground">Nobody yet</p>
 function MatchingGroup({ matching, players, className }: { matching: Matching; players: Player[]; className?: string }) {
   const titleId = useId()
   return (
-    <section aria-labelledby={titleId} className={className}>
+    <div role="group" aria-labelledby={titleId} className={className}>
       <h4 id={titleId} className="mb-1 border-b border-foreground/15 pb-1 font-semibold">{`${MATCHING_LABELS[matching]} · ${players.length}`}</h4>
       {players.length > 0 ? <Names players={players} /> : <Nobody />}
-    </section>
+    </div>
   )
 }
 

@@ -72,7 +72,13 @@ export function MyAnswer({ tournament: { id, details: { name }, players }, large
   const { data: lastMatching } = useSuspenseQuery(orpc.tournaments.queryOptions({ select: myLastMatching }))
   /** The answer the form opens with, while it is open. */
   const [editing, setEditing] = useState<Availability>()
-  const answer = useMutation(orpc.setAvailability.mutationOptions({ onSuccess: () => { setEditing(undefined) } }))
+  /** The button that changes it takes the focus of the form or the choices it replaces. */
+  const [closed, setClosed] = useState(false)
+  const close = () => {
+    setEditing(undefined)
+    setClosed(true)
+  }
+  const answer = useMutation(orpc.setAvailability.mutationOptions({ onSuccess: close }))
   const mine = players.find(player => player.mine)
   const { shown: sent, pending: sending, save: send } = useOptimisticSave(mine?.availability, answer.mutateAsync, input => input.availability)
   const matching = mine?.matching ?? lastMatching
@@ -91,7 +97,7 @@ export function MyAnswer({ tournament: { id, details: { name }, players }, large
       <span className={large ? 'text-base font-semibold' : ''}>{[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}</span>
       {mine.note && <span className={`text-muted-foreground ${large ? 'order-last w-full' : ''}`}>{mine.note}</span>}
       {mine.availability !== 'out' && !mine.matching && <strong>Do you play as FMP or MMP?</strong>}
-      <button type="button" className={`py-1 underline hover:no-underline ${large ? 'ml-auto' : ''}`} onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Set it' : 'Change'}</button>
+      <button type="button" autoFocus={closed} className={`py-1 underline hover:no-underline ${large ? 'ml-auto' : ''}`} onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Set it' : 'Change'}</button>
     </p>
   )
 
@@ -99,7 +105,7 @@ export function MyAnswer({ tournament: { id, details: { name }, players }, large
     <div className="flex flex-col items-start gap-2">
       <p className="font-medium">Can you play?</p>
       {editing
-        ? <AnswerForm name={name} draft={{ id, availability: editing, matching, note: mine?.note }} first={!mine} sending={sending} onSend={send} onBack={() => { setEditing(undefined) }} />
+        ? <AnswerForm name={name} draft={{ id, availability: editing, matching, note: mine?.note }} first={!mine} sending={sending} onSend={send} onBack={close} />
         : <Choices name={name} shown={sent} disabled={sending} onPick={pick} />}
       <Refusal error={answer.error} />
     </div>

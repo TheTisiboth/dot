@@ -29,6 +29,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 - DOT-015 Panel code: no `useEffect` unless syncing with outside React; Router loaders, Query, mutations, Form, Table, React 19 and the Compiler before any hand-rolled cache, fetch hook, form state or memo; page state worth a link in search params; panel tests on Vitest
 - DOT-016 Feature PRs never bump the version; a release PR of its own runs `npm run release -- patch|minor|major` (fix or look | something new | relearn or manual deployment step), highest change since last tag; refactor, tests, docs, CI, dependencies alone make no release; tag `vX.Y.Z` on `main` after the merge
 - DOT-017 Panel UI from the design system `admin/src/components/ui/`: pages compose its components, never restyle them, never a native select, date or time input; a missing piece is added there first; every page is a `Page` (title, actions, full width, forms in two columns), what can be pressed looks it without hovering; each component has stories (Storybook), Vitest renders them all
+- DOT-018 Panel follows WCAG 2.2 AA: text 4.5:1, controls and focus 3:1 (tokens `control`, `ring`), never by colour or hover alone, every control named, one `h1` per page, all by keyboard, what opens takes the focus and gives it back; a new page goes in `PAGES` of `admin/src/test/accessibility.test.tsx` (axe)
 
 Breaking a guideline means changing `ADR.md` in the same PR, with the reason.
 

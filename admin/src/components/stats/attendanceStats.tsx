@@ -15,7 +15,7 @@ type Look = Training['outcome'] | 'joined' | 'missed' | 'unknown'
 /** How a bar looks: by outcome for everyone, by whether you were in for yourself. */
 const LOOKS: Record<Look, { label: string; colors: { fill: string; stroke?: string; strokeDasharray?: string } }> = {
   held: { label: 'Enough players', colors: { fill: 'var(--chart-held)' } },
-  lowAttendance: { label: 'Too few players', colors: { fill: 'var(--chart-low)' } },
+  lowAttendance: { label: 'Too few players', colors: { fill: 'var(--chart-low)', stroke: 'var(--control)' } },
   cancelled: { label: 'Cancelled', colors: { fill: 'var(--muted-foreground)' } },
   joined: { label: 'You were in', colors: { fill: 'var(--chart-held)' } },
   missed: { label: 'You were not in', colors: { fill: 'var(--muted)', stroke: 'var(--chart-absent)' } },
