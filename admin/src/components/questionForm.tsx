@@ -1,6 +1,7 @@
 import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate} from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
 import { DIFFICULTIES, MODES, quizQuestionSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/ui/form'
@@ -60,7 +61,10 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
                     </div>
                   ))}
                   <options.Errors />
-                  <Button variant="outline" size="sm" className="self-start" onClick={() => { options.pushValue('') }}>Add a wrong option</Button>
+                  <Button variant="outline" size="sm" className="self-start" onClick={() => { options.pushValue('') }}>
+                    <Plus aria-hidden className="size-4" />
+                    Add a wrong option
+                  </Button>
                 </div>
               )}
             </form.AppField>

@@ -32,10 +32,12 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
     <form.AppForm>
       <form.Form className="flex flex-wrap items-center gap-2">
         {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
-        <form.Field name="reason">
-          {field => <Input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="max-sm:order-first max-sm:w-full" />}
-        </form.Field>
-        <Button type="submit" variant="outline" size="sm" disabled={review.isPending}>Reject</Button>
+        <div className="flex w-full gap-2">
+          <form.Field name="reason">
+            {field => <Input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="min-w-0 flex-1" />}
+          </form.Field>
+          <Button type="submit" variant="outline" size="sm" disabled={review.isPending}>Reject</Button>
+        </div>
         <Refusal error={review.error} className="w-full" />
       </form.Form>
     </form.AppForm>

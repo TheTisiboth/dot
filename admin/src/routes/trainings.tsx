@@ -211,7 +211,7 @@ function Trainings() {
       id: 'actions',
       header: 'Actions',
       cell: ({ row: { original: { state, scheduledAt, announceable } } }) => (
-        <span className="inline-flex gap-1">
+        <span className="inline-flex gap-1.5">
           {[...(announceable ? ['announce' as const] : []), ...ACTIONS[state]].map(action => (
             <Button key={action} variant="outline" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}>
               <ActionIcon action={action} />

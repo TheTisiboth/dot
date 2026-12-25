@@ -1,20 +1,23 @@
 import { type VariantProps, cva } from 'class-variance-authority'
 import { type ComponentProps } from 'react'
 
+/** A thick lower edge, as on a key: fields have the same outline, but not this. Gone while pressed. */
+const KEY = 'border-2 shadow-[0_3px_0_var(--edge)] active:translate-y-[3px] active:shadow-none'
+
 /** shadcn/ui's button styles, for links that look like buttons. */
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-control text-sm font-semibold transition-[background-color,translate] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 rounded-control text-sm font-semibold transition-[background-color,translate,box-shadow] duration-150 disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
         /** What the page or the form is for: one in sight, in the tram's yellow. */
-        default: 'border-2 border-ink bg-tram text-ink hover:bg-tram-light',
+        default: `${KEY} [--edge:var(--ink)] border-ink bg-tram text-ink hover:bg-tram-light`,
         /** Any other than the main one: next to it, or alone. */
-        outline: 'paper border-2 border-control bg-field hover:bg-muted',
+        outline: `paper ${KEY} [--edge:var(--control)] border-control bg-field hover:bg-muted`,
         /** Bare until hovered, so only where its place already says it can be pressed: a day of a calendar, a table's header, a cross in a pill. */
         ghost: 'hover:bg-muted',
         /** Deletes or removes something: no way back but adding it again. */
-        danger: 'border-2 border-danger bg-field text-danger hover:bg-danger-soft',
+        danger: `${KEY} [--edge:var(--danger)] border-danger bg-field text-danger hover:bg-danger-soft`,
         /** In a PillGroup on the green of the page, for links. */
         menu: 'hover:bg-white/15 aria-[current=page]:text-ink aria-[current=page]:hover:bg-transparent',
         /** In a `boxed` PillGroup, for buttons with `aria-pressed` and `Tabs`. */

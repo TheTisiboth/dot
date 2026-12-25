@@ -325,6 +325,7 @@ test('a guest sees how many play, is told why there are no names, and that nothi
 
   expect(await screen.findByText(/^FMP/)).toBeInTheDocument()
   expect(screen.getAllByRole('img', { name: '1 joining' })).toHaveLength(2)
+  expect(screen.getByRole('heading', { name: 'Players' })).toBeInTheDocument()
   expect(screen.getByText(/Only the team sees/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: OUT }))
 

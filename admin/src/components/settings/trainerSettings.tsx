@@ -1,13 +1,14 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useStore } from '@tanstack/react-form'
 import { Link } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
 import { trainerSettingsSchema } from '#contract'
 import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberText } from '@/components/settings/settingsSection'
 import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Tabs, tab } from '@/components/ui/tabs'
+import { Folder, folderTab } from '@/components/ui/folder'
 import { daysUntil, formatDays } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -127,32 +128,41 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
                 <form.AppField name="trainingBreak.to">{field => <field.TextField type="date" label="Last day without training" from={trainingBreak.from} />}</form.AppField>
               </div>
             )}
-            <Tabs label="Season">
-              {SEASONS.map(name => <Link key={name} to="/settings" search={previous => ({ ...previous, season: name })} replace resetScroll={false} {...tab(name === season)}>{SEASON_LABELS[name]}</Link>)}
-            </Tabs>
-            {isInvalid(errors, [`seasons.${otherSeason}`]) && <Alert>{`Nothing can be saved yet, fix this season first: ${SEASON_LABELS[otherSeason]}`}</Alert>}
-            <form.AppField name={`seasons.${season}.startDate`}>{field => <field.YearlyDateField label="Starts every year on" hint="The season runs until the other one starts." />}</form.AppField>
-            <form.AppField key={`${season} practices`} name={`seasons.${season}.practices`} mode="array">
-              {practices => (
-                <fieldset className="flex flex-col gap-3">
-                  <legend className="mb-2 text-sm font-medium">Weekly trainings</legend>
-                  {practices.state.value.map((_, index) => (
-                    <div key={`practice-${String(index)}`} className="flex flex-wrap items-end gap-3">
-                      <form.AppField name={`seasons.${season}.practices[${index}].day`}>{field => <field.WeekdayField label="Day" />}</form.AppField>
-                      <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeField label="Start time" />}</form.AppField>
-                      <Button variant="danger" size="sm" onClick={() => { practices.removeValue(index) }}>Remove</Button>
-                    </div>
-                  ))}
-                  <practices.Errors />
-                  <Button variant="outline" size="sm" className="self-start" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }}>Add a weekly training</Button>
-                </fieldset>
-              )}
-            </form.AppField>
-            <form.AppField name={`seasons.${season}.location.name`}>{field => <field.TextField label="Place" />}</form.AppField>
-            <form.AppField name={`seasons.${season}.location.url`}>{field => <field.TextField label="Map link" optional />}</form.AppField>
-            <form.AppField name={`seasons.${season}.minAttendance`}>{field => <field.NumberField label="Players needed" hint="With fewer, the bot reminds the team, then alerts the trainers." />}</form.AppField>
-            <form.AppField name={`seasons.${season}.throwingMinutesBefore`}>{field => <field.NumberField label="Throwing starts" unit="minutes before the training" hint="0 for no throwing." />}</form.AppField>
-            <form.AppField name={`seasons.${season}.keyRequestEnabled`}>{field => <field.CheckboxField label="Ask who brings the hall key" />}</form.AppField>
+            <Folder
+              title="Winter and summer"
+              hint="Each season has its own start, trainings, place and players needed."
+              label="Season"
+              tabs={
+                SEASONS.map(name => <Link key={name} to="/settings" search={previous => ({ ...previous, season: name })} replace resetScroll={false} {...folderTab(name === season)}>{SEASON_LABELS[name]}</Link>)
+              }
+            >
+              {isInvalid(errors, [`seasons.${otherSeason}`]) && <Alert>{`Nothing can be saved yet, fix this season first: ${SEASON_LABELS[otherSeason]}`}</Alert>}
+              <form.AppField name={`seasons.${season}.startDate`}>{field => <field.YearlyDateField label="Starts every year on" hint="The season runs until the other one starts." />}</form.AppField>
+              <form.AppField key={`${season} practices`} name={`seasons.${season}.practices`} mode="array">
+                {practices => (
+                  <fieldset className="flex flex-col gap-3">
+                    <legend className="mb-2 text-sm font-medium">Weekly trainings</legend>
+                    {practices.state.value.map((_, index) => (
+                      <div key={`practice-${String(index)}`} className="flex flex-wrap items-end gap-3">
+                        <form.AppField name={`seasons.${season}.practices[${index}].day`}>{field => <field.WeekdayField label="Day" />}</form.AppField>
+                        <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeField label="Start time" />}</form.AppField>
+                        <Button variant="danger" size="sm" onClick={() => { practices.removeValue(index) }}>Remove</Button>
+                      </div>
+                    ))}
+                    <practices.Errors />
+                    <Button variant="outline" size="sm" className="self-start" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }}>
+                      <Plus aria-hidden className="size-4" />
+                      Add a weekly training
+                    </Button>
+                  </fieldset>
+                )}
+              </form.AppField>
+              <form.AppField name={`seasons.${season}.location.name`}>{field => <field.TextField label="Place" />}</form.AppField>
+              <form.AppField name={`seasons.${season}.location.url`}>{field => <field.TextField label="Map link" optional />}</form.AppField>
+              <form.AppField name={`seasons.${season}.minAttendance`}>{field => <field.NumberField label="Players needed" hint="With fewer, the bot reminds the team, then alerts the trainers." />}</form.AppField>
+              <form.AppField name={`seasons.${season}.throwingMinutesBefore`}>{field => <field.NumberField label="Throwing starts" unit="minutes before the training" hint="0 for no throwing." />}</form.AppField>
+              <form.AppField name={`seasons.${season}.keyRequestEnabled`}>{field => <field.CheckboxField label="Ask who brings the hall key" />}</form.AppField>
+            </Folder>
           </SettingsSection>
         </SettingsSections>
       </form.SavedForm>
