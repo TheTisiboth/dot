@@ -16,16 +16,6 @@ export const sentPosts = (database: Database): TrainingHistory & TrainingStore =
     return announcement?.messageId
   },
 
-  async hasAttendanceReminder(chat, announcementId) {
-    const announcement = await database.trainingMessage.findUnique({ where: { chatId_messageId: { chatId: chat.chatId, messageId: announcementId } } })
-    if (!announcement) return false
-    return await database.trainingMessage.count({ where: { ...inChat(chat), trainingAt: announcement.trainingAt, post: 'attendanceReminder' } }) > 0
-  },
-
-  async hasCancellationNotice(chat, since) {
-    return await database.trainingMessage.count({ where: { ...inChat(chat), post: 'cancellationNotice', sentAt: { gte: since } } }) > 0
-  },
-
   async hasSent(chat, trainingAt, post) {
     return await database.trainingMessage.count({ where: { ...inChat(chat), trainingAt, post } }) > 0
   },

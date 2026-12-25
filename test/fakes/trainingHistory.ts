@@ -6,22 +6,18 @@ export interface ChatHistory {
   /** The training post, or undefined when it cannot be found */
   postId?: number;
   thumbsUp: number;
-  attendanceReminder: boolean;
-  cancellationNotice: boolean;
 }
 
 export const TRAINING_POST_ID = 42
 
 /** Reads a scripted history instead of the database; the announcements in `rows`, if any, come first. */
 export const makeFakeTrainingHistory = (history: Partial<ChatHistory> = {}, rows?: Pick<TrainingHistory, 'findAnnouncement'>) => {
-  const chat: ChatHistory = { postId: TRAINING_POST_ID, thumbsUp: 0, attendanceReminder: false, cancellationNotice: false, ...history }
+  const chat: ChatHistory = { postId: TRAINING_POST_ID, thumbsUp: 0, ...history }
 
   return {
     chat,
     findAnnouncement: async (...asked: Parameters<TrainingHistory['findAnnouncement']>) => await rows?.findAnnouncement(...asked) ?? chat.postId,
-    getThumbsUpCount: async () => chat.thumbsUp,
-    hasAttendanceReminder: async () => chat.attendanceReminder,
-    hasCancellationNotice: async () => chat.cancellationNotice
+    getThumbsUpCount: async () => chat.thumbsUp
   }
 }
 
