@@ -46,8 +46,8 @@ function NumberField({ label, unit, hint, step, optional = false }: { label: str
   )
 }
 
-/** Text, on several lines when `multiline`, a day or a time by `type`; blank means none when `optional`, which a day shows as its `fallback`; `notPast`: no day before today, `from`: none before that day. */
-function TextField({ label, hint, placeholder, fallback, optional = false, multiline = false, rows, notPast = false, from, type = 'text' }: { label: string; hint?: string; placeholder?: string; fallback?: string; optional?: boolean; multiline?: boolean; rows?: number; notPast?: boolean; from?: string; type?: 'text' | 'date' | 'time' | 'url' }) {
+/** Text, on several lines when `multiline`, a day or a time by `type`; blank means none when `optional`, which a day shows as its `fallback`; `from`: no day before that one. */
+function TextField({ label, hint, placeholder, fallback, optional = false, multiline = false, rows, from, type = 'text' }: { label: string; hint?: string; placeholder?: string; fallback?: string; optional?: boolean; multiline?: boolean; rows?: number; from?: string; type?: 'text' | 'date' | 'time' | 'url' }) {
   const field = useFieldContext<string | null | undefined>()
   const value = field.state.value ?? ''
   const change = (text: string) => { field.handleChange(optional && text === '' ? undefined : text) }
@@ -55,7 +55,7 @@ function TextField({ label, hint, placeholder, fallback, optional = false, multi
   const control = { 'name': field.name, value, 'onChange': ({ target }: { target: { value: string } }) => { change(target.value) }, 'onBlur': field.handleBlur, placeholder, 'aria-invalid': invalid }
   return (
     <Labelled label={optional ? `${label} (optional)` : label}>
-      {type === 'date' && <DatePicker value={value} onPick={change} clearable={optional} notPast={notPast} from={from} fallback={fallback} invalid={invalid} />}
+      {type === 'date' && <DatePicker value={value} onPick={change} clearable={optional} from={from} fallback={fallback} invalid={invalid} />}
       {type === 'time' && <TimePicker value={value} onPick={change} invalid={invalid} />}
       {(type === 'text' || type === 'url') && (multiline ? <Textarea {...control} rows={rows} /> : <Input {...control} type={type} />)}
       <Hint>{hint}</Hint>

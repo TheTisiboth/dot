@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_PAGE, USUAL } from './fixtures'
+import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_PAGE, USUAL, dayIn } from './fixtures'
 import { clientWith, pick, pickDay, renderAt } from './render'
 
 const LATER = new Date(2027, 5, 16, 19, 0)
@@ -10,7 +10,7 @@ const CANCEL = 'Cancel training'
 const ANNOUNCE = 'Announce now'
 const UNANNOUNCED = [...TRAININGS, { ...TRAININGS[0], scheduledAt: LATER, startsAt: LATER, announced: null, announceable: true }]
 const ADD = 'Add a training'
-const FRIDAY = '2027-06-11'
+const EXTRA_DAY = dayIn(30)
 
 test('the trainings page lists each training with its status, why and by whom it changed, and count, and offers what applies to it', async () => {
   renderAt(clientWith(async () => ADMIN), TRAININGS_PAGE)
@@ -200,8 +200,8 @@ test('a training is added on the date picked, from the usual time and place unle
     }
   }), TRAININGS_PAGE)
 
-  expect(await pickDate(FRIDAY)).toHaveValue(USUAL.location.name)
-  expect(asked).toEqual([{ date: FRIDAY }])
+  expect(await pickDate(EXTRA_DAY)).toHaveValue(USUAL.location.name)
+  expect(asked).toEqual([{ date: EXTRA_DAY }])
   expect(screen.getByRole('combobox', { name: 'Start time' })).toHaveTextContent(USUAL.time)
   // Added too late for the automatic announcement
   expect(screen.getByText(new RegExp(ANNOUNCE))).toBeInTheDocument()
@@ -209,16 +209,27 @@ test('a training is added on the date picked, from the usual time and place unle
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByRole('cell', { name: 'Extra' })).toBeInTheDocument()
-  expect(calls).toEqual([{ date: FRIDAY, time: '10:15', location: USUAL.location }])
+  expect(calls).toEqual([{ date: EXTRA_DAY, time: '10:15', location: USUAL.location }])
   expect(screen.queryByLabelText('Date')).not.toBeInTheDocument()
   expect(screen.getAllByRole('button', { name: CANCEL })).toHaveLength(2)
+})
+
+test('a training cannot be added on a past day', async () => {
+  renderAt(clientWith(async () => ADMIN, { addTraining: async () => null }), TRAININGS_PAGE)
+
+  fireEvent.click(await screen.findByRole('button', { name: ADD }))
+  const picker = screen.getByRole('combobox', { name: 'Date' })
+  const empty = picker.textContent
+  await pickDay(picker, dayIn(-1))
+
+  expect(picker).toHaveTextContent(empty)
 })
 
 test('a refused training says why and keeps what was typed', async () => {
   const refusal = new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' })
   renderAt(clientWith(async () => ADMIN, { addTraining: async () => { throw refusal } }), TRAININGS_PAGE)
 
-  fireEvent.change(await pickDate(FRIDAY), { target: { value: 'Gym' } })
+  fireEvent.change(await pickDate(EXTRA_DAY), { target: { value: 'Gym' } })
   fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)

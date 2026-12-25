@@ -51,8 +51,8 @@ function Picker({ text, placeholder, invalid, children }: { text: string | undef
 
 const isoDay = (date: Date): string => `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`
 
-/** A day, YYYY-MM-DD, or '' for none, shown as the `fallback` day if any; `clearable` lets it go back to none, `notPast` greys out the days before today, `from` those before that day, if any. */
-export function DatePicker({ value, onPick, clearable = false, notPast = false, from = '', fallback = '', invalid }: { value: string; onPick: (day: string) => void; clearable?: boolean; notPast?: boolean; from?: string; fallback?: string; invalid?: boolean }) {
+/** A day, YYYY-MM-DD, today or later, or '' for none, shown as the `fallback` day if any; `clearable` lets it go back to none, `from` greys out the days before that day too, if any. */
+export function DatePicker({ value, onPick, clearable = false, from = '', fallback = '', invalid }: { value: string; onPick: (day: string) => void; clearable?: boolean; from?: string; fallback?: string; invalid?: boolean }) {
   const shown = value === '' ? fallback : value
   const selected = shown === '' ? undefined : dayStart(shown)
   const earliest = from === '' ? undefined : dayStart(from)
@@ -66,7 +66,7 @@ export function DatePicker({ value, onPick, clearable = false, notPast = false, 
             autoFocus
             selected={selected}
             defaultMonth={selected ?? earliest}
-            disabled={[notPast && { before: new Date() }, earliest !== undefined && { before: earliest }]}
+            disabled={[{ before: new Date() }, earliest !== undefined && { before: earliest }]}
             onSelect={date => { onPick(isoDay(date)); close() }}
             weekStartsOn={1}
             showOutsideDays
