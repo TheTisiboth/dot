@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { ORPCError } from '@orpc/client'
 import { composeStories } from '@storybook/react-vite'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import axe from 'axe-core'
 import { type ComponentType } from 'react'
 import { expect, test } from 'vitest'
@@ -39,6 +39,8 @@ const stories = Object.entries(storyFiles).flatMap(([path, file]) => Object.entr
 
 test.each(stories)('the story %s is accessible', async (_, Story) => {
   const { container } = render(<Story />)
+  // Those with links show once their router is ready
+  await waitFor(() => { expect(container).not.toBeEmptyDOMElement() })
 
   // A component alone is in no page
   expect(await violations(container, ['region', 'heading-order', 'page-has-heading-one'])).toEqual([])
@@ -58,11 +60,14 @@ const contrast = (one: string, other: string) => {
   const [dark, light] = [luminance(colorOf(one)), luminance(colorOf(other))].sort((a, b) => a - b)
   return (light + 0.05) / (dark + 0.05)
 }
-const LIGHT = ['background', 'card', 'muted']
+const PAPERS = ['card', 'field', 'muted', 'success-soft', 'warning-soft']
 
 test.each([
-  ...LIGHT.flatMap(paper => [['foreground', paper, 4.5], ['muted-foreground', paper, 4.5], ['control', paper, 3], ['ring', paper, 3]] as const),
-  ['primary-foreground', 'primary', 4.5], ['foreground', 'tram', 4.5], ['tram', 'primary', 3], ['tram', 'foreground', 3], ['chart-quiz', 'card', 3], ['chart-absent', 'card', 3]
+  ...PAPERS.flatMap(paper => [['foreground', paper, 4.5], ['muted-foreground', paper, 4.5], ['control', paper, 3], ['ring', paper, 3]] as const),
+  ...['status-neutral', 'status-success', 'status-danger', 'tram'].flatMap(fill => [['ink', fill, 4.5], [fill, 'primary', 3]] as const),
+  ['on-ground', 'primary', 4.5], ['on-ground-muted', 'primary', 4.5], ['tram', 'ink', 3],
+  ['primary-foreground', 'primary', 4.5], ['ink', 'tram-light', 4.5], ['success', 'success-soft', 4.5], ['warning', 'warning-soft', 4.5], ['danger', 'danger-soft', 4.5], ['danger', 'card', 4.5], ['danger', 'field', 4.5],
+  ['chart-quiz', 'card', 3], ['chart-absent', 'card', 3]
 ] as const)('%s is seen on %s, %d to 1', (color, paper, least) => {
   expect(contrast(color, paper)).toBeGreaterThanOrEqual(least)
 })

@@ -1,7 +1,7 @@
 import { useLocation } from '@tanstack/react-router'
 import { useState } from 'react'
 import disc from '@/assets/disc.svg'
-import dog from '@/assets/dog.png'
+import dog from '@/assets/dog.svg'
 import gate from '@/assets/gate.svg'
 import hedge from '@/assets/hedge.svg'
 import tram from '@/assets/tram.svg'
@@ -53,8 +53,8 @@ export function Scene() {
   const [rides, setRides] = useState(0)
   return (
     <div aria-hidden className="pointer-events-none">
-      {/* Fixed only where the margins beside the page can hold it: narrower, it waits at the end of the page, never behind the content */}
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-64 overflow-x-clip xl:fixed">
+      {/* At the end of the page, never behind the content, which stands on the same green */}
+      <div className="absolute inset-x-0 bottom-0 -z-10 h-64 overflow-x-clip">
         <img src={gate} alt="" className="absolute bottom-12 left-3 w-28" />
         <img src={waterTower} alt="" className="absolute right-4 bottom-12 h-40" />
         <div className="absolute inset-x-0 bottom-12 h-14 bg-size-[auto_100%] bg-repeat-x" style={{ backgroundImage: `url("${hedge}")` }} />

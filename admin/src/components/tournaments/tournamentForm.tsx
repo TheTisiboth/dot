@@ -2,7 +2,7 @@ import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, useNavigate} from '@tanstack/react-router'
 import { tournamentSchema } from '#contract'
-import { useAppForm } from '@/components/form'
+import { useAppForm } from '@/components/ui/form'
 import { Alert } from '@/components/ui/alert'
 import { Group } from '@/components/ui/group'
 import { Refusal } from '@/components/ui/refusal'
@@ -34,7 +34,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
   if (save.data?.teamTold === 'failed') return (
     <div className="flex flex-col items-start gap-2 text-sm">
       <Alert>Saved, but the bot could not tell the team: write to them in the tournament chat.</Alert>
-      <Link to="/tournaments/$id" params={{ id: String(save.data.id) }} className="underline">Open the tournament</Link>
+      <Link to="/tournaments/$id" params={{ id: String(save.data.id) }} className="link">Open the tournament</Link>
     </div>
   )
 
@@ -58,6 +58,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
             <Group title="Our application">
               <form.AppField name="applicantIds">{field => <field.MembersField label="In charge of applying" members={members} hint="Not in the list? They need to log in to the panel once." />}</form.AppField>
               <form.AppField name="applyBy">{field => <field.TextField label="Apply by" type="date" optional hint="Empty if not announced yet" />}</form.AppField>
+              {!stored && <form.AppField name="withAnswers">{field => <field.CheckboxField label="Let the team answer in the tournament chat" hint="Unticked, the post there only announces it" />}</form.AppField>}
             </Group>
             {stored && stored.candidates.length > 0 && (
               <Group title="Our team">
@@ -80,7 +81,6 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
             <form.AppField name="notes">{field => <field.TextField label="More info" optional multiline />}</form.AppField>
           </Group>
         </div>
-        {!stored && <form.AppField name="withAnswers">{field => <field.CheckboxField label="Let the team answer in the tournament chat" hint="Unticked, the post there only announces it" />}</form.AppField>}
         <form.SubmitButton>{stored ? 'Save' : 'Add'}</form.SubmitButton>
         <Refusal error={save.error} className="text-sm" />
       </form.Form>

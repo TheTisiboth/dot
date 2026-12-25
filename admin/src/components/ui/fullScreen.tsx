@@ -32,7 +32,7 @@ export function FullScreen({ label, index, count, caption, onTurn, onClose, chil
         if (key === 'ArrowLeft') turn(-1)
         if (key === 'ArrowRight') turn(1)
       }}
-      className="fixed inset-0 m-0 size-full max-h-none max-w-none flex-col overflow-hidden bg-foreground text-primary-foreground [--ring:var(--tram)] outline-none open:flex"
+      className="fixed inset-0 m-0 size-full max-h-none max-w-none flex-col overflow-hidden ground bg-ink outline-none open:flex"
     >
       <div className="flex shrink-0 items-center justify-between p-3 text-sm">
         <span>{count > 1 && `${index + 1} of ${count}`}</span>

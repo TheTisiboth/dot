@@ -6,7 +6,7 @@ export default meta
 
 export const OnHover: StoryObj<typeof Tooltip> = {
   render: args => (
-    <button type="button" className="group relative mt-8 underline">
+    <button type="button" className="group relative mt-8 link">
       Hover or focus me
       <Tooltip {...args} />
     </button>

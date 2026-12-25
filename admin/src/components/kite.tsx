@@ -93,7 +93,7 @@ export function Kite() {
   }
 
   return (
-    <div ref={box} className="absolute right-24 bottom-30 w-12 will-change-[translate] motion-reduce:translate-none! xl:right-3 xl:bottom-64 xl:w-14">
+    <div ref={box} className="absolute right-24 bottom-30 w-12 will-change-[translate] motion-reduce:translate-none! xl:right-64 xl:w-14">
       <div className="origin-bottom-right motion-safe:animate-sway">
         <img src={kite} alt="" />
         {/* Around the sail only, not the string */}

@@ -1,8 +1,8 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
-import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
-import { useAppForm } from '@/components/form'
+import { DataTable, columnsOf, tableSearchSchema } from '@/components/ui/dataTable'
+import { useAppForm } from '@/components/ui/form'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -64,7 +64,7 @@ function ChangeText({ kind, questionId, question, answer }: Request) {
       {`${KIND_LABELS[kind]} `}
       <code className="text-xs text-muted-foreground">{questionId}</code>
       {' '}
-      {kind === 'create' ? question : <Link to="/quiz/$id" params={{ id: questionId }} className="underline hover:no-underline">{question}</Link>}
+      {kind === 'create' ? question : <Link to="/quiz/$id" params={{ id: questionId }} className="link">{question}</Link>}
       {answer && <p className="text-muted-foreground">{`✅ ${answer}`}</p>}
     </div>
   )
@@ -77,12 +77,12 @@ const effectBelow = ({ kind, effect }: Request) => {
   if (effect?.stale) return <p className={QUIET}>This question was edited after the request was made, so it can't be approved. Reject it and ask for a new one.</p>
   if (!effect?.changes.length) return kind === 'update' && effect && <p className={QUIET}>No difference with the question as it is now.</p>
   return (
-    <dl className="flex flex-col gap-2 rounded-md bg-muted p-3 whitespace-pre-line">
+    <dl className="flex flex-col gap-2 rounded-control bg-muted p-3 whitespace-pre-line">
       {effect.changes.map(({ field, removed, added }) => (
         <div key={field}>
           <dt className={QUIET}>{field}</dt>
-          {removed.map(text => <dd key={text} className="text-red-700"><del>{text}</del></dd>)}
-          {added.map(text => <dd key={text} className="text-green-800"><ins className="no-underline">{text}</ins></dd>)}
+          {removed.map(text => <dd key={text} className="text-danger"><del>{text}</del></dd>)}
+          {added.map(text => <dd key={text} className="text-success"><ins className="no-underline">{text}</ins></dd>)}
         </div>
       ))}
     </dl>

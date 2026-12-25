@@ -1,10 +1,12 @@
 import { ORPCError } from '@orpc/client'
 import { useSuspenseQuery } from '@tanstack/react-query'
+import { Pencil } from 'lucide-react'
 import { useState } from 'react'
-import { BackLink } from '@/components/backLink'
+import { NotFound } from '@/components/notFound'
+import { BackLink } from '@/components/ui/backLink'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardTitle } from '@/components/ui/card'
 import { Page } from '@/components/ui/page'
 import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { FLAG_REASON_LABELS, formatDateTime } from '@/format'
@@ -17,14 +19,9 @@ export const Route = createFileRoute('/quiz/$id')({
   ]).catch((error: unknown) => {
     throw error instanceof ORPCError && error.code === 'NOT_FOUND' ? notFound() : error
   }),
-  notFoundComponent: QuestionNotFound,
+  notFoundComponent: () => <NotFound to="/quiz" />,
   component: QuizQuestion
 })
-
-/** An unknown id, inside the layout. */
-function QuestionNotFound() {
-  return <Page back={<BackLink to="/quiz" />} title="No question with this id" />
-}
 
 const timesAsked = (times: number): string => {
   if (times === 0) return 'Never asked'
@@ -45,7 +42,10 @@ function QuizQuestion() {
       beside={<code className="text-xs text-muted-foreground">{question.id}</code>}
       actions={(
         <>
-          <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'edit', size: 'sm' })}>Edit</Link>
+          <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+            <Pencil aria-hidden className="size-4" />
+            Edit
+          </Link>
           <Button variant="outline" size="sm" aria-expanded={archiving} onClick={() => { setArchiving(!archiving) }}>{archived ? 'Unarchive' : 'Archive'}</Button>
         </>
       )}
@@ -53,7 +53,7 @@ function QuizQuestion() {
       {archiving && <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(false) }} />}
       {question.flags.length > 0 && (
         <Card aria-label="Flags">
-          <h2 className="font-semibold">{question.flags.length === 1 ? '🚩 Flagged by 1 person' : `🚩 Flagged by ${question.flags.length} people`}</h2>
+          <CardTitle>{question.flags.length === 1 ? '🚩 Flagged by 1 person' : `🚩 Flagged by ${question.flags.length} people`}</CardTitle>
           <ul>{question.flags.map(({ reason, flaggedAt }) => <li key={`${reason} ${flaggedAt.getTime()}`}>{`${FLAG_REASON_LABELS[reason]}, ${formatDateTime(flaggedAt)}`}</li>)}</ul>
           <p className="text-muted-foreground">Flags clear once the question is edited or archived.</p>
         </Card>
@@ -65,7 +65,7 @@ function QuizQuestion() {
           <p className="whitespace-pre-line font-medium">{question.poll}</p>
           <ol className="flex flex-col gap-1">
             {question.options.map((option, index) => (
-              <li key={option} className={index === question.correctOptionId ? 'font-medium text-green-800' : undefined}>
+              <li key={option} className={index === question.correctOptionId ? 'font-medium text-success' : undefined}>
                 {index === question.correctOptionId ? `✓ ${option}` : option}
               </li>
             ))}
@@ -78,10 +78,10 @@ function QuizQuestion() {
           {question.answerImage && <img src={question.answerImage} alt="Sent with the answer" className="max-w-xs" />}
         </Card>
       </div>
-      <section aria-label="History">
-        <h2 className="font-semibold">{timesAsked(question.askedAt.length)}</h2>
+      <Card aria-label="History">
+        <CardTitle>{timesAsked(question.askedAt.length)}</CardTitle>
         <ul>{question.askedAt.map(at => <li key={at.getTime()}>{formatDateTime(at)}</li>)}</ul>
-      </section>
+      </Card>
     </Page>
   )
 }

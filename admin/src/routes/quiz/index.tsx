@@ -1,9 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { DIFFICULTIES, MODES } from '#contract'
 import { ArchiveQuestion } from '@/components/archiveQuestion'
-import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
+import { DataTable, columnsOf, tableSearchSchema } from '@/components/ui/dataTable'
 import { type Filters, QuizFilters, matchesFilters, quizFiltersSchema } from '@/components/quizFilters'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -32,12 +33,12 @@ function QuizTable() {
 
   const refine = (change: Filters) => { void navigate({ search: previous => ({ ...previous, ...change, page: undefined }), replace: true }) }
   const columns = column.columns([
-    column.accessor('id', { header: 'Id', sortFn: 'alphanumeric', cell: ({ row }) => <code className="text-xs text-muted-foreground">{row.original.id}</code> }),
     column.accessor('question', {
       header: 'Question',
       sortFn: 'text',
-      cell: ({ row: { original: { id, question } } }) => <Link to="/quiz/$id" params={{ id }} className="line-clamp-2 min-w-64 underline hover:no-underline">{question}</Link>
+      cell: ({ row: { original: { id, question } } }) => <Link to="/quiz/$id" params={{ id }} className="line-clamp-2 sm:min-w-56 link">{question}</Link>
     }),
+    column.accessor('id', { header: 'Id', sortFn: 'alphanumeric', cell: ({ row }) => <code className="text-xs text-muted-foreground">{row.original.id}</code> }),
     column.accessor(({ difficulty }) => DIFFICULTIES.indexOf(difficulty), { id: 'difficulty', header: 'Level', sortFn: 'basic', cell: ({ row }) => row.original.difficulty }),
     column.accessor(({ modes }) => modes.length === MODES.length ? 'both' : modes.join(', '), { id: 'modes', header: 'Indoor / outdoor', sortFn: 'text' }),
     column.accessor(({ signal }) => signal ? 'Hand signal' : 'Rules', { id: 'signal', header: 'Type', sortFn: 'text' }),
@@ -61,7 +62,15 @@ function QuizTable() {
   ])
 
   return (
-    <Page title="Quiz" actions={<Link to="/quiz/new" className={buttonVariants({ size: 'sm' })}>Add a question</Link>}>
+    <Page
+      title="Quiz"
+      actions={(
+        <Link to="/quiz/new" className={buttonVariants({ size: 'sm' })}>
+          <Plus aria-hidden className="size-4" />
+          Add a question
+        </Link>
+      )}
+    >
       <QuizFilters filters={filters} onChange={refine} />
       <DataTable
         columns={columns}

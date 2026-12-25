@@ -526,14 +526,19 @@ calendars ignore the panel's colours and font, and look different on every phone
 **Decision:**
 - The panel's controls and recurring pieces come from its design system, `admin/src/components/ui/`
   (shadcn/ui style, Tailwind, the tokens of `index.css`): button, select, date and time pickers,
-  checkbox and radio, input, card, group, pill, alert. A page composes them, never restyles them, and
+  checkbox and radio, input, card, group, pill, alert, speech, the form's fields, filters, table, chart. A page composes them, never restyles them, and
   never uses a native `<select>` nor a date or time input.
 - A piece needed twice, or a control the design system lacks, is added there first, then used.
 - Every page is a `Page`: a link back if it was opened from a list, its title, its actions, then content
   over the full width; a form is in two columns on a wide screen, never a narrow one beside an empty half.
 - What can be pressed looks it before the mouse is on it: a button has a background or a border, a link
-  its underline. Bare (`ghost`) only where the place says it: a day of a calendar, a table's header.
-- What a button opens in place is a `Panel`, below it; the button stays. Views of a page are `Tabs`.
+  its underline. Bare (`ghost`) only where the place says it: a day of a calendar, a table's header, the menu.
+- One title per place: `Page` for the page, `SectionTitle` on the ground, `CardTitle` in a card. Words that
+  lead somewhere take the `link` class. What is known of something is `Facts`; a list's filters are `Filters`.
+- Every chart is a `Chart`, with its `Legend`, `ChartTooltip` and axes: as wide as its card, no empty strip beside it.
+- What a button opens in place is a `Panel`, below it; the button stays. A yes or no is a `Confirm`. Views of a page are `Tabs`.
+- Every table is a `DataTable`: on a phone its rows become a list, sorted with a select. An empty list says so
+  in a `Speech`.
 - Each component has its stories next to it (`button.stories.tsx`), shown by Storybook
   (`npm run storybook -w admin`).
 - Popups (lists, calendars) come from Radix and react-day-picker, for the keyboard and screen readers;
@@ -573,7 +578,7 @@ hovered, and nothing checked any of it.
   opens takes the focus, and gives it back when it closes (`Panel`).
 - **Said:** a refused field is `aria-invalid`, its reason an `Alert`; what came of an action is a `status` or
   an `alert`.
-- **Big enough:** at least 24 by 24 px to press, 36 px for buttons and fields.
+- **Big enough:** at least 24 by 24 px to press, 40 px for buttons and fields.
 - **Calm:** movement only under `motion-safe`.
 - The browser's own element first, then Radix; never a `div` that is clicked, but in the scene, which is
   decoration and hidden from screen readers.
@@ -587,3 +592,37 @@ Escape (1.4.13); the kite and the dog's disc only stop with the device's reduced
 
 **Enforced by:** test (axe on every page and every story, contrast of the tokens, focus of a panel),
 review with a keyboard for the rest: axe finds only part of the problems.
+
+---
+
+## DOT-019: The panel looks like the club's drawings
+
+**Status:** Accepted
+
+**Context:** the panel had the team's green, but the rest (a cream sheet, grey cards in it, the Inter
+typeface) could have been any admin panel. The club has a look of its own: hand-drawn dogs, in thick black
+ink, on its jerseys and its disc.
+
+**Decision:** the panel is those drawings on the jersey.
+- **Two places to write:** the `ground`, jersey green with white text, and the `paper` of a shape, cream with
+  ink text. These two utilities of `index.css` set the text colours; a component never picks white or black itself.
+- **Shapes** lie straight on the ground: cream, a 2 px ink outline, slightly uneven corners, no shadow but
+  under popups. Never a sheet around the page, nor a card in a card: parts of a card are parted by a line.
+- **White** (`field`) is for what is pressed or typed in, and the dogs, so that it lifts off the cream.
+- **Tram yellow** is the main action, at most one per form or page header, and where you are in the menu.
+  Other buttons are white with an ink outline, those that delete with a red one. A status is a pill,
+  ink text on a filled colour: beige, yellow (someone waits), green (good) or red (bad), the same everywhere.
+  Without an outline it is only read; with one and an arrow it is a `Select` that changes it.
+- **Two typefaces:** Ubuntu Sans, the one on the disc, for everything to read or press; the handwriting
+  (`font-ink`) only for titles on the ground and what the dog says large.
+- **The dog speaks** (`Speech`) for the one thing a page is opened for, and when there is nothing to show. The
+  Dackel stretches to the disc as players come in (`DackelBar`). One dog per page, besides the scene.
+- **The scene** (dog, flowers, kite, water tower) closes each page, under its content; only the tram crosses the window.
+
+**Why:** what the team already wears needs no explaining, and few, strict roles for each colour keep it
+readable. Rejected: a handwritten typeface everywhere (hard to read small), a dark mode (the ground
+already is dark).
+
+**Consequence:** both typefaces are served with the panel. A new colour is a token with its role in `index.css`.
+
+**Enforced by:** test (contrast of the tokens on ground and paper), review for the rest.

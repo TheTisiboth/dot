@@ -77,8 +77,8 @@ function SelectField({ label, options }: { label: string; options: readonly stri
 function RadioField({ legend, labels }: { legend: string; labels: Record<string, string> }) {
   const field = useFieldContext<string | null | undefined>()
   return (
-    <fieldset className="flex flex-col gap-1 text-sm">
-      <legend>{legend}</legend>
+    <fieldset className="flex flex-col gap-1.5 text-sm">
+      <legend className="mb-1.5 font-medium">{legend}</legend>
       {Object.entries(labels).map(([value, text]) => (
         <label key={value} className="flex items-center gap-2">
           <Radio name={field.name} value={value} required checked={field.state.value === value} onChange={() => { field.handleChange(value) }} onBlur={field.handleBlur} />
@@ -107,11 +107,11 @@ function MembersField({ label, members, hint }: { label: string; members: Readon
   const picked = members.filter(({ id }) => ids.includes(id))
   return (
     <fieldset className="flex flex-col gap-1 text-sm">
-      <legend className="mb-1">{label}</legend>
+      <legend className="mb-1.5 font-medium">{label}</legend>
       {picked.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {picked.map(({ id, name }) => (
-            <li key={id} className="flex items-center gap-1 rounded-full bg-muted py-1 pl-3 pr-1">
+            <li key={id} className="flex items-center gap-1 rounded-control bg-muted py-1 pl-3 pr-1">
               {name}
               <Button variant="ghost" size="iconSm" aria-label={`Remove ${name}`} onClick={() => { field.handleChange(ids.filter(other => other !== id)) }}><X aria-hidden className="size-4" /></Button>
             </li>
@@ -149,8 +149,8 @@ function ChoicesField({ label, choices, labels = {} }: { label: string; choices:
   const field = useFieldContext<string[]>()
   const toggle = (choice: string, checked: boolean) => { field.handleChange(choices.filter(other => other === choice ? checked : field.state.value.includes(other))) }
   return (
-    <fieldset className="flex flex-col gap-1 text-sm">
-      <legend>{label}</legend>
+    <fieldset className="flex flex-col gap-1.5 text-sm">
+      <legend className="mb-1.5 font-medium">{label}</legend>
       {choices.map(choice => (
         <label key={choice} className="flex items-center gap-2">
           <Checkbox checked={field.state.value.includes(choice)} onChange={event => { toggle(choice, event.target.checked) }} />

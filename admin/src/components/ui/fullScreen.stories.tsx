@@ -14,7 +14,7 @@ function Numbers({ count }: { count: number }) {
       <Button onClick={() => { setOpen(true) }}>Open</Button>
       {open && (
         <FullScreen label="Numbers" index={index} count={count} caption={`Number ${index + 1}`} onTurn={setIndex} onClose={() => { setOpen(false) }}>
-          <div className="grid size-full place-items-center rounded-md bg-card text-6xl text-foreground">{index + 1}</div>
+          <div className="grid size-full place-items-center paper rounded-shape bg-card text-6xl">{index + 1}</div>
         </FullScreen>
       )}
     </>

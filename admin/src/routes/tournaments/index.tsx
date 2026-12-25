@@ -1,14 +1,16 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { CalendarDays, CircleQuestionMark } from 'lucide-react'
+import { CalendarDays, CircleQuestionMark, Plus } from 'lucide-react'
 import { z } from 'zod'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
-import { CARD } from '@/components/ui/card'
-import { Labelled } from '@/components/ui/labelled'
+import { Card, CardTitle } from '@/components/ui/card'
+import { FilterSelect, Filters } from '@/components/ui/filters'
 import { Page } from '@/components/ui/page'
-import { type Option, Select } from '@/components/ui/select'
+import { SectionTitle } from '@/components/ui/sectionTitle'
+import { type Option } from '@/components/ui/select'
+import { Speech } from '@/components/ui/speech'
 import { Tabs, tab } from '@/components/ui/tabs'
 import { APPLICATION_LABELS, AVAILABILITY_LABELS, dayStart, formatMonth } from '@/format'
 import { useOrpc } from '@/orpc'
@@ -54,17 +56,19 @@ const byMonth = (tournaments: Tournament[]) => tournaments.reduce<{ month: strin
 function TournamentCard({ tournament }: { tournament: Tournament }) {
   const { id, status, details: { name } } = tournament
   return (
-    <li className={`${CARD} flex flex-col gap-2`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-base font-semibold"><Link to="/tournaments/$id" params={{ id: String(id) }} className="underline hover:no-underline">{name}</Link></h3>
-        <StatusBadge status={status} />
-      </div>
-      <TournamentSummary tournament={tournament} />
-      <div className="mt-auto flex flex-col items-start gap-2 border-t border-border pt-3">
-        <Headcount {...tournament} />
-        {!isPast(tournament) && <MyAnswer tournament={tournament} />}
-        <Link to="/tournaments/$id" params={{ id: String(id) }} aria-label={`See players and details of ${name}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>See players and details</Link>
-      </div>
+    <li className="flex">
+      <Card className="flex w-full flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle as="h3" className="min-w-0"><Link to="/tournaments/$id" params={{ id: String(id) }} className="link">{name}</Link></CardTitle>
+          <StatusBadge status={status} />
+        </div>
+        <TournamentSummary tournament={tournament} />
+        <div className="mt-auto flex flex-col items-start gap-2 border-t border-border pt-3">
+          <Headcount {...tournament} />
+          {!isPast(tournament) && <MyAnswer tournament={tournament} />}
+          <Link to="/tournaments/$id" params={{ id: String(id) }} aria-label={`See players and details of ${name}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>See players and details</Link>
+        </div>
+      </Card>
     </li>
   )
 }
@@ -89,7 +93,10 @@ function Tournaments() {
             <CalendarDays aria-hidden className="size-4" />
             Month view
           </Link>
-          <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>Add a tournament</Link>
+          <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>
+            <Plus aria-hidden className="size-4" />
+            Add a tournament
+          </Link>
         </>
       )}
     >
@@ -97,32 +104,28 @@ function Tournaments() {
         <Link from={Route.fullPath} search={previous => ({ ...previous, when: undefined })} {...tab(when !== 'past')}>Upcoming</Link>
         <Link from={Route.fullPath} search={previous => ({ ...previous, when: 'past' })} {...tab(when === 'past')}>Past</Link>
       </Tabs>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <Labelled label="Your answer">
-          <Select value={answer ?? ''} options={ANSWER_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, answer: searchSchema.shape.answer.parse(value) }), replace: true }) }} className="w-36" />
-        </Labelled>
-        <Labelled label="Our application">
-          <Select value={status ?? ''} options={STATUS_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, status: searchSchema.shape.status.parse(value) }), replace: true }) }} className="w-72 max-w-full" />
-        </Labelled>
+      <Filters>
+        <FilterSelect label="Your answer" value={answer ?? ''} options={ANSWER_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, answer: searchSchema.shape.answer.parse(value) }), replace: true }) }} />
+        <FilterSelect wide label="Our application" value={status ?? ''} options={STATUS_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, status: searchSchema.shape.status.parse(value) }), replace: true }) }} />
         {waiting > 0 && answer !== 'open' && (
-          <p className="flex min-h-9 flex-wrap items-center gap-x-1.5 text-amber-800">
-            <CircleQuestionMark aria-hidden className="size-4 shrink-0" />
+          <p className="flex min-h-10 flex-wrap items-center gap-x-1.5 font-medium">
+            <CircleQuestionMark aria-hidden className="size-5 shrink-0 text-tram" />
             {waiting === 1 ? '1 tournament waits for your answer.' : `${waiting} tournaments wait for your answer.`}
-            <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open', status: undefined })} className="font-medium underline hover:no-underline">{waiting === 1 ? 'Show it' : 'Show them'}</Link>
+            <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open', status: undefined })} className="link">{waiting === 1 ? 'Show it' : 'Show them'}</Link>
           </p>
         )}
-      </div>
+      </Filters>
       {shown.length === 0
         ? (
-            <p className="flex flex-col items-center gap-1 py-6 text-center text-muted-foreground">
-              {inTab.length === 0 ? noneText : 'No tournament matches these filters.'}
-              {inTab.length > 0 && <Link from={Route.fullPath} search={previous => ({ ...previous, answer: undefined, status: undefined })} className="underline">Show all</Link>}
-            </p>
+            <Speech>
+              <p>{inTab.length === 0 ? noneText : 'No tournament matches these filters.'}</p>
+              {inTab.length > 0 && <Link from={Route.fullPath} search={previous => ({ ...previous, answer: undefined, status: undefined })} className="self-start link">Show all</Link>}
+            </Speech>
           )
         : byMonth(shown).map(({ month, tournaments: inMonth }) => (
-            <section key={month} className="flex flex-col gap-2">
-              <h2 className="font-semibold text-muted-foreground">{month}</h2>
-              <ul className="grid gap-3 lg:grid-cols-2">{inMonth.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>
+            <section key={month} className="flex flex-col gap-3">
+              <SectionTitle>{month}</SectionTitle>
+              <ul className="grid gap-4 lg:grid-cols-2">{inMonth.map(tournament => <TournamentCard key={tournament.id} tournament={tournament} />)}</ul>
             </section>
           ))}
     </Page>

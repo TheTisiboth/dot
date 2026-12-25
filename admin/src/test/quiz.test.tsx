@@ -35,6 +35,20 @@ test('a click on a header sorts by it, the next one the other way round', async 
   expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION])
 })
 
+test('a phone, which has no headers, sorts with a select, both ways and back', async () => {
+  renderAt(clientWith(async () => ADMIN), '/quiz')
+  const sortBy = async (option: string) => { await pick(await screen.findByRole('combobox', { name: 'Sort by' }), option) }
+  await screen.findByRole('link', { name: PICK_UP_QUESTION })
+  const listed = shownQuestions()
+
+  await sortBy('Question')
+  await waitFor(() => { expect(shownQuestions()).toEqual([STALL_QUESTION, SIGNAL_QUESTION, PICK_UP_QUESTION]) })
+  await sortBy('Question, reversed')
+  await waitFor(() => { expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION]) })
+  await sortBy('As listed')
+  await waitFor(() => { expect(shownQuestions()).toEqual(listed) })
+})
+
 test('a long table is paged, and a page or a sort the table does not have still shows rows', async () => {
   const [question] = CATALOG.questions
   const questions = Array.from({ length: 30 }, (_, index) => ({ ...question, id: `q_${index}`, question: `Question ${index}` }))
@@ -120,8 +134,8 @@ test('a flagged question says how many people flagged it and why; one nobody fla
 test('an unknown question id says so inside the layout', async () => {
   renderAt(clientWith(async () => ADMIN, { quizQuestion: async () => { throw new ORPCError('NOT_FOUND') } }), '/quiz/nope')
 
-  expect(await screen.findByText(/no question with this id/i)).toBeInTheDocument()
-  expect(screen.getByText(/Alex · admin/)).toBeInTheDocument()
+  expect(await screen.findByText(/question is not there/i)).toBeInTheDocument()
+  expect(screen.getByText('Alex')).toBeInTheDocument()
 })
 
 test('each filter narrows the questions, and "Any" lifts it', async () => {

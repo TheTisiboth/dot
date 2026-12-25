@@ -106,15 +106,25 @@ for (const [index, { trainingAt }] of sampleTrainings.slice(0, -1).entries()) {
 }
 
 const dayIn = (days: number) => new Date(Date.now() + days * DAY_MS).toLocaleDateString('en-CA')
+/** A day of the month `months` ahead, so that some months always hold several tournaments. */
+const dayOfMonth = (months: number, day: number) => {
+  const now = new Date()
+  return new Date(now.getFullYear(), now.getMonth() + months, day).toLocaleDateString('en-CA')
+}
 const UNKNOWN = { locationUrl: null, division: null, format: null, surface: null, level: null, teamFee: null, playerFee: null, applyBy: null, website: null, telegramGroup: null, timePlan: null, notes: null }
 // The sample applicants' ids are their places in PEOPLE, counted from 1; the stranger never got in
 await database.panelMember.createMany({ data: PEOPLE.slice(0, -1).map(({ telegramId, name, username }) => ({ telegramId, name, username })) })
 const sampleTournaments: Array<[TournamentDetails, ApplicationStatus]> = [
   [{ ...UNKNOWN, name: 'Goose Cup', startDate: dayIn(40), endDate: dayIn(41), location: 'Göttingen', locationUrl: 'https://maps.google.com/?q=Göttingen', division: 'softMixed', format: 'fives', surface: 'indoorHall', level: 'all', teamFee: 200, playerFee: 12.5, applyBy: dayIn(5), website: 'https://example.com', telegramGroup: 'https://t.me/example', timePlan: 'https://example.com/time-plan', applicantIds: [3, 1], notes: 'At least 2 FMP on the field.\nParty on Saturday.' }, 'notApplied'],
-  [{ ...UNKNOWN, name: 'Our beach tournament', startDate: dayIn(100), endDate: dayIn(101), location: 'Müggelsee', division: 'realMixed', format: 'fives', surface: 'sand', level: 'all', applicantIds: [1] }, 'confirmed'],
-  [{ ...UNKNOWN, name: 'Mixed championship, weekend 1', startDate: dayIn(160), endDate: dayIn(161), location: 'TBA', division: 'realMixed', format: 'sevens', surface: 'grass', level: 'high', applicantIds: [2] }, 'waitingList'],
-  [{ ...UNKNOWN, name: 'Beach camp', startDate: dayIn(200), endDate: dayIn(202), location: 'Stendal', applicantIds: [5] }, 'acceptedNotReplied'],
-  [{ ...UNKNOWN, name: 'Autumn Cup', startDate: dayIn(-60), endDate: dayIn(-59), location: 'Lübeck', division: 'softMixed', format: 'fives', surface: 'indoorHall', level: 'all', applicantIds: [4, 2] }, 'confirmed']
+  [{ ...UNKNOWN, name: 'Our beach tournament', startDate: dayOfMonth(4, 3), endDate: dayOfMonth(4, 4), location: 'Müggelsee', division: 'realMixed', format: 'fives', surface: 'sand', level: 'all', applicantIds: [1] }, 'confirmed'],
+  [{ ...UNKNOWN, name: 'Mixed championship, weekend 1', startDate: dayOfMonth(6, 5), endDate: dayOfMonth(6, 6), location: 'TBA', division: 'realMixed', format: 'sevens', surface: 'grass', level: 'high', applicantIds: [2] }, 'waitingList'],
+  [{ ...UNKNOWN, name: 'Beach camp', startDate: dayOfMonth(7, 13), endDate: dayOfMonth(7, 15), location: 'Stendal', applicantIds: [5] }, 'acceptedNotReplied'],
+  [{ ...UNKNOWN, name: 'Autumn Cup', startDate: dayIn(-60), endDate: dayIn(-59), location: 'Lübeck', division: 'softMixed', format: 'fives', surface: 'indoorHall', level: 'all', applicantIds: [4, 2] }, 'confirmed'],
+  [{ ...UNKNOWN, name: 'Spring Hat', startDate: dayOfMonth(4, 17), endDate: dayOfMonth(4, 18), location: 'Leipzig', division: 'softMixed', format: 'sevens', surface: 'grass', level: 'all', playerFee: 25, applicantIds: [1] }, 'applied'],
+  [{ ...UNKNOWN, name: 'Canal Cup', startDate: dayOfMonth(4, 24), endDate: dayOfMonth(4, 25), location: 'Hamburg', division: 'realMixed', format: 'fives', surface: 'grass', level: 'high', applicantIds: [3] }, 'notAccepted'],
+  [{ ...UNKNOWN, name: 'Lake Open', startDate: dayOfMonth(6, 12), endDate: dayOfMonth(6, 13), location: 'Potsdam', division: 'softMixed', format: 'fives', surface: 'sand', level: 'all', teamFee: 150, applyBy: dayIn(60), applicantIds: [2, 4] }, 'notApplied'],
+  [{ ...UNKNOWN, name: 'Mixed championship, weekend 2', startDate: dayOfMonth(6, 19), endDate: dayOfMonth(6, 20), location: 'Kassel', division: 'realMixed', format: 'sevens', surface: 'grass', level: 'high', applicantIds: [2] }, 'waitingList'],
+  [{ ...UNKNOWN, name: 'Solstice Hat', startDate: dayOfMonth(6, 26), endDate: dayOfMonth(6, 26), location: 'Berlin', applicantIds: [5] }, 'confirmed']
 ]
 const tournamentStore = tournamentRows(database)
 for (const [index, [details, status]] of sampleTournaments.entries()) {

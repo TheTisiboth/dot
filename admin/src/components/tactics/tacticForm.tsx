@@ -4,7 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { type z } from 'zod'
 import { PICTURE_TYPES, TACTIC_MODES, UPLOAD_MAX_MB, VIDEO_TYPES, tacticSchema } from '#contract'
-import { useAppForm } from '@/components/form'
+import { useAppForm } from '@/components/ui/form'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -28,7 +28,7 @@ function Row({ onMoveUp, onRemove, children }: { onMoveUp?: () => void; onRemove
     <li className="flex items-start gap-2 border-b border-border pb-3">
       <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>
       <div className="flex flex-col gap-1">
-        <Button variant="remove" size="icon" onClick={onRemove}><ActionIcon action="remove" /></Button>
+        <Button variant="danger" size="icon" onClick={onRemove}><ActionIcon action="remove" /></Button>
         {onMoveUp && <Button variant="outline" size="icon" onClick={onMoveUp}><ActionIcon action="moveUp" /></Button>}
       </div>
     </li>
@@ -36,7 +36,7 @@ function Row({ onMoveUp, onRemove, children }: { onMoveUp?: () => void; onRemove
 }
 
 function Preview({ file }: { file: string }) {
-  const look = 'h-24 w-32 rounded-md border border-border bg-card object-contain'
+  const look = 'h-24 w-32 rounded-control border-2 border-ink bg-field object-contain'
   return isVideo(file) ? <video src={`${fileUrl(file)}#t=0.1`} preload="metadata" muted playsInline className={look} /> : <img src={fileUrl(file)} alt="" className={look} />
 }
 
@@ -63,7 +63,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
   if (save.data?.teamTold === 'failed') return (
     <div className="flex flex-col items-start gap-2 text-sm">
       <Alert>Saved, but the bot could not post it in the tactic topic. It tries again each day.</Alert>
-      <Link to="/tactics/$id" params={{ id: String(save.data.id) }} className="underline">Open the tactic</Link>
+      <Link to="/tactics/$id" params={{ id: String(save.data.id) }} className="link">Open the tactic</Link>
     </div>
   )
 
@@ -90,7 +90,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
                     {field.state.value && (
                       <div className="flex items-start gap-2">
                         <Preview file={field.state.value} />
-                        <Button variant="remove" size="sm" onClick={() => { field.handleChange(null) }}>Remove the cover</Button>
+                        <Button variant="danger" size="sm" onClick={() => { field.handleChange(null) }}>Remove the cover</Button>
                       </div>
                     )}
                     <FileButton accept={PICTURE_TYPES} disabled={upload.isPending} onPick={files => { upload.mutate({ files, keep: field.handleChange }) }}>{upload.isPending ? UPLOADING : 'Pick a cover'}</FileButton>

@@ -28,8 +28,8 @@ function Thumbnail({ file }: { file: string }) {
 /** `onOpen`: a click on it, a picture only, for a video has its own controls. */
 function Large({ file, name, from = START_SECONDS, ref, onOpen }: { file: string; name: string; from?: number; ref?: Ref<HTMLVideoElement>; onOpen?: () => void }) {
   return isVideo(file)
-    ? <video key={file} ref={ref} src={videoUrl(file, from)} controls playsInline preload="metadata" aria-label={name} className="size-full rounded-md object-contain" />
-    : <img key={file} src={fileUrl(file)} alt={name} onClick={onOpen} className={`size-full rounded-md object-contain ${onOpen ? 'cursor-zoom-in' : ''}`} />
+    ? <video key={file} ref={ref} src={videoUrl(file, from)} controls playsInline preload="metadata" aria-label={name} className="size-full rounded-control object-contain" />
+    : <img key={file} src={fileUrl(file)} alt={name} onClick={onOpen} className={`size-full rounded-control object-contain ${onOpen ? 'cursor-zoom-in' : ''}`} />
 }
 
 /** The pictures and videos of `title`: one large with its caption, or over the whole window, the others to pick from under it. */
@@ -48,7 +48,7 @@ export function Gallery({ title, items }: { title: string; items: Item[] }) {
   const nameOf = (item: Item, index: number) => item.caption || `${title}, ${index + 1} of ${items.length}`
   return (
     <figure className="flex flex-col gap-3">
-      <div className="relative h-80 rounded-md border border-border bg-card sm:h-[27rem]">
+      <div className="relative h-80 rounded-control bg-muted sm:h-[27rem]">
         <Large file={file} name={caption || title} ref={video} onOpen={open} />
         <div className="absolute top-2 right-2"><Button variant="outline" size="icon" onClick={open}><ActionIcon action="fullScreen" /></Button></div>
       </div>
@@ -77,7 +77,7 @@ export function Gallery({ title, items }: { title: string; items: Item[] }) {
                 aria-label={nameOf(item, index)}
                 aria-pressed={index === shown}
                 onClick={() => { setPicked(index) }}
-                className="relative block h-16 w-full overflow-hidden rounded-md border border-border bg-card aria-pressed:ring-3 aria-pressed:ring-primary sm:h-20"
+                className="relative block h-16 w-full overflow-hidden rounded-control border-2 border-ink bg-field aria-pressed:ring-3 aria-pressed:ring-tram sm:h-20"
               >
                 <Thumbnail file={item.file} />
               </button>

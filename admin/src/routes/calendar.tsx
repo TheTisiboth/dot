@@ -7,6 +7,8 @@ import { AvailabilityIcon, type Tournament } from '@/components/tournaments/tour
 import { buttonVariants } from '@/components/ui/button'
 import { Page } from '@/components/ui/page'
 import { Pill } from '@/components/ui/pill'
+import { SectionTitle } from '@/components/ui/sectionTitle'
+import { Speech } from '@/components/ui/speech'
 import { APPLICATION_LABELS, WEEKDAYS, dayStart, formatDay, formatMonth, formatTime, twoDigits } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -46,10 +48,11 @@ const monthDays = (month: string, trainings: Training[], tournaments: Tournament
       tournaments: tournaments.filter(({ status, details: { startDate, endDate } }) => status !== 'notAccepted' && status !== 'cancelled' && startDate <= isoDay && isoDay <= endDate)
     }
   })
-const ENTRY = 'rounded-md px-2 py-1 text-xs wrap-anywhere'
+
+const ENTRY = 'rounded-control px-2 py-1 text-xs wrap-anywhere'
 
 function TrainingEntry({ training: { startsAt, location: { name, url }, cancelled, cancelReason, title = 'Training' } }: { training: Training }) {
-  const place = url ? <a href={url} target="_blank" rel="noreferrer" title="Open the map" className="underline">{name}</a> : name
+  const place = url ? <a href={url} target="_blank" rel="noreferrer" title="Open the map" className="link">{name}</a> : name
   return (
     <p className={`${ENTRY} bg-muted`}>
       {cancelled && <span className="mb-1 block"><Pill tone="danger">Cancelled</Pill></span>}
@@ -73,14 +76,16 @@ function TrainingEntry({ training: { startsAt, location: { name, url }, cancelle
 function TournamentEntry({ tournament: { id, status, details: { name, location }, players } }: { tournament: Tournament }) {
   const mine = players.find(player => player.mine)?.availability
   return (
-    <Link to="/tournaments/$id" params={{ id: String(id) }} className={`${ENTRY} block ${status === 'confirmed' ? 'bg-primary text-primary-foreground' : 'bg-tram/50'}`}>
-      {mine && <span role="img" aria-label={ANSWERED[mine]} className="mr-1 inline-flex rounded-full bg-card align-text-bottom"><AvailabilityIcon availability={mine} /></span>}
+    <Link to="/tournaments/$id" params={{ id: String(id) }} className={`${ENTRY} block ${status === 'confirmed' ? 'bg-primary text-primary-foreground' : 'bg-tram'}`}>
+      {mine && <span role="img" aria-label={ANSWERED[mine]} className="mr-1 inline-flex rounded-full bg-field align-text-bottom"><AvailabilityIcon availability={mine} /></span>}
       <strong className="underline">{name}</strong>
       {` · ${location}`}
       <span className="block">{APPLICATION_LABELS[status]}</span>
     </Link>
   )
 }
+
+const TODAY = 'rounded-control bg-tram px-1.5 text-ink'
 
 /** One day: a cell of the month on a wide screen, an entry of a list on a phone, where the empty days are left out. */
 function Day({ day, trainings, tournaments }: { day: Date; trainings: Training[]; tournaments: Tournament[] }) {
@@ -90,11 +95,11 @@ function Day({ day, trainings, tournaments }: { day: Date; trainings: Training[]
     <li
       // The first one goes under its weekday, the others follow
       style={day.getDate() === 1 ? { gridColumnStart: WEEK.indexOf(WEEKDAYS[day.getDay()]) + 1 } : undefined}
-      className={`flex min-w-0 flex-col gap-1 rounded-md border bg-card p-2 sm:min-h-24 sm:p-1 ${isToday ? 'border-primary' : 'border-border'} ${empty ? 'max-sm:hidden' : ''}`}
+      className={`flex min-w-0 flex-col gap-1 rounded-control border-2 p-2 sm:min-h-26 sm:p-1.5 ${empty ? 'border-transparent bg-white/7 max-sm:hidden' : 'paper border-ink bg-card [--ring:var(--primary)]'}`}
     >
-      <p aria-current={isToday ? 'date' : undefined} className={`text-sm sm:text-xs ${isToday ? 'font-bold text-primary' : 'text-muted-foreground'}`}>
-        <span className="sm:sr-only">{formatDay(day)}</span>
-        <span aria-hidden className="px-1 max-sm:hidden">{day.getDate()}</span>
+      <p aria-current={isToday ? 'date' : undefined} className={`text-sm sm:text-xs ${isToday ? 'font-bold' : 'text-muted-foreground'}`}>
+        <span className={`sm:sr-only ${isToday ? TODAY : ''}`}>{formatDay(day)}</span>
+        <span aria-hidden className={`inline-block max-sm:hidden ${isToday ? TODAY : 'px-1'}`}>{day.getDate()}</span>
       </p>
       {tournaments.map(tournament => <TournamentEntry key={tournament.id} tournament={tournament} />)}
       {trainings.map(training => <TrainingEntry key={training.startsAt.getTime()} training={training} />)}
@@ -126,7 +131,7 @@ function Calendar() {
       <div className="flex flex-wrap items-center gap-2">
         <Link to="/calendar" search={{ month: monthOf(dayOfMonth(month, -1, 1)) }} aria-label="Previous month" className={arrow}><ChevronLeft aria-hidden className="size-4" /></Link>
         <Link to="/calendar" search={{ month: monthOf(dayOfMonth(month, 1, 1)) }} aria-label="Next month" className={arrow}><ChevronRight aria-hidden className="size-4" /></Link>
-        <h2 className="px-1 text-base font-semibold">{formatMonth(dayOfMonth(month, 0, 1))}</h2>
+        <SectionTitle>{formatMonth(dayOfMonth(month, 0, 1))}</SectionTitle>
         {month !== monthOf(new Date()) && <Link to="/calendar" className={action}>This month</Link>}
       </div>
       <div aria-hidden className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground max-sm:hidden">
@@ -135,7 +140,7 @@ function Calendar() {
       <ol className="grid gap-2 sm:grid-cols-7 sm:gap-1 max-sm:*:col-start-auto!">
         {days.map(day => <Day key={day.day.getTime()} {...day} />)}
       </ol>
-      {days.every(day => day.trainings.length + day.tournaments.length === 0) && <p className="py-6 text-center text-muted-foreground">No training and no tournament this month.</p>}
+      {days.every(day => day.trainings.length + day.tournaments.length === 0) && <Speech><p>No training and no tournament this month.</p></Speech>}
     </Page>
   )
 }

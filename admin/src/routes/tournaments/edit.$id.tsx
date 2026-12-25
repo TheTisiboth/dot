@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
-import { BackLink } from '@/components/backLink'
+import { BackLink } from '@/components/ui/backLink'
 import { TournamentForm } from '@/components/tournaments/tournamentForm'
-import { TournamentNotFound } from '@/components/tournaments/tournamentNotFound'
+import { NotFound } from '@/components/notFound'
 import { Page } from '@/components/ui/page'
 
 export const Route = createFileRoute('/tournaments/edit/$id')({
@@ -10,7 +10,7 @@ export const Route = createFileRoute('/tournaments/edit/$id')({
     if (!tournament) throw notFound()
     return tournament
   },
-  notFoundComponent: TournamentNotFound,
+  notFoundComponent: () => <NotFound to="/tournaments" />,
   component: EditTournament
 })
 

@@ -1,13 +1,12 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { CalendarDays, CircleQuestionMark, ClipboardCheck, HeartPulse, type LucideIcon, Megaphone } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { CircleQuestionMark, ClipboardCheck, HeartPulse, Megaphone } from 'lucide-react'
 import { PlayersIn } from '@/components/playersIn'
 import { matchesFilters } from '@/components/quizFilters'
-import { CARD } from '@/components/ui/card'
+import { Card, CardTitle } from '@/components/ui/card'
 import { Page } from '@/components/ui/page'
 import { Pill } from '@/components/ui/pill'
-import { useJump } from '@/components/ui/useJump'
+import { Speech } from '@/components/ui/speech'
 import { TRAINING_STATE_LABELS, formatDateTime, formatVotes } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -32,19 +31,6 @@ const HEALTH_TONES = { ok: 'success', down: 'danger', disabled: 'neutral' } as c
 
 const counted = (count: number, noun: string): string => `${count === 0 ? 'No' : count} ${noun}${count === 1 ? '' : 's'}`
 
-function Card({ title, icon: Icon, color, children }: { title: string; icon: LucideIcon; color: string; children: ReactNode }) {
-  const { jump, land, jumpClass } = useJump()
-  return (
-    <section onMouseEnter={jump} className={`${CARD} grow basis-80`}>
-      <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
-        <span onAnimationEnd={land} className={`flex size-9 items-center justify-center rounded-full ${jumpClass} ${color}`}><Icon aria-hidden className="size-5" /></span>
-        {title}
-      </h2>
-      <div className="flex flex-col gap-1 text-sm">{children}</div>
-    </section>
-  )
-}
-
 const checkText = (check: Check, condition: string): string => {
   if (!check) return 'planned once the announcement is posted'
   switch (check.state) {
@@ -68,7 +54,7 @@ const votesText = (votes: NonNullable<OverviewData['quiz']['latest']>['votes']):
 
 function Announcement({ announcement }: { announcement: OverviewData['announcement'] }) {
   switch (announcement.state) {
-    case 'posted': return announcement.link ? <a className="underline" href={announcement.link}>{POSTED}</a> : <p>{POSTED}</p>
+    case 'posted': return announcement.link ? <a className="link" href={announcement.link}>{POSTED}</a> : <p>{POSTED}</p>
     case 'due': return <p>{`Goes out ${formatDateTime(announcement.at)}`}</p>
     case 'off': return <p>Off in the settings</p>
     case 'missing': return <p>Not found in the team chat</p>
@@ -76,26 +62,29 @@ function Announcement({ announcement }: { announcement: OverviewData['announceme
   }
 }
 
-function TrainingCard() {
+/** What everyone opens the panel for: when, where, and whether there are enough of us. */
+function NextTraining() {
   const orpc = useOrpc()
-  const { data: training } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ training }) => training }))
+  const { data: { training, count } } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ training, count }) => ({ training, count }) }))
   return (
-    <Card title="Next training" icon={CalendarDays} color="bg-tram">
-      <p className="text-xl font-bold">{formatDateTime(training.startsAt)}</p>
-      {training.title && <p className="font-medium">{training.title}</p>}
-      <p>{training.location.url ? <a className="underline" href={training.location.url}>{training.location.name}</a> : training.location.name}</p>
-      <p>{`${training.season === 'winter' ? 'Winter' : 'Summer'} season · ${TRAINING_STATE_LABELS[training.state]}`}</p>
-    </Card>
+    <Speech>
+      <h2 className="text-base font-bold">Next training</h2>
+      <p className="font-ink text-4xl leading-none sm:text-5xl">{formatDateTime(training.startsAt)}</p>
+      {training.title && <p className="text-lg font-bold">{training.title}</p>}
+      <p>{training.location.url ? <a className="link" href={training.location.url}>{training.location.name}</a> : training.location.name}</p>
+      <p className="text-sm text-muted-foreground">{`${training.season === 'winter' ? 'Winter' : 'Summer'} season · ${TRAINING_STATE_LABELS[training.state]}`}</p>
+      {count && <PlayersIn count={count.count} needed={count.threshold} />}
+    </Speech>
   )
 }
 
 function AnnouncementCard() {
   const orpc = useOrpc()
-  const { data: { announcement, count, checks } } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ announcement, count, checks }) => ({ announcement, count, checks }) }))
+  const { data: { announcement, checks } } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ announcement, checks }) => ({ announcement, checks }) }))
   return (
-    <Card title="Announcement" icon={Megaphone} color="bg-[#f08a3c]">
+    <Card className="flex flex-col gap-1.5">
+      <CardTitle icon={Megaphone}>Announcement</CardTitle>
       <Announcement announcement={announcement} />
-      {count && <PlayersIn count={count.count} needed={count.threshold} />}
       <p>{`Reminder to the team: ${checkText(checks.attendanceReminder, 'if players are missing')}`}</p>
       <p>{`Alert to the trainers: ${checkText(checks.cancellationNotice, 'if players are still missing')}`}</p>
     </Card>
@@ -106,12 +95,13 @@ function QuizCard() {
   const orpc = useOrpc()
   const { data: quiz } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ quiz }) => quiz }))
   return (
-    <Card title="Rules quiz" icon={CircleQuestionMark} color="bg-[#8cbf5a]">
+    <Card className="flex flex-col gap-1.5">
+      <CardTitle icon={CircleQuestionMark}>Rules quiz</CardTitle>
       <p>{quiz.enabled ? `An ${quiz.mode} question goes out the day before each training, at its time` : 'Off'}</p>
       {quiz.latest && (
         <>
           <p>{`Last asked ${formatDateTime(quiz.latest.askedAt)}:`}</p>
-          <Link to="/quiz/$id" params={{ id: quiz.latest.questionId }} className="line-clamp-2 underline">{quiz.latest.question ?? quiz.latest.questionId}</Link>
+          <Link to="/quiz/$id" params={{ id: quiz.latest.questionId }} className="line-clamp-2 link">{quiz.latest.question ?? quiz.latest.questionId}</Link>
           <p>{[votesText(quiz.latest.votes), answerText(quiz.enabled ? quiz.answerDue : null, quiz.latest.answered)].filter(Boolean).join(' · ')}</p>
         </>
       )}
@@ -124,9 +114,10 @@ function ReviewCard() {
   const { data: waiting } = useSuspenseQuery(orpc.quizRequests.queryOptions({ select: requests => requests.filter(({ status }) => status === 'pending').length }))
   const { data: flagged } = useSuspenseQuery(orpc.quizQuestions.queryOptions({ select: ({ questions }) => questions.filter(matchesFilters(FLAGGED)).length }))
   return (
-    <Card title="Quiz review" icon={ClipboardCheck} color="bg-[#f4a6bd]">
-      <Link to="/requests" className="underline">{`${counted(waiting, 'change')} waiting for a review`}</Link>
-      <Link to="/quiz" search={FLAGGED} className="underline">{counted(flagged, 'flagged question')}</Link>
+    <Card className="flex flex-col gap-1.5">
+      <CardTitle icon={ClipboardCheck}>Quiz review</CardTitle>
+      <Link to="/requests" className="link">{`${counted(waiting, 'change')} waiting for a review`}</Link>
+      <Link to="/quiz" search={FLAGGED} className="link">{counted(flagged, 'flagged question')}</Link>
     </Card>
   )
 }
@@ -136,11 +127,12 @@ function HealthCard() {
   const orpc = useOrpc()
   const { data: bot } = useSuspenseQuery(orpc.overview.queryOptions({ select: ({ bot }) => bot }))
   return bot && (
-    <Card title="Bot health" icon={HeartPulse} color="bg-[#7fc4cc]">
+    <Card className="flex flex-col gap-1.5">
+      <CardTitle icon={HeartPulse}>Bot health</CardTitle>
       <ul>
         {Object.entries(bot.health).map(([name, { status, error }]) => (
           <li key={name} className="flex flex-wrap items-center justify-between gap-x-2 py-0.5">
-            {DEPENDENCY_NAMES[name] ?? name}
+            <span className="flex-1">{DEPENDENCY_NAMES[name] ?? name}</span>
             <Pill tone={HEALTH_TONES[status]}>{HEALTH_LABELS[status]}</Pill>
             {error && <span className="w-full text-xs text-muted-foreground wrap-anywhere">{error}</span>}
           </li>
@@ -154,9 +146,11 @@ function HealthCard() {
 function Overview() {
   return (
     <Page title="Overview">
-      <div className="flex flex-wrap gap-4">
-        <TrainingCard />
+      <div className="grid items-center gap-4 lg:grid-cols-2">
+        <NextTraining />
         <AnnouncementCard />
+      </div>
+      <div className="flex flex-wrap gap-4 *:grow *:basis-80">
         <QuizCard />
         <ReviewCard />
         <HealthCard />

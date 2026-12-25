@@ -17,15 +17,15 @@ const CALENDAR_CLASSES = {
   nav: 'absolute inset-x-0 top-0 flex justify-between',
   button_previous: `${ARROW} aria-disabled:opacity-50`,
   button_next: `${ARROW} aria-disabled:opacity-50`,
-  month_caption: 'mb-2 flex h-9 items-center justify-center text-sm font-medium',
+  month_caption: 'mb-2 flex h-10 items-center justify-center text-sm font-medium',
   chevron: 'size-4',
-  weekday: 'size-9 text-xs font-normal text-muted-foreground',
+  weekday: 'size-10 text-xs font-normal text-muted-foreground',
   day: 'p-0 text-center',
   day_button: `${DAY_BUTTON} font-normal`,
-  today: '[&>button]:font-semibold [&>button]:text-primary',
+  today: '[&>button]:font-bold [&>button]:underline [&>button]:underline-offset-4',
   outside: 'opacity-40',
   disabled: 'opacity-40 [&>button]:pointer-events-none',
-  selected: '[&>button]:bg-primary [&>button]:text-primary-foreground'
+  selected: '[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary'
 }
 
 /**
@@ -36,12 +36,12 @@ function Picker({ text, placeholder, invalid, children }: { text: string | undef
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger role="combobox" aria-invalid={invalid} className={`${INPUT} flex w-44 items-center justify-between gap-2 whitespace-nowrap ${text === undefined ? 'text-muted-foreground' : ''}`}>
+      <PopoverTrigger role="combobox" aria-invalid={invalid} className={`${INPUT} flex w-48 items-center justify-between gap-2 whitespace-nowrap ${text === undefined ? 'text-muted-foreground' : ''}`}>
         {text ?? placeholder}
         <CalendarIcon aria-hidden className="size-4 text-muted-foreground" />
       </PopoverTrigger>
       <PopoverPortal>
-        <PopoverContent aria-label="Calendar" align="start" sideOffset={4} collisionPadding={8} className="z-50 flex flex-col items-start gap-2 rounded-md border border-border bg-card p-3 shadow-md">
+        <PopoverContent aria-label="Calendar" align="start" sideOffset={4} collisionPadding={8} className="z-50 flex flex-col items-start gap-2 rounded-shape border-2 border-ink bg-card p-3 shadow-lg">
           {children(() => { setOpen(false) })}
         </PopoverContent>
       </PopoverPortal>

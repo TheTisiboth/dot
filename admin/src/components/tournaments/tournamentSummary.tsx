@@ -1,5 +1,6 @@
-import { CalendarClock, CalendarDays, CircleCheck, CircleQuestionMark, CircleX, Disc3, type LucideIcon, MapPin, TriangleAlert, User } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import { CalendarClock, CalendarDays, CircleCheck, CircleQuestionMark, CircleX, Disc3, MapPin, TriangleAlert, User } from 'lucide-react'
+import { Fragment } from 'react'
+import { IconLine } from '@/components/ui/iconLine'
 import { Pill } from '@/components/ui/pill'
 import { Tooltip } from '@/components/ui/tooltip'
 import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCHING_LABELS, SURFACE_LABELS, dayStart, daysUntil, formatDay, formatDays } from '@/format'
@@ -30,43 +31,34 @@ const deadlineText = (applyBy: string): string => {
   return `Apply by ${day} (${days === 1 ? 'tomorrow' : `in ${days} days`})`
 }
 
-function Line({ icon: Icon, className = '', children }: { icon: LucideIcon; className?: string; children: ReactNode }) {
-  return (
-    <p className={`flex gap-2 ${className}`}>
-      <Icon aria-hidden className="h-lh w-4 shrink-0" />
-      <span>{children}</span>
-    </p>
-  )
-}
-
 /** Whether the team can still apply. */
 export const canApply = (tournament: Tournament) => tournament.status === 'notApplied' && !isPast(tournament)
 
 /** By when to apply; `unknown` is said while it is not announced. */
 export function Deadline({ applyBy, unknown }: { applyBy: string | null; unknown: string }) {
-  if (applyBy === null) return <Line icon={CalendarClock}>{unknown}</Line>
+  if (applyBy === null) return <IconLine icon={CalendarClock}>{unknown}</IconLine>
   const near = daysUntil(applyBy) <= DEADLINE_NEAR_DAYS
-  return <Line icon={near ? TriangleAlert : CalendarClock} className={near ? 'font-medium text-red-700' : ''}>{deadlineText(applyBy)}</Line>
+  return <IconLine icon={near ? TriangleAlert : CalendarClock} className={near ? 'font-medium text-danger' : ''}>{deadlineText(applyBy)}</IconLine>
 }
 
 /** Their names, each opening their Telegram chat when they have a username. */
 export function Applicants({ applicants, label = '' }: Pick<Tournament, 'applicants'> & { label?: string }) {
   return (
-    <Line icon={User}>
+    <IconLine icon={User}>
       {label}
       {applicants.map(({ id, name, username }, index) => (
         <Fragment key={id}>
           {index > 0 && ', '}
-          {username === null ? name : <a href={`https://t.me/${username}`} target="_blank" rel="noreferrer" title="Open their Telegram chat" className="underline">{name}</a>}
+          {username === null ? name : <a href={`https://t.me/${username}`} target="_blank" rel="noreferrer" title="Open their Telegram chat" className="link">{name}</a>}
         </Fragment>
       ))}
-    </Line>
+    </IconLine>
   )
 }
 
 const COUNTS = {
-  in: { icon: CircleCheck, label: 'joining', color: 'text-green-800' },
-  maybe: { icon: CircleQuestionMark, label: 'maybe', color: 'text-amber-700' },
+  in: { icon: CircleCheck, label: 'joining', color: 'text-success' },
+  maybe: { icon: CircleQuestionMark, label: 'maybe', color: 'text-warning' },
   out: { icon: CircleX, label: 'can\'t join', color: 'text-muted-foreground' }
 }
 
@@ -126,11 +118,11 @@ export function Headcount({ headcount, players }: Pick<Tournament, 'headcount' |
 }
 
 export function When({ details: { startDate, endDate } }: Pick<Tournament, 'details'>) {
-  return <Line icon={CalendarDays} className="font-medium">{formatDays(startDate, endDate)}</Line>
+  return <IconLine icon={CalendarDays} className="font-medium">{formatDays(startDate, endDate)}</IconLine>
 }
 
 export function Where({ details: { location, locationUrl } }: Pick<Tournament, 'details'>) {
-  return <Line icon={MapPin} className="font-medium">{locationUrl ? <a href={locationUrl} target="_blank" rel="noreferrer" title="Open the map" className="underline">{location}</a> : location}</Line>
+  return <IconLine icon={MapPin} className="font-medium">{locationUrl ? <a href={locationUrl} target="_blank" rel="noreferrer" title="Open the map" className="link">{location}</a> : location}</IconLine>
 }
 
 /** When, where, how it is played, and the application. */
@@ -141,7 +133,7 @@ export function TournamentSummary({ tournament }: { tournament: Tournament }) {
     <>
       <When details={tournament.details} />
       <Where details={tournament.details} />
-      {played.length > 0 && <Line icon={Disc3}>{played.join(' · ')}</Line>}
+      {played.length > 0 && <IconLine icon={Disc3}>{played.join(' · ')}</IconLine>}
       {canApply(tournament) && <Deadline applyBy={applyBy} unknown="Application deadline not announced yet" />}
       {applicants.length > 0 && <Applicants applicants={applicants} label="In charge of applying: " />}
     </>
