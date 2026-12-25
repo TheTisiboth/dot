@@ -23,6 +23,8 @@ docker cp frisbee-bot:/data/dot.db ./dot-copy.db
 npx prisma studio --url "file://$PWD/dot-copy.db"   # or sqlite3 dot-copy.db
 ```
 
+Its nightly backup, and how to restore it: [Backup and restore](backup.md).
+
 ## Tactic files
 
 The pictures and videos uploaded for the tactics are in `tactics/` next to the database, `/data/tactics` in the
