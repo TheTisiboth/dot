@@ -6,7 +6,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 
 - Node 26 (`mise.toml`): without mise activated in the shell, prefix every command with `mise exec --` (`mise exec -- npm run verify`); an older Node fails ~30 tests and slows the suite to minutes
 - Before every push: `npm run verify` (type-check, lint + format, knip, tests); CI also runs coverage (`npm run test:coverage`), build and `docker build`
-- `npm run dev` runs the bot locally; `npm run build` builds the panel; Node runs `src/` as it is, so TypeScript syntax it can only strip (no enum, no parameter property)
+- `npm run dev` runs the bot locally; `npm run build` builds the panel; `tsx` runs `src/`, no build of the bot; TypeScript syntax Node could strip only (no enum, no parameter property)
 - `npm run panel:real-telegram` runs the bot and the panel with real Telegram. Safe to run without asking: the local `.env` holds only test things (test bot, test chats, test calendar), nothing the team sees; whatever it posts or writes there is fine
 - Two bots, each an admin of its own chats: the test bot in the test ones, the production bot in the production ones. As an admin a bot gets reactions, and any other right (pinning) once switched on for that bot, see `docs/setup.md`
 
@@ -31,7 +31,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 - DOT-017 Panel UI from the design system `admin/src/components/ui/`: pages compose its components, never restyle them, never a native select, date or time input; a missing piece is added there first; every page is a `Page` (title, actions, full width, forms in two columns), what can be pressed looks it without hovering; each component has stories (Storybook), Vitest renders them all
 - DOT-018 Panel follows WCAG 2.2 AA: text 4.5:1, controls and focus 3:1 (tokens `control`, `ring`), never by colour or hover alone, every control named, one `h1` per page, all by keyboard, what opens takes the focus and gives it back; a new page goes in `PAGES` of `admin/src/test/accessibility.test.tsx` (axe)
 - DOT-019 Panel look: the club's drawings on its jersey. Green `ground` (white text), cream `paper` shapes with an ink outline straight on it, no card in a card; white = fields and buttons, a button told from a field by its thick lower edge; tram yellow = the main action and where you are, statuses are filled pills (`STATUS_FILLS`), outlined only when a select changes them; buttons in table rows are icons with a tooltip (`ActionIcon`), the others say what they do in words, the confirming one too; a form refused leads to its first error, never a dead button; Ubuntu Sans, handwriting (`font-ink`) only for titles and what the dog says; `Speech` for a page's one main thing and for empty lists
-- DOT-020 No import has an extension: `./time` in the same folder or below, `#shared/time` across folders, a folder stands for its index (`./config`; as an alias, `#quiz/data`, it has its own line in `package.json` `imports`); Node completes the relative ones with `src/resolveTs.ts`, loaded by `node.config.json`: run our TypeScript with `node --config-file <file>`
+- DOT-020 No import has an extension: `./time` in the same folder or below, `#shared/time` across folders, a folder stands for its index (`./config`; as an alias, `#quiz/data`, it has its own line in `package.json` `imports`); `tsx` completes the relative ones: run our TypeScript with `tsx <file>` (`npx tsx <file>`)
 
 Breaking a guideline means changing `ADR.md` in the same PR, with the reason.
 

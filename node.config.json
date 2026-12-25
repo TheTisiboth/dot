@@ -1,6 +1,0 @@
-{
-  "$schema": "https://nodejs.org/dist/latest-v26.x/docs/node-config-schema.json",
-  "nodeOptions": {
-    "import": ["./src/resolveTs.ts"]
-  }
-}

@@ -239,9 +239,9 @@ lines do. Validation, error handling and security are never what gets cut.
 by its test fake, the second implementation. Prisma is accepted for the database (#170): versioned
 migrations and typed queries are more than a few lines, and SQLite through `better-sqlite3` keeps
 it to one file on a volume.
-Node runs the TypeScript of `src/` as it is, in development, tests and production: no build of the bot, no runner
-(`tsx`), no alias rewriting. The price is syntax Node can strip (no enum, no parameter property: `erasableSyntaxOnly`)
-and a resolver of a few lines (DOT-020).
+`tsx` runs the TypeScript of `src/` in development, tests and production: no build of the bot, no alias rewriting.
+It is a production dependency, accepted for imports without extension (DOT-020). The syntax stays what Node could strip
+itself (no enum, no parameter property: `erasableSyntaxOnly`), so nothing else ties the code to it.
 
 **Enforced by:** knip (unused files, exports, dependencies), review.
 
@@ -642,21 +642,20 @@ already is dark).
 
 **Status:** Accepted
 
-**Context:** Node runs the TypeScript as it is (DOT-008) and resolves a relative import only with its extension:
-`./files` fails, `./files.ts` works. An alias of `package.json` adds it.
+**Context:** Node alone resolves a relative import only with its extension: `./files` fails, `./files.ts` works.
+The panel, built by Vite, needs none.
 
 **Decision:** no import of our own files has an extension. Relative in the same folder or below (`./files`), the `#` alias
 of `src/` across folders (`#adapters/api/files`). A folder stands for its `index.ts`: `./config`, or `#quiz/data`, which has its own
-line in the `imports` of `package.json`. `src/resolveTs.ts` completes the relative ones: `node.config.json` loads it, and
-every command that runs our TypeScript reads that file (`node --config-file src/main.ts`, Node 26.12 or later).
+line in the `imports` of `package.json`. `tsx` completes the relative ones: every command that runs our TypeScript goes through it
+(`tsx src/main.ts`; in the image `node --import tsx`, so that the bot itself gets the stop signal).
 
 **Why:** a short path says the file is next door, an alias that it is not, and both are written the same way.
 Rejected: `.ts` on relative imports only (`./files.ts` next to `#adapters/api/quiz` reads as if the second were no TypeScript
-file) or on all of them (noise); an alias for siblings too (long paths within a folder); `tsx` (a dependency in
-production, or a compile step, for the one thing we need of it).
+file) or on all of them (noise, and unlike the panel); an alias for siblings too (long paths within a folder); a resolver
+of our own, loaded by `node.config.json` (a workaround to maintain, on a Node API not yet stable, where `tsx` is the common tool).
 
-**Consequence:** a command without `--config-file` stops at once, on the first relative import. `npm run dev` names the
-resolver itself (`--import`): `--watch` does not hand the config file to the process it restarts. `module.registerHooks` is a
-release candidate in Node 26: check it at a Node upgrade. The generated Prisma client keeps its `.ts` imports.
+**Consequence:** plain `node src/main.ts` stops at once, on the first relative import. `tsx` brings esbuild, a native
+binary, into the image. The generated Prisma client keeps its `.ts` imports.
 
-**Enforced by:** lint (extensions and `../` refused), type check, the tests, which run through the resolver.
+**Enforced by:** lint (extensions and `../` refused), type check, the tests, which run through `tsx`.
