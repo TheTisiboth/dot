@@ -10,7 +10,7 @@ Rules: [DOT-001](../ADR.md).
 src/
 ├── main.ts              # Entry point: config, real clients, process signals
 ├── seed.ts              # Entry point: the quiz bank's fixture into an empty database; `--dev` adds sample rows
-├── resolveTs.ts         # Loaded by every start command: lets Node resolve relative imports without extension
+├── resolveTs.ts         # Loaded by node.config.json: lets Node resolve relative imports without extension
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv; the team settings schema (zod only), read through `Settings` at each decision
 ├── training/            # Training hexagon
