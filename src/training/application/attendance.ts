@@ -3,9 +3,10 @@ import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
 import type { BotConfig, Settings } from '#config/env'
 import { withTimeout } from '#shared/async'
+import { type ChatTarget } from '#shared/chat'
 import { errorMessage, log } from '#shared/logger'
 import { type FailureAlert } from '#shared/report'
-import { DAY_MS, hoursBefore } from '#shared/time'
+import { DAY_MS } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { type Attendance, type CheckName, type CheckStatuses, checkSkipReason, planChecks } from '#training/domain/attendance'
 import { type ChatPoster, type Messenger, type Timer, type TrainingHistory, type TrainingStore } from '#training/ports'
@@ -27,9 +28,9 @@ interface AttendanceCount extends Attendance {
 /** What the history says of a training: its 👍 count, or why there is none. */
 export type LiveCount = AttendanceCount | 'no announcement' | 'unreadable'
 
-/** What a due check does past its skip rules: look for the post a restart may already have sent, else send its own. */
+/** Where a due check posts, past its skip rules, and how. */
 interface CheckSteps {
-  sentAlready: (count: AttendanceCount) => Promise<boolean>;
+  chat: () => ChatTarget;
   send: (count: AttendanceCount, now: Date) => Promise<void>;
 }
 
@@ -41,7 +42,7 @@ export interface AttendanceDeps {
   history: TrainingHistory;
   messenger: Messenger;
   timer: Timer;
-  store: Pick<TrainingStore, 'recordSent'>;
+  store: Pick<TrainingStore, 'recordSent' | 'hasSent'>;
   alertFailures: FailureAlert;
 }
 
@@ -58,7 +59,7 @@ export class AttendanceMonitor {
 
   private readonly steps: Record<CheckName, CheckSteps> = {
     attendanceReminder: {
-      sentAlready: ({ announcementId }) => this.deps.history.hasAttendanceReminder(this.deps.config.telegram.teamChat, announcementId),
+      chat: () => this.deps.config.telegram.teamChat,
       send: async ({ training, announcementId, count, threshold }, now) => {
         const { html, template } = await this.deps.messages.attendanceReminder(training, { count, threshold })
         const messageId = await this.toTeam.text(html, { replyTo: announcementId, fallback: template })
@@ -67,8 +68,7 @@ export class AttendanceMonitor {
       }
     },
     cancellationNotice: {
-      sentAlready: ({ training }) =>
-        this.deps.history.hasCancellationNotice(this.deps.config.telegram.trainerChat, hoursBefore(training.startsAt, this.deps.settings().attendance.cancelHoursBefore + 1)),
+      chat: () => this.deps.config.telegram.trainerChat,
       send: async ({ training, count, threshold }, now) => {
         const messageId = await this.toTrainers.text(templates.cancellationNotice(training, { count, threshold }, this.deps.settings().attendance.cancelHoursBefore))
         log.scheduler(`❌ Cancellation notice sent to trainers (${count}/${threshold})`)
@@ -258,7 +258,8 @@ export class AttendanceMonitor {
         return
       }
 
-      if (await this.steps[name].sentAlready(count)) {
+      // A restart may have sent it already
+      if (await this.deps.store.hasSent(this.steps[name].chat(), training.scheduledAt, name)) {
         log.scheduler(`⏭️  ${label} already sent - skipping`)
         return
       }

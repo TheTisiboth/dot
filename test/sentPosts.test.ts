@@ -22,28 +22,16 @@ test('the announcement of a training is its newest one there, never another trai
   assert.equal(await store.findAnnouncement({ chatId: '-100' }, TRAINING), undefined)
 })
 
-test('the attendance reminder counts as sent for its announcement\'s training only', async () => {
-  const store = sentPosts(await migratedDatabase())
-  await store.recordSent(TEAM, { trainingAt: at(3, 19), post: 'announcement', messageId: 5, sentAt: at(2, 19) })
-  await store.recordSent(TEAM, { trainingAt: TRAINING, post: 'announcement', messageId: 10, sentAt: at(9, 19) })
-  assert.equal(await store.hasAttendanceReminder(TEAM, 10), false)
-
-  await store.recordSent(TEAM, { trainingAt: TRAINING, post: 'attendanceReminder', messageId: 13, sentAt: at(10, 16) })
-
-  assert.equal(await store.hasAttendanceReminder(TEAM, 10), true)
-  assert.equal(await store.hasAttendanceReminder(TEAM, 5), false)
-  assert.equal(await store.hasAttendanceReminder(TEAM, 99), false)
-})
-
-test('a cancellation notice counts as sent when it went out since the given time', async () => {
+test('a post counts as sent for its training and its chat only', async () => {
   const store = sentPosts(await migratedDatabase())
   await store.recordSent(TRAINERS, { trainingAt: at(3, 19), post: 'cancellationNotice', messageId: 7, sentAt: at(3, 18) })
-  assert.equal(await store.hasCancellationNotice(TRAINERS, at(10, 17)), false)
+  assert.equal(await store.hasSent(TRAINERS, TRAINING, 'cancellationNotice'), false)
 
   await store.recordSent(TRAINERS, { trainingAt: TRAINING, post: 'cancellationNotice', messageId: 8, sentAt: at(10, 18) })
 
-  assert.equal(await store.hasCancellationNotice(TRAINERS, at(10, 17)), true)
-  assert.equal(await store.hasCancellationNotice(TEAM, at(10, 17)), false)
+  assert.equal(await store.hasSent(TRAINERS, TRAINING, 'cancellationNotice'), true)
+  assert.equal(await store.hasSent(TRAINERS, TRAINING, 'trainerRequest'), false)
+  assert.equal(await store.hasSent(TEAM, TRAINING, 'cancellationNotice'), false)
 })
 
 test('the purge deletes the rows of trainings before the cutoff, keeps the later ones and every quiz row', async () => {

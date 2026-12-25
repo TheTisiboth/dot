@@ -8,18 +8,18 @@ import * as templates from '#training/domain/templates'
 import { type TrainingHistory, type TrainingStore } from '#training/ports'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { migratedDatabase } from './helpers/database'
-import { type AttendanceMonitor } from '#training/application/attendance'
+import { type AttendanceDeps, type AttendanceMonitor } from '#training/application/attendance'
 import { announcer } from '#training/application/announcer'
 import { POST_NAMES } from '#training/application/messages'
 import { startSchedule } from '#adapters/scheduler/schedule'
 import { timer } from '#adapters/scheduler/timer'
-import { checkSkipReason } from '#training/domain/attendance'
+import { type CheckName, checkSkipReason } from '#training/domain/attendance'
 import { isCancellationNotice, isKeyRequest } from './helpers/posts'
 import { EMOJIS } from '#shared/emojis'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeTrainingHistory, TRAINING_POST_ID, type ChatHistory, makeFakeTrainingStore } from './fakes/trainingHistory'
 import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
-import { at, beforeTraining } from './fixtures/dates'
+import { SUMMER_TRAINING, at, beforeTraining } from './fixtures/dates'
 import { HOUR_MS, MINUTE_MS, advance, startAt } from './helpers/clock'
 import { type TeamChanges, calendarOf, calendarWith, cancelled, movedTo, practices, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
@@ -35,8 +35,15 @@ const RETRY_DELAY_MS = 10 * MINUTE_MS
 const ATTENDANCE = config.team.attendance
 const THRESHOLD = config.team.seasons.summer.minAttendance
 
-const attendanceFor = (bot: Api, reader: TrainingHistory) =>
-  attendanceMonitor({ config, api: bot, history: reader })
+const attendanceFor = (bot: Api, reader: TrainingHistory, store: AttendanceDeps['store']) =>
+  attendanceMonitor({ config, api: bot, history: reader, store })
+
+/** A store in which the next training's checks already sent these posts. */
+const storeWith = async (...posts: CheckName[]) => {
+  const store = makeFakeTrainingStore()
+  for (const post of posts) await store.recordSent(post === 'attendanceReminder' ? config.telegram.teamChat : config.telegram.trainerChat, { trainingAt: SUMMER_TRAINING.at, post, messageId: 1, sentAt: new Date() })
+  return store
+}
 
 /** `history` scripts a training already announced, unless its `postId` is undefined; without one, only the rows of `store` tell. */
 const build = ({ failingChat, history, team, store = makeFakeTrainingStore(), override }: { failingChat?: string; history?: Partial<ChatHistory>; team?: TeamChanges; store?: Pick<TrainingStore, 'recordSent' | 'hasSent'> & Pick<TrainingHistory, 'findAnnouncement'>; override?: (training: Training) => TrainingOverride } = {}) => {
@@ -315,7 +322,7 @@ test('the threshold comes from the season of the training', async () => {
 
 test('a reminder already in the chat is not sent again', async () => {
   startAt(beforeTraining(4 * HOUR_MS))
-  const { attendance, bot } = build({ history: { attendanceReminder: true } })
+  const { attendance, bot } = build({ history: {}, store: await storeWith('attendanceReminder') })
   attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
@@ -325,7 +332,7 @@ test('a reminder already in the chat is not sent again', async () => {
 
 test('below the threshold at cancellation time, one notice goes to the trainer chat only', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
-  const { attendance, bot } = build({ history: { attendanceReminder: true } })
+  const { attendance, bot } = build({ history: {}, store: await storeWith('attendanceReminder') })
   attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
@@ -353,7 +360,7 @@ test('a reminder or a cancellation notice that fails tells the admins, with the 
 
 test('a cancellation already in the trainer chat is not sent again', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
-  const { attendance, bot } = build({ history: { attendanceReminder: true, cancellationNotice: true } })
+  const { attendance, bot } = build({ history: {}, store: await storeWith('attendanceReminder', 'cancellationNotice') })
   attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
@@ -363,7 +370,7 @@ test('a cancellation already in the trainer chat is not sent again', async () =>
 
 test('no cancellation is sent when the alert is off', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
-  const { attendance, bot } = build({ history: { attendanceReminder: true }, team: { attendance: { ...ATTENDANCE, cancelNoticeEnabled: false } } })
+  const { attendance, bot } = build({ history: {}, store: await storeWith('attendanceReminder'), team: { attendance: { ...ATTENDANCE, cancelNoticeEnabled: false } } })
   attendance.armNextChecks(new Date())
 
   await advance(2 * HOUR_MS)
@@ -383,13 +390,13 @@ test('a missing training post never sends a reminder or a cancellation', async (
 
 test('a restart after the reminder time catches the reminder up once', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
-  const { attendance, bot, reader } = build({ history: {} })
+  const store = makeFakeTrainingStore()
+  const { attendance, bot, reader } = build({ history: {}, store })
   attendance.armNextChecks(new Date())
   await advance(0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
 
-  reader.chat.attendanceReminder = true
-  attendanceFor(bot.api, reader).armNextChecks(new Date())
+  attendanceFor(bot.api, reader, store).armNextChecks(new Date())
   await advance(30 * MINUTE_MS)
 
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
@@ -397,14 +404,14 @@ test('a restart after the reminder time catches the reminder up once', async () 
 
 test('a restart after both boundaries catches each up once', async () => {
   startAt(beforeTraining(30 * MINUTE_MS))
-  const { attendance, bot, reader } = build({ history: {} })
+  const store = makeFakeTrainingStore()
+  const { attendance, bot, reader } = build({ history: {}, store })
   attendance.armNextChecks(new Date())
   await advance(0)
   assert.equal(bot.sentTo(TEAM_CHAT).length, 1)
   assert.equal(bot.sentTo(TRAINER_CHAT).length, 1)
 
-  Object.assign(reader.chat, { attendanceReminder: true, cancellationNotice: true })
-  attendanceFor(bot.api, reader).armNextChecks(new Date())
+  attendanceFor(bot.api, reader, store).armNextChecks(new Date())
   await advance(20 * MINUTE_MS)
 
   assert.equal(bot.sent.length, 2)
