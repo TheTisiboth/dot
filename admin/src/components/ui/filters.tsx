@@ -3,9 +3,9 @@ import { Input } from './input'
 import { Labelled } from './labelled'
 import { type Option, Select } from './select'
 
-/** The row over a list that says which of it to show. */
+/** The row over a list that says which of it to show; two by two on a phone. */
 export function Filters({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-end gap-3">{children}</div>
+  return <div className="grid grid-cols-2 items-end gap-3 *:min-w-0 *:has-[input]:col-span-full sm:flex sm:flex-wrap">{children}</div>
 }
 
 export function SearchFilter({ value, onChange }: { value: string; onChange: (text: string | undefined) => void }) {
@@ -14,5 +14,5 @@ export function SearchFilter({ value, onChange }: { value: string; onChange: (te
 
 /** `wide` for options that are sentences. */
 export function FilterSelect({ label, value, options, onPick, wide = false }: { label: string; value: string; options: readonly Option[]; onPick: (value: string) => void; wide?: boolean }) {
-  return <Labelled label={label}><Select value={value} options={options} onPick={onPick} className={wide ? 'w-72 max-w-full' : 'w-36'} /></Labelled>
+  return <Labelled label={label}><Select value={value} options={options} onPick={onPick} className={wide ? 'sm:w-72' : 'sm:w-36'} /></Labelled>
 }

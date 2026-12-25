@@ -5,7 +5,7 @@ import { availabilitySchema } from '#contract'
 import { useAppForm } from '@/components/ui/form'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
-import { Panel } from '@/components/ui/panel'
+import { Panel, PanelButtons } from '@/components/ui/panel'
 import { PillGroup } from '@/components/ui/pillGroup'
 import { AVAILABILITY_LABELS, MATCHING_LABELS } from '@/format'
 import { type ApiClient, useOrpc } from '@/orpc'
@@ -55,8 +55,10 @@ function AnswerForm({ name, draft, first, sending, onSend, onBack }: { name: str
               <form.Form className="contents">
                 {availability !== 'out' && <form.AppField name="matching">{field => <field.RadioField legend="You play as" labels={MATCHING_CHOICES} />}</form.AppField>}
                 <form.AppField name="note">{field => <field.TextField label="Note" placeholder="only Sunday" optional />}</form.AppField>
-                <Button type="submit" size="sm" disabled={sending}>Save</Button>
-                <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
+                <PanelButtons>
+                  <Button type="submit" size="sm" disabled={sending}>Save</Button>
+                  <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
+                </PanelButtons>
               </form.Form>
             </Panel>
           </>
@@ -102,7 +104,7 @@ export function MyAnswer({ tournament: { id, details: { name }, players }, large
   )
 
   return (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex w-full flex-col items-start gap-2">
       <p className="font-medium">Can you play?</p>
       {editing
         ? <AnswerForm name={name} draft={{ id, availability: editing, matching, note: mine?.note }} first={!mine} sending={sending} onSend={send} onBack={close} />

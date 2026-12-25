@@ -10,7 +10,7 @@ import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Panel } from '@/components/ui/panel'
+import { Panel, PanelButtons } from '@/components/ui/panel'
 import { Pill } from '@/components/ui/pill'
 import { SectionTitle } from '@/components/ui/sectionTitle'
 import { MATCHING_LABELS } from '@/format'
@@ -103,14 +103,16 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
           <form.AppField name="note">{field => <field.TextField label="Note" optional />}</form.AppField>
           <form.Field name="availability">
             {field => (
-              <label className="flex h-10 items-center gap-2">
+              <label className="mt-7 flex h-10 items-center gap-2">
                 <Checkbox checked={field.state.value === 'maybe'} onChange={event => { field.handleChange(event.target.checked ? 'maybe' : 'in') }} />
                 Not sure yet
               </label>
             )}
           </form.Field>
-          <Button type="submit" size="sm" disabled={add.isPending}>Add</Button>
-          <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
+          <PanelButtons>
+            <Button type="submit" size="sm" disabled={add.isPending}>Add</Button>
+            <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
+          </PanelButtons>
           <Refusal error={add.error} className="w-full" />
         </form.Form>
       </Panel>

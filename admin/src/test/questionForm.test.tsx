@@ -46,22 +46,24 @@ test('a trainer\'s new question opens under the id the server gave it', async ()
   renderAt(clientWith(async () => TRAINER, { submitQuizChange: async () => ({ applied: 'q_new' }), quizQuestion: async (input: unknown) => { opened.push(input); return { ...QUESTION, id: 'q_new' } } }), '/quiz/new')
 
   await fillNewQuestion()
-  fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
   expect(await screen.findByText('q_new')).toBeInTheDocument()
   expect(opened).toEqual([{ id: 'q_new' }])
 })
 
-test('an option past the poll limit is refused in the form, before any call', async () => {
+test('an option past the poll limit is refused in the form, which takes the person to it, before any call', async () => {
   const changes: unknown[] = []
   renderAt(clientWith(async () => ADMIN, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), EDIT_PAGE)
 
-  fireEvent.change(await screen.findByLabelText(RIGHT_LABEL), { target: { value: 'x'.repeat(101) } })
+  const option = await screen.findByLabelText(RIGHT_LABEL)
+  fireEvent.change(option, { target: { value: 'x'.repeat(101) } })
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alert')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await waitFor(() => { expect(option).toHaveFocus() })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(changes).toHaveLength(0)
 })
 

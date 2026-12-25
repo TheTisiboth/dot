@@ -9,12 +9,11 @@ import { type Filters, QuizFilters, matchesFilters, quizFiltersSchema } from '@/
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Page } from '@/components/ui/page'
-import { formatDay } from '@/format'
+import { Speech } from '@/components/ui/speech'
+import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS, formatDay } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]
-
-const ICON = buttonVariants({ variant: 'outline', size: 'icon' })
 
 export const Route = createFileRoute('/quiz/')({
   validateSearch: tableSearchSchema.extend(quizFiltersSchema.shape),
@@ -30,6 +29,7 @@ function QuizTable() {
   const navigate = useNavigate({ from: Route.fullPath })
   const { data: { questions } } = useSuspenseQuery(orpc.quizQuestions.queryOptions())
   const [archiving, setArchiving] = useState<string>()
+  const shown = questions.filter(matchesFilters(filters))
 
   const refine = (change: Filters) => { void navigate({ search: previous => ({ ...previous, ...change, page: undefined }), replace: true }) }
   const columns = column.columns([
@@ -39,22 +39,21 @@ function QuizTable() {
       cell: ({ row: { original: { id, question } } }) => <Link to="/quiz/$id" params={{ id }} className="line-clamp-2 sm:min-w-56 link">{question}</Link>
     }),
     column.accessor('id', { header: 'Id', sortFn: 'alphanumeric', cell: ({ row }) => <code className="text-xs text-muted-foreground">{row.original.id}</code> }),
-    column.accessor(({ difficulty }) => DIFFICULTIES.indexOf(difficulty), { id: 'difficulty', header: 'Level', sortFn: 'basic', cell: ({ row }) => row.original.difficulty }),
-    column.accessor(({ modes }) => modes.length === MODES.length ? 'both' : modes.join(', '), { id: 'modes', header: 'Indoor / outdoor', sortFn: 'text' }),
+    column.accessor(({ difficulty }) => DIFFICULTIES.indexOf(difficulty), { id: 'difficulty', header: 'Level', sortFn: 'basic', cell: ({ row }) => QUIZ_LEVEL_LABELS[row.original.difficulty] }),
+    column.accessor(({ modes }) => modes.length === MODES.length ? 'Both' : modes.map(mode => QUIZ_MODE_LABELS[mode]).join(', '), { id: 'modes', header: 'Indoor / outdoor', sortFn: 'text' }),
     column.accessor(({ signal }) => signal ? 'Hand signal' : 'Rules', { id: 'signal', header: 'Type', sortFn: 'text' }),
     column.accessor('asked', { header: 'Asked', sortFn: 'basic' }),
     column.accessor(({ lastAskedAt }) => lastAskedAt ?? undefined, {
       id: 'lastAskedAt', header: 'Last asked', sortFn: 'datetime', sortUndefined: 'last',
-      cell: ({ row: { original: { lastAskedAt } } }) => lastAskedAt ? formatDay(lastAskedAt) : 'never'
+      cell: ({ row: { original: { lastAskedAt } } }) => lastAskedAt ? formatDay(lastAskedAt) : null
     }),
-    column.accessor('flags', { header: 'Flags', sortFn: 'basic' }),
+    column.accessor('flags', { header: 'Flags', sortFn: 'basic', cell: ({ row: { original: { flags } } }) => flags === 0 ? null : flags }),
     column.display({
       id: 'actions',
       header: 'Actions',
       cell: ({ row: { original: { id, archived } } }) => (
-        <span className="inline-flex gap-1.5">
-          <Link to="/quiz/$id" params={{ id }} className={ICON}><ActionIcon action="preview" /></Link>
-          <Link to="/quiz/edit/$id" params={{ id }} className={ICON}><ActionIcon action="edit" /></Link>
+        <span className="flex gap-2">
+          <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'icon' })}><ActionIcon action="edit" /></Link>
           <Button variant="outline" size="icon" onClick={() => { setArchiving(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>
         </span>
       )
@@ -72,13 +71,22 @@ function QuizTable() {
       )}
     >
       <QuizFilters filters={filters} onChange={refine} />
-      <DataTable
-        columns={columns}
-        data={questions.filter(matchesFilters(filters))}
-        rowId={({ id }) => id}
-        noun="questions"
-        detail={({ id, version, archived }) => archiving === id && <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(undefined) }} />}
-      />
+      {shown.length === 0 && questions.length > 0
+        ? (
+            <Speech>
+              <p>No question matches these filters.</p>
+              <Link from={Route.fullPath} search={{}} className="self-start link">Show all</Link>
+            </Speech>
+          )
+        : (
+            <DataTable
+              columns={columns}
+              data={shown}
+              rowId={({ id }) => id}
+              noun="questions"
+              detail={({ id, version, archived }) => archiving === id && <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(undefined) }} />}
+            />
+          )}
     </Page>
   )
 }

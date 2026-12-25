@@ -32,6 +32,10 @@ export const formatVotes = ({ voters, correct }: { voters: number; correct: numb
 /** Indexed as `getDay()` counts. */
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
+export const QUIZ_LEVEL_LABELS = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+
+export const QUIZ_MODE_LABELS = { indoor: 'Indoor', outdoor: 'Outdoor' }
+
 export const FLAG_REASON_LABELS = { wrongAnswer: 'Wrong answer', unclear: 'Unclear', typo: 'Typo', other: 'Something else' }
 
 export const TRAINING_STATE_LABELS = { regular: 'As scheduled', extra: 'Extra', moved: 'Changed', cancelled: 'Cancelled' }

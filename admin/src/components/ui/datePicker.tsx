@@ -36,7 +36,7 @@ function Picker({ text, placeholder, invalid, children }: { text: string | undef
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger role="combobox" aria-invalid={invalid} className={`${INPUT} flex w-48 items-center justify-between gap-2 whitespace-nowrap ${text === undefined ? 'text-muted-foreground' : ''}`}>
+      <PopoverTrigger role="combobox" aria-invalid={invalid} className={`${INPUT} flex items-center sm:w-48 justify-between gap-2 whitespace-nowrap ${text === undefined ? 'text-muted-foreground' : ''}`}>
         {text ?? placeholder}
         <CalendarIcon aria-hidden className="size-4 text-muted-foreground" />
       </PopoverTrigger>

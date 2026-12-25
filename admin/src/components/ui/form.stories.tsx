@@ -20,7 +20,7 @@ function AllFields() {
           <form.AppField name="name">{field => <field.TextField label="Name" hint="As on its website" />}</form.AppField>
           <form.AppField name="day">{field => <field.TextField label="Day" type="date" />}</form.AppField>
           <form.AppField name="fee">{field => <field.NumberField label="Fee" unit="€" />}</form.AppField>
-          <form.AppField name="level">{field => <field.SelectField label="Level" options={['easy', 'hard']} />}</form.AppField>
+          <form.AppField name="level">{field => <field.SelectField label="Level" labels={{ easy: 'Easy', hard: 'Hard' }} />}</form.AppField>
           <form.AppField name="side">{field => <field.RadioField legend="Side" labels={{ offence: 'Offence', defence: 'Defence' }} />}</form.AppField>
           <form.AppField name="surface">{field => <field.OptionalSelectField label="Surface" labels={{ grass: 'Grass' }} />}</form.AppField>
           <form.AppField name="members">{field => <field.MembersField label="Captains" members={MEMBERS} hint="One or two" />}</form.AppField>

@@ -64,11 +64,12 @@ function TextField({ label, hint, placeholder, fallback, optional = false, multi
   )
 }
 
-function SelectField({ label, options }: { label: string; options: readonly string[] }) {
+/** One of the `labels`' keys. */
+function SelectField({ label, labels }: { label: string; labels: Record<string, string> }) {
   const field = useFieldContext<string>()
   return (
     <Labelled label={label}>
-      <Select value={field.state.value} options={options.map(option => [option, option])} onPick={field.handleChange} className="w-48" />
+      <Select value={field.state.value} options={Object.entries(labels)} onPick={field.handleChange} className="sm:w-48" />
     </Labelled>
   )
 }
@@ -124,7 +125,7 @@ function MembersField({ label, members, hint }: { label: string; members: Readon
         placeholder={picked.length > 0 ? 'Add someone else' : 'Pick someone'}
         options={members.filter(({ id }) => !ids.includes(id)).map(({ id, name }) => [String(id), name])}
         onPick={id => { field.handleChange([...ids, Number(id)]) }}
-        className="w-48"
+        className="sm:w-48"
       />
       <Hint>{hint}</Hint>
       <Errors />
@@ -206,21 +207,31 @@ function WeekdayField({ label }: { label: string }) {
   const field = useFieldContext<number>()
   return (
     <Labelled label={label}>
-      <Select value={String(field.state.value)} options={WEEKDAYS.map((name, day) => [String(day), name])} onPick={day => { field.handleChange(Number(day)) }} className="w-36" />
+      <Select value={String(field.state.value)} options={WEEKDAYS.map((name, day) => [String(day), name])} onPick={day => { field.handleChange(Number(day)) }} className="sm:w-36" />
     </Labelled>
   )
 }
 
-/** The form element around the fields. */
+/** The first field that says what is wrong, under a finger or the next key: it may be off the screen. */
+const focusFirstError = (form: HTMLElement) => {
+  form.querySelector('[role=alert]')?.closest('label, fieldset')?.querySelector<HTMLElement>('input, textarea, button')?.focus()
+}
+
+/** The form element around the fields, which say what is wrong themselves, in place of the browser. */
 function Form({ className, children }: { className: string; children: ReactNode }) {
   const form = useFormContext()
   return (
     <form
+      noValidate
       className={className}
       onSubmit={event => {
         event.preventDefault()
+        const { currentTarget } = event
         // Refused by the server: the mutation's error, shown by the page, says why
-        form.handleSubmit().catch(() => undefined)
+        form.handleSubmit().catch(() => undefined).finally(() => {
+          // Once the errors are on the page
+          if (!form.state.isValid) requestAnimationFrame(() => { focusFirstError(currentTarget) })
+        })
       }}
     >
       {children}
@@ -228,12 +239,12 @@ function Form({ className, children }: { className: string; children: ReactNode 
   )
 }
 
-/** Off while a field is invalid, the form is being sent, or `waiting` for something else. */
+/** Off only while the form is being sent, or `waiting` for something else: pressed with an invalid field, it leads there. */
 function SubmitButton({ waiting = false, children }: { waiting?: boolean; children: string }) {
   const form = useFormContext()
   return (
-    <form.Subscribe selector={state => [state.canSubmit, state.isSubmitting] as const}>
-      {([canSubmit, isSubmitting]) => <Button type="submit" disabled={!canSubmit || isSubmitting || waiting} className="sm:self-start">{children}</Button>}
+    <form.Subscribe selector={state => state.isSubmitting}>
+      {isSubmitting => <Button type="submit" disabled={isSubmitting || waiting} className="sm:self-start">{children}</Button>}
     </form.Subscribe>
   )
 }
@@ -244,7 +255,7 @@ function SavedForm({ saved, refused, children }: { saved: boolean; refused: stri
     <Form className="@container flex flex-col gap-4">
       {/* Side by side where the form is wide enough */}
       <div className="grid items-start gap-6 @4xl:grid-cols-2">{children}</div>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <SubmitButton>Save</SubmitButton>
         {saved && <p role="status" className="text-sm">Saved, good human! The bot uses it from now on.</p>}
       </div>

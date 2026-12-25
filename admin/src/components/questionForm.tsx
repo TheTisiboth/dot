@@ -2,13 +2,14 @@ import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate} from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
-import { DIFFICULTIES, MODES, quizQuestionSchema } from '#contract'
+import { MODES, quizQuestionSchema } from '#contract'
 import { useCan } from '@/auth'
 import { useAppForm } from '@/components/ui/form'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Group } from '@/components/ui/group'
 import { errorText } from '@/errors'
+import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from '@/format'
 import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
 
 type Change = Parameters<ApiClient['submitQuizChange']>[0]
@@ -26,7 +27,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
   const orpc = useOrpc()
   const navigate = useNavigate()
   const can = useCan()
-  const saveLabel = stored ? 'Save' : 'Create'
+  const saveLabel = stored ? 'Save' : 'Add'
   const submit = useMutation(orpc.submitQuizChange.mutationOptions({
     onSuccess: async result => {
       if ('requested' in result) await navigate({ to: '/requests' })
@@ -35,7 +36,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
   }))
   const form = useAppForm({
     defaultValues: draft,
-    // Errors wait for the first Create or Save, then go as each field is fixed
+    // Errors wait for the first Add or Save, then go as each field is fixed
     validationLogic: revalidateLogic(),
     validators: { onDynamic: quizQuestionSchema },
     onSubmit: async ({ value }) => {
@@ -55,9 +56,9 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
               {options => (
                 <div className="flex flex-col gap-3">
                   {options.state.value.map((_, index) => (
-                    <div key={`wrong-${String(index)}`} className="flex items-end gap-2 *:first:min-w-0 *:first:grow">
+                    <div key={`wrong-${String(index)}`} className="flex items-start gap-2 *:first:min-w-0 *:first:grow">
                       <form.AppField name={`wrong[${index}]`}>{field => <field.TextField label={`Wrong option ${index + 1}`} />}</form.AppField>
-                      <Button variant="danger" size="sm" onClick={() => { options.removeValue(index) }}>Remove</Button>
+                      <Button variant="danger" size="sm" className="mt-7" onClick={() => { options.removeValue(index) }}>Remove</Button>
                     </div>
                   ))}
                   <options.Errors />
@@ -71,8 +72,8 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
             <form.AppField name="explanation">{field => <field.TextField label="Explanation" optional multiline />}</form.AppField>
           </Group>
           <Group title="About it">
-            <form.AppField name="difficulty">{field => <field.SelectField label="Level" options={DIFFICULTIES} />}</form.AppField>
-            <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={MODES} />}</form.AppField>
+            <form.AppField name="difficulty">{field => <field.SelectField label="Level" labels={QUIZ_LEVEL_LABELS} />}</form.AppField>
+            <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={MODES} labels={QUIZ_MODE_LABELS} />}</form.AppField>
             <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
             <form.AppField name="ref">{field => <field.TextField label="WFDF rule number, e.g. 9.5.1" optional />}</form.AppField>
             <form.AppField name="source.title">{field => <field.TextField label="Source" />}</form.AppField>

@@ -96,7 +96,7 @@ function Details({ details: { division, format, surface, level, teamFee, playerF
   const known = facts.length + links.length > 0
   if (!known && !notes) return null
   return (
-    <Card aria-label="Details" className={`grid gap-4 ${known && notes ? 'lg:grid-cols-[1fr_2fr] lg:gap-6' : ''}`}>
+    <Card aria-label="Details" className={`grid gap-4 ${known && notes ? 'lg:grid-cols-2 lg:gap-6' : ''}`}>
       {known && (
         <div className="flex flex-col gap-4">
           {facts.length > 0 && (

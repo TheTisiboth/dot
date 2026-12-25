@@ -2,7 +2,7 @@ import { type Meta, type StoryObj } from '@storybook/react-vite'
 import { ActionIcon } from './actionIcon'
 import { Button } from './button'
 
-const ACTIONS = ['announce', 'cancel', 'move', 'undo', 'preview', 'edit', 'archive', 'unarchive', 'remove'] as const
+const ACTIONS = ['announce', 'cancel', 'move', 'undo', 'edit', 'archive', 'unarchive', 'approve', 'reject', 'fullScreen', 'moveUp', 'remove'] as const
 
 const meta: Meta<typeof ActionIcon> = { title: 'Design system/ActionIcon', component: ActionIcon }
 export default meta

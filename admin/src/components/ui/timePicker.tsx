@@ -7,5 +7,5 @@ const TIMES = Array.from({ length: 24 * 60 / STEP_MINUTES }, (_, step) => `${two
 /** A time of day, HH:MM, by quarters of an hour; one saved between two stays pickable. */
 export function TimePicker({ value, onPick, placeholder = 'Pick a time', invalid }: { value: string; onPick: (time: string) => void; placeholder?: string; invalid?: boolean }) {
   const times = value === '' || TIMES.includes(value) ? TIMES : [...TIMES, value].sort()
-  return <Select value={value} options={times.map(time => [time, time])} onPick={onPick} placeholder={placeholder} invalid={invalid} className="w-32" />
+  return <Select value={value} options={times.map(time => [time, time])} onPick={onPick} placeholder={placeholder} invalid={invalid} className="sm:w-36" />
 }

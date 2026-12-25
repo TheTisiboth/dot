@@ -615,6 +615,10 @@ ink, on its jerseys and its disc.
   edge, as on a key, which a field never has: both are white and outlined. A status is a pill,
   ink text on a filled colour: beige, yellow (someone waits), green (good) or red (bad), the same everywhere.
   Without an outline it is only read; with one and an arrow it is a `Select` that changes it.
+- **Buttons in a table's rows** are icons, each with its name as a tooltip (`ActionIcon`): they repeat on every
+  row, so they take little space. Elsewhere a button says its action in words, also the one that confirms it
+  (Delete, never Confirm). What is as usual is plain text, a pill is for the rest.
+- **A form refused** keeps its button on: pressed, it shows what is wrong in our words and takes the focus there.
 - **Two typefaces:** Ubuntu Sans, the one on the disc, for everything to read or press; the handwriting
   (`font-ink`) only for titles on the ground and what the dog says large.
 - **The dog speaks** (`Speech`) for the one thing a page is opened for, and when there is nothing to show. The

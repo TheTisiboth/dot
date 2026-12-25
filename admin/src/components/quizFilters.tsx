@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { DIFFICULTIES, MODES } from '#contract'
 import { FilterSelect, Filters as FilterRow, SearchFilter } from '@/components/ui/filters'
 import { type Option } from '@/components/ui/select'
+import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from '@/format'
 import { type ApiOutputs } from '@/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]
@@ -29,15 +30,14 @@ export const matchesFilters = ({ q = '', difficulty, mode, signal, status }: Fil
   && (status !== 'flagged' || question.flags > 0)
 
 const ANY: Option = ['', 'Any']
-const sameText = (value: string): Option => [value, value]
 
 export function QuizFilters({ filters, onChange }: { filters: Filters; onChange: (change: Filters) => void }) {
   const { q = '', difficulty = '', mode = '', signal = '', status = '' } = filters
   return (
     <FilterRow>
       <SearchFilter value={q} onChange={text => { onChange({ q: text }) }} />
-      <FilterSelect label="Level" value={difficulty} options={[ANY, ...DIFFICULTIES.map(sameText)]} onPick={value => { onChange({ difficulty: difficultyOf.parse(value) }) }} />
-      <FilterSelect label="Indoor / outdoor" value={mode} options={[ANY, ...MODES.map(sameText)]} onPick={value => { onChange({ mode: modeOf.parse(value) }) }} />
+      <FilterSelect label="Level" value={difficulty} options={[ANY, ...Object.entries(QUIZ_LEVEL_LABELS)]} onPick={value => { onChange({ difficulty: difficultyOf.parse(value) }) }} />
+      <FilterSelect label="Indoor / outdoor" value={mode} options={[ANY, ...Object.entries(QUIZ_MODE_LABELS)]} onPick={value => { onChange({ mode: modeOf.parse(value) }) }} />
       <FilterSelect label="Type" value={String(signal)} options={[ANY, ['false', 'Rules'], ['true', 'Hand signals']]} onPick={value => { onChange({ signal: value === '' ? undefined : value === 'true' }) }} />
       <FilterSelect label="Status" value={status} options={[['', 'In use'], ['flagged', 'Flagged'], ['archived', 'Archived']]} onPick={value => { onChange({ status: statusOf.parse(value) }) }} />
     </FilterRow>

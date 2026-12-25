@@ -315,7 +315,7 @@ test('only trainers see Delete, which asks for confirmation, then goes back to t
   renderAt(clientWith(async () => TRAINER, { tournaments: async () => tournaments, deleteTournament: async () => { tournaments = []; return { id: 1 } } }), PAGE)
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
   expect(tournaments).toHaveLength(1)
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Delete' })).getByRole('button', { name: 'Delete' }))
 
   expect(await screen.findByText(/No tournament ahead/)).toBeInTheDocument()
 })

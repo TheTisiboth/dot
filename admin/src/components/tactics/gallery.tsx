@@ -48,7 +48,7 @@ export function Gallery({ title, items }: { title: string; items: Item[] }) {
   const nameOf = (item: Item, index: number) => item.caption || `${title}, ${index + 1} of ${items.length}`
   return (
     <figure className="flex flex-col gap-3">
-      <div className="relative h-80 rounded-control bg-muted sm:h-[27rem]">
+      <div className="relative aspect-4/3 rounded-control bg-muted sm:aspect-auto sm:h-[27rem]">
         <Large file={file} name={caption || title} ref={video} onOpen={open} />
         <div className="absolute top-2 right-2"><Button variant="outline" size="icon" onClick={open}><ActionIcon action="fullScreen" /></Button></div>
       </div>

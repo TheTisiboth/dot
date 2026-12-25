@@ -11,12 +11,17 @@ const takeFocus = (panel: HTMLElement | null) => {
   }
 }
 
-/** Opened in place by a button that stays where it is: a question or a few fields, then their buttons. Tinted without ink: it opens on the ground, and in a card. */
+/** Opened in place by a button that stays where it is: a question or a few fields, then their buttons. In ink on the ground, only tinted in a card. */
 export function Panel({ label, children }: { label: string; children: ReactNode }) {
   return (
     // Never wider than what it opens in, such as a table on a phone
-    <section ref={takeFocus} tabIndex={-1} aria-label={label} className="flex w-full contain-inline-size flex-wrap items-end gap-3 paper rounded-shape bg-muted p-4 [--ring:var(--primary)] text-sm">
+    <section ref={takeFocus} tabIndex={-1} aria-label={label} className="flex w-full contain-inline-size flex-wrap items-start gap-3 paper rounded-shape border-2 border-(--panel-edge,var(--ink)) bg-muted -outline-offset-4 p-4 [--ring:var(--primary)] text-sm">
       {children}
     </section>
   )
+}
+
+/** What a panel ends with, on a line of its own: the action, then the way back. */
+export function PanelButtons({ children }: { children: ReactNode }) {
+  return <div className="flex w-full flex-wrap gap-3">{children}</div>
 }
