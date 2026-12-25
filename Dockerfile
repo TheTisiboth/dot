@@ -28,7 +28,8 @@ FROM base AS runner
 ENV NODE_ENV=production
 COPY --chown=node:node package.json ./
 COPY --from=prod-deps --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
+# Run as TypeScript, with the Prisma client generated in it
+COPY --from=build --chown=node:node /app/src ./src
 # The panel, served by the bot
 COPY --from=build --chown=node:node /app/admin/dist ./admin/dist
 # Read by `prisma migrate deploy` at start
@@ -42,4 +43,4 @@ USER node
 # Health server port
 EXPOSE 3004
 # Schema, then the quiz bank on a new database, then the bot: any failure stops the start
-CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node dist/seed.js && exec node dist/main.js"]
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node src/seed.ts && exec node src/main.ts"]

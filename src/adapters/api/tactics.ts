@@ -1,5 +1,5 @@
 import { type Tactics } from '#tactic/application/tactics'
-import { apiFor, readApiFor, unlessRefused } from './procedures'
+import { apiFor, readApiFor, unlessRefused } from './procedures.ts'
 
 const api = apiFor('usePanel')
 

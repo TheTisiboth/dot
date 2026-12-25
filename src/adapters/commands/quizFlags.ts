@@ -3,7 +3,7 @@ import { flagQuestion } from '#quiz/application/flag'
 import { type FlagReason } from '#quiz/domain/flag'
 import { type Buttons, type QuizBank, type QuizFlagStore } from '#quiz/ports'
 import { EMOJIS } from '#shared/emojis'
-import { type PostButtons } from './registry'
+import { type PostButtons } from './registry.ts'
 
 const NAME = 'quiz_flag'
 

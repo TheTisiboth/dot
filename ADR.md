@@ -239,6 +239,9 @@ lines do. Validation, error handling and security are never what gets cut.
 by its test fake, the second implementation. Prisma is accepted for the database (#170): versioned
 migrations and typed queries are more than a few lines, and SQLite through `better-sqlite3` keeps
 it to one file on a volume.
+Node runs the TypeScript of `src/` as it is, in development, tests and production: no build of the bot, no runner
+(`tsx`), no alias rewriting. The price is syntax Node can strip (no enum, no parameter property: `erasableSyntaxOnly`)
+and relative imports that name their `.ts` file.
 
 **Enforced by:** knip (unused files, exports, dependencies), review.
 

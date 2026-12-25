@@ -1,4 +1,4 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { test, mock, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'

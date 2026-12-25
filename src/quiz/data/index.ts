@@ -1,11 +1,11 @@
 import { type BankQuestion, type QuizBatch } from '#quiz/domain/question'
-import { annotations } from './annotations'
-import { changes } from './changes'
-import { indoor } from './indoor'
-import { rulesCh01to08 } from './rulesCh01to08'
-import { rulesCh09to14 } from './rulesCh09to14'
-import { rulesCh15to20 } from './rulesCh15to20'
-import { signals } from './signals'
+import { annotations } from './annotations.ts'
+import { changes } from './changes.ts'
+import { indoor } from './indoor.ts'
+import { rulesCh01to08 } from './rulesCh01to08.ts'
+import { rulesCh09to14 } from './rulesCh09to14.ts'
+import { rulesCh15to20 } from './rulesCh15to20.ts'
+import { signals } from './signals.ts'
 
 export const QUIZ_BATCHES: QuizBatch[] = [signals, rulesCh01to08, rulesCh09to14, rulesCh15to20, indoor, annotations, changes]
 

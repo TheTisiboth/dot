@@ -13,13 +13,13 @@ import { sessions } from '#adapters/db/sessions'
 import { tacticRows } from '#adapters/db/tactics'
 import { tournamentRows } from '#adapters/db/tournaments'
 import { SESSION_TTL_MS } from '#panel/domain/access'
-import { QUIZ_QUESTIONS } from '#quiz/data'
+import { QUIZ_QUESTIONS } from '#quiz/data/index'
 import { DAY_MS, HOUR_MS } from '#shared/time'
 import { memberActor } from '#training/domain/reaction'
 import { type ApplicationStatus, type TournamentDetails } from '#tournament/domain/tournament'
 import { type TacticDetails } from '#tactic/domain/tactic'
-import { testConfig } from './fixtures/config'
-import { migratedDatabase } from './helpers/database'
+import { testConfig } from './fixtures/config.ts'
+import { migratedDatabase } from './helpers/database.ts'
 
 // `npm run panel:mock-telegram`: the panel with a fake login. In test/, so .dockerignore keeps it out of the image
 

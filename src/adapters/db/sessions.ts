@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { type Database } from './database'
+import { type Database } from './database.ts'
 import { type SessionStore } from '#panel/ports'
 
 // 256 bits: a session id cannot be guessed

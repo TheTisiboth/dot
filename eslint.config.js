@@ -23,7 +23,7 @@ export default tseslint.config(
     linterOptions: { noInlineConfig: true },
     languageOptions: {
       globals: globals.node,
-      parserOptions: { project: ['./tsconfig.json', './tsconfig.scripts.json'] },
+      parserOptions: { project: ['./tsconfig.json'] },
     },
     plugins: { 'import-x': importX, sonarjs },
     settings: { 'import-x/resolver-next': [createNodeResolver({ extensions: ['.ts'], tsconfig: { configFile: `${import.meta.dirname}/tsconfig.json` } })] },
@@ -47,7 +47,6 @@ export default tseslint.config(
         prefer: 'type-imports',
         fixStyle: 'inline-type-imports',
       }],
-      'import-x/extensions': ['error', 'never'],
       'import-x/no-useless-path-segments': ['error', { noUselessIndex: true }],
       'import-x/no-restricted-paths': ['error', {
         zones: [
@@ -77,7 +76,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.ts', 'test/**/*.ts', 'scripts/**/*.ts'],
+    files: ['src/**/*.ts', 'test/**/*.ts', 'prisma.config.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [parentImports] }] },
   },
   {
@@ -122,6 +121,8 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser, parserOptions: { project: ['./admin/tsconfig.json'] } },
     settings: { 'import-x/resolver-next': [createNodeResolver({ extensions: ['.ts', '.tsx'], tsconfig: { configFile: `${import.meta.dirname}/admin/tsconfig.json` } })] },
     rules: {
+      // Vite resolves them, unlike Node, which runs src/ and needs the .ts
+      'import-x/extensions': ['error', 'never'],
       'no-restricted-imports': ['error', {
         patterns: [
           { regex: '^(\\.\\./)+src/', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },

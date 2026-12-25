@@ -1,5 +1,5 @@
 import type { TeamSettings } from '#config/env'
-import { type Training } from './calendar'
+import { type Training } from './calendar.ts'
 
 /** The messages a training gets. */
 export type TrainingPost = 'announcement' | 'keyRequest' | 'trainerRequest' | 'attendanceReminder' | 'cancellationNotice'

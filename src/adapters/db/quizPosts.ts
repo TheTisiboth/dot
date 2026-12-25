@@ -1,4 +1,4 @@
-import { type Database, inChat } from './database'
+import { type Database, inChat } from './database.ts'
 import { type QuizHistory, type QuizStore } from '#quiz/ports'
 
 const NEWEST_FIRST = [{ postedAt: 'desc' as const }, { messageId: 'desc' as const }]

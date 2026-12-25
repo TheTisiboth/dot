@@ -1,4 +1,4 @@
-import { POST_NAMES } from './messages'
+import { POST_NAMES } from './messages.ts'
 import { type SentPost, type TrainingStore } from '#training/ports'
 import { type ChatTarget } from '#shared/chat'
 import { log } from '#shared/logger'

@@ -1,4 +1,4 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { afterEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { type Api, GrammyError } from 'grammy'
@@ -11,11 +11,11 @@ import { pollVotesOf, votesReader } from '#adapters/telegram/polls'
 import { senderFor } from '#adapters/telegram/sender'
 import { READ_INTERVAL_MS, votesRecovery } from '#quiz/application/recoverVotes'
 import { recordVotes } from '#quiz/application/votes'
-import { QUIZ_QUESTIONS } from '#quiz/data'
-import { makeFakeBot } from './fakes/bot'
-import { makeFakeRulesQuiz } from './fakes/rulesQuiz'
-import { advance, startAt } from './helpers/clock'
-import { migratedDatabase } from './helpers/database'
+import { QUIZ_QUESTIONS } from '#quiz/data/index'
+import { makeFakeBot } from './fakes/bot.ts'
+import { makeFakeRulesQuiz } from './fakes/rulesQuiz.ts'
+import { advance, startAt } from './helpers/clock.ts'
+import { migratedDatabase } from './helpers/database.ts'
 
 afterEach(() => { mock.timers.reset() })
 

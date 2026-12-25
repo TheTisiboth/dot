@@ -1,5 +1,5 @@
 import { type QuizBatch, type QuizDifficulty, type QuizQuestion } from '#quiz/domain/question'
-import { ALL_MODES } from './modes'
+import { ALL_MODES } from './modes.ts'
 
 interface Signal {
   n: number;

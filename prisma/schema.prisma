@@ -2,7 +2,7 @@ generator client {
   provider            = "prisma-client"
   output              = "../src/adapters/db/generated"
   moduleFormat        = "esm"
-  importFileExtension = "js"
+  importFileExtension = "ts"
 }
 
 datasource db {

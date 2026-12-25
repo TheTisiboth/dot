@@ -1,4 +1,4 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { answerTimeFor, buildAnswer, ruleLink } from '#quiz/domain/answer'

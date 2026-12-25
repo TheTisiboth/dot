@@ -1,4 +1,4 @@
-import { type Training, type SeasonType } from './calendar'
+import { type Training, type SeasonType } from './calendar.ts'
 
 type AttendanceOutcome = 'held' | 'lowAttendance' | 'cancelled'
 

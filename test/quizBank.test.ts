@@ -1,9 +1,9 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { quizBank, seedQuizQuestions } from '#adapters/db/quizBank'
-import { QUIZ_QUESTIONS } from '#quiz/data'
-import { migratedDatabase } from './helpers/database'
+import { QUIZ_QUESTIONS } from '#quiz/data/index'
+import { migratedDatabase } from './helpers/database.ts'
 
 // Code-unit order, as SQLite sorts text: localeCompare would order underscores and digits differently
 const byId = <Q extends { id: string }>(questions: Q[]): Q[] => [...questions].sort((a, b) => a.id < b.id ? -1 : 1)

@@ -52,7 +52,6 @@ src/
 admin/                   # Admin panel workspace: React SPA, built to admin/dist, served by the bot; imports only the API contract from src/
 └── src/components/ui/   # Its design system: each component with its Storybook stories (DOT-017)
 prisma/                  # Schema and migrations
-scripts/                 # smoke
 assets/signals/          # Hand-signal images
 ```
 

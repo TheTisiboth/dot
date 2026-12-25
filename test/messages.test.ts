@@ -1,4 +1,4 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { test, after, beforeEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -12,8 +12,8 @@ import { LLM_TIMEOUT_MS, llmWriter } from '#adapters/ollama/llmWriter'
 import { trainingMessages } from '#training/application/messages'
 import * as prompts from '#training/domain/prompts'
 import * as templates from '#training/domain/templates'
-import { at } from './fixtures/dates'
-import { calendarOf, testConfig } from './fixtures/config'
+import { at } from './fixtures/dates.ts'
+import { calendarOf, testConfig } from './fixtures/config.ts'
 
 // Fake Ollama over HTTP, the real client's boundary
 let reply: { status: number; content: string }

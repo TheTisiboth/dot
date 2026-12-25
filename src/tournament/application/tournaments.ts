@@ -3,7 +3,7 @@ import { log } from '#shared/logger'
 import { addedPost, deadlineReminder, tournamentCard, tournamentEvent } from '#tournament/domain/templates'
 import { type Answer, type ApplicationStatus, type Availability, type Tournament, type TournamentDetails, dayMovedToPast, deadlineToRemind, headcount, isDeadlineNear, isOff, isPast } from '#tournament/domain/tournament'
 import { type TournamentChat, type TournamentStore } from '#tournament/ports'
-import { livePostOf, livePosts } from './livePosts'
+import { livePostOf, livePosts } from './livePosts.ts'
 
 interface Member { telegramId: string; name: string }
 

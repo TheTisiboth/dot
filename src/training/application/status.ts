@@ -5,7 +5,7 @@ import { type AttendanceStore } from '#training/ports'
 import type { Settings } from '#config/env'
 import { formatIsoDay } from '#shared/formatters'
 import { atTime } from '#shared/time'
-import { type AttendanceMonitor, type LiveCount } from './attendance'
+import { type AttendanceMonitor, type LiveCount } from './attendance.ts'
 
 type TrainingState = 'regular' | 'extra' | 'moved' | 'cancelled'
 
