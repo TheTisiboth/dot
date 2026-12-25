@@ -5,7 +5,7 @@ import { answerLabel } from '#tournament/application/livePosts'
 import { type Tournaments } from '#tournament/application/tournaments'
 import { type Availability } from '#tournament/domain/tournament'
 import { type LivePost } from '#tournament/ports'
-import { type PostButtons } from './registry.ts'
+import { type PostButtons } from '#adapters/commands/registry'
 
 const NAME = 'tournament_answer'
 

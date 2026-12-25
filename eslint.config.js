@@ -9,7 +9,8 @@ import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need
 import pluginQuery from '@tanstack/eslint-plugin-query'
 import pluginRouter from '@tanstack/eslint-plugin-router'
 
-const parentImports = { regex: '^\\.\\./', message: "imports across folders use the alias: '#shared/time', not '../shared/time'" }
+// Node resolves no import without its extension, but package.json adds it to an alias
+const relativeImports = { regex: '^\\.\\.?/', message: "imports use the alias: '#shared/time', not './time' (in test/: '#test/…')" }
 
 // The hexagons (DOT-001)
 const FEATURES = ['training', 'quiz', 'tournament', 'tactic', 'panel', 'sharedCalendar']
@@ -47,6 +48,7 @@ export default tseslint.config(
         prefer: 'type-imports',
         fixStyle: 'inline-type-imports',
       }],
+      'import-x/extensions': ['error', 'never'],
       'import-x/no-useless-path-segments': ['error', { noUselessIndex: true }],
       'import-x/no-restricted-paths': ['error', {
         zones: [
@@ -77,14 +79,14 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.ts', 'test/**/*.ts', 'prisma.config.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [parentImports] }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [relativeImports] }] },
   },
   {
     files: FEATURES.map(feature => `src/${feature}/**/*.ts`),
     rules: {
-      // replaces the src rule above for these files, so it repeats parentImports
+      // replaces the src rule above for these files, so it repeats relativeImports
       'no-restricted-imports': ['error', {
-        patterns: [parentImports, { regex: '^(grammy|ollama)(/|$)', message: 'features import no I/O library, they go through their ports (DOT-001)' }],
+        patterns: [relativeImports, { regex: '^(grammy|ollama)(/|$)', message: 'features import no I/O library, they go through their ports (DOT-001)' }],
       }],
     },
   },
@@ -121,8 +123,6 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser, parserOptions: { project: ['./admin/tsconfig.json'] } },
     settings: { 'import-x/resolver-next': [createNodeResolver({ extensions: ['.ts', '.tsx'], tsconfig: { configFile: `${import.meta.dirname}/admin/tsconfig.json` } })] },
     rules: {
-      // Vite resolves them, unlike Node, which runs src/ and needs the .ts
-      'import-x/extensions': ['error', 'never'],
       'no-restricted-imports': ['error', {
         patterns: [
           { regex: '^(\\.\\./)+src/', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },

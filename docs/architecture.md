@@ -58,7 +58,7 @@ assets/signals/          # Hand-signal images
 A feature folder owns its types and declares in `ports.ts` what it needs from outside. `shared/` imports no
 feature; features import no I/O library, adapter nor other feature; inbound adapters call use cases and take only
 types from `domain/`; adapters import none of each other; only the entry points (`main.ts`, `seed.ts`) and `app.ts` import adapters (lint).
-Files are camelCase. Imports across folders go through the `#` alias for `src/` (`#shared/time`), siblings stay `./` (lint).
+Files are camelCase. Every import goes through an alias, siblings too: `#shared/time` for `src/`, `#test/helpers/clock` for `test/` (lint).
 
 ```mermaid
 flowchart LR

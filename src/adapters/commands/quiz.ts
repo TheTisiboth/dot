@@ -6,7 +6,7 @@ import { EMOJIS } from '#shared/emojis'
 import { formatDayTime } from '#shared/formatters'
 import { type ChatTarget } from '#shared/chat'
 import { type Buttons, type NextTraining, type QuizBank } from '#quiz/ports'
-import { type Command } from './registry.ts'
+import { type Command } from '#adapters/commands/registry'
 
 /** Admin commands to drive the rules quiz by hand. */
 export const quizCommands = (rulesQuiz: RulesQuizService, publisher: QuizPublisher): Command[] => [

@@ -1,14 +1,14 @@
 import { type Training } from '#training/domain/calendar'
-import { POST_NAMES, type TrainingMessages } from './messages.ts'
+import { POST_NAMES, type TrainingMessages } from '#training/application/messages'
 import * as templates from '#training/domain/templates'
 import { POSTS_OFF, type TrainingPost, skipReason } from '#training/domain/posts'
-import { type AttendanceMonitor } from './attendance.ts'
+import { type AttendanceMonitor } from '#training/application/attendance'
 import type { BotConfig, Settings } from '#config/env'
 import { errorMessage, log } from '#shared/logger'
 import { formatClock } from '#shared/formatters'
 import { type PartResult } from '#shared/report'
 import { type Messenger, type TrainingStore } from '#training/ports'
-import { recordSent } from './record.ts'
+import { recordSent } from '#training/application/record'
 
 export type AnnounceReport = Record<Extract<TrainingPost, 'announcement' | 'keyRequest' | 'trainerRequest'>, PartResult>
 

@@ -2,7 +2,7 @@ import { type Api, type Bot } from 'grammy'
 import type { Poll } from 'grammy/types'
 import { type PollVotes } from '#quiz/domain/votes'
 import { type VotesReader } from '#quiz/ports'
-import { isNotModified } from './sender.ts'
+import { isNotModified } from '#adapters/telegram/sender'
 
 /** The poll's whole tally; undefined when Telegram does not say which options are right, as for a poll that is no quiz. */
 export const pollVotesOf = ({ id, options, total_voter_count, correct_option_ids: correctIds }: Poll): PollVotes | undefined =>

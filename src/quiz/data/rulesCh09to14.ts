@@ -1,5 +1,5 @@
 import { type QuizBatch } from '#quiz/domain/question'
-import { ALL_MODES, OUTDOOR_ONLY } from './modes.ts'
+import { ALL_MODES, OUTDOOR_ONLY } from '#quiz/data/modes'
 
 const STALLING_ONE = 'Stalling one'
 const MAX_SIX = 'Where it stopped plus one, maximum 6'

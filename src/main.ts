@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs'
 import { Bot } from 'grammy'
 import { Ollama } from 'ollama'
 import { z } from 'zod'
-import { readEnv } from './config/index.ts'
-import { type BotConfig, loadConfig } from './config/env.ts'
-import { openDatabase } from './adapters/db/database.ts'
-import { buildApp } from './app.ts'
-import { HEALTH_PORT } from './adapters/http/server.ts'
-import { log } from './shared/logger.ts'
+import { readEnv } from '#config/index'
+import { type BotConfig, loadConfig } from '#config/env'
+import { openDatabase } from '#adapters/db/database'
+import { buildApp } from '#app'
+import { HEALTH_PORT } from '#adapters/http/server'
+import { log } from '#shared/logger'
 
 const loadConfigOrExit = (): BotConfig => {
   try {

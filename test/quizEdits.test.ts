@@ -1,4 +1,4 @@
-import './helpers/testEnv.ts'
+import '#test/helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { auditLog } from '#adapters/db/auditLog'
@@ -15,9 +15,9 @@ import { type BankQuestion } from '#quiz/domain/question'
 import { QUIZ_QUESTIONS } from '#quiz/data/index'
 import { escapeHtml } from '#shared/html'
 import { POLL_LIMITS } from '#shared/pollLimits'
-import { makeFakeBot } from './fakes/bot.ts'
-import { migratedDatabase } from './helpers/database.ts'
-import { testConfig } from './fixtures/config.ts'
+import { makeFakeBot } from '#test/fakes/bot'
+import { migratedDatabase } from '#test/helpers/database'
+import { testConfig } from '#test/fixtures/config'
 
 const REVIEWER = { telegramId: '1', name: 'Owner', reviewer: true }
 const PLAYER = { telegramId: '2', name: 'Alex', reviewer: false }

@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { type Tactic } from '#tactic/domain/tactic'
 import { type TacticStore } from '#tactic/ports'
-import { type Database } from './database.ts'
-import { type Tactic as Row } from './generated/client.ts'
+import { type Database } from '#adapters/db/database'
+import { type Tactic as Row } from '#adapters/db/generated/client'
 
 // The JSON columns, typed on the way out
 const texts = z.array(z.string())

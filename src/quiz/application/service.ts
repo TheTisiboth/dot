@@ -1,6 +1,6 @@
 import { pickQuestion } from '#quiz/domain/picker'
 import { answerTimeFor } from '#quiz/domain/answer'
-import { type QuizPublisher } from './publisher.ts'
+import { type QuizPublisher } from '#quiz/application/publisher'
 import type { Settings } from '#config/env'
 import { type BankQuestion } from '#quiz/domain/question'
 import { type PartResult } from '#shared/report'

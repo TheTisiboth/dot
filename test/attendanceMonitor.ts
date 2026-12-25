@@ -4,8 +4,8 @@ import { senderFor } from '#adapters/telegram/sender'
 import { type BotConfig } from '#config/env'
 import { type AttendanceDeps, AttendanceMonitor } from '#training/application/attendance'
 import { trainingMessages } from '#training/application/messages'
-import { type TestConfig, calendarOf } from './fixtures/config.ts'
-import { makeFakeTrainingHistory, makeFakeTrainingStore } from './fakes/trainingHistory.ts'
+import { type TestConfig, calendarOf } from '#test/fixtures/config'
+import { makeFakeTrainingHistory, makeFakeTrainingStore } from '#test/fakes/trainingHistory'
 
 /** The bot's messages without an LLM. */
 export const templateMessages = (config: Pick<BotConfig, 'ollama'>) => trainingMessages(llmWriter(config.ollama, null, () => true))

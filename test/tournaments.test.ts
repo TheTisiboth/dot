@@ -1,4 +1,4 @@
-import './helpers/testEnv.ts'
+import '#test/helpers/testEnv'
 import { afterEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -16,9 +16,9 @@ import { type LivePost } from '#tournament/ports'
 import { type InferContractRouterInputs } from '@orpc/contract'
 import { type ORPCError, call } from '@orpc/server'
 import { REWRITE_INTERVAL_MS } from '#tournament/application/livePosts'
-import { testConfig } from './fixtures/config.ts'
-import { advance, settle, startAt } from './helpers/clock.ts'
-import { migratedDatabase } from './helpers/database.ts'
+import { testConfig } from '#test/fixtures/config'
+import { advance, settle, startAt } from '#test/helpers/clock'
+import { migratedDatabase } from '#test/helpers/database'
 
 // Leo applies: the first to log in
 const CUP = { name: 'Cup', startDate: '2027-07-03', endDate: '2027-07-04', location: 'Berlin', applicantIds: [1] }

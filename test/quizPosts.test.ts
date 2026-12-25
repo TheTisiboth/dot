@@ -1,8 +1,8 @@
-import './helpers/testEnv.ts'
+import '#test/helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { quizPosts } from '#adapters/db/quizPosts'
-import { migratedDatabase } from './helpers/database.ts'
+import { migratedDatabase } from '#test/helpers/database'
 
 const RULES = { chatId: '-400', threadId: 7 }
 const day = (n: number) => new Date(Date.UTC(2026, 11, n, 18))

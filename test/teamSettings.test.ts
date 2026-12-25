@@ -1,12 +1,12 @@
-import './helpers/testEnv.ts'
+import '#test/helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { teamSettings } from '#adapters/db/teamSettings'
 import { type TeamSettings, DEFAULT_TEAM_SETTINGS, teamSettingsSchema } from '#config/teamSettings'
-import { migratedDatabase } from './helpers/database.ts'
-import { testConfig } from './fixtures/config.ts'
+import { migratedDatabase } from '#test/helpers/database'
+import { testConfig } from '#test/fixtures/config'
 import { trainingCalendar } from '#training/domain/calendar'
-import { SUMMER_TRAINING } from './fixtures/dates.ts'
+import { SUMMER_TRAINING } from '#test/fixtures/dates'
 
 const SEED = testConfig({}, { winter: { location: { name: 'Hall', url: 'https://maps.example/hall' } } }).team
 const withSummerMinimum = (minAttendance: number) => ({ ...SEED, seasons: { ...SEED.seasons, summer: { ...SEED.seasons.summer, minAttendance } } })

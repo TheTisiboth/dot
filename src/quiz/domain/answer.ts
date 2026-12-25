@@ -1,4 +1,4 @@
-import { type QuizBatch, type QuizQuestion } from './question.ts'
+import { type QuizBatch, type QuizQuestion } from '#quiz/domain/question'
 import { escapeHtml, link } from '#shared/html'
 
 /** The answer follows the poll after a delay, so early voters get to think before it shows up. */

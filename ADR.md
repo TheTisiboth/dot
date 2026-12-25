@@ -241,7 +241,7 @@ migrations and typed queries are more than a few lines, and SQLite through `bett
 it to one file on a volume.
 Node runs the TypeScript of `src/` as it is, in development, tests and production: no build of the bot, no runner
 (`tsx`), no alias rewriting. The price is syntax Node can strip (no enum, no parameter property: `erasableSyntaxOnly`)
-and relative imports that name their `.ts` file.
+and imports through aliases (DOT-020).
 
 **Enforced by:** knip (unused files, exports, dependencies), review.
 
@@ -635,3 +635,24 @@ already is dark).
 **Consequence:** both typefaces are served with the panel. A new colour is a token with its role in `index.css`.
 
 **Enforced by:** test (contrast of the tokens on ground and paper), review for the rest.
+
+---
+
+## DOT-020: Every import goes through a `#` alias
+
+**Status:** Accepted
+
+**Context:** Node runs the TypeScript as it is (DOT-008) and resolves a relative import only with its extension:
+`./files` fails, `./files.ts` works.
+
+**Decision:** in `src/` and `test/`, our own files are always imported through the `#` aliases of `package.json`, siblings
+too, and never with an extension: `#adapters/api/files` for `src/`, `#test/helpers/clock` for `test/`. A folder's index is
+named: `#config/index`.
+
+**Why:** no hardcoded `.ts` in an import, one way to write a path, and moving a file does not break what it imports.
+Rejected: relative imports with `.ts` (the extension in each of them), a resolver hook or `tsx` (one more tool every start command loads).
+
+**Consequence:** the path of a sibling is longer. The panel (`admin/`) is bundled by Vite, which resolves relative imports
+without extension: it keeps them, and `@/`. The generated Prisma client keeps its `.ts` imports.
+
+**Enforced by:** lint (relative imports and extensions refused), type check.
