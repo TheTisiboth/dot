@@ -30,7 +30,7 @@ export interface RulesQuizDeps {
 
 /**
  * Posts the rules quiz: one poll the day before each training, picked from the quiz history,
- * then its answer behind a spoiler, RULES_ANSWER_DELAY_MINUTES later.
+ * then its answer behind a spoiler, after the delay in the settings.
  */
 export class RulesQuizService {
   private readonly deps: RulesQuizDeps
@@ -234,7 +234,7 @@ export class RulesQuizService {
     return await this.deps.bank.find(id)
   }
 
-  /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one with RULES_SIGNALS_EVERY_OTHER). */
+  /** Picks the way the scheduler does: the next training's season mode, minus what the rules chat already got (hand signals every other one, if the settings say so). */
   async pickNext(): Promise<BankQuestion> {
     const mode = this.deps.nextTraining.mode()
     const [questions, askedIds] = await Promise.all([this.deps.bank.all(), this.deps.history.getAskedQuizIds(this.rulesChat())])

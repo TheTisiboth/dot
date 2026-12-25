@@ -18,10 +18,6 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     alias: {
       '#contract': fileURLToPath(new URL('../src/adapters/api/contract.ts', import.meta.url)),
-      // The contract's imports: the zod schema of the settings the bot validates with
-      '#config/teamSettings': fileURLToPath(new URL('../src/config/teamSettings.ts', import.meta.url)),
-      // And the poll limits the quiz question schema holds to
-      '#shared/pollLimits': fileURLToPath(new URL('../src/shared/pollLimits.ts', import.meta.url)),
       '@': fileURLToPath(new URL('src', import.meta.url))
     }
   },

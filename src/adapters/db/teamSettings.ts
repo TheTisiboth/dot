@@ -103,7 +103,7 @@ export const teamSettings = (database: Database) => {
   let current: TeamSettings | undefined
 
   return {
-    /** Reads the stored settings; on an empty database, stores `seed` (the env values) first. */
+    /** Reads the stored settings; on an empty database, stores `seed` first. */
     async load(seed: TeamSettings): Promise<void> {
       const stored = await read(database)
       if (!stored) await write(database, seed)
