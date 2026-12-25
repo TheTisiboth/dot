@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { QUIZ_QUESTIONS } from '#quiz/data/index'
+import { QUIZ_QUESTIONS } from '#quiz/data'
 import { type StoredQuestion } from '#quiz/domain/edits'
 import { type VotedQuiz, quizProgress } from '#quiz/domain/progress'
 import { type BankQuestion, type QuizDifficulty } from '#quiz/domain/question'

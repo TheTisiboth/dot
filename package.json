@@ -8,6 +8,8 @@
   "description": "Telegram bot for Ultimate Frisbee training notifications with seasonal scheduling",
   "type": "module",
   "imports": {
+    "#adapters/commands": "./src/adapters/commands/index.ts",
+    "#quiz/data": "./src/quiz/data/index.ts",
     "#*": "./src/*.ts"
   },
   "scripts": {

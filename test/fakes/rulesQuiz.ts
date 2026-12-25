@@ -1,4 +1,4 @@
-import { QUIZ_QUESTIONS, findQuizQuestion } from '#quiz/data/index'
+import { QUIZ_QUESTIONS, findQuizQuestion } from '#quiz/data'
 import { type RulesQuizService } from '#quiz/application/service'
 import { type QuizPublisher } from '#quiz/application/publisher'
 import { type BankQuestion } from '#quiz/domain/question'

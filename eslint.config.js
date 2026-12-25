@@ -48,7 +48,7 @@ export default tseslint.config(
         fixStyle: 'inline-type-imports',
       }],
       'import-x/extensions': ['error', 'never'],
-      'import-x/no-useless-path-segments': 'error',
+      'import-x/no-useless-path-segments': ['error', { noUselessIndex: true }],
       'import-x/no-restricted-paths': ['error', {
         zones: [
           { target: './src/shared', from: './src', except: ['./shared'], message: 'shared/ knows no feature (DOT-001)' },

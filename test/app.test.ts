@@ -11,7 +11,7 @@ import { sentPosts } from '#adapters/db/sentPosts'
 import { teamSettings } from '#adapters/db/teamSettings'
 import { DEFAULT_TEAM_SETTINGS } from '#config/teamSettings'
 import { seedQuizQuestions } from '#adapters/db/quizBank'
-import { QUIZ_QUESTIONS } from '#quiz/data/index'
+import { QUIZ_QUESTIONS } from '#quiz/data'
 
 afterEach(() => { mock.timers.reset() })
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { QUIZ_BATCHES, QUIZ_QUESTIONS } from '#quiz/data/index'
+import { QUIZ_BATCHES, QUIZ_QUESTIONS } from '#quiz/data'
 import { type QuizDifficulty } from '#quiz/domain/question'
 import { ALL_MODES } from '#quiz/data/modes'
 import { signals } from '#quiz/data/signals'
