@@ -10,10 +10,10 @@ const positiveHours = anyNumber.positive('must be more than 0')
 const timeOfDay = z.object({ hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) })
 
 // Checked against a non-leap year: a season start has to exist every year
-export const monthDaySchema = z.object({ month: z.number().int(), day: z.number().int() })
+const monthDaySchema = z.object({ month: z.number().int(), day: z.number().int() })
   .refine(({ month, day }) => month >= 1 && month <= 12 && new Date(2025, month - 1, day).getMonth() === month - 1, 'must be a date that exists every year, so not 29 February')
 
-export const practicesSchema = z.array(z.object({ day: z.number().int().min(0).max(6), time: timeOfDay }))
+const practicesSchema = z.array(z.object({ day: z.number().int().min(0).max(6), time: timeOfDay }))
   .min(1, 'needs at least one weekly training')
   .refine(practices => new Set(practices.map(({ day }) => day)).size === practices.length, 'allows one training per weekday')
 
@@ -44,7 +44,7 @@ export const CANCEL_AFTER_REMINDER = {
 }
 
 /** Two seasons starting the same day would leave one of them empty. */
-export const DISTINCT_SEASON_STARTS = {
+const DISTINCT_SEASON_STARTS = {
   holds: (winter: MonthDay, summer: MonthDay) => winter.month !== summer.month || winter.day !== summer.day,
   message: 'must differ from the winter start date'
 }

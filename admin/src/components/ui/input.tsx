@@ -1,7 +1,6 @@
 import { type ComponentProps } from 'react'
 
-/** The look of every field: a text, a select, a picker; under 16px, iOS zooms in on focus. */
-/** The size and outline of a field, without its corners and fill. */
+/** The size and outline of every field (a text, a select, a picker), without its corners and fill; under 16px, iOS zooms in on focus. */
 export const FIELD = 'paper h-10 max-w-full border-2 border-control px-3 text-base disabled:opacity-50 sm:text-sm'
 export const INPUT = `${FIELD} rounded-control bg-field placeholder:text-muted-foreground aria-invalid:border-danger aria-invalid:bg-danger-soft`
 

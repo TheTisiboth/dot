@@ -35,7 +35,7 @@ model QuizQuestion {
   answerImage String?
   sourceTitle String
   sourceUrl   String
-  /// A hand signal question: RULES_SIGNALS_EVERY_OTHER alternates them with the others
+  /// A hand signal question: a setting alternates them with the others
   signal      Boolean
   /// Archived questions are not picked until unarchived; their posts and id stay
   archived    Boolean @default(false)
@@ -111,7 +111,7 @@ enum Season {
   summer
 }
 
-/// A season's settings, edited from the admin panel; seeded once from the env on an empty database (#220)
+/// A season's settings, edited from the admin panel; an empty database starts with the defaults (#220)
 model SeasonSetting {
   season                Season  @id
   startMonth            Int
@@ -143,7 +143,6 @@ model TeamSetting {
   /// Days without weekly trainings, YYYY-MM-DD, both included; both set or none
   breakFrom               String?
   breakTo                 String?
-  /// JSON array of weekdays, 0 = Sunday; parsed at the boundary
   /// The trainers hear of a quiz change request
   requestNoticesEnabled   Boolean @default(true)
   tournamentPostsEnabled  Boolean @default(true)
