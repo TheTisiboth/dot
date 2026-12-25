@@ -1,4 +1,4 @@
-import { type Database } from './database'
+import { type Database } from './database.ts'
 import { type ExtraTrainingStore } from '#training/ports'
 import { type ExtraTraining } from '#training/domain/extraTraining'
 

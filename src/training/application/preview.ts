@@ -4,7 +4,7 @@ import { type Attendance } from '#training/domain/attendance'
 import { POSTS_OFF, type TrainingPost, skipReason } from '#training/domain/posts'
 import type { TeamSettings } from '#config/env'
 import { hoursBefore } from '#shared/time'
-import { type TrainingMessages } from './messages'
+import { type TrainingMessages } from './messages.ts'
 
 /** Who writes a preview: the LLM, or the template the bot falls back to. */
 export type Writer = 'llm' | 'template'

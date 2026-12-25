@@ -11,7 +11,7 @@ import { EMOJIS } from '#shared/emojis'
 import { capitalize, formatDayTime } from '#shared/formatters'
 import { escapeHtml, locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
-import { type Command } from './registry'
+import { type Command } from './registry.ts'
 
 // The /health probes' shape, declared here: adapters never import each other
 interface Check { status: 'ok' | 'disabled' | 'down'; responseTimeMs?: number; error?: string }

@@ -1,4 +1,4 @@
-import { type Database, inChat } from './database'
+import { type Database, inChat } from './database.ts'
 import { memberActor } from '#training/domain/reaction'
 import { type AttendanceStore } from '#training/ports'
 

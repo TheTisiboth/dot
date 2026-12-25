@@ -5,7 +5,7 @@ import { type QuizCatalog } from '#quiz/application/catalog'
 import { type QuizEdits } from '#quiz/application/edits'
 import { type Editor } from '#quiz/domain/edits'
 import { assetUrl } from '#shared/assets'
-import { apiFor, readApiFor, unlessRefused } from './procedures'
+import { apiFor, readApiFor, unlessRefused } from './procedures.ts'
 
 const panelApi = readApiFor('usePanel')
 const submitApi = apiFor('usePanel')

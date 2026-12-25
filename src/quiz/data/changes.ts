@@ -1,5 +1,5 @@
 import { type QuizBatch } from '#quiz/domain/question'
-import { ALL_MODES } from './modes'
+import { ALL_MODES } from './modes.ts'
 
 // Most 2025 changes are already asked in the chapter batches; these are the remaining ones
 export const changes: QuizBatch = {

@@ -1,7 +1,7 @@
 import { type Tournament, type TournamentDetails } from '#tournament/domain/tournament'
 import { type TournamentStore } from '#tournament/ports'
-import { type Database } from './database'
-import { type Tournament as Row, type TournamentPlayer as PlayerRow } from './generated/client'
+import { type Database } from './database.ts'
+import { type Tournament as Row, type TournamentPlayer as PlayerRow } from './generated/client.ts'
 
 const withPeople = { include: { players: { orderBy: { id: 'asc' } }, applicants: { select: { id: true, name: true, username: true }, orderBy: { name: 'asc' } } } } as const
 

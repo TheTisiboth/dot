@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs'
 import { Bot } from 'grammy'
 import { Ollama } from 'ollama'
 import { z } from 'zod'
-import { readEnv } from './config'
-import { type BotConfig, loadConfig } from './config/env'
-import { openDatabase } from './adapters/db/database'
-import { buildApp } from './app'
-import { HEALTH_PORT } from './adapters/http/server'
-import { log } from './shared/logger'
+import { readEnv } from './config/index.ts'
+import { type BotConfig, loadConfig } from './config/env.ts'
+import { openDatabase } from './adapters/db/database.ts'
+import { buildApp } from './app.ts'
+import { HEALTH_PORT } from './adapters/http/server.ts'
+import { log } from './shared/logger.ts'
 
 const loadConfigOrExit = (): BotConfig => {
   try {
@@ -19,7 +19,6 @@ const loadConfigOrExit = (): BotConfig => {
 }
 
 const config = loadConfigOrExit()
-// One level up from both src/ (dev) and dist/ (prod), where the image copies it too
 const { version } = z.object({ version: z.string() }).parse(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')))
 const app = buildApp(config, {
   bot: new Bot(config.telegram.token),

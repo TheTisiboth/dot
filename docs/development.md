@@ -14,7 +14,7 @@ npm run db:seed:dev     # the seed, plus sample rows: answered quiz posts in RUL
 npx prisma studio --url "file://$PWD/data/dot.db"   # browse the local database (Studio needs file:// and an absolute path)
 ```
 
-The other scripts are in `package.json`. CI runs `verify`, `test:coverage`, `build`, `smoke` and
+The other scripts are in `package.json`. CI runs `verify`, `test:coverage`, `build` and
 `docker build`. Engineering rules: [`ADR.md`](../ADR.md), summed up in [`CLAUDE.md`](../CLAUDE.md).
 Layout: [Architecture](architecture.md).
 

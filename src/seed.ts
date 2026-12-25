@@ -1,12 +1,12 @@
-import { readEnv } from './config'
-import { loadConfig } from './config/env'
-import { openDatabase } from './adapters/db/database'
-import { seedQuizQuestions } from './adapters/db/quizBank'
-import { quizPosts } from './adapters/db/quizPosts'
-import { sentPosts } from './adapters/db/sentPosts'
-import { QUIZ_QUESTIONS } from './quiz/data'
-import { log } from './shared/logger'
-import { DAY_MS, HOUR_MS } from './shared/time'
+import { readEnv } from './config/index.ts'
+import { loadConfig } from './config/env.ts'
+import { openDatabase } from './adapters/db/database.ts'
+import { seedQuizQuestions } from './adapters/db/quizBank.ts'
+import { quizPosts } from './adapters/db/quizPosts.ts'
+import { sentPosts } from './adapters/db/sentPosts.ts'
+import { QUIZ_QUESTIONS } from './quiz/data/index.ts'
+import { log } from './shared/logger.ts'
+import { DAY_MS, HOUR_MS } from './shared/time.ts'
 
 const WEEK_MS = 7 * DAY_MS
 const DEV_POSTS = 5

@@ -3,8 +3,8 @@ import { EMOJIS } from '#shared/emojis'
 import { type DateConfig, type TimeOfDay, atTime, getDateBefore, hoursBefore, minutesBefore } from '#shared/time'
 import { capitalize, formatDateShort, formatIsoDay, formatTime, getDayName } from '#shared/formatters'
 import { locationLink } from '#shared/html'
-import { type TrainingOverride } from './overrides'
-import { type ExtraTraining } from './extraTraining'
+import { type TrainingOverride } from './overrides.ts'
+import { type ExtraTraining } from './extraTraining.ts'
 
 export type SeasonType = 'winter' | 'summer'
 

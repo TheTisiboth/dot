@@ -1,5 +1,5 @@
 import { type QuizBatch } from '#quiz/domain/question'
-import { INDOOR_ONLY } from './modes'
+import { INDOOR_ONLY } from './modes.ts'
 
 const STALLING_ONE = 'Stalling one'
 const MAX_FIVE = 'Where it stopped plus one, maximum 5'

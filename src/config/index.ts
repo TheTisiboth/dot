@@ -1,7 +1,7 @@
-import dotenv from 'dotenv'
+import { existsSync } from 'node:fs'
 
 /** The process environment, with `.env` filling the variables left unset. */
 export function readEnv(): Record<string, string | undefined> {
-  dotenv.config({ quiet: true })
+  if (existsSync('.env')) process.loadEnvFile()
   return process.env
 }

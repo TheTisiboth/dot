@@ -1,4 +1,4 @@
-import { link } from './html'
+import { link } from './html.ts'
 
 /** A chat, optionally one forum topic in it. */
 export interface ChatTarget {

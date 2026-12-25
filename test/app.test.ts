@@ -1,17 +1,17 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { test, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { Bot, type Transformer } from 'grammy'
 import { SHUTDOWN_DEADLINE_MS, buildApp } from '#app'
-import { calendarOf, practices, testConfig } from './fixtures/config'
-import { settle } from './helpers/clock'
-import { migratedDatabase } from './helpers/database'
+import { calendarOf, practices, testConfig } from './fixtures/config.ts'
+import { settle } from './helpers/clock.ts'
+import { migratedDatabase } from './helpers/database.ts'
 import { openDatabase } from '#adapters/db/database'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { teamSettings } from '#adapters/db/teamSettings'
 import { DEFAULT_TEAM_SETTINGS } from '#config/teamSettings'
 import { seedQuizQuestions } from '#adapters/db/quizBank'
-import { QUIZ_QUESTIONS } from '#quiz/data'
+import { QUIZ_QUESTIONS } from '#quiz/data/index'
 
 afterEach(() => { mock.timers.reset() })
 

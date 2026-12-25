@@ -1,8 +1,8 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { sentPosts } from '#adapters/db/sentPosts'
-import { migratedDatabase } from './helpers/database'
+import { migratedDatabase } from './helpers/database.ts'
 import { quizPosts } from '#adapters/db/quizPosts'
 
 const TEAM = { chatId: '-100', threadId: 3 }

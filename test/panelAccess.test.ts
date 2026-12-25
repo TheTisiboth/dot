@@ -1,4 +1,4 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { test, mock, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -11,9 +11,9 @@ import { chatMembership } from '#adapters/telegram/membership'
 import { miniAppLaunch } from '#adapters/telegram/miniApp'
 import { panelAccess } from '#panel/application/access'
 import { type IdentityProvider } from '#panel/ports'
-import { migratedDatabase } from './helpers/database'
-import { signedLaunch } from './helpers/miniApp'
-import { testConfig } from './fixtures/config'
+import { migratedDatabase } from './helpers/database.ts'
+import { signedLaunch } from './helpers/miniApp.ts'
+import { testConfig } from './fixtures/config.ts'
 
 const CHATS = { admin: '-200', trainer: '-300', user: '-100' }
 const OWNER = '1'

@@ -1,4 +1,4 @@
-import './helpers/testEnv'
+import './helpers/testEnv.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { type Api, GrammyError, InputFile } from 'grammy'

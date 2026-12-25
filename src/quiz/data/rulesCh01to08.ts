@@ -1,5 +1,5 @@
 import { type QuizBatch } from '#quiz/domain/question'
-import { ALL_MODES, OUTDOOR_ONLY } from './modes'
+import { ALL_MODES, OUTDOOR_ONLY } from './modes.ts'
 
 const AT_BRICK_MARK = 'At the brick mark'
 

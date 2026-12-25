@@ -2,8 +2,8 @@ import { z } from 'zod'
 import { type BankQuestion } from '#quiz/domain/question'
 import { type StoredQuestion } from '#quiz/domain/edits'
 import { type QuizBank } from '#quiz/ports'
-import { type Database } from './database'
-import { type Prisma, type QuizQuestion as Row } from './generated/client'
+import { type Database } from './database.ts'
+import { type Prisma, type QuizQuestion as Row } from './generated/client.ts'
 
 // Checked on the way out: a question edited by hand in the database must not reach the quiz malformed
 const modes = z.array(z.enum(['outdoor', 'indoor'])).min(1)

@@ -4,7 +4,7 @@ import { type Authentication } from '#panel/application/access'
 import { can, readsOnly } from '#panel/application/permissions'
 import { errorMessage, log } from '#shared/logger'
 import { type TacticFiles } from '#tactic/ports'
-import { UPLOAD_MAX_MB } from './contract'
+import { UPLOAD_MAX_MB } from './contract.ts'
 
 interface FileRoutesDeps {
   files: TacticFiles;
