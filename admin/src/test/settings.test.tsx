@@ -156,6 +156,19 @@ test('what is typed while a save is sent stays in the form', async () => {
   expect(players).toHaveValue(11)
 })
 
+test('each save goes with the version the settings were last read or saved at', async () => {
+  const versions: string[] = []
+  renderAt(clientWith(async () => TRAINER, { updateTrainerSettings: async (input: TrainerSettings) => { versions.push(input.version); return { ...input, version: `saved ${versions.length}` } } }), '/settings')
+
+  await screen.findByRole('switch', { name: TRAININGS_SWITCH })
+  await save()
+  fireEvent.click(screen.getByRole('switch', { name: TRAININGS_SWITCH }))
+  await waitFor(() => { expect(screen.queryByRole('status')).not.toBeInTheDocument() })
+  await save()
+
+  expect(versions).toEqual([TRAINER_SETTINGS.version, 'saved 1'])
+})
+
 test('a season start is picked by month and day, without a year nor a 29 February', async () => {
   const calls = asTrainer(SEASON_OPEN)
 

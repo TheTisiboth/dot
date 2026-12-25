@@ -446,9 +446,9 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   sharedCalendarLink: { needs: 'user', guest: true },
   addTraining: { needs: 'trainer', input: EXTRA },
   trainerSettings: { needs: 'trainer', guest: true },
-  updateTrainerSettings: { needs: 'trainer', input: config.team },
+  updateTrainerSettings: { needs: 'trainer', input: { ...config.team, version: 'opened' } },
   botSettings: { needs: 'admin' },
-  updateBotSettings: { needs: 'admin', input: config.team },
+  updateBotSettings: { needs: 'admin', input: { ...config.team, version: 'opened' } },
   tournaments: { needs: 'user', guest: true },
   tournamentMembers: { needs: 'user', guest: true },
   addTournament: { needs: 'user', input: { details: TOURNAMENT, withAnswers: true } },
@@ -525,8 +525,11 @@ test('each half of the settings holds nothing of the other', async () => {
   const { router } = await build()
 
   const { llmEnabled, purge, ...trainer } = config.team
-  assert.deepEqual(await call(router.trainerSettings, undefined, as('trainer')), { ...trainer, trainingBreak: undefined })
-  assert.deepEqual(await call(router.botSettings, undefined, as('admin')), { llmEnabled, purge, sharedCalendarLink: undefined })
+  const { version: trainerVersion, ...trainerSettings } = await call(router.trainerSettings, undefined, as('trainer'))
+  const { version: botVersion, ...botSettings } = await call(router.botSettings, undefined, as('admin'))
+  assert.deepEqual(trainerSettings, { ...trainer, trainingBreak: undefined })
+  assert.deepEqual(botSettings, { llmEnabled, purge, sharedCalendarLink: undefined })
+  assert.notEqual(trainerVersion, botVersion)
 })
 
 test('a user sees their own change requests with the reason of a rejection, not those of others; a trainer sees all', async () => {
