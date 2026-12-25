@@ -18,7 +18,7 @@ type Answer = Parameters<ApiClient['setAvailability']>[0]
 /** An answer being written: what I play as is not known yet on a first one. */
 interface Draft { id: number; availability: Availability; matching?: Player['matching']; note?: string | null }
 
-export const ANSWERED: Record<Availability, string> = { in: 'You\'re in', maybe: 'You may join', out: 'You can\'t join' }
+export const ANSWERED: Record<Availability, string> = { in: 'You\'re in', maybe: 'You might join', out: 'You can\'t join' }
 const AVAILABILITIES = Object.keys(AVAILABILITY_LABELS) as Availability[]
 
 /** FMP or MMP, spelled out: not everyone knows them. */
@@ -98,8 +98,8 @@ export function MyAnswer({ tournament: { id, details: { name }, players }, large
       <AvailabilityIcon availability={mine.availability} />
       <span className={large ? 'text-lg font-bold' : ''}>{[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}</span>
       {mine.note && <span className={`text-muted-foreground ${large ? 'order-last w-full' : ''}`}>{mine.note}</span>}
-      {mine.availability !== 'out' && !mine.matching && <strong>Do you play as FMP or MMP?</strong>}
-      <button type="button" autoFocus={closed} className={`py-1 link ${large ? 'ml-auto' : ''}`} onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Set it' : 'Change'}</button>
+      {mine.availability !== 'out' && !mine.matching && <strong>Do you play as female- or male-matching?</strong>}
+      <button type="button" autoFocus={closed} className={`py-1 link ${large ? 'ml-auto' : ''}`} onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Answer' : 'Change'}</button>
     </p>
   )
 

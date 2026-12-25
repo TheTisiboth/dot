@@ -32,6 +32,8 @@ const GUEST_KEY = 'demo-guest-key-only-on-this-machine'
 const OWNER = { telegramId: '15', name: 'Owner', chats: [] }
 
 const config = testConfig({
+  // A supergroup's, as the real one: only their messages have a link
+  TEAM_CHAT_ID: '-1001234',
   // Its folder takes the uploads; the database itself is in memory
   DATABASE_URL: `file:${join(mkdtempSync(join(tmpdir(), 'dot-demo-')), 'dot.db')}`,
   TOURNAMENT_CHAT_ID: '-500', TOURNAMENT_CHAT_THREAD_ID: '24', TACTIC_CHAT_THREAD_ID: '31',

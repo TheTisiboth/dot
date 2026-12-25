@@ -78,7 +78,7 @@ function QuizQuestion() {
         </Card>
       </div>
       {question.askedAt.length === 0
-        ? <p className="text-muted-foreground">Never asked yet.</p>
+        ? <p className="text-muted-foreground">The quiz has not asked it yet.</p>
         : (
             <Card aria-label="History">
               <CardTitle>{question.askedAt.length === 1 ? 'Asked once' : `Asked ${question.askedAt.length} times`}</CardTitle>

@@ -96,7 +96,7 @@ test('the first link of a page skips the menu', async () => {
 
 test('a field refused is said to be invalid, and why', async () => {
   renderAt(clientWith(async () => ADMIN), '/tournaments/new')
-  fireEvent.click(await screen.findByRole('button', { name: 'Add' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add the tournament' }))
 
   expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
   expect(screen.getByRole('textbox', { name: /^Name/ })).toBeInvalid()

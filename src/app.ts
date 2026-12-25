@@ -41,7 +41,7 @@ import { trainingOverrides as overrideRows } from './adapters/db/trainingOverrid
 import { extraTrainings as extraRows } from './adapters/db/extraTrainings'
 import { settingsConflict, trainingOverrides } from './training/application/overrides'
 import { extraTrainings } from './training/application/extraTrainings'
-import { attendanceYear, recordAttendance } from './training/application/attendanceHistory'
+import { attendanceYear, hasJoined, recordAttendance } from './training/application/attendanceHistory'
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
 import { flagButtons, quizFlagButtons } from './adapters/commands/quizFlags'
@@ -177,7 +177,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   // Known once polling starts, before anyone can open the panel
   }), config.panel.url, () => bot.botInfo.username, {
     config, settings, status: trainingStatus(calendar, attendance, settings), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceRecords),
-    attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat),
+    attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat), hasJoined: hasJoined(attendanceRecords, teamChat),
     quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
     tournaments: teamTournaments, tactics: teamTactics, tacticFiles: uploads
   })

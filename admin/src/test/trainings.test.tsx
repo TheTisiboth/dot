@@ -22,7 +22,7 @@ test('the trainings page lists each training with its status, why and by whom it
 
   expect(await screen.findByRole('link', { name: MISSING_PLAYERS })).toHaveAttribute('href', POST_LINK)
   expect(screen.getByRole('cell', { name: /Cancelled.*Test game.*Ana/ })).toBeInTheDocument()
-  expect(screen.getAllByRole('button', { name: 'Back to the schedule' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'Undo the change' })).toHaveLength(1)
 })
 
 test('a cancel asks for confirmation first, then calls the API once with the training', async () => {
@@ -71,7 +71,7 @@ test('a change sends the title typed, trimmed, and the row shows what it is inst
   }), TRAININGS_PAGE)
 
   fireEvent.click(await screen.findByRole('button', { name: MOVE }))
-  fireEvent.change(screen.getByLabelText(/Instead of a training/), { target: { value: ' Testspiel ' } })
+  fireEvent.change(screen.getByLabelText(/Title, if it is not/), { target: { value: ' Testspiel ' } })
   fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, title: 'Testspiel' }]) })
@@ -211,7 +211,7 @@ test('a training is added on the date picked, from the usual time and place unle
   // Added too late for the automatic announcement
   expect(screen.getByText(new RegExp(ANNOUNCE))).toBeInTheDocument()
   await pick(screen.getByRole('combobox', { name: 'Start time' }), '10:15')
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add the training' }))
 
   expect(await screen.findByRole('cell', { name: 'Extra' })).toBeInTheDocument()
   expect(calls).toEqual([{ date: EXTRA_DAY, time: '10:15', location: USUAL.location }])
@@ -235,7 +235,7 @@ test('a refused training says why and keeps what was typed', async () => {
   renderAt(clientWith(async () => ADMIN, { addTraining: async () => { throw refusal } }), TRAININGS_PAGE)
 
   fireEvent.change(await pickDate(EXTRA_DAY), { target: { value: 'Gym' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add the training' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
   expect(screen.getByLabelText('Place')).toHaveValue('Gym')

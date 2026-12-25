@@ -75,8 +75,8 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
           <div className="flex min-w-0 flex-col gap-4">
             <Group title="The tactic">
               <form.AppField name="title">{field => <field.TextField label="Title" />}</form.AppField>
-              <form.AppField name="side">{field => <field.RadioField legend="Side" labels={SIDE_LABELS} />}</form.AppField>
-              <form.AppField name="modes">{field => <field.ChoicesField label="Mode" choices={TACTIC_MODES} labels={TACTIC_MODE_LABELS} />}</form.AppField>
+              <form.AppField name="side">{field => <field.RadioField legend="Offence / defence" labels={SIDE_LABELS} />}</form.AppField>
+              <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={TACTIC_MODES} labels={TACTIC_MODE_LABELS} />}</form.AppField>
               <form.AppField name="summary">{field => <field.TextField label="Summary" hint="One line, for the list and link previews, which anyone can read" />}</form.AppField>
               <form.AppField name="description">{field => <field.TextField label="How it works" multiline rows={10} hint="Variants go here too, like how it changes against a box offence" />}</form.AppField>
               <form.AppField name="goals">{field => <field.LinesField label="Goals (optional)" hint="One a line" />}</form.AppField>
@@ -102,7 +102,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
               <form.AppField name="media" mode="array">
                 {field => (
                   <div className="flex flex-col gap-3 text-sm">
-                    On its page, in this order (optional)
+                    Pictures and videos on its page, in this order (optional)
                     <ul className="flex flex-col gap-3 empty:hidden">
                       {field.state.value.map(({ file }, index) => (
                         <Row key={file} onMoveUp={index > 0 ? () => { field.moveValue(index, index - 1) } : undefined} onRemove={() => { void field.removeValue(index) }}>
@@ -164,7 +164,8 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
             </Group>
           </div>
         </div>
-        <form.SubmitButton waiting={upload.isPending}>{stored ? 'Save' : 'Add'}</form.SubmitButton>
+        {!stored && <p className="text-sm text-muted-foreground">Once added, the bot posts it in the tactic topic, unless those posts are off in the settings.</p>}
+        <form.SubmitButton waiting={upload.isPending}>{stored ? 'Save' : 'Add the tactic'}</form.SubmitButton>
         <Refusal error={save.error} />
       </form.Form>
     </form.AppForm>

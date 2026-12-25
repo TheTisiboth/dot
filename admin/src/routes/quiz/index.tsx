@@ -42,7 +42,7 @@ function QuizTable() {
     column.accessor(({ difficulty }) => DIFFICULTIES.indexOf(difficulty), { id: 'difficulty', header: 'Level', sortFn: 'basic', cell: ({ row }) => QUIZ_LEVEL_LABELS[row.original.difficulty] }),
     column.accessor(({ modes }) => modes.length === MODES.length ? 'Both' : modes.map(mode => QUIZ_MODE_LABELS[mode]).join(', '), { id: 'modes', header: 'Indoor / outdoor', sortFn: 'text' }),
     column.accessor(({ signal }) => signal ? 'Hand signal' : 'Rules', { id: 'signal', header: 'Type', sortFn: 'text' }),
-    column.accessor('asked', { header: 'Asked', sortFn: 'basic' }),
+    column.accessor('asked', { header: 'Times asked', sortFn: 'basic' }),
     column.accessor(({ lastAskedAt }) => lastAskedAt ?? undefined, {
       id: 'lastAskedAt', header: 'Last asked', sortFn: 'datetime', sortUndefined: 'last',
       cell: ({ row: { original: { lastAskedAt } } }) => lastAskedAt ? formatDay(lastAskedAt) : null

@@ -42,6 +42,10 @@ export const recordAttendance = ({ config, calendar, overrides, store }: Attenda
   }
 }
 
+/** Whether a member gave 👍 on the announcement of the training scheduled at `scheduledAt`. */
+export const hasJoined = (store: Pick<AttendanceStore, 'joinedBy'>, teamChat: ChatTarget) => async (scheduledAt: Date, telegramId: string): Promise<boolean> =>
+  (await store.joinedBy(teamChat, telegramId)).get(scheduledAt.getTime()) ?? false
+
 /** The attendance of `year` for the panel's chart: its records, its summary, and which years have any; with `telegramId`, what that member joined too. */
 export const attendanceYear = (store: Pick<AttendanceStore, 'all' | 'joinedBy'>, teamChat: ChatTarget) => async (year: number, telegramId?: string) => {
   const all = await store.all()

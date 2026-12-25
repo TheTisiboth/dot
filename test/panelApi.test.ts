@@ -19,13 +19,14 @@ import { tacticRows } from '#adapters/db/tactics'
 import { tactics } from '#tactic/application/tactics'
 import { tournamentRows } from '#adapters/db/tournaments'
 import { tournaments } from '#tournament/application/tournaments'
-import { attendanceYear } from '#training/application/attendanceHistory'
+import { attendanceYear, hasJoined } from '#training/application/attendanceHistory'
 import { senderFor } from '#adapters/telegram/sender'
 import { announcer } from '#training/application/announcer'
 import { extraTrainings } from '#training/application/extraTrainings'
 import { trainingOverrides } from '#training/application/overrides'
 import { trainingState, trainingStatus, trainingsAhead, trainingsOfMonth } from '#training/application/status'
 import { trainingCalendar } from '#training/domain/calendar'
+import { memberActor } from '#training/domain/reaction'
 import { isChangeNotice, isKeyRequest } from './helpers/posts'
 import { makeFakeBot } from './fakes/bot'
 import { makeFakeOverrideStore, makeFakeTrainingHistory, makeFakeTrainingStore, TRAINING_POST_ID } from './fakes/trainingHistory'
@@ -60,7 +61,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, readCoun
   const router = apiRouter({
     config, settings: () => config.team, status: trainingStatus(calendar, attendance, () => config.team), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceHistory(database)), attendance, announceOnce,
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: async () => {} }), audit: auditLog(database),
-    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ questions: [] }), question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => quizProgress([], []) },
+    settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), hasJoined: hasJoined(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ questions: [] }), question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => quizProgress([], []) },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, settings: () => testConfig().team.tournaments, report: async () => {}, panelUrl: new URL('https://panel.example') }),
@@ -84,6 +85,22 @@ test('the overview shows the next training, its announcement and count, as /stat
   assert.equal(overview.training.state, 'regular')
   assert.deepEqual(overview.announcement, { state: 'posted', link: `https://t.me/c/1234/${TRAINING_POST_ID}` })
   assert.equal(overview.count?.count, ATTENDING)
+})
+
+test('the overview tells whoever asks whether they gave 👍 on the announcement, taken back or not; never a guest', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, storedPosts } = await build()
+  const { teamChat } = config.telegram
+  await storedPosts.recordSent(teamChat, { trainingAt: TRAINING, post: 'announcement', messageId: TRAINING_POST_ID, sentAt: beforeTraining(24 * HOUR_MS) })
+  const react = async (telegramId: string, thumbsUp: boolean) => { await storedPosts.recordReaction(teamChat, { messageId: TRAINING_POST_ID, actor: memberActor(telegramId), thumbsUp }) }
+  const joined = async (caller: Caller) => (await call(router.overview, undefined, caller)).joined
+
+  await react('7', true)
+  assert.equal(await joined(as('user', '7')), true)
+  assert.equal(await joined(as('user', '8')), false)
+  assert.equal(await joined(as('guest', '7')), false)
+  await react('7', false)
+  assert.equal(await joined(as('user', '7')), false)
 })
 
 test('before the announcement, the overview says when it is due and counts nothing', async () => {

@@ -104,5 +104,11 @@ const columns = column.columns([
 function Requests() {
   const orpc = useOrpc()
   const { data: requests } = useSuspenseQuery(orpc.quizRequests.queryOptions())
-  return <Page title="Quiz requests"><DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} /></Page>
+  const reviews = useCan()('reviewQuizChanges')
+  return (
+    <Page title="Quiz requests">
+      <p className="max-w-prose">{reviews ? 'Changes to quiz questions that players asked for. The quiz uses one as soon as you approve it.' : 'Changes to quiz questions that you asked for. The quiz uses one as soon as a trainer approves it.'}</p>
+      <DataTable columns={columns} data={requests} rowId={({ id }) => String(id)} noun="quiz change requests" detail={effectBelow} />
+    </Page>
+  )
 }

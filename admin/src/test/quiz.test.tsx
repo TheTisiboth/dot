@@ -17,7 +17,7 @@ const shownQuestions = () => screen.getAllByRole('link').map(link => link.textCo
 test('the quiz table sorts by the column in the URL, and its header says so', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz?sort=asked&desc=true')
 
-  expect(await screen.findByRole('columnheader', { name: 'Asked' })).toHaveAttribute('aria-sort', 'descending')
+  expect(await screen.findByRole('columnheader', { name: 'Times asked' })).toHaveAttribute('aria-sort', 'descending')
   expect(screen.getByRole('columnheader', { name: 'Level' })).not.toHaveAttribute('aria-sort')
   expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION])
 })
@@ -96,13 +96,13 @@ test('unarchiving from the question page asks first, then offers to archive agai
   expect(changes).toEqual([{ kind: 'unarchive', id: 'pick_up', baseVersion: 3 }])
 })
 
-test('archiving from the quiz table asks first, then sends the version the table shows', async () => {
+test('a user archiving from the quiz table is told it is only a request, then sends the version the table shows', async () => {
   const changes: unknown[] = []
   renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), '/quiz?q=pick_up')
 
   fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
   expect(changes).toHaveLength(0)
-  fireEvent.click(within(screen.getByRole('region', { name: 'Archive' })).getByRole('button', { name: 'Archive' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Ask to archive' })).getByRole('button', { name: 'Ask to archive' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent(/request 8/)
   expect(changes).toEqual([{ kind: 'archive', id: 'pick_up', baseVersion: 3 }])

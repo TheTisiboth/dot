@@ -27,6 +27,7 @@ export const OVERVIEW: Overview = {
   training: { scheduledAt: new Date(2027, 5, 9, 19, 0), startsAt: new Date(2027, 5, 9, 19, 30), location: PLACE, season: 'summer', state: 'moved' },
   announcement: { state: 'posted', link: POST_LINK },
   count: { count: 5, threshold: 8 },
+  joined: false,
   checks: { attendanceReminder: { state: 'armed', at: new Date(2027, 5, 9, 16, 30) } },
   quiz: { enabled: true, mode: 'outdoor', answerDue: null, latest: null },
   bot: { health: { telegram: { status: 'ok' }, ollama: { status: 'down', error: 'disconnected' } }, version: '9.9.9', startedAt: new Date(2027, 5, 1) }

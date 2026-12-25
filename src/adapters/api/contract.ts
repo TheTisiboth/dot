@@ -147,6 +147,8 @@ const overview = z.object({
   ]),
   /** The 👍 so far against the players needed, once the announcement is out and the history readable; none for a cancelled training. */
   count: z.object({ count: z.number(), threshold: z.number() }).nullable(),
+  /** Whether the one asking gave 👍 on the announcement; never for a guest. */
+  joined: z.boolean(),
   checks: z.object({ attendanceReminder: check.optional(), cancellationNotice: check.optional() }),
   quiz: z.object({
     enabled: z.boolean(), mode, answerDue: z.object({ questionId: z.string(), at: z.date() }).nullable(),

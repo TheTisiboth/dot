@@ -22,13 +22,13 @@ export function BotSettings({ opened }: { opened: SectionName | undefined }) {
             toggle={<form.AppField name="llmEnabled">{field => <field.SwitchField label="Let AI write the messages" />}</form.AppField>}
           />
           <SettingsSection
-            title="Data retention"
+            title="Old training data"
             name="data"
             opened={opened}
             invalid={isInvalid(errors, ['purge'])}
             summary={purge.enabled ? `Training posts and 👍 deleted after ${numberText(purge.retentionDays)} days` : 'Training posts and 👍 are never deleted'}
           >
-            <form.AppField name="purge.enabled">{field => <field.CheckboxField label="Delete old training posts and 👍" hint="Off: the weekly purge only counts what it would delete." />}</form.AppField>
+            <form.AppField name="purge.enabled">{field => <field.CheckboxField label="Delete old training posts and 👍" hint="Off: nothing is deleted. The bot only counts each week what it would delete." />}</form.AppField>
             <form.AppField name="purge.retentionDays">{field => <field.NumberField label="Keep them" unit="days after the training" hint="How far back players see their own attendance." />}</form.AppField>
           </SettingsSection>
           <SettingsSection
