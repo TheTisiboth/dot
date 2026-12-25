@@ -17,9 +17,12 @@ export const practicesSchema = z.array(z.object({ day: z.number().int().min(0).m
   .min(1, 'needs at least one weekly training')
   .refine(practices => new Set(practices.map(({ day }) => day)).size === practices.length, 'allows one training per weekday')
 
+/** Someone types it and everyone may click it: never a javascript: link. */
+export const webLink = (error = 'must be a link, like https://example.com') => z.url({ protocol: /^https?$/, error })
+
 export const locationSchema = z.object({
   name: z.string().trim().min(1, 'must not be blank'),
-  url: z.string().refine(url => URL.canParse(url), 'the map link must be a full address, like https://…').optional()
+  url: webLink('the map link must be a full address, like https://…').optional()
 })
 
 const seasonSchema = z.object({

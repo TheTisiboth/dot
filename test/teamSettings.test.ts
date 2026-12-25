@@ -77,6 +77,7 @@ test('a season the calendar cannot hold is refused, naming the setting at fault'
     ['seasons.winter.practices.0.time.hour', withWinter({ practices: [{ day: 2, time: { hour: 24, minute: 0 } }] })],
     ['seasons.winter.location.name', withWinter({ location: { name: '  ' } })],
     ['seasons.winter.location.url', withWinter({ location: { name: 'Hall', url: 'not a url' } })],
+    ['seasons.winter.location.url', withWinter({ location: { name: 'Hall', url: 'javascript:alert(1)' } })],
     ['seasons.winter.minAttendance', withWinter({ minAttendance: 0 })],
     ['seasons.winter.throwingMinutesBefore', withWinter({ throwingMinutesBefore: -5 })],
     ['trainingBreak.from', { ...SEED, trainingBreak: { from: '', to: '2027-01-04' } }],
