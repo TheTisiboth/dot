@@ -81,7 +81,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
             <form.AppField name="notes">{field => <field.TextField label="More info" optional multiline />}</form.AppField>
           </Group>
         </div>
-        <form.SubmitButton>{stored ? 'Save' : 'Add'}</form.SubmitButton>
+        <form.SubmitButton>{stored ? 'Save' : 'Add the tournament'}</form.SubmitButton>
         <Refusal error={save.error} className="text-sm" />
       </form.Form>
     </form.AppForm>

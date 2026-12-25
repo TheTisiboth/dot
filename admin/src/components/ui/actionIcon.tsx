@@ -5,7 +5,7 @@ const ACTIONS = {
   announce: { icon: Megaphone, label: 'Announce now' },
   cancel: { icon: Ban, label: 'Cancel training' },
   move: { icon: CalendarClock, label: 'Change training' },
-  undo: { icon: Undo2, label: 'Back to the schedule' },
+  undo: { icon: Undo2, label: 'Undo the change' },
   edit: { icon: Pencil, label: 'Edit' },
   archive: { icon: Archive, label: 'Archive' },
   unarchive: { icon: ArchiveRestore, label: 'Unarchive' },

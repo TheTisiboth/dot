@@ -13,6 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Panel, PanelButtons } from '@/components/ui/panel'
 import { Pill } from '@/components/ui/pill'
 import { SectionTitle } from '@/components/ui/sectionTitle'
+import { Tooltip } from '@/components/ui/tooltip'
 import { MATCHING_LABELS } from '@/format'
 import { useOrpc } from '@/orpc'
 import { AVAILABILITY_TONES, AvailabilityIcon, Headcount, type Tournament, matchingsOf, playsAs } from './tournamentSummary'
@@ -68,13 +69,29 @@ function Section({ availability, count, className, children }: { availability: P
   )
 }
 
+const MATCHING_MEANINGS = { fmp: 'Female-matching player', mmp: 'Male-matching player' }
+
+/** FMP or MMP, spelled out in its tooltip and for screen readers; focusable: a tap shows the tooltip. */
+function MatchingName({ matching }: { matching: Matching }) {
+  if (matching === 'unset') return MATCHING_LABELS.unset
+  return (
+    <span role="img" tabIndex={0} aria-label={`${MATCHING_LABELS[matching]}, ${MATCHING_MEANINGS[matching]}`} className="group relative inline-flex underline decoration-dotted underline-offset-4">
+      {MATCHING_LABELS[matching]}
+      <Tooltip>{MATCHING_MEANINGS[matching]}</Tooltip>
+    </span>
+  )
+}
+
 const Nobody = () => <p className="py-1.5 text-muted-foreground">Nobody yet</p>
 
 function MatchingGroup({ matching, players, className }: { matching: Matching; players: Player[]; className?: string }) {
   const titleId = useId()
   return (
     <div role="group" aria-labelledby={titleId} className={className}>
-      <h4 id={titleId} className="mb-1 border-b border-foreground/15 pb-1 font-semibold">{`${MATCHING_LABELS[matching]} · ${players.length}`}</h4>
+      <h4 id={titleId} className="mb-1 border-b border-foreground/15 pb-1 font-semibold">
+        <MatchingName matching={matching} />
+        {` · ${players.length}`}
+      </h4>
       {players.length > 0 ? <Names players={players} /> : <Nobody />}
     </div>
   )
@@ -110,7 +127,7 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
             )}
           </form.Field>
           <PanelButtons>
-            <Button type="submit" size="sm" disabled={add.isPending}>Add</Button>
+            <Button type="submit" size="sm" disabled={add.isPending}>Add the player</Button>
             <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
           </PanelButtons>
           <Refusal error={add.error} className="w-full" />

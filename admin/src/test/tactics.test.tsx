@@ -6,6 +6,7 @@ import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/format'
 import { PLAYER, TRAINER, tacticWith } from './fixtures'
 import { clientWith, pick, renderAt } from './render'
 
+const ADD = 'Add the tactic'
 const LIST = '/tactics'
 const PAGE = '/tactics/1'
 const EDIT_PAGE = '/tactics/edit/1'
@@ -43,7 +44,7 @@ test('the search finds a tactic by its title, other names or roles; mode and sid
   type('Search', 'loose wing')
   await waitFor(() => { expect(titles()).toEqual([ZONE]) })
   type('Search', '')
-  await pick(screen.getByRole('combobox', { name: 'Mode' }), TACTIC_MODE_LABELS.outdoor)
+  await pick(screen.getByRole('combobox', { name: 'Indoor / outdoor' }), TACTIC_MODE_LABELS.outdoor)
   await waitFor(() => { expect(titles()).toEqual([STACK]) })
   await pick(screen.getByRole('combobox', { name: 'Offence / defence' }), SIDE_LABELS.defence)
   fireEvent.click(await screen.findByRole('link', { name: 'Show all' }))
@@ -108,7 +109,7 @@ test('only a trainer deletes a tactic, after a confirmation', async () => {
   renderAt(clientWith(async () => TRAINER, { tactics, deleteTactic }), PAGE)
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
   expect(deleteTactic).not.toHaveBeenCalled()
-  fireEvent.click(within(screen.getByRole('region', { name: 'Delete' })).getByRole('button', { name: 'Delete' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Delete the tactic' })).getByRole('button', { name: 'Delete the tactic' }))
   await screen.findByRole('link', { name: 'Add a tactic' })
   expect(deleteTactic).toHaveBeenCalledOnce()
 })
@@ -133,9 +134,9 @@ test('a new tactic is sent with its roles and uploads, in order', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Move up' }))
   await pickFiles(new File(['film'], 'film.mp4', { type: 'video/mp4' }), new File(['pixels'], 'trap.png', { type: 'image/png' }))
   await waitFor(() => { expect(screen.getAllByLabelText('Caption (optional)')).toHaveLength(2) })
-  await waitFor(() => { expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled() })
+  await waitFor(() => { expect(screen.getByRole('button', { name: ADD })).toBeEnabled() })
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  fireEvent.click(screen.getByRole('button', { name: ADD }))
 
   await waitFor(() => { expect(added).toHaveLength(1) })
   expect(added[0]).toMatchObject({
@@ -179,7 +180,7 @@ test('a new tactic the team was not told of says so, and links to its page', asy
   type(/^Summary/, 'Trap them')
   type(/^How it works/, 'Force right')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  fireEvent.click(screen.getByRole('button', { name: ADD }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/could not post/)
   expect(screen.getByRole('link', { name: 'Open the tactic' })).toHaveAttribute('href', PAGE)

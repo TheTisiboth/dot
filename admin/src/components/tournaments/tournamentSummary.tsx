@@ -19,6 +19,14 @@ export const STATUS_TONES = {
 
 export const isPast = ({ details: { endDate } }: Tournament) => daysUntil(endDate) < 0
 
+export const myAnswer = ({ players }: Tournament) => players.find(({ mine }) => mine)?.availability
+
+/** No answer of mine yet, or a Maybe, for a tournament the team still plays. */
+export const toAnswer = (tournament: Tournament): boolean => {
+  const answer = myAnswer(tournament)
+  return tournament.status !== 'notAccepted' && tournament.status !== 'cancelled' && (answer === undefined || answer === 'maybe')
+}
+
 export function StatusBadge({ status }: { status: Tournament['status'] }) {
   return <Pill tone={STATUS_TONES[status]}>{APPLICATION_LABELS[status]}</Pill>
 }

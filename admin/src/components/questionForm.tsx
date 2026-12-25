@@ -19,7 +19,7 @@ export type QuestionDraft = Extract<Change, { kind: 'create' }>['question']
 export const submitOutcome = (result: ApiOutputs['submitQuizChange'] | undefined, error: Error | null): string | undefined => {
   if (error) return errorText(error)
   if (!result) return undefined
-  return 'applied' in result ? 'Saved: the quiz uses it from now on.' : `Sent for review (request ${result.requested}).`
+  return 'applied' in result ? 'Saved: the quiz uses it from now on.' : `Sent to the trainers for review. Follow it under Quiz requests (request ${result.requested}).`
 }
 
 /** Create a question, or edit the `stored` one, validated as the bot validates it; a user's goes to review. */
@@ -27,7 +27,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
   const orpc = useOrpc()
   const navigate = useNavigate()
   const can = useCan()
-  const saveLabel = stored ? 'Save' : 'Add'
+  const saveLabel = stored ? 'Save' : 'Add the question'
   const submit = useMutation(orpc.submitQuizChange.mutationOptions({
     onSuccess: async result => {
       if ('requested' in result) await navigate({ to: '/requests' })

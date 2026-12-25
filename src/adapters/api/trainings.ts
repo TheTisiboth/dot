@@ -3,7 +3,7 @@ import { type PanelUser } from '#panel/domain/access'
 import { type AuditLog } from '#panel/ports'
 import { type Announcer } from '#training/application/announcer'
 import { type AttendanceMonitor } from '#training/application/attendance'
-import { type attendanceYear } from '#training/application/attendanceHistory'
+import { type attendanceYear, type hasJoined } from '#training/application/attendanceHistory'
 import { type ExtraTrainings } from '#training/application/extraTrainings'
 import { type OverrideResult, type TrainingOverrides } from '#training/application/overrides'
 import { type TrainingStatusReader, type trainingState, type trainingsAhead, type trainingsOfMonth } from '#training/application/status'
@@ -34,6 +34,7 @@ export interface TrainingDeps {
   extras: ExtraTrainings;
   audit: AuditLog;
   attendanceYear: ReturnType<typeof attendanceYear>;
+  hasJoined: ReturnType<typeof hasJoined>;
 }
 
 /** A training as the panel shows it. */

@@ -20,7 +20,7 @@ function FrontDoor({ children }: { children: ReactNode }) {
   return (
     <Centered>
       <img src={clubDisc} alt="Hundflachwerfen, Ultimate Berlin" width={448} height={448} className="h-auto w-full motion-safe:group-has-[a:hover]:animate-flip" />
-      <h1 className="font-ink text-5xl leading-none">dot admin</h1>
+      <h1 className="font-ink text-5xl leading-none">dot</h1>
       {children}
     </Centered>
   )
@@ -33,6 +33,7 @@ export function RootError({ error }: ErrorComponentProps) {
     return (
       <FrontDoor>
         <p lang="de" className="text-lg text-balance">Alles für den Dackel, alles für den Club</p>
+        <p>Trainings, tournaments, tactics and the rules quiz, for members of the team chat.</p>
         {/* Inside Telegram, its login page cannot hand over to the app it is already in: the bot's Mini App knows who opens it */}
         <a href={`${inTelegram() ? '/auth/telegram-app' : '/auth/login'}?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
       </FrontDoor>
@@ -43,17 +44,21 @@ export function RootError({ error }: ErrorComponentProps) {
       <Centered>
         <Speech>
           <h1 className="font-semibold">Only members of the team chat can use the panel.</h1>
-          <p>Sit, stay, and ask a teammate to add you.</p>
+          <p>Ask a teammate to add you to it in Telegram, then try again.</p>
         </Speech>
-        <a href="/auth/logout" className={buttonVariants({ variant: 'outline' })}>Log out</a>
+        <div className="flex flex-wrap justify-center gap-2">
+          <a href={href} className={buttonVariants()}>Try again</a>
+          <a href="/auth/logout" className={buttonVariants({ variant: 'outline' })}>Log out</a>
+        </div>
       </Centered>
     )
   }
   return (
     <Centered>
       <Speech>
-        <h1 className="font-semibold">Something went wrong</h1>
-        <p>{error instanceof Error ? error.message : String(error)}</p>
+        <h1 className="font-semibold">The page could not load</h1>
+        <p>Check your connection and try again. If it keeps failing, send an admin this message:</p>
+        <p className="text-sm text-muted-foreground wrap-anywhere">{error instanceof Error ? error.message : String(error)}</p>
       </Speech>
       <a href={href} className={buttonVariants()}>Try again</a>
     </Centered>
@@ -74,7 +79,7 @@ export function PageError(props: ErrorComponentProps) {
   if (!(props.error instanceof ORPCError && props.error.code === 'FORBIDDEN')) return <RootError {...props} />
   return (
     <Page title="You do not have access to this page">
-      <Speech><p>It is kept on a short leash.</p></Speech>
+      <Speech><p>It is for trainers and admins. Need something changed there? Ask one of them.</p></Speech>
       <Link to="/" className={`${buttonVariants()} self-start`}>Back to the overview</Link>
     </Page>
   )

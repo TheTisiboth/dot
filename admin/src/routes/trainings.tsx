@@ -33,8 +33,8 @@ type Action = 'cancel' | 'move' | 'undo'
 const STATE_TONES = { extra: 'success', moved: 'warning', cancelled: 'danger' } as const satisfies Record<Exclude<Training['state'], 'regular'>, string>
 
 const ANNOUNCE = 'Announce now'
-const LABELS = { cancel: 'Cancel the training', move: 'Change the training', undo: 'Put it back' }
-const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change this training?', undo: 'Put this training back to the schedule?' }
+const LABELS = { cancel: 'Cancel the training', move: 'Change the training', undo: 'Undo the change' }
+const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change this training?', undo: 'Put this training back as scheduled?' }
 /** What the team hears of the change, by whether the bot announced the training already. */
 const ANNOUNCED = 'Already announced: the bot tells the team in a reply to the announcement.'
 const UNANNOUNCED = { cancel: 'Not announced yet: the bot will not announce it.', move: 'Not announced yet: its announcement will show the change.', undo: 'Not announced yet: it will be announced as scheduled.' }
@@ -74,7 +74,7 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
           {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" optional />}</form.AppField>}
           {action === 'move' && (
             <>
-              <form.AppField name="title">{field => <field.TextField label="Instead of a training" placeholder="Testspiel vs Disc Devils" optional />}</form.AppField>
+              <form.AppField name="title">{field => <field.TextField label="Title, if it is not a usual training" placeholder="Testspiel vs Disc Devils" optional />}</form.AppField>
               <form.AppField name="time">{field => <field.TextField label="New start time, same day" type="time" />}</form.AppField>
               <form.AppField name="place">{field => <field.TextField label="New place" placeholder="Name of the place" />}</form.AppField>
               <form.AppField name="link">{field => <field.TextField label="Map link of the new place" type="url" optional />}</form.AppField>
@@ -115,7 +115,7 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
       </Panel>
     )
   }
-  return <Confirm label={ANNOUNCE} question={`Announce this training now? ${formatDateTime(startsAt)}. The team and the trainers get now what the bot sends the day before.`} pending={announce.isPending} error={announce.error} onConfirm={() => { announce.mutate({ scheduledAt }) }} onBack={onDone} />
+  return <Confirm label={ANNOUNCE} question={`Announce this training now? ${formatDateTime(startsAt)}. The bot posts right away, to the team and the trainers, what it usually posts the day before.`} pending={announce.isPending} error={announce.error} onConfirm={() => { announce.mutate({ scheduledAt }) }} onBack={onDone} />
 }
 
 const extraTrainingFields = extraTrainingSchema.omit({ date: true })
@@ -143,7 +143,7 @@ function ExtraTraining({ date, usual, onDone }: { date: string; usual: ApiOutput
         )}
         <p className="w-full text-muted-foreground">The bot announces it 24h before. If it starts sooner than that, use "Announce now" in the list.</p>
         <PanelButtons>
-          <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add</Button>
+          <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add the training</Button>
           <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
         </PanelButtons>
         <Refusal error={add.error} className="w-full" />

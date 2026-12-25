@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, CATALOG, MISSING_PLAYERS, OVERVIEW, PICK_UP_QUESTION, PLACE, PLAYER, POST_LINK, QUESTION_PAGE, STALL_QUESTION } from './fixtures'
+import { ADMIN, CATALOG, MISSING_PLAYERS, OVERVIEW, PICK_UP_QUESTION, PLACE, PLAYER, POST_LINK, QUESTION_PAGE, STALL_QUESTION, dayIn, tournamentWith } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 test('the overview shows the next training, the count against the players needed, and each dependency', async () => {
@@ -21,7 +21,7 @@ test('with enough players, the overview says so, and a check that ran is not sho
   renderAt(clientWith(async () => PLAYER, { overview: async () => ({ ...OVERVIEW, count: { count: 12, threshold: 8 }, checks }) }))
 
   expect(await screen.findByText('12 players in, enough (8 needed)')).toBeInTheDocument()
-  expect(screen.getByText(/Reminder to the team: players counted/)).toBeInTheDocument()
+  expect(screen.getByText(/Reminder to the team: checked .* only if/)).toBeInTheDocument()
   expect(screen.queryByText(/sent/)).not.toBeInTheDocument()
 })
 
@@ -58,4 +58,30 @@ test('with nothing to review, the overview says so', async () => {
 
   expect(await screen.findByRole('link', { name: 'No changes waiting for a review' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'No flagged questions' })).toBeInTheDocument()
+})
+
+test('the overview says where to answer for the next training: with a link to the announcement; nothing before it is posted, once you gave 👍, or for a cancelled training', async () => {
+  const announced = async (announcement: unknown, rest: object = {}) => {
+    const { unmount } = renderAt(clientWith(async () => PLAYER, { overview: async () => ({ ...OVERVIEW, announcement, ...rest }) }))
+    await screen.findByText(PLACE.name)
+    const text = screen.queryByText(/^Coming\?/)
+    unmount()
+    return text
+  }
+
+  expect(await announced({ state: 'posted', link: POST_LINK })).toHaveAttribute('href', POST_LINK)
+  expect(await announced({ state: 'due', at: new Date(2027, 5, 8, 19, 30) })).toBeNull()
+  expect(await announced({ state: 'off' })).toBeNull()
+  expect(await announced(OVERVIEW.announcement, { joined: true })).toBeNull()
+  expect(await announced(OVERVIEW.announcement, { training: { ...OVERVIEW.training, state: 'cancelled' } })).toBeNull()
+})
+
+test('the overview counts the tournaments ahead waiting for your answer and links to them, or says none does', async () => {
+  const past = tournamentWith({ id: 2, details: { startDate: dayIn(-3), endDate: dayIn(-2) } })
+  const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [past, tournamentWith()] }))
+  expect(await screen.findByRole('link', { name: /^1 tournament/ })).toHaveAttribute('href', '/tournaments?answer=open')
+  unmount()
+
+  renderAt(clientWith(async () => PLAYER, { tournaments: async () => [past, tournamentWith({ status: 'cancelled' })] }))
+  expect(await screen.findByText(/^None waits/)).toBeInTheDocument()
 })

@@ -70,7 +70,7 @@ function Tactics() {
     >
       <Filters>
         <SearchFilter value={q} onChange={text => { refine({ q: text }) }} />
-        <FilterSelect label="Mode" value={mode} options={MODE_OPTIONS} onPick={value => { refine({ mode: searchSchema.shape.mode.parse(value) }) }} />
+        <FilterSelect label="Indoor / outdoor" value={mode} options={MODE_OPTIONS} onPick={value => { refine({ mode: searchSchema.shape.mode.parse(value) }) }} />
         <FilterSelect label="Offence / defence" value={side} options={SIDE_OPTIONS} onPick={value => { refine({ side: searchSchema.shape.side.parse(value) }) }} />
       </Filters>
       {shown.length === 0

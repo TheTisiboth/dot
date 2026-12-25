@@ -58,7 +58,7 @@ function DeleteTournament({ id, onBack }: { id: number; onBack: () => void }) {
   const navigate = useNavigate()
   const remove = useMutation(orpc.deleteTournament.mutationOptions({ onSuccess: async () => { await navigate({ to: '/tournaments' }) } }))
   return (
-    <Confirm danger label="Delete" question="Delete it for good, with everyone's answers?" pending={remove.isPending} error={remove.error} onConfirm={() => { remove.mutate({ id }) }} onBack={onBack} />
+    <Confirm danger label="Delete the tournament" question="Delete this tournament for good, with everyone's answers?" pending={remove.isPending} error={remove.error} onConfirm={() => { remove.mutate({ id }) }} onBack={onBack} />
   )
 }
 
@@ -129,7 +129,7 @@ function KeyFacts({ tournament, className }: { tournament: Tournament; className
       <Facts className="sm:grid-cols-2">
         <Fact label="When"><When details={details} /></Fact>
         <Fact label="Where"><Where details={details} /></Fact>
-        {canApply(tournament) && <Fact label="Deadline"><Deadline applyBy={details.applyBy} unknown="Not announced yet" /></Fact>}
+        {canApply(tournament) && <Fact label="Application deadline"><Deadline applyBy={details.applyBy} unknown="Not announced yet" /></Fact>}
         {applicants.length > 0 && <Fact label="In charge of applying"><Applicants applicants={applicants} /></Fact>}
       </Facts>
     </Card>

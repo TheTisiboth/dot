@@ -3,7 +3,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { CalendarDays, CircleQuestionMark, Plus } from 'lucide-react'
 import { z } from 'zod'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
-import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast } from '@/components/tournaments/tournamentSummary'
+import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast, myAnswer, toAnswer } from '@/components/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { FilterSelect, Filters } from '@/components/ui/filters'
@@ -32,14 +32,6 @@ type Answer = z.infer<typeof searchSchema>['answer']
 
 const ANSWER_OPTIONS: Option[] = [['', 'Any'], ['open', 'To answer'], ...Object.entries(AVAILABILITY_LABELS)]
 const STATUS_OPTIONS: Option[] = [['', 'Any'], ...Object.entries(APPLICATION_LABELS)]
-
-const myAnswer = ({ players }: Tournament) => players.find(({ mine }) => mine)?.availability
-
-/** No answer of mine yet, or a Maybe, for a tournament the team still plays. */
-const toAnswer = (tournament: Tournament): boolean => {
-  const answer = myAnswer(tournament)
-  return tournament.status !== 'notAccepted' && tournament.status !== 'cancelled' && (answer === undefined || answer === 'maybe')
-}
 
 const answered = (answer: Answer) => (tournament: Tournament): boolean =>
   answer === undefined || (answer === 'open' ? toAnswer(tournament) : myAnswer(tournament) === answer)

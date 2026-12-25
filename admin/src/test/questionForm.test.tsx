@@ -46,7 +46,7 @@ test('a trainer\'s new question opens under the id the server gave it', async ()
   renderAt(clientWith(async () => TRAINER, { submitQuizChange: async () => ({ applied: 'q_new' }), quizQuestion: async (input: unknown) => { opened.push(input); return { ...QUESTION, id: 'q_new' } } }), '/quiz/new')
 
   await fillNewQuestion()
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Add the question' }))
 
   expect(await screen.findByText('q_new')).toBeInTheDocument()
   expect(opened).toEqual([{ id: 'q_new' }])
