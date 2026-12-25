@@ -1,3 +1,4 @@
+import { ImagePlus } from 'lucide-react'
 import { buttonVariants } from './button'
 
 /** Opens the device's file picker. */
@@ -24,6 +25,7 @@ export function FileButton({ children, accept, multiple = false, disabled = fals
           if (files.length > 0) onPick(files)
         }}
       />
+      <ImagePlus aria-hidden className="size-4" />
       {children}
     </label>
   )

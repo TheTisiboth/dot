@@ -608,9 +608,11 @@ ink, on its jerseys and its disc.
   ink text. These two utilities of `index.css` set the text colours; a component never picks white or black itself.
 - **Shapes** lie straight on the ground: cream, a 2 px ink outline, slightly uneven corners, no shadow but
   under popups. Never a sheet around the page, nor a card in a card: parts of a card are parted by a line.
+  The one box in a card is a `Folder`, whose tabs show what they change.
 - **White** (`field`) is for what is pressed or typed in, and the dogs, so that it lifts off the cream.
 - **Tram yellow** is the main action, at most one per form or page header, and where you are in the menu.
-  Other buttons are white with an ink outline, those that delete with a red one. A status is a pill,
+  Other buttons are white with an ink outline, those that delete with a red one. A button has a thick lower
+  edge, as on a key, which a field never has: both are white and outlined. A status is a pill,
   ink text on a filled colour: beige, yellow (someone waits), green (good) or red (bad), the same everywhere.
   Without an outline it is only read; with one and an arrow it is a `Select` that changes it.
 - **Two typefaces:** Ubuntu Sans, the one on the disc, for everything to read or press; the handwriting

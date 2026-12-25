@@ -52,7 +52,7 @@ function QuizTable() {
       id: 'actions',
       header: 'Actions',
       cell: ({ row: { original: { id, archived } } }) => (
-        <span className="inline-flex gap-1">
+        <span className="inline-flex gap-1.5">
           <Link to="/quiz/$id" params={{ id }} className={ICON}><ActionIcon action="preview" /></Link>
           <Link to="/quiz/edit/$id" params={{ id }} className={ICON}><ActionIcon action="edit" /></Link>
           <Button variant="outline" size="icon" onClick={() => { setArchiving(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>

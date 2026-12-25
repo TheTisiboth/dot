@@ -124,9 +124,12 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
   const { fmp, mmp, unset, out } = headcount
   // Counted but not listed: the API keeps the names from a guest
   if (players.length === 0 && fmp.in + fmp.maybe + mmp.in + mmp.maybe + unset.in + unset.maybe + out > 0) return (
-    <div className="flex flex-col gap-2">
-      <Headcount headcount={headcount} players={players} />
-      <p className="text-muted-foreground">Only the team sees who the players are.</p>
+    <div className="flex flex-col gap-3">
+      <SectionTitle>Players</SectionTitle>
+      <Card className="flex flex-col gap-2">
+        <Headcount headcount={headcount} players={players} />
+        <p className="text-muted-foreground">Only the team sees who the players are.</p>
+      </Card>
     </div>
   )
   const who = (availability: Player['availability']) => players.filter(player => player.availability === availability)
