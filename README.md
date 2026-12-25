@@ -72,5 +72,6 @@ Admin only:
 - [Configuration](docs/configuration.md): every environment variable
 - [Rules quiz](docs/quiz.md): rotation, practice, adding questions
 - [Operations](docs/operations.md): health endpoints, troubleshooting
+- [Backup and restore](docs/backup.md): the nightly volume backup in Dokploy, its settings, how to restore it
 - [Architecture](docs/architecture.md): hexagonal layout and diagrams
 - [Development](docs/development.md): scripts, glossary, voice; rules in [`ADR.md`](ADR.md)
