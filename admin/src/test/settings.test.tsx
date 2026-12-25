@@ -100,6 +100,20 @@ test('a break needs both its days, and is gone once unticked', async () => {
   expect(calls.map(({ trainingBreak }) => trainingBreak)).toEqual([{ from: '2027-01-02', to: '2027-01-09' }, undefined])
 })
 
+test('a break cannot end before its first day, and its last day is looked for from there', async () => {
+  asTrainer(SEASON_OPEN)
+
+  fireEvent.click(await screen.findByLabelText(BREAK))
+  await pickDay(screen.getByRole('combobox', { name: /first day without/i }), '2027-07-10')
+  await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
+  fireEvent.click(screen.getByRole('combobox', { name: /last day without/i }))
+
+  const calendar = await screen.findByRole('dialog')
+  const day = (date: string) => calendar.querySelector(`[data-day="${date}"]:not([data-outside]) button`)
+  expect(day('2027-07-09')).toBeDisabled()
+  expect(day('2027-07-10')).toBeEnabled()
+})
+
 test('a break just ticked is not refused before a Save, nor is one ticked after an earlier Save', async () => {
   const calls = asTrainer(SEASON_OPEN)
   const expectUnchecked = () => {

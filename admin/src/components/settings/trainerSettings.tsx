@@ -124,7 +124,7 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
             {trainingBreak && (
               <div className="flex flex-wrap gap-4 pl-6">
                 <form.AppField name="trainingBreak.from">{field => <field.TextField type="date" label="First day without training" />}</form.AppField>
-                <form.AppField name="trainingBreak.to">{field => <field.TextField type="date" label="Last day without training" />}</form.AppField>
+                <form.AppField name="trainingBreak.to">{field => <field.TextField type="date" label="Last day without training" from={trainingBreak.from} />}</form.AppField>
               </div>
             )}
             <Tabs label="Season">

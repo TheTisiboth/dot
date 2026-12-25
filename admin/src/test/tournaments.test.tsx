@@ -449,6 +449,21 @@ test.each([/^First day/, /^Last day/])('a day in the past cannot be picked, toda
   expect(picker).not.toHaveTextContent(empty)
 })
 
+test('a last day before the first day cannot be picked', async () => {
+  renderAt(clientWith(async () => PLAYER), NEW_PAGE)
+
+  await pickDay(await screen.findByRole('combobox', { name: /^First day/ }), dayIn(40))
+  const last = screen.getByRole('combobox', { name: /^Last day/ })
+  const shown = last.textContent
+  await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
+  await pickDay(last, dayIn(39))
+  expect(last).toHaveTextContent(shown)
+
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  await pickDay(last, dayIn(41))
+  expect(last).not.toHaveTextContent(shown)
+})
+
 test('the last day shows the first day until another is picked, and its calendar opens on it', async () => {
   renderAt(clientWith(async () => PLAYER), NEW_PAGE)
 
