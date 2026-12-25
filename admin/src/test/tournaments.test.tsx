@@ -436,7 +436,7 @@ test('moving the first day of a one-day tournament moves it whole', async () => 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, captainIds: [], details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY }) as object }]) })
 })
 
-test.each([/^First day/, /^Last day/])('a day in the past cannot be picked, today can: %s', async label => {
+test.each([/^First day/, /^Last day/, /^Apply by/])('a day in the past cannot be picked, today can: %s', async label => {
   renderAt(clientWith(async () => PLAYER), NEW_PAGE)
   const picker = await screen.findByRole('combobox', { name: label })
   const empty = picker.textContent

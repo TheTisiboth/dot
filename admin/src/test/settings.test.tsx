@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, BOT_SETTINGS, TRAINER, TRAINER_SETTINGS, type TrainerSettings } from './fixtures'
+import { ADMIN, BOT_SETTINGS, TRAINER, TRAINER_SETTINGS, type TrainerSettings, dayIn } from './fixtures'
 import { clientWith, pick, pickDay, renderAt } from './render'
 
 const ADD_TRAINING = 'Add a weekly training'
@@ -89,29 +89,34 @@ test('a break needs both its days, and is gone once unticked', async () => {
   await waitFor(() => { expect(first()).toBeInvalid() })
   expect(last()).toBeInvalid()
   expect(calls).toHaveLength(0)
-  await pickDay(last(), '2027-01-09')
+  await pickDay(last(), dayIn(37))
   await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
-  await pickDay(first(), '2027-01-02')
+  await pickDay(first(), dayIn(30))
   await save()
   fireEvent.click(screen.getByLabelText(BREAK))
   await waitFor(() => { expect(screen.queryByRole('status')).not.toBeInTheDocument() })
   await save()
 
-  expect(calls.map(({ trainingBreak }) => trainingBreak)).toEqual([{ from: '2027-01-02', to: '2027-01-09' }, undefined])
+  expect(calls.map(({ trainingBreak }) => trainingBreak)).toEqual([{ from: dayIn(30), to: dayIn(37) }, undefined])
 })
 
-test('a break cannot end before its first day, and its last day is looked for from there', async () => {
+test('a break cannot start in the past nor end before its first day, and its last day is looked for from there', async () => {
   asTrainer(SEASON_OPEN)
 
   fireEvent.click(await screen.findByLabelText(BREAK))
-  await pickDay(screen.getByRole('combobox', { name: /first day without/i }), '2027-07-10')
+  const first = screen.getByRole('combobox', { name: /first day without/i })
+  const empty = first.textContent
+  await pickDay(first, dayIn(-1))
+  expect(first).toHaveTextContent(empty)
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  await pickDay(first, dayIn(200))
   await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
   fireEvent.click(screen.getByRole('combobox', { name: /last day without/i }))
 
   const calendar = await screen.findByRole('dialog')
-  const day = (date: string) => calendar.querySelector(`[data-day="${date}"]:not([data-outside]) button`)
-  expect(day('2027-07-09')).toBeDisabled()
-  expect(day('2027-07-10')).toBeEnabled()
+  const day = (date: string) => calendar.querySelector(`[data-day="${date}"] button`)
+  expect(day(dayIn(199))).toBeDisabled()
+  expect(day(dayIn(200))).toBeEnabled()
 })
 
 test('a break just ticked is not refused before a Save, nor is one ticked after an earlier Save', async () => {
