@@ -1,3 +1,4 @@
+import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate} from '@tanstack/react-router'
 import { DIFFICULTIES, MODES, quizQuestionSchema } from '#contract'
@@ -33,7 +34,9 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
   }))
   const form = useAppForm({
     defaultValues: draft,
-    validators: { onChange: quizQuestionSchema },
+    // Errors wait for the first Create or Save, then go as each field is fixed
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: quizQuestionSchema },
     onSubmit: async ({ value }) => {
       await submit.mutateAsync(stored ? { kind: 'update', question: { ...value, id: stored.id }, baseVersion: stored.version } : { kind: 'create', question: value })
     }

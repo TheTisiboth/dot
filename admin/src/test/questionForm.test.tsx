@@ -57,6 +57,8 @@ test('an option past the poll limit is refused in the form, before any call', as
   renderAt(clientWith(async () => ADMIN, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), EDIT_PAGE)
 
   fireEvent.change(await screen.findByLabelText(RIGHT_LABEL), { target: { value: 'x'.repeat(101) } })
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alert')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()

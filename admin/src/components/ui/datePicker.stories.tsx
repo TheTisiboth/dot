@@ -26,6 +26,9 @@ export const Clearable: Story = { render: () => <Day start="2027-03-07" clearabl
 /** Days before today cannot be picked. */
 export const NotPast: Story = { render: () => <Labelled label="First day"><DatePicker value="" onPick={() => undefined} notPast /></Labelled> }
 
+/** Days before another day cannot be picked: the calendar opens on that day's month. */
+export const From: Story = { render: () => <Labelled label="Last day"><DatePicker value="" onPick={() => undefined} from="2027-03-07" /></Labelled> }
+
 export const Empty: Story = { render: () => <Day start="" clearable /> }
 
 /** None stands for another day, shown until one is picked. */

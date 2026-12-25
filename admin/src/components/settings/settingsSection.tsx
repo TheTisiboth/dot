@@ -11,6 +11,9 @@ const isUnder = (path: string, prefixes: readonly string[]): boolean => prefixes
 export const isInvalid = (errors: readonly unknown[], prefixes: readonly string[]): boolean =>
   errors.flatMap(error => Object.keys(error ?? {})).some(path => isUnder(path, prefixes))
 
+/** A number in a summary, which shows the fields before they are checked: one may be blank. */
+export const numberText = (value: number): string => Number.isNaN(value) ? '…' : String(value)
+
 /** Settings that go together, on one list with the others. */
 export function SettingsSections({ title, children }: { title: string; children: ReactNode }) {
   return (
