@@ -4,8 +4,11 @@ import { z } from 'zod'
 import { botSettingsSchema, trainerSettingsSchema } from '#config/teamSettings'
 import { POLL_LIMITS } from '#shared/pollLimits'
 
-// The panel validates its settings forms with the schemas the bot validates with
-export { botSettingsSchema, trainerSettingsSchema }
+// The panel validates its settings forms with the schemas the bot validates with; a save goes back with the `version` it was opened with
+const opened = z.object({ version: z.string() })
+const trainerSettings = trainerSettingsSchema.and(opened)
+const botSettings = botSettingsSchema.and(opened)
+export { botSettings as botSettingsSchema, trainerSettings as trainerSettingsSchema }
 
 export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const
 export const MODES = ['outdoor', 'indoor'] as const
@@ -373,12 +376,12 @@ export const contract = {
   ])).output(z.object({ status: z.enum(['approved', 'rejected']) })),
   /** One year of the attendance history, for the chart, and which trainings the one asking joined. */
   attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
-  /** Seasons and attendance checks. Validated with the bot's own schema, so a refusal reads as the bot's. */
-  trainerSettings: oc.output(trainerSettingsSchema),
-  updateTrainerSettings: oc.input(trainerSettingsSchema).output(trainerSettingsSchema),
-  /** Feature toggles and the quiz. */
-  botSettings: oc.output(botSettingsSchema),
-  updateBotSettings: oc.input(botSettingsSchema).output(botSettingsSchema),
+  /** Seasons and attendance checks. Validated with the bot's own schema, so a refusal reads as the bot's. A save is refused when they changed since `version`. */
+  trainerSettings: oc.output(trainerSettings),
+  updateTrainerSettings: oc.input(trainerSettings).output(trainerSettings),
+  /** How the bot works; a save as for the trainers' ones. */
+  botSettings: oc.output(botSettings),
+  updateBotSettings: oc.input(botSettings).output(botSettings),
   /** Every tournament, soonest first, past ones included. */
   tournaments: oc.output(z.array(tournament)),
   /** Who can be in charge of applying: whoever logged in to the panel; none for a guest. */

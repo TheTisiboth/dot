@@ -44,6 +44,10 @@ const later = (settings: TeamSettings): TeamSettings => {
   return { ...settings, trainingBreak: undefined, attendance: { ...settings.attendance, reminderHoursBefore: settings.attendance.reminderHoursBefore + 1 }, seasons: { ...settings.seasons, summer: { ...summer, practices } } }
 }
 
+/** A trainer's save of settings opened just now. */
+const save = async (router: Awaited<ReturnType<typeof build>>['router'], settings: TeamSettings) =>
+  await call(router.updateTrainerSettings, { ...settings, version: (await call(router.trainerSettings, undefined, as('trainer'))).version }, as('trainer'))
+
 const build = async ({ withRulesChat = true, announced = false } = {}) => {
   const bot = makeFakeBot()
   const database = await migratedDatabase()
@@ -61,14 +65,14 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
     config, calendar, announcer: trainingAnnouncer, attendance,
     rulesQuiz: makeFakeRulesQuiz(), messenger: senderFor(bot.api), purgeTrainings: async () => {}, recordAttendance: async () => {}, remindOfDeadlines: async () => {}, syncCalendar: async () => {}
   })
-  const save = updateSettings({
+  const saveSettings = updateSettings({
     store, audit: auditLog(database), conflict: settingsConflict({ calendar, store: overrideStore, extras: extraStore, attendance }),
     rearm: async now => { await schedule.practiceTimesChanged(); await attendance.armNextChecks(now) }, rulesChat: withRulesChat ? config.rulesChat : undefined
   })
   const router = apiRouter({
     config, settings: store.current, status: trainingStatus(calendar, attendance, store.current), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: async () => { throw new Error('not read here') }, attendance, announceOnce: trainingAnnouncer.announceOnce,
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: schedule.practiceTimesChanged }), audit: auditLog(database),
-    settingsStore: store, updateSettings: save, hasJoined: async () => false, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => { throw new Error('not read here') } },
+    settingsStore: store, updateSettings: saveSettings, hasJoined: async () => false, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => { throw new Error('not read here') } },
     quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, settings: () => testConfig().team.tournaments, report: async () => {}, panelUrl: new URL('https://panel.example') }),
     tactics: { all: async () => [], add: async () => ({ id: 1, teamTold: 'told' }), update: async () => ({ id: 1 }), remove: async () => ({ id: 1 }) }
@@ -83,7 +87,7 @@ test('a save applies at the next decision: the cron moves to the new practice ti
   startAt(beforeTraining(30 * HOUR_MS))
   const { router, store, calendar, attendance, schedule, announcements } = await build()
 
-  await call(router.updateTrainerSettings, later(store.current()), as('trainer'))
+  await save(router, later(store.current()))
   const training = calendar.nextTraining(new Date())
   await advance(6 * HOUR_MS)
 
@@ -101,7 +105,7 @@ test('a save stores the settings and records one audit entry with before and aft
   const { router, store, schedule, audited } = await build()
   const next = later(store.current())
 
-  await call(router.updateTrainerSettings, next, as('trainer'))
+  await save(router, next)
 
   assert.deepEqual(store.current(), next)
   const entries = await audited()
@@ -117,7 +121,7 @@ test('an invalid value is refused with the message the bot gives, nothing stored
   const before = store.current()
   const invalid = { ...before, attendance: { ...before.attendance, reminderHoursBefore: 1, cancelHoursBefore: 2 } }
 
-  await assert.rejects(call(router.updateTrainerSettings, invalid, as('trainer')), (error: ORPCError<string, { issues: { message: string }[] }>) =>
+  await assert.rejects(save(router, invalid), (error: ORPCError<string, { issues: { message: string }[] }>) =>
     error.code === 'BAD_REQUEST' && error.data.issues.some(({ message }) => message === CANCEL_AFTER_REMINDER.message))
 
   assert.deepEqual(store.current(), before)
@@ -131,12 +135,12 @@ test('without a rules chat, turning the quiz on is refused, nothing stored nor a
   const before = store.current()
   const quiz = (enabled: boolean) => ({ ...later(before), rulesQuiz: { ...before.rulesQuiz, enabled } })
 
-  await call(router.updateTrainerSettings, quiz(true), as('trainer'))
-  await call(router.updateTrainerSettings, quiz(false), as('trainer'))
+  await save(router, quiz(true))
+  await save(router, quiz(false))
   const off = store.current()
   assert.deepEqual(off, quiz(false))
 
-  await assert.rejects(call(router.updateTrainerSettings, quiz(true), as('trainer')), refused)
+  await assert.rejects(save(router, quiz(true)), refused)
   assert.deepEqual(store.current(), off)
   assert.equal((await audited()).length, 2)
   await schedule.stop()
@@ -147,10 +151,27 @@ test('a trainer\'s save leaves the bot settings as they are, even when it carrie
   const { router, store, schedule } = await build()
   const before = store.current()
 
-  await call(router.updateTrainerSettings, { ...later(before), llmEnabled: !before.llmEnabled } as TeamSettings, as('trainer'))
+  await save(router, { ...later(before), llmEnabled: !before.llmEnabled } as TeamSettings)
 
   assert.equal(store.current().llmEnabled, before.llmEnabled)
   assert.equal(store.current().attendance.reminderHoursBefore, before.attendance.reminderHoursBefore + 1)
+  await schedule.stop()
+})
+
+test('a save of settings changed since they were opened is refused, nothing stored nor audited; the other half still saves', async () => {
+  startAt(beforeTraining(30 * HOUR_MS))
+  const { router, store, schedule, audited } = await build()
+  const [opened, bot] = [await call(router.trainerSettings, undefined, as('trainer')), await call(router.botSettings, undefined, as('admin'))]
+  const { version } = await call(router.updateTrainerSettings, { ...opened, tactics: { postsEnabled: false } }, as('trainer'))
+  const after = store.current()
+
+  await assert.rejects(call(router.updateTrainerSettings, { ...opened, attendance: { ...opened.attendance, reminderHoursBefore: 5 } }, as('trainer')), refused)
+  assert.deepEqual(store.current(), after)
+  assert.equal((await audited()).length, 1)
+
+  await call(router.updateBotSettings, { ...bot, llmEnabled: !bot.llmEnabled }, as('admin'))
+  await call(router.updateTrainerSettings, { ...opened, version }, as('trainer'))
+  assert.equal(store.current().tactics.postsEnabled, opened.tactics.postsEnabled)
   await schedule.stop()
 })
 
@@ -162,11 +183,11 @@ test('a break takes the weekly trainings of its days away, and is refused over a
   const over = (from: Date, to: Date) => ({ ...before, trainingBreak: { from: formatIsoDay(from), to: formatIsoDay(to) } })
   await call(router.announceTraining, { scheduledAt: first.scheduledAt }, as('trainer'))
 
-  await assert.rejects(call(router.updateTrainerSettings, over(first.scheduledAt, second.scheduledAt), as('trainer')), refused)
-  await call(router.updateTrainerSettings, over(second.scheduledAt, second.scheduledAt), as('trainer'))
+  await assert.rejects(save(router, over(first.scheduledAt, second.scheduledAt)), refused)
+  await save(router, over(second.scheduledAt, second.scheduledAt))
   assert.deepEqual(calendar.upcoming(new Date(), 2).map(({ scheduledAt }) => scheduledAt), [first.scheduledAt, third.scheduledAt])
 
-  await call(router.updateTrainerSettings, before, as('trainer'))
+  await save(router, before)
   assert.equal(store.current().trainingBreak, undefined)
   assert.deepEqual(calendar.upcoming(new Date(), 2)[1].scheduledAt, second.scheduledAt)
   await schedule.stop()
@@ -180,11 +201,11 @@ test('an admin sets how long training rows are kept and the shared calendar\'s p
   const bot = await call(router.botSettings, undefined, as('admin'))
   const link = 'https://cloud.example/p/abc'
 
-  await call(router.updateBotSettings, { ...bot, purge: { enabled: true, retentionDays: 30 }, sharedCalendarLink: link }, as('admin'))
+  const { version } = await call(router.updateBotSettings, { ...bot, purge: { enabled: true, retentionDays: 30 }, sharedCalendarLink: link }, as('admin'))
   assert.deepEqual(store.current().purge, { enabled: true, retentionDays: 30 })
   assert.equal(await call(router.sharedCalendarLink, undefined, as('trainer')), link)
 
-  await call(router.updateBotSettings, { ...bot, purge: store.current().purge }, as('admin'))
+  await call(router.updateBotSettings, { ...bot, purge: store.current().purge, version }, as('admin'))
   assert.equal(await call(router.sharedCalendarLink, undefined, as('trainer')), null)
   await assert.rejects(call(router.updateBotSettings, { ...bot, sharedCalendarLink: 'http://cloud.example/p/abc' }, as('admin')), refused)
   await schedule.stop()
@@ -197,12 +218,12 @@ test('a save that would drop an announced training, or change its place, is refu
   const { summer } = before.seasons
   const elsewhere = { ...before, seasons: { ...before.seasons, summer: { ...summer, location: { name: 'Beach' } } } }
 
-  await assert.rejects(call(router.updateTrainerSettings, later(before), as('trainer')), refused)
-  await assert.rejects(call(router.updateTrainerSettings, elsewhere, as('trainer')), refused)
+  await assert.rejects(save(router, later(before)), refused)
+  await assert.rejects(save(router, elsewhere), refused)
   assert.deepEqual(store.current(), before)
 
   const fewer = { ...before, seasons: { ...before.seasons, summer: { ...summer, minAttendance: summer.minAttendance - 1 } } }
-  await call(router.updateTrainerSettings, fewer, as('trainer'))
+  await save(router, fewer)
   assert.deepEqual(store.current(), { ...fewer, trainingBreak: undefined })
   await schedule.stop()
 })
@@ -217,7 +238,7 @@ test('a save that would change the place of a training announced early, after th
 
   await call(router.announceTraining, { scheduledAt: fourth.scheduledAt }, as('trainer'))
 
-  await assert.rejects(call(router.updateTrainerSettings, elsewhere, as('trainer')), refused)
+  await assert.rejects(save(router, elsewhere), refused)
   assert.deepEqual(store.current(), before)
   await schedule.stop()
 })
@@ -228,11 +249,11 @@ test('a save that would bring a cancelled training back as a regular one is refu
   const before = store.current()
   await call(router.cancelTraining, { scheduledAt: SUMMER_TRAINING.at }, as('trainer'))
 
-  await assert.rejects(call(router.updateTrainerSettings, later(before), as('trainer')), refused)
+  await assert.rejects(save(router, later(before)), refused)
   assert.deepEqual(store.current(), before)
 
   await call(router.undoOverride, { scheduledAt: SUMMER_TRAINING.at }, as('trainer'))
-  await call(router.updateTrainerSettings, later(before), as('trainer'))
+  await save(router, later(before))
   assert.deepEqual(store.current(), later(before))
   await schedule.stop()
 })
@@ -245,15 +266,15 @@ test('a save that would put a weekly training on the day of an extra one is refu
   const withFriday = { ...before, seasons: { ...before.seasons, summer: { ...summer, practices: [...summer.practices, { day: 5, time: { hour: 19, minute: 0 } }] } } }
   await call(router.addTraining, { date: '2027-06-11', time: '10:15', location: { name: 'Beach' } }, as('trainer'))
 
-  await assert.rejects(call(router.updateTrainerSettings, withFriday, as('trainer')), refused)
+  await assert.rejects(save(router, withFriday), refused)
   // Friday evening: the extra training is over, its day is not
   await advance(at(2027, 6, 11, 18).getTime() - Date.now())
-  await assert.rejects(call(router.updateTrainerSettings, withFriday, as('trainer')), refused)
+  await assert.rejects(save(router, withFriday), refused)
   assert.deepEqual(store.current(), before)
-  await call(router.updateTrainerSettings, later(before), as('trainer'))
+  await save(router, later(before))
 
   await advance(6 * HOUR_MS)
-  await call(router.updateTrainerSettings, withFriday, as('trainer'))
+  await save(router, withFriday)
   assert.deepEqual(store.current(), { ...withFriday, trainingBreak: undefined })
   await schedule.stop()
 })
