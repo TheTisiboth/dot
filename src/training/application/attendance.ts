@@ -3,7 +3,8 @@ import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
 import type { BotConfig, Settings } from '#config/env'
 import { withTimeout } from '#shared/async'
-import { log } from '#shared/logger'
+import { errorMessage, log } from '#shared/logger'
+import { type FailureAlert } from '#shared/report'
 import { DAY_MS, hoursBefore } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { type Attendance, type CheckName, type CheckStatuses, checkSkipReason, planChecks } from '#training/domain/attendance'
@@ -41,6 +42,7 @@ export interface AttendanceDeps {
   messenger: Messenger;
   timer: Timer;
   store: Pick<TrainingStore, 'recordSent'>;
+  alertFailures: FailureAlert;
 }
 
 /** The attendance reminder and the cancellation notice, read off the announcement's 👍 count. */
@@ -264,6 +266,7 @@ export class AttendanceMonitor {
       await this.steps[name].send(count, now)
     } catch (error) {
       log.error(`Sending ${label.toLowerCase()}`, error)
+      await this.deps.alertFailures({ [name]: { status: 'failed', error: errorMessage(error) } }, POST_NAMES)
     }
   }
 }

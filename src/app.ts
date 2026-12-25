@@ -22,6 +22,7 @@ import { staticFiles } from './adapters/http/staticFiles'
 import { publishCommandMenus, routeCommands } from './adapters/commands/registry'
 import { allCommands } from './adapters/commands'
 import { EMOJIS } from './shared/emojis'
+import { failureAlert } from './shared/report'
 import { withTimeout } from './shared/async'
 import { log } from './shared/logger'
 import { pollingOutageLogger } from './adapters/telegram/pollingOutageLogger'
@@ -107,6 +108,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   const { teamChat, trainerChat, adminChatId } = config.telegram
   const messenger = senderFor(bot.api)
   const toAdmins = (text: string) => messenger({ chatId: adminChatId }).plain(text)
+  const alertFailures = failureAlert(toAdmins)
   const flags = quizFlags(database)
   const publisher = quizPublisher(messenger, flagButtons)
   const bank = quizBank(database)
@@ -115,8 +117,8 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   const attendanceRecords = attendanceHistory(database)
   const audit = auditLog(database)
   const nextTraining: NextTraining = { mode: () => calendar.nextTraining(new Date()).season === 'winter' ? 'indoor' : 'outdoor' }
-  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings, publisher, nextTraining, history: storedQuizzes, timer, bank, store: storedQuizzes })
-  const attendance = new AttendanceMonitor({ config, settings, calendar, messages, messenger, timer, store: storedPosts, history: storedPosts })
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings, publisher, nextTraining, history: storedQuizzes, timer, bank, store: storedQuizzes, alertFailures })
+  const attendance = new AttendanceMonitor({ config, settings, calendar, messages, messenger, timer, store: storedPosts, history: storedPosts, alertFailures })
   const trainingAnnouncer = announcer({ config, settings, messages, attendance, messenger, store: storedPosts })
   const overrides = trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger })
   const recordStartedTrainings = recordAttendance({ config, calendar, overrides: overrideStore, store: attendanceRecords })

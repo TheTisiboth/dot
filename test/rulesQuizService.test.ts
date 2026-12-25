@@ -3,7 +3,7 @@ import { test, beforeEach, afterEach, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { type Api, InputFile } from 'grammy'
 import { findQuizQuestion, QUIZ_QUESTIONS } from '#quiz/data'
-import { type RulesQuizDeps, RulesQuizService } from '#quiz/application/service'
+import { QUIZ_PART_NAMES, type RulesQuizDeps, RulesQuizService } from '#quiz/application/service'
 import { quizPublisher } from '#quiz/application/publisher'
 import { answerTimeFor } from '#quiz/domain/answer'
 import { type LatestQuiz, type QuizHistory } from '#quiz/ports'
@@ -15,6 +15,7 @@ import { flagButtons } from '#adapters/commands/quizFlags'
 import { senderFor } from '#adapters/telegram/sender'
 import { type NextTraining } from '#quiz/ports'
 import { type ChatTarget } from '#shared/chat'
+import { failureAlert } from '#shared/report'
 import { timer } from '#adapters/scheduler/timer'
 import { quizPosts } from '#adapters/db/quizPosts'
 import { migratedDatabase } from './helpers/database'
@@ -33,6 +34,7 @@ const RULES_CHAT = { chatId: '-400', threadId: 7 }
 const flush = async () => await new Promise(resolve => setImmediate(resolve))
 
 let calls: Call[]
+let alerts: string[]
 let askedIds: string[]
 let historyError: Error | undefined
 let historyReads: Array<{ chatId: string; threadId?: number }>
@@ -76,7 +78,7 @@ const quizSettings = (rulesQuiz: typeof RULES_QUIZ) => () => ({ ...CONFIG.team, 
 const DISABLED = { ...RULES_QUIZ, enabled: false }
 
 const serviceWith = (given: Partial<RulesQuizDeps>) =>
-  new RulesQuizService({ chat: CONFIG.rulesChat, settings: quizSettings(RULES_QUIZ), publisher, nextTraining: seasonOf('winter'), history: reader, timer, bank, store, ...given })
+  new RulesQuizService({ chat: CONFIG.rulesChat, settings: quizSettings(RULES_QUIZ), publisher, nextTraining: seasonOf('winter'), history: reader, timer, bank, store, alertFailures: failureAlert(async text => { alerts.push(text) }), ...given })
 const service = (season: SeasonType = 'winter', rulesQuiz = RULES_QUIZ) => serviceWith({ nextTraining: seasonOf(season), settings: quizSettings(rulesQuiz) })
 
 const question = (id: string): BankQuestion => {
@@ -91,6 +93,7 @@ afterEach(() => { mock.timers.reset() })
 
 beforeEach(() => {
   calls = []
+  alerts = []
   askedIds = []
   historyError = undefined
   historyReads = []
@@ -232,7 +235,7 @@ test('a hung post does not block the next one', async () => {
   assert.ok(await quiz.postNext(new Date()))
 })
 
-test('the retry gives up after one more failure', async () => {
+test('the retry gives up after one more failure, and tells the admins', async () => {
   historyError = new Error('database locked')
   await service().sendScheduled(new Date())
   mock.timers.tick(10 * 60_000)
@@ -242,6 +245,8 @@ test('the retry gives up after one more failure', async () => {
   await flush()
   assert.equal(historyReads.length, 2)
   assert.equal(calls.length, 0)
+  assert.equal(alerts.length, 1)
+  assert.ok(alerts[0].includes(QUIZ_PART_NAMES.quiz) && alerts[0].includes('database locked'))
 })
 
 test('overlapping posts run one after another, so they never read the same history', async () => {
@@ -361,6 +366,16 @@ test('arming: a future answer time waits for it', async () => {
   mock.timers.tick(2000)
   await flush()
   assert.deepEqual(calls.map(c => c.method), ['sendMessage'])
+})
+
+test('an answer that fails tells the admins, with the error', async () => {
+  latestQuiz = latest({ postedAt: new Date(0) })
+  await serviceWith({ publisher: { ...publisher, answer: async () => { throw new Error('Telegram is down') } } }).armAnswer(new Date())
+  mock.timers.tick(0)
+  await flush()
+
+  assert.equal(alerts.length, 1)
+  assert.ok(alerts[0].includes(QUIZ_PART_NAMES.quizAnswer) && alerts[0].includes('Telegram is down'))
 })
 
 test('arming: nothing when the latest poll is already answered, or the quiz is disabled', async () => {

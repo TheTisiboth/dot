@@ -6,9 +6,8 @@ import { POST_NAMES } from '#training/application/messages'
 import type { BotConfig } from '#config/env'
 import { QUIZ_PART_NAMES, type RulesQuizService } from '#quiz/application/service'
 import { log } from '#shared/logger'
-import { type PartResult, describeReport, hasFailure } from '#shared/report'
+import { type PartResult, failureAlert } from '#shared/report'
 import { DAY_MS, atTime } from '#shared/time'
-import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDateLocale, formatTime, getDayName } from '#shared/formatters'
 import { type Messenger } from '#training/ports'
 
@@ -55,16 +54,7 @@ export const startSchedule = ({ config, calendar, announcer, attendance, rulesQu
   const toAdmin = messenger({ chatId: config.telegram.adminChatId })
   let retryTimer: NodeJS.Timeout | undefined
 
-  const alertFailures = async (report: Report): Promise<void> => {
-    const failed = Object.fromEntries(Object.entries(report).filter(([, part]) => part.status === 'failed'))
-    if (!hasFailure(failed)) return
-
-    try {
-      await toAdmin.plain(`${EMOJIS.WARNING} Some scheduled posts failed:\n\n${describeReport(failed, PART_NAMES)}`)
-    } catch (error) {
-      log.error('Alerting the admin chat', error)
-    }
-  }
+  const alertFailures = async (report: Report): Promise<void> => { await failureAlert(toAdmin.plain)(report, PART_NAMES) }
 
   /**
    * The cron job, or its catch-up: skips each post already sent; a failed announcement is retried once, later;
