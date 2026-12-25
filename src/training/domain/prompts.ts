@@ -1,6 +1,6 @@
-import { type Training } from './calendar.ts'
+import { type Training } from '#training/domain/calendar'
 import { capitalize, formatClock, ofDay } from '#shared/formatters'
-import { type Attendance } from './attendance.ts'
+import { type Attendance } from '#training/domain/attendance'
 
 // Prompt wording the small model is tuned on, independent of the template wording
 const startTimeText = ({ startsAt, throwingAt }: Training): string =>

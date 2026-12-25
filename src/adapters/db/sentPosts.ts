@@ -1,4 +1,4 @@
-import { type Database, inChat } from './database.ts'
+import { type Database, inChat } from '#adapters/db/database'
 import { type TrainingHistory, type TrainingStore } from '#training/ports'
 
 /** The training posts the bot sent, kept in the TrainingMessage table, and the reactions to them. */

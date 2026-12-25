@@ -1,4 +1,4 @@
-import './helpers/testEnv.ts'
+import '#test/helpers/testEnv'
 import { afterEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, writeFile } from 'node:fs/promises'
@@ -16,9 +16,9 @@ import { quizCatalog } from '#quiz/application/catalog'
 import { QUIZ_QUESTIONS } from '#quiz/data/index'
 import { tournaments } from '#tournament/application/tournaments'
 import { type TournamentDetails } from '#tournament/domain/tournament'
-import { makeFakeQuizBank, makeFakeQuizFlags } from './fakes/rulesQuiz.ts'
-import { testConfig } from './fixtures/config.ts'
-import { migratedDatabase } from './helpers/database.ts'
+import { makeFakeQuizBank, makeFakeQuizFlags } from '#test/fakes/rulesQuiz'
+import { testConfig } from '#test/fixtures/config'
+import { migratedDatabase } from '#test/helpers/database'
 
 const PAGE = '<html><head><title>dot</title></head><body></body></html>'
 const PANEL_URL = new URL('https://panel.example')

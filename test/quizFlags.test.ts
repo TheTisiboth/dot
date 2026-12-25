@@ -1,4 +1,4 @@
-import './helpers/testEnv.ts'
+import '#test/helpers/testEnv'
 import { test, mock } from 'node:test'
 import assert from 'node:assert/strict'
 import { flagButtons, quizFlagButtons } from '#adapters/commands/quizFlags'
@@ -12,8 +12,8 @@ import { QUIZ_QUESTIONS } from '#quiz/data/index'
 import { type FlagReason } from '#quiz/domain/flag'
 import { type BankQuestion } from '#quiz/domain/question'
 import { type QuizFlagStore } from '#quiz/ports'
-import { makeFakeBot } from './fakes/bot.ts'
-import { migratedDatabase } from './helpers/database.ts'
+import { makeFakeBot } from '#test/fakes/bot'
+import { migratedDatabase } from '#test/helpers/database'
 
 const [FIRST, SECOND] = QUIZ_QUESTIONS as [BankQuestion, BankQuestion]
 const RULES_CHAT = { chatId: -777, topicId: 9 }

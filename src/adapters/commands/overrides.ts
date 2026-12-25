@@ -6,7 +6,7 @@ import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDay, formatDayTime } from '#shared/formatters'
 import { locationLink } from '#shared/html'
 import { atTime } from '#shared/time'
-import { type Command } from './registry.ts'
+import { type Command } from '#adapters/commands/registry'
 
 const MOVE_USAGE = '<YYYY-MM-DD> <HH:MM|-> [location]'
 const MOVE_ARGS = /^(\d{4})-(\d{2})-(\d{2})\s+(\S+)(?:\s+(.+))?$/s

@@ -1,7 +1,7 @@
 import { ORPCError, implement } from '@orpc/server'
 import { type Authentication } from '#panel/application/access'
 import { type Permission, can, readsOnly } from '#panel/application/permissions'
-import { contract } from './contract.ts'
+import { contract } from '#adapters/api/contract'
 
 /** The procedures that only read, for whoever has `permission`, a guest included. */
 export const readApiFor = (permission: Permission) => implement(contract)

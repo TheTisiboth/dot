@@ -7,7 +7,7 @@ import { log } from '#shared/logger'
 import { formatDateTimeLocale, formatDayTime } from '#shared/formatters'
 import { atTime } from '#shared/time'
 import { type ExtraTrainingStore, type Messenger, type OverrideStore } from '#training/ports'
-import { type AttendanceMonitor } from './attendance.ts'
+import { type AttendanceMonitor } from '#training/application/attendance'
 
 // The /cancel menu: the next trainings an admin may cancel
 const CANCELLABLE_COUNT = 4

@@ -2,7 +2,7 @@ import { type updateSettings } from '#panel/application/settings'
 import { type PanelUser } from '#panel/domain/access'
 import { type SettingsStore } from '#panel/ports'
 import type { TeamSettings } from '#config/env'
-import { apiFor, readApiFor, unlessRefused } from './procedures.ts'
+import { apiFor, readApiFor, unlessRefused } from '#adapters/api/procedures'
 
 const trainerReadApi = readApiFor('editTrainerSettings')
 const trainerApi = apiFor('editTrainerSettings')

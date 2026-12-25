@@ -1,4 +1,4 @@
-import './helpers/testEnv.ts'
+import '#test/helpers/testEnv'
 import { afterEach, mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, readdir, utimes } from 'node:fs/promises'
@@ -15,7 +15,7 @@ import { type Authentication } from '#panel/application/access'
 import { type PanelUser } from '#panel/domain/access'
 import { DAY_MS } from '#shared/time'
 import { POST_INTERVAL_MS, tactics } from '#tactic/application/tactics'
-import { migratedDatabase } from './helpers/database.ts'
+import { migratedDatabase } from '#test/helpers/database'
 
 const LEO: PanelUser = { telegramId: '11', name: 'Leo', role: 'user' }
 const TRAINER: PanelUser = { telegramId: '13', name: 'Sam', role: 'trainer' }

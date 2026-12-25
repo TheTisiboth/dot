@@ -1,4 +1,4 @@
-import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question.ts'
+import { type QuizDifficulty, type QuizMode, type QuizQuestion } from '#quiz/domain/question'
 
 export type Random = () => number
 

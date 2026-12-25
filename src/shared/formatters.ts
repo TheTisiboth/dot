@@ -1,4 +1,4 @@
-import { DAY_MS, type DateConfig, type TimeOfDay } from './time.ts'
+import { DAY_MS, type DateConfig, type TimeOfDay } from '#shared/time'
 
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec']
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

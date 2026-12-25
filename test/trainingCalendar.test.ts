@@ -1,11 +1,11 @@
-import './helpers/testEnv.ts'
+import '#test/helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatDateShort, formatIsoDay, formatTime } from '#shared/formatters'
 import { trainingCalendar } from '#training/domain/calendar'
-import { SEASON_DATES, SUMMER_TRAINING, at } from './fixtures/dates.ts'
-import { HOUR_MS } from './helpers/clock.ts'
-import { calendarOf, movedTo, practices, testConfig } from './fixtures/config.ts'
+import { SEASON_DATES, SUMMER_TRAINING, at } from '#test/fixtures/dates'
+import { HOUR_MS } from '#test/helpers/clock'
+import { calendarOf, movedTo, practices, testConfig } from '#test/fixtures/config'
 
 const config = testConfig()
 const seasons = calendarOf(config)
