@@ -618,7 +618,6 @@ ink, on its jerseys and its disc.
 - **Buttons in a table's rows** are icons, each with its name as a tooltip (`ActionIcon`): they repeat on every
   row, so they take little space. Elsewhere a button says its action in words, also the one that confirms it
   (Delete, never Confirm). What is as usual is plain text, a pill is for the rest.
-- **One switch** (`Tabs`) on a page, for its views; what narrows a view further is a filter under it (`Filters`).
 - **A form refused** keeps its button on: pressed, it shows what is wrong in our words and takes the focus there.
 - **Two typefaces:** Ubuntu Sans, the one on the disc, for everything to read or press; the handwriting
   (`font-ink`) only for titles on the ground and what the dog says large.
