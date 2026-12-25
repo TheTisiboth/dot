@@ -1,4 +1,4 @@
-import '#test/helpers/testEnv'
+import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { quizBank, seedQuizQuestions } from '#adapters/db/quizBank'
@@ -7,9 +7,9 @@ import { quizPosts } from '#adapters/db/quizPosts'
 import { quizCatalog } from '#quiz/application/catalog'
 import { type BankQuestion } from '#quiz/domain/question'
 import { QUIZ_QUESTIONS } from '#quiz/data/index'
-import { makeFakeQuizBank, makeFakeQuizFlags } from '#test/fakes/rulesQuiz'
-import { migratedDatabase } from '#test/helpers/database'
-import { at } from '#test/fixtures/dates'
+import { makeFakeQuizBank, makeFakeQuizFlags } from './fakes/rulesQuiz'
+import { migratedDatabase } from './helpers/database'
+import { at } from './fixtures/dates'
 
 const CHAT = { chatId: '-100777' }
 const [FIRST, SECOND, THIRD] = QUIZ_QUESTIONS as [BankQuestion, BankQuestion, BankQuestion]

@@ -1,4 +1,4 @@
-import { type Database, inChat } from '#adapters/db/database'
+import { type Database, inChat } from './database'
 import { memberActor } from '#training/domain/reaction'
 import { type AttendanceStore } from '#training/ports'
 

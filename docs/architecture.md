@@ -10,6 +10,7 @@ Rules: [DOT-001](../ADR.md).
 src/
 ├── main.ts              # Entry point: config, real clients, process signals
 ├── seed.ts              # Entry point: the quiz bank's fixture into an empty database; `--dev` adds sample rows
+├── resolveTs.ts         # Loaded by every start command: lets Node resolve relative imports without extension
 ├── app.ts               # Composition root: wires adapters to ports, start, stop
 ├── config/              # One zod schema over env, readEnv; the team settings schema (zod only), read through `Settings` at each decision
 ├── training/            # Training hexagon
@@ -58,7 +59,7 @@ assets/signals/          # Hand-signal images
 A feature folder owns its types and declares in `ports.ts` what it needs from outside. `shared/` imports no
 feature; features import no I/O library, adapter nor other feature; inbound adapters call use cases and take only
 types from `domain/`; adapters import none of each other; only the entry points (`main.ts`, `seed.ts`) and `app.ts` import adapters (lint).
-Files are camelCase. Every import goes through an alias, siblings too: `#shared/time` for `src/`, `#test/helpers/clock` for `test/` (lint).
+Files are camelCase. Imports across folders go through the `#` alias for `src/` (`#shared/time`), siblings stay `./` (lint), without extension ([DOT-020](../ADR.md)).
 
 ```mermaid
 flowchart LR

@@ -1,6 +1,6 @@
-import { type StoredQuestion } from '#quiz/domain/edits'
-import { type QuizDifficulty } from '#quiz/domain/question'
-import { type QuizVotes } from '#quiz/domain/votes'
+import { type StoredQuestion } from './edits'
+import { type QuizDifficulty } from './question'
+import { type QuizVotes } from './votes'
 
 // Quizzes the trend looks back on: the levels change from one quiz to the next, so ten hold a fair mix
 const TREND_QUIZZES = 10

@@ -1,7 +1,7 @@
 import { EMOJIS } from '#shared/emojis'
 import { daysUntil } from '#shared/formatters'
 import { escapeHtml, link, locationLink } from '#shared/html'
-import { type ApplicationStatus, type Availability, type Tournament, type TournamentDetails, dayStart, headcount } from '#tournament/domain/tournament'
+import { type ApplicationStatus, type Availability, type Tournament, type TournamentDetails, dayStart, headcount } from './tournament'
 
 const LABELS: Record<NonNullable<TournamentDetails['division' | 'format' | 'surface' | 'level']>, string> = {
   softMixed: 'Soft mixed', realMixed: 'Real mixed', open: 'Open', women: 'Women',

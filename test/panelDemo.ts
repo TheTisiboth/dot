@@ -18,8 +18,8 @@ import { DAY_MS, HOUR_MS } from '#shared/time'
 import { memberActor } from '#training/domain/reaction'
 import { type ApplicationStatus, type TournamentDetails } from '#tournament/domain/tournament'
 import { type TacticDetails } from '#tactic/domain/tactic'
-import { testConfig } from '#test/fixtures/config'
-import { migratedDatabase } from '#test/helpers/database'
+import { testConfig } from './fixtures/config'
+import { migratedDatabase } from './helpers/database'
 
 // `npm run panel:mock-telegram`: the panel with a fake login. In test/, so .dockerignore keeps it out of the image
 

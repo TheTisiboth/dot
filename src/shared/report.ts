@@ -1,4 +1,4 @@
-import { EMOJIS } from '#shared/emojis'
+import { EMOJIS } from './emojis'
 
 /** What happened to one message of a job: sent, deliberately not sent, or lost to an error. */
 export type PartResult =

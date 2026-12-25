@@ -1,7 +1,7 @@
 import type { TeamSettings } from '#config/env'
 import { hoursBefore } from '#shared/time'
-import { type Training } from '#training/domain/calendar'
-import { type TrainingPost, skipReason } from '#training/domain/posts'
+import { type Training } from './calendar'
+import { type TrainingPost, skipReason } from './posts'
 
 /** The 👍 count of an announcement against the players a training needs. */
 export interface Attendance {

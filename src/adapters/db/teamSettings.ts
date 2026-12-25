@@ -1,4 +1,4 @@
-import { type Database } from '#adapters/db/database'
+import { type Database } from './database'
 import { type TeamSettings, teamSettingsSchema } from '#config/teamSettings'
 
 const SEASONS = ['winter', 'summer'] as const

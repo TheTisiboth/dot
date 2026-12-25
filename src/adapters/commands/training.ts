@@ -11,7 +11,7 @@ import { type AttendanceMonitor } from '#training/application/attendance'
 import type { Settings } from '#config/env'
 import { EMOJIS } from '#shared/emojis'
 import { formatClock, formatDate, formatDayTime } from '#shared/formatters'
-import { type Command } from '#adapters/commands/registry'
+import { type Command } from './registry'
 
 const WRITING = `${EMOJIS.ROBOT} Writing it with the LLM...`
 

@@ -1,4 +1,4 @@
-import { type BankQuestion } from '#quiz/domain/question'
+import { type BankQuestion } from './question'
 
 /** A question as the bank stores it: archived questions stay, for the history; the version names each state. */
 export interface StoredQuestion extends BankQuestion {

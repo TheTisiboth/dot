@@ -4,7 +4,7 @@ import { EMOJIS } from '#shared/emojis'
 import { countdown, formatClock, formatDay } from '#shared/formatters'
 import { escapeHtml, locationLink } from '#shared/html'
 import { type ChatTarget, messageLink } from '#shared/chat'
-import { type Command, commandList } from '#adapters/commands/registry'
+import { type Command, commandList } from './registry'
 
 const START_TEXT = `${EMOJIS.FRISBEE} Hi, I'm dot, the team's training bot.
 

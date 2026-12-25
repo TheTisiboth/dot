@@ -1,6 +1,6 @@
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
-import { type TeamSettings } from '#config/teamSettings'
+import { type TeamSettings } from './teamSettings'
 
 const required = z.string({ error: 'is required' })
 

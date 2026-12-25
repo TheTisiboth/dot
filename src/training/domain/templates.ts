@@ -1,10 +1,10 @@
-import { type Training } from '#training/domain/calendar'
+import { type Training } from './calendar'
 import { EMOJIS } from '#shared/emojis'
-import { MARKERS } from '#training/domain/markers'
+import { MARKERS } from './markers'
 import { capitalize, formatClock, formatIsoDay, ofDay, onDay } from '#shared/formatters'
 import { escapeHtml, locationLink } from '#shared/html'
 import { HOUR_MS } from '#shared/time'
-import { type Attendance } from '#training/domain/attendance'
+import { type Attendance } from './attendance'
 
 const startTimeText = ({ startsAt, throwingAt }: Training): string =>
   throwingAt
