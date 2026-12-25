@@ -20,7 +20,7 @@ import { PROBE_TIMEOUT_MS, checkDependencies, startHealthServer } from './adapte
 import { linkCards } from './adapters/http/linkCards'
 import { staticFiles } from './adapters/http/staticFiles'
 import { publishCommandMenus, routeCommands } from './adapters/commands/registry'
-import { allCommands } from './adapters/commands/index'
+import { allCommands } from './adapters/commands'
 import { EMOJIS } from './shared/emojis'
 import { withTimeout } from './shared/async'
 import { log } from './shared/logger'

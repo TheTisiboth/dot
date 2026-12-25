@@ -1,10 +1,10 @@
-import { readEnv } from './config/index'
+import { readEnv } from './config'
 import { loadConfig } from './config/env'
 import { openDatabase } from './adapters/db/database'
 import { seedQuizQuestions } from './adapters/db/quizBank'
 import { quizPosts } from './adapters/db/quizPosts'
 import { sentPosts } from './adapters/db/sentPosts'
-import { QUIZ_QUESTIONS } from './quiz/data/index'
+import { QUIZ_QUESTIONS } from './quiz/data'
 import { log } from './shared/logger'
 import { DAY_MS, HOUR_MS } from './shared/time'
 

@@ -646,8 +646,8 @@ already is dark).
 `./files` fails, `./files.ts` works. An alias of `package.json` adds it.
 
 **Decision:** no import of our own files has an extension. Relative in the same folder or below (`./files`), the `#` alias
-of `src/` across folders (`#adapters/api/files`). A folder's index is named (`#quiz/data/index`). `src/resolveTs.ts` adds the `.ts` to the relative
-ones: every command that runs our TypeScript loads it (`node --import ./src/resolveTs.ts`).
+of `src/` across folders (`#adapters/api/files`). A folder stands for its `index.ts`: `./config`, or `#quiz/data`, which has its own
+line in the `imports` of `package.json`. `src/resolveTs.ts` completes the relative ones: every command that runs our TypeScript loads it (`node --import ./src/resolveTs.ts`).
 
 **Why:** a short path says the file is next door, an alias that it is not, and both are written the same way.
 Rejected: `.ts` on relative imports only (`./files.ts` next to `#adapters/api/quiz` reads as if the second were no TypeScript
