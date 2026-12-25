@@ -1,7 +1,7 @@
 // The panel's only import from src/ (DOT-014): zod schemas and oRPC, nothing else
 import { oc } from '@orpc/contract'
 import { z } from 'zod'
-import { botSettingsSchema, trainerSettingsSchema } from '#config/teamSettings'
+import { botSettingsSchema, trainerSettingsSchema, webLink } from '#config/teamSettings'
 import { POLL_LIMITS } from '#shared/pollLimits'
 
 // The panel validates its settings forms with the schemas the bot validates with
@@ -37,7 +37,7 @@ export const quizQuestionSchema = z.object({
   explanation: z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.message - HEADER_ROOM, `at most ${POLL_LIMITS.message - HEADER_ROOM} characters`).optional(),
   image: assetImage.optional(),
   answerImage: assetImage.optional(),
-  source: z.object({ title: z.string().trim().min(1, NOT_BLANK).max(SOURCE_TITLE_MAX, `at most ${SOURCE_TITLE_MAX} characters`), url: z.string().refine(url => URL.canParse(url), 'must be a link, like https://example.com') }),
+  source: z.object({ title: z.string().trim().min(1, NOT_BLANK).max(SOURCE_TITLE_MAX, `at most ${SOURCE_TITLE_MAX} characters`), url: webLink() }),
   signal: z.boolean()
 }).refine(({ answer, wrong }) => {
   // The blank ones are refused as such
@@ -101,7 +101,7 @@ const date = z.iso.date('Date must be YYYY-MM-DD')
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM')
 const place = z.object({
   name: z.string().trim().min(1, 'Place needs a name'),
-  url: z.string().trim().refine(url => URL.canParse(url), 'Map link must be a link, like https://example.com').optional()
+  url: webLink('Map link must be a link, like https://example.com').optional()
 })
 
 /** A one-off training, on a day without one. */
@@ -170,8 +170,6 @@ const SHORT_TEXT_MAX = 100
 const LONG_TEXT_MAX = 2000
 const remark = z.string().trim().max(SHORT_TEXT_MAX, `at most ${SHORT_TEXT_MAX} characters`)
 const shortText = remark.min(1, NOT_BLANK)
-// Anyone on the team types it and everyone may click it: never a javascript: link
-const webLink = z.url({ protocol: /^https?$/, error: 'must be a link, like https://example.com' })
 const day = z.iso.date('pick a day')
 /** Left out, or only spaces: not known yet, which is null. */
 const orUnknown = <Schema extends z.ZodType>(schema: Schema) => schema.nullish().transform(value => value === undefined || value === '' ? null : value)
@@ -192,7 +190,7 @@ export const tournamentSchema = z.object({
   startDate: day,
   endDate: orUnknown(day),
   location: shortText,
-  locationUrl: orUnknown(webLink),
+  locationUrl: orUnknown(webLink()),
   division: orUnknown(division),
   format: orUnknown(format),
   surface: orUnknown(surface),
@@ -200,9 +198,9 @@ export const tournamentSchema = z.object({
   teamFee: orUnknown(fee),
   playerFee: orUnknown(fee),
   applyBy: orUnknown(day),
-  website: orUnknown(webLink),
-  telegramGroup: orUnknown(webLink),
-  timePlan: orUnknown(webLink),
+  website: orUnknown(webLink()),
+  telegramGroup: orUnknown(webLink()),
+  timePlan: orUnknown(webLink()),
   applicantIds: z.array(z.number().int()).min(1, 'pick who applies'),
   notes: orUnknown(z.string().trim().max(LONG_TEXT_MAX, `at most ${LONG_TEXT_MAX} characters`))
 }).transform(({ endDate, ...details }) => ({ ...details, endDate: endDate ?? details.startDate })).refine(({ startDate, endDate }) => endDate >= startDate, { path: ['endDate'], message: 'must not be before the first day' })
@@ -281,7 +279,7 @@ export const tacticSchema = z.object({
   roles: atMost(z.object({ name: shortText, job: z.string().trim().min(1, NOT_BLANK).max(JOB_MAX, `at most ${JOB_MAX} characters`) })),
   aliases: textLines,
   media: atMost(z.object({ file: uploadName, caption: remark })),
-  links: atMost(z.object({ label: shortText, url: webLink }))
+  links: atMost(z.object({ label: shortText, url: webLink() }))
 })
 
 // Read back as stored, unchecked: a row older than today's limits must still load

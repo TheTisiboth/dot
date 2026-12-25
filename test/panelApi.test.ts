@@ -307,6 +307,7 @@ test('invalid input is refused with what is wrong, nothing stored nor audited', 
 
   await assert.rejects(call(router.moveTraining, { scheduledAt: TRAINING, time: '25:00' }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
   await assert.rejects(call(router.moveTraining, { scheduledAt: TRAINING }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
+  await assert.rejects(call(router.moveTraining, { scheduledAt: TRAINING, location: { name: 'Beach', url: 'javascript:alert(1)' } }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
   await assert.rejects(call(router.moveTraining, { scheduledAt: TRAINING, title: '   ' }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST')
   await assert.rejects(call(router.cancelTraining, { scheduledAt: at(2027, 6, 10, 19, 30) }, context), (error: ORPCError<string, unknown>) => error.code === 'BAD_REQUEST' && error.message.includes('no training'))
   const trainings = await call(router.trainings, undefined, context)

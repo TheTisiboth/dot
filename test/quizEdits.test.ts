@@ -240,7 +240,7 @@ test('the bank never overwrites a question whose id a new one would take', async
   assert.equal((await bank.find(FIRST.id))?.answer, FIRST.answer)
 })
 
-test('the panel holds a question to the poll limits and to the shipped images', () => {
+test('the panel holds a question to the poll limits, to the shipped images and to a web link as its source', () => {
   const valid = { ...FIRST, image: 'assets/signals/01-foul.png' }
 
   assert.ok(quizQuestionSchema.safeParse(valid).success)
@@ -248,6 +248,7 @@ test('the panel holds a question to the poll limits and to the shipped images', 
   assert.equal(quizQuestionSchema.safeParse({ ...valid, wrong: Array.from({ length: 10 }, (_, i) => `Option ${i}`) }).success, false)
   assert.equal(quizQuestionSchema.safeParse({ ...valid, wrong: [valid.answer] }).success, false)
   assert.equal(quizQuestionSchema.safeParse({ ...valid, image: '../.env' }).success, false)
+  assert.equal(quizQuestionSchema.safeParse({ ...valid, source: { title: 'WFDF rules', url: 'javascript:alert(1)' } }).success, false)
   // A photo's caption holds less than a message
   const long = { ...valid, explanation: 'x'.repeat(1000) }
   assert.ok(quizQuestionSchema.safeParse(long).success)
