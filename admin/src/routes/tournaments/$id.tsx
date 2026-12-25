@@ -1,18 +1,19 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
 import { Clock, Globe, Pencil, Send, Trash2 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { useCan } from '@/auth'
-import { BackLink } from '@/components/backLink'
+import { BackLink } from '@/components/ui/backLink'
 import { MyAnswer } from '@/components/tournaments/myAnswer'
 import { PlayerLists } from '@/components/tournaments/playerLists'
-import { TournamentNotFound } from '@/components/tournaments/tournamentNotFound'
+import { NotFound } from '@/components/notFound'
 import { AVAILABILITY_TONES, Applicants, Deadline, STATUS_TONES, type Tournament, When, Where, canApply, isPast } from '@/components/tournaments/tournamentSummary'
 import { Refusal } from '@/components/ui/refusal'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Confirm } from '@/components/ui/confirm'
+import { Fact, Facts } from '@/components/ui/facts'
 import { Page } from '@/components/ui/page'
-import { Panel } from '@/components/ui/panel'
 import { Select } from '@/components/ui/select'
 import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS, formatFee } from '@/format'
 import { useOrpc } from '@/orpc'
@@ -25,7 +26,7 @@ export const Route = createFileRoute('/tournaments/$id')({
     // The list in the cache may be older than a tournament just added
     if (!isIn(await queryClient.ensureQueryData(query)) && !isIn(await queryClient.fetchQuery(query))) throw notFound()
   },
-  notFoundComponent: TournamentNotFound,
+  notFoundComponent: () => <NotFound to="/tournaments" />,
   component: TournamentPage
 })
 
@@ -57,12 +58,7 @@ function DeleteTournament({ id, onBack }: { id: number; onBack: () => void }) {
   const navigate = useNavigate()
   const remove = useMutation(orpc.deleteTournament.mutationOptions({ onSuccess: async () => { await navigate({ to: '/tournaments' }) } }))
   return (
-    <Panel label="Delete">
-      <p className="w-full font-medium">Delete it for good, with everyone's answers?</p>
-      <Button variant="danger" size="sm" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}>Confirm</Button>
-      <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
-      <Refusal error={remove.error} />
-    </Panel>
+    <Confirm danger label="Delete" question="Delete it for good, with everyone's answers?" pending={remove.isPending} error={remove.error} onConfirm={() => { remove.mutate({ id }) }} onBack={onBack} />
   )
 }
 
@@ -73,11 +69,12 @@ function Notes({ notes }: { notes: string }) {
   const [open, setOpen] = useState(false)
   const long = notes.length > LONG_NOTES.characters || notes.split('\n').length > LONG_NOTES.lines
   return (
-    <div>
-      <h2 className="text-muted-foreground">More info</h2>
-      <p className={`wrap-anywhere whitespace-pre-line ${long && !open ? 'line-clamp-6' : ''}`}>{notes}</p>
-      {long && <button type="button" aria-expanded={open} className="py-1 underline hover:no-underline" onClick={() => { setOpen(!open) }}>{open ? 'Show less' : 'Show more'}</button>}
-    </div>
+    <Facts className="">
+      <Fact label="More info">
+        <p className={`wrap-anywhere whitespace-pre-line ${long && !open ? 'line-clamp-6' : ''}`}>{notes}</p>
+        {long && <button type="button" aria-expanded={open} className="py-1 link" onClick={() => { setOpen(!open) }}>{open ? 'Show less' : 'Show more'}</button>}
+      </Fact>
+    </Facts>
   )
 }
 
@@ -103,14 +100,9 @@ function Details({ details: { division, format, surface, level, teamFee, playerF
       {known && (
         <div className="flex flex-col gap-4">
           {facts.length > 0 && (
-            <dl className={`grid grid-cols-2 gap-x-4 gap-y-3 ${notes ? '' : 'sm:grid-cols-3 lg:grid-cols-6'}`}>
-              {facts.map(([label, value]) => (
-                <div key={label}>
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="font-medium">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <Facts className={`grid-cols-2 ${notes ? '' : 'sm:grid-cols-3 lg:grid-cols-6'}`}>
+              {facts.map(([label, value]) => <Fact key={label} label={label ?? ''}><span className="font-medium">{value}</span></Fact>)}
+            </Facts>
           )}
           {links.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -129,24 +121,17 @@ function Details({ details: { division, format, surface, level, teamFee, playerF
   )
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <h2 className="text-muted-foreground">{label}</h2>
-      {children}
-    </div>
-  )
-}
-
 /** When and where, by when to apply, while the team can, and who does; a guest is not told who. */
 function KeyFacts({ tournament, className }: { tournament: Tournament; className: string }) {
   const { applicants, details } = tournament
   return (
-    <Card aria-label="Key facts" className={`grid content-start gap-4 sm:grid-cols-2 ${className}`}>
-      <Fact label="When"><When details={details} /></Fact>
-      <Fact label="Where"><Where details={details} /></Fact>
-      {canApply(tournament) && <Fact label="Deadline"><Deadline applyBy={details.applyBy} unknown="Not announced yet" /></Fact>}
-      {applicants.length > 0 && <Fact label="In charge of applying"><Applicants applicants={applicants} /></Fact>}
+    <Card aria-label="Key facts" className={className}>
+      <Facts className="sm:grid-cols-2">
+        <Fact label="When"><When details={details} /></Fact>
+        <Fact label="Where"><Where details={details} /></Fact>
+        {canApply(tournament) && <Fact label="Deadline"><Deadline applyBy={details.applyBy} unknown="Not announced yet" /></Fact>}
+        {applicants.length > 0 && <Fact label="In charge of applying"><Applicants applicants={applicants} /></Fact>}
+      </Facts>
     </Card>
   )
 }
@@ -165,7 +150,7 @@ function TournamentPage() {
       beside={<StatusSelect id={tournament.id} status={tournament.status} />}
       actions={(
         <>
-          <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'edit', size: 'sm' })}>
+          <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             <Pencil aria-hidden className="size-4" />
             Edit
           </Link>

@@ -59,7 +59,7 @@ test('at a side of the window the kite does not leave, but slips along it', () =
 
 test('a cursor on the sail blows the kite away', async () => {
   const { container } = renderAt(clientWith(async () => ADMIN))
-  await screen.findByText(/Alex · admin/)
+  await screen.findByText('Alex')
   const sail = screen.getByTestId('sail')
   const kite = container.querySelector<HTMLElement>('div:has(> div > [data-testid=sail])') ?? expect.fail('no kite')
 

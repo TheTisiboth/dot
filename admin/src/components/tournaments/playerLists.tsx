@@ -3,15 +3,16 @@ import { useMutation } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { pickupSchema } from '#contract'
-import { useAppForm } from '@/components/form'
+import { useAppForm } from '@/components/ui/form'
 import { MATCHING_CHOICES } from '@/components/tournaments/myAnswer'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Panel } from '@/components/ui/panel'
 import { Pill } from '@/components/ui/pill'
+import { SectionTitle } from '@/components/ui/sectionTitle'
 import { MATCHING_LABELS } from '@/format'
 import { useOrpc } from '@/orpc'
 import { AVAILABILITY_TONES, AvailabilityIcon, Headcount, type Tournament, matchingsOf, playsAs } from './tournamentSummary'
@@ -26,7 +27,7 @@ function RemovePickup({ player: { id, name } }: { player: Player }) {
   const remove = useMutation(orpc.removePickup.mutationOptions())
   return (
     <>
-      <Button variant="remove" size="iconSm" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}><ActionIcon action="remove" /></Button>
+      <Button variant="danger" size="iconSm" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}><ActionIcon action="remove" /></Button>
       <Refusal error={remove.error} className="w-full" />
     </>
   )
@@ -56,12 +57,12 @@ function Section({ availability, count, className, children }: { availability: P
   const titleId = useId()
   return (
     <Card tone={AVAILABILITY_TONES[availability]} aria-labelledby={titleId} className={className}>
-      <h3 id={titleId} className="mb-2 flex items-center gap-2 text-base font-semibold">
+      <CardTitle as="h3" id={titleId}>
         <AvailabilityIcon availability={availability} />
         {TITLES[availability]}
         {' '}
         <span className="ml-auto">{count}</span>
-      </h3>
+      </CardTitle>
       {children}
     </Card>
   )
@@ -102,7 +103,7 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
           <form.AppField name="note">{field => <field.TextField label="Note" optional />}</form.AppField>
           <form.Field name="availability">
             {field => (
-              <label className="flex h-9 items-center gap-2">
+              <label className="flex h-10 items-center gap-2">
                 <Checkbox checked={field.state.value === 'maybe'} onChange={event => { field.handleChange(event.target.checked ? 'maybe' : 'in') }} />
                 Not sure yet
               </label>
@@ -135,7 +136,7 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">Players</h2>
+        <SectionTitle>Players</SectionTitle>
         <Button size="sm" aria-expanded={adding} onClick={() => { setAdding(!adding) }}>
           <Plus aria-hidden className="size-4" />
           Add a pickup

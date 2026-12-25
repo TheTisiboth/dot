@@ -1,16 +1,18 @@
 import { revalidateLogic } from '@tanstack/react-form'
 import { keepPreviousData, useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { type z } from 'zod'
 import { extraTrainingSchema } from '#contract'
-import { DataTable, columnsOf, tableSearchSchema } from '@/components/dataTable'
-import { useAppForm } from '@/components/form'
+import { DataTable, columnsOf, tableSearchSchema } from '@/components/ui/dataTable'
+import { useAppForm } from '@/components/ui/form'
 import { playersText } from '@/components/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Refusal } from '@/components/ui/refusal'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Confirm } from '@/components/ui/confirm'
 import { DatePicker } from '@/components/ui/datePicker'
 import { Labelled } from '@/components/ui/labelled'
 import { Page } from '@/components/ui/page'
@@ -110,14 +112,7 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
       </Panel>
     )
   }
-  return (
-    <Panel label="Announce">
-      <p className="w-full font-medium">{`Announce this training now? ${formatDateTime(startsAt)}. The team and the trainers get now what the bot sends the day before.`}</p>
-      <Button size="sm" disabled={announce.isPending} onClick={() => { announce.mutate({ scheduledAt }) }}>{announce.isPending ? 'Sending…' : 'Confirm'}</Button>
-      <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
-      <Refusal error={announce.error} className="w-full" />
-    </Panel>
-  )
+  return <Confirm label="Announce" question={`Announce this training now? ${formatDateTime(startsAt)}. The team and the trainers get now what the bot sends the day before.`} pending={announce.isPending} error={announce.error} onConfirm={() => { announce.mutate({ scheduledAt }) }} onBack={onDone} />
 }
 
 const extraTrainingFields = extraTrainingSchema.omit({ date: true })
@@ -172,7 +167,7 @@ function AddTraining({ onDone }: { onDone: () => void }) {
 function Announced({ announced }: { announced: Training['announced'] }) {
   if (!announced) return null
   const count = announced.count === undefined ? 'Posted' : playersText(announced.count, announced.threshold)
-  return announced.link ? <a className="underline" href={announced.link}>{count}</a> : count
+  return announced.link ? <a className="link" href={announced.link}>{count}</a> : count
 }
 
 const ACTIONS: Record<Training['state'], Action[]> = { regular: ['cancel', 'move'], extra: ['cancel', 'move'], moved: ['cancel', 'move', 'undo'], cancelled: ['undo'] }
@@ -227,7 +222,15 @@ function Trainings() {
     })
   ])
   return (
-    <Page title="Trainings" actions={<Button size="sm" aria-expanded={adding} onClick={() => { setAdding(!adding) }}>Add a training</Button>}>
+    <Page
+      title="Trainings"
+      actions={(
+        <Button size="sm" aria-expanded={adding} onClick={() => { setAdding(!adding) }}>
+          <Plus aria-hidden className="size-4" />
+          Add a training
+        </Button>
+      )}
+    >
       {adding && <AddTraining onDone={() => { setAdding(false) }} />}
       <DataTable
         columns={columns}

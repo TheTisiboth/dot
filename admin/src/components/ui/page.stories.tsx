@@ -11,7 +11,7 @@ export const Default: StoryObj<typeof Page> = {
   args: {
     title: 'Goose Cup',
     beside: <Pill tone="warning">Waiting list</Pill>,
-    actions: <Button variant="edit" size="sm">Edit</Button>,
+    actions: <Button variant="outline" size="sm">Edit</Button>,
     children: <Card>In Göttingen</Card>
   }
 }

@@ -15,7 +15,7 @@ test('the quiz tab opens from the stats, with the rate, how it moved, the levels
 
   expect(await screen.findByText(/62% right over the last 10 quizzes/)).toBeInTheDocument()
   expect(screen.getByText(/Up from 55%/)).toBeInTheDocument()
-  expect(within(screen.getByRole('region', { name: 'Right votes by level' })).getAllByRole('listitem').map(level => /\d+%/.exec(level.textContent)?.[0])).toEqual(['50%', '25%'])
+  expect(within(screen.getByRole('region', { name: 'Right votes by level' })).getAllByRole('definition').map(level => /\d+%/.exec(level.textContent)?.[0])).toEqual(['50%', '25%'])
   const missed = within(screen.getByRole('region', { name: 'Most missed' }))
   expect(missed.getByRole('link', { name: STALL_QUESTION })).toHaveAttribute('href', '/quiz/stall_count')
   expect(missed.getByText('One count a second')).toBeInTheDocument()

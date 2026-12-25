@@ -2,7 +2,7 @@ import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { availabilitySchema } from '#contract'
-import { useAppForm } from '@/components/form'
+import { useAppForm } from '@/components/ui/form'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
@@ -94,10 +94,10 @@ export function MyAnswer({ tournament: { id, details: { name }, players }, large
     <p className="flex flex-wrap items-center gap-x-2">
       {large && <span className="w-full text-muted-foreground">Your answer</span>}
       <AvailabilityIcon availability={mine.availability} />
-      <span className={large ? 'text-base font-semibold' : ''}>{[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}</span>
+      <span className={large ? 'text-lg font-bold' : ''}>{[ANSWERED[mine.availability], mine.availability !== 'out' && mine.matching && `as ${MATCHING_LABELS[mine.matching]}`].filter(Boolean).join(' ')}</span>
       {mine.note && <span className={`text-muted-foreground ${large ? 'order-last w-full' : ''}`}>{mine.note}</span>}
       {mine.availability !== 'out' && !mine.matching && <strong>Do you play as FMP or MMP?</strong>}
-      <button type="button" autoFocus={closed} className={`py-1 underline hover:no-underline ${large ? 'ml-auto' : ''}`} onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Set it' : 'Change'}</button>
+      <button type="button" autoFocus={closed} className={`py-1 link ${large ? 'ml-auto' : ''}`} onClick={() => { setEditing(mine.availability) }}>{mine.availability !== 'out' && !mine.matching ? 'Set it' : 'Change'}</button>
     </p>
   )
 

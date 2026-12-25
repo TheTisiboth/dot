@@ -1,6 +1,6 @@
 import { type Meta, type StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { Button } from './button'
+import { Button, buttonVariants } from './button'
 import { PillGroup } from './pillGroup'
 
 const meta: Meta<typeof PillGroup> = { title: 'Design system/PillGroup', component: PillGroup }
@@ -19,3 +19,11 @@ function Choices() {
 
 /** The pill glides under the pressed button. */
 export const Default: StoryObj<typeof PillGroup> = { render: () => <Choices /> }
+
+/** The menu, on the ground: the tram stops at the open page. */
+export const Menu: StoryObj<typeof PillGroup> = {
+  args: {
+    pill: 'tram',
+    children: ['Overview', 'Calendar', 'Tactics'].map(name => <a key={name} href={`#${name}`} aria-current={name === 'Calendar' ? 'page' : undefined} className={buttonVariants({ variant: 'menu', size: 'sm' })}>{name}</a>)
+  }
+}

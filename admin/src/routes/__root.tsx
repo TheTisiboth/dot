@@ -6,6 +6,7 @@ import { useCan, useMe } from '@/auth'
 import { RootError } from '@/components/errorPage'
 import { Logo } from '@/components/logo'
 import { buttonVariants } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { MenuButton } from '@/components/ui/menuButton'
 import { Page } from '@/components/ui/page'
 import { PillGroup } from '@/components/ui/pillGroup'
@@ -18,7 +19,7 @@ interface RouterContext {
 }
 
 const MENU_ROW = buttonVariants({ variant: 'menu' })
-const MENU_LINK = buttonVariants({ variant: 'menu', size: 'sm' })
+const MENU_LINK = buttonVariants({ variant: 'menu', size: 'sm', className: 'px-2.5' })
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.me.queryOptions()),
@@ -36,10 +37,10 @@ function Layout() {
     // Its margins let the mouse through to the scene behind
     <div className="pointer-events-none mx-auto w-full max-w-[75rem] p-3 *:pointer-events-auto sm:p-6">
       <a href="#content" className={`${buttonVariants({ variant: 'outline' })} fixed top-2 left-2 z-20 not-focus:sr-only`}>Skip to the content</a>
-      <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-primary-foreground [--ring:var(--tram)] sm:mb-6 lg:gap-x-6">
+      <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mb-8 xl:gap-x-5">
         <Logo />
-        <nav className="-mx-3 max-lg:hidden">
-          <PillGroup className="flex-wrap [--pill:var(--tram)]">
+        <nav className="-mx-3 max-xl:hidden">
+          <PillGroup pill="tram" className="flex-wrap [--pill:var(--tram)]">
             {pages.map(({ to, label }) => (
               <Link key={to} to={to} className={MENU_LINK} activeOptions={{ exact: to === '/' }}>{label}</Link>
             ))}
@@ -47,15 +48,18 @@ function Layout() {
         </nav>
         <span className="flex min-w-0 flex-1 items-center justify-end gap-2 text-sm">
           {picture && <img src={picture} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full bg-muted object-cover" />}
-          <span className="truncate max-lg:hidden">{account}</span>
+          <span className="grid leading-tight max-xl:hidden">
+            <span className="truncate font-medium">{name}</span>
+            <span className="text-xs text-muted-foreground">{role}</span>
+          </span>
         </span>
-        <a href="/auth/logout" className={`${MENU_LINK} max-lg:hidden`}>Log out</a>
-        <MenuButton className="lg:hidden">
+        <a href="/auth/logout" className={`${MENU_LINK} max-xl:hidden`}>Log out</a>
+        <MenuButton className="xl:hidden">
           {close => (
             <>
-              <p className="truncate px-4 py-2 text-sm text-white/80">{account}</p>
+              <p className="truncate px-4 py-2 text-sm text-muted-foreground">{account}</p>
               <nav>
-                <PillGroup className="flex-col [--pill:var(--tram)] *:h-11 *:justify-start">
+                <PillGroup pill="tram" className="flex-col [--pill:var(--tram)] *:h-11 *:justify-start">
                   {pages.map(({ to, label, icon: Icon }) => (
                     <Link key={to} to={to} onClick={close} className={MENU_ROW} activeOptions={{ exact: to === '/' }}>
                       <Icon aria-hidden className="size-4" />
@@ -72,7 +76,7 @@ function Layout() {
           )}
         </MenuButton>
       </header>
-      <main id="content" tabIndex={-1} className="rounded-2xl outline-none bg-background p-4 shadow-xl sm:p-6 motion-safe:*:animate-rise">
+      <main id="content" tabIndex={-1} className="outline-none motion-safe:*:animate-rise">
         <Outlet />
       </main>
     </div>
@@ -82,9 +86,11 @@ function Layout() {
 function NotFound() {
   return (
     <Page title="Page not found">
-      <img src={dackel} alt="Alles für den Dackel, alles für den Club" lang="de" className="w-80 max-w-full motion-safe:transition-[scale] motion-safe:duration-700 motion-safe:sm:hover:scale-x-150" />
-      <p>The Dackel must have buried it.</p>
-      <Link to="/" className={`${buttonVariants()} self-start`}>Back to the overview</Link>
+      <Card className="flex flex-col items-start gap-4 self-start">
+        <img src={dackel} alt="Alles für den Dackel, alles für den Club" lang="de" className="w-md max-w-full" />
+        <p className="text-base">The Dackel must have buried it.</p>
+        <Link to="/" className={buttonVariants()}>Back to the overview</Link>
+      </Card>
     </Page>
   )
 }

@@ -1,23 +1,15 @@
-import { type VariantProps, cva } from 'class-variance-authority'
 import { type ReactNode } from 'react'
 
-const pillVariants = cva('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap', {
-  variants: {
-    tone: {
-      neutral: 'bg-muted',
-      /** Waiting on someone, or close to a deadline: the tram's yellow. */
-      warning: 'bg-tram/50',
-      success: 'bg-primary text-primary-foreground',
-      danger: 'bg-red-100 text-red-800'
-    }
-  },
-  defaultVariants: { tone: 'neutral' }
-})
+/** How it goes, as a fill: each is seen on the paper and on the ground, under ink. */
+export const STATUS_FILLS = {
+  neutral: 'bg-status-neutral',
+  /** Waiting on someone, or close to a deadline: the tram's yellow. */
+  warning: 'bg-tram',
+  success: 'bg-status-success',
+  danger: 'bg-status-danger'
+}
 
-/** The same colours as a dot, where a filled pill would pass for a button. */
-export const TONE_DOTS = { neutral: 'bg-muted-foreground', warning: 'bg-tram', success: 'bg-primary', danger: 'bg-red-700' }
-
-/** A status, short, in the colour of how it goes. */
-export function Pill({ tone, children }: VariantProps<typeof pillVariants> & { children: ReactNode }) {
-  return <span className={pillVariants({ tone })}>{children}</span>
+/** A status, short, in the colour of how it goes. Without ink around it: that is what can be pressed. */
+export function Pill({ tone = 'neutral', children }: { tone?: keyof typeof STATUS_FILLS; children: ReactNode }) {
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-ink ${STATUS_FILLS[tone]}`}>{children}</span>
 }

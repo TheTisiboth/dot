@@ -1,6 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
+import { Card } from '@/components/ui/card'
+import { SectionTitle } from '@/components/ui/sectionTitle'
 
 export const SECTIONS = ['trainings', 'quiz', 'tournaments', 'season', 'data', 'calendar'] as const
 export type SectionName = typeof SECTIONS[number]
@@ -17,9 +19,9 @@ export const numberText = (value: number): string => Number.isNaN(value) ? '…'
 /** Settings that go together, on one list with the others. */
 export function SettingsSections({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="text-base font-semibold">{title}</h2>
-      <div className="divide-y divide-border rounded-md border border-border bg-card px-4">{children}</div>
+    <section aria-label={title} className="flex flex-col gap-3">
+      <SectionTitle>{title}</SectionTitle>
+      <Card className="divide-y divide-border py-1 sm:py-1">{children}</Card>
     </section>
   )
 }
@@ -43,16 +45,16 @@ export function SettingsSection({ title, summary, toggle, name, opened, invalid 
   const open = invalid || (name !== undefined && name === opened)
   const heading = (
     <span className="flex min-w-0 flex-col">
-      <span className="font-medium">{title}</span>
+      <span className="text-base font-bold">{title}</span>
       <span className="text-sm text-muted-foreground">{invalid ? 'Something to fix below' : summary}</span>
     </span>
   )
   return (
-    <section aria-label={title} className="py-3">
+    <section aria-label={title} className="py-4">
       <div className="flex items-start justify-between gap-3">
         {name
           ? (
-              <Link to="/settings" search={previous => ({ ...previous, section: open ? undefined : name })} replace resetScroll={false} aria-expanded={open} className="flex min-w-0 flex-1 gap-2 rounded-md">
+              <Link to="/settings" search={previous => ({ ...previous, section: open ? undefined : name })} replace resetScroll={false} aria-expanded={open} className="flex min-w-0 flex-1 gap-2 rounded-control">
                 <ChevronRight aria-hidden className={`mt-1 size-4 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
                 {heading}
               </Link>

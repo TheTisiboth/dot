@@ -33,7 +33,8 @@ afterEach(() => { Reflect.deleteProperty(window, 'TelegramWebviewProxy') })
 test('signed in, the layout shows the admin and their role, and a logout', async () => {
   renderAt(clientWith(async () => ADMIN))
 
-  expect(await screen.findByText(/Alex · admin/)).toBeInTheDocument()
+  expect(await screen.findByText('Alex')).toBeInTheDocument()
+  expect(screen.getByText('admin')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /log out/i })).toHaveAttribute('href', '/auth/logout')
 })
 
@@ -41,7 +42,7 @@ test('the header shows the profile photo when Telegram shares one', async () => 
   const picture = 'https://cdn.example/alex.jpg'
   const { container } = renderAt(clientWith(async () => ({ ...ADMIN, picture })))
 
-  await screen.findByText(/Alex · admin/)
+  await screen.findByText('Alex')
   expect(container.querySelector(`header img[src="${picture}"]`)).toBeInTheDocument()
 })
 
@@ -88,20 +89,20 @@ test('a page the role does not open says so inside the layout, with a way back',
 
   expect(await screen.findByText(/do not have access to this page/i)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /back to the overview/i })).toHaveAttribute('href', '/')
-  expect(screen.getByText(/Kim · user/)).toBeInTheDocument()
+  expect(screen.getByText('Kim')).toBeInTheDocument()
 })
 
 test('an unknown deep link shows the not found page inside the layout', async () => {
   renderAt(clientWith(async () => ADMIN), '/nowhere')
 
   expect(await screen.findByText(/page not found/i)).toBeInTheDocument()
-  expect(screen.getByText(/Alex · admin/)).toBeInTheDocument()
+  expect(screen.getByText('Alex')).toBeInTheDocument()
 })
 
 test('the tram of the scene has a stop of its own for each page of the menu, a page under one stopping there too', async () => {
   const tramAt = async (path: string) => {
     const { container, unmount } = renderAt(clientWith(async () => ADMIN), path)
-    await screen.findByText(/Alex · admin/)
+    await screen.findByText('Alex')
     const position = container.querySelector<HTMLElement>('div.cursor-pointer.bg-repeat-x')?.style.backgroundPositionX
     unmount()
     return position
@@ -116,7 +117,7 @@ test('the tram of the scene has a stop of its own for each page of the menu, a p
 
 test('the dog of the scene catches the disc, throws it back after a pause, then it comes again', async () => {
   const { container } = renderAt(clientWith(async () => ADMIN))
-  await screen.findByText(/Alex · admin/)
+  await screen.findByText('Alex')
   const disc = container.querySelector<HTMLElement>(DISC) ?? expect.fail('no disc')
   const flight = () => ({ out: disc.className.includes('fly-out'), pause: parseFloat(disc.style.animationDelay) })
 
@@ -133,7 +134,7 @@ test('the dog of the scene catches the disc, throws it back after a pause, then 
 
 test('a tap on the dog of the scene throws the disc at once, and is left out while it flies', async () => {
   const { container } = renderAt(clientWith(async () => ADMIN))
-  await screen.findByText(/Alex · admin/)
+  await screen.findByText('Alex')
   const find = (selector: string) => container.querySelector<HTMLElement>(selector) ?? expect.fail(`no ${selector}`)
   const disc = () => find(DISC)
   const tap = () => fireEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]'))
@@ -152,7 +153,7 @@ test('a tap on the dog of the scene throws the disc at once, and is left out whi
 
 test('the dog of the scene barks at each tap, also while the disc flies', async () => {
   const { container } = renderAt(clientWith(async () => ADMIN))
-  await screen.findByText(/Alex · admin/)
+  await screen.findByText('Alex')
   const find = (selector: string) => container.querySelector<HTMLElement>(selector) ?? expect.fail(`no ${selector}`)
   const bark = () => container.querySelector('[class*="animate-say"]')
   const tap = () => fireEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]'))

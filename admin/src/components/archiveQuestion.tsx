@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { submitOutcome } from '@/components/questionForm'
-import { Button } from '@/components/ui/button'
+import { Confirm } from '@/components/ui/confirm'
 import { Panel } from '@/components/ui/panel'
 import { useOrpc } from '@/orpc'
 
@@ -14,10 +14,13 @@ export function ArchiveQuestion({ id, version, archived, onDone }: { id: string;
   const label = archived ? 'Unarchive' : 'Archive'
   if (outcome) return <Panel label={label}><p role={change.error ? 'alert' : 'status'}>{outcome}</p></Panel>
   return (
-    <Panel label={label}>
-      <p className="w-full font-medium">{archived ? 'Unarchive this question? The quiz can pick it again.' : 'Archive this question? The quiz will no longer pick it.'}</p>
-      <Button size="sm" disabled={change.isPending} onClick={() => { change.mutate({ kind: archived ? 'unarchive' : 'archive', id, baseVersion: version }) }}>Confirm</Button>
-      <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
-    </Panel>
+    <Confirm
+      label={label}
+      question={archived ? 'Unarchive this question? The quiz can pick it again.' : 'Archive this question? The quiz will no longer pick it.'}
+      pending={change.isPending}
+      error={null}
+      onConfirm={() => { change.mutate({ kind: archived ? 'unarchive' : 'archive', id, baseVersion: version }) }}
+      onBack={onDone}
+    />
   )
 }

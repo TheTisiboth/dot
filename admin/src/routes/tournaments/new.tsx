@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { BackLink } from '@/components/backLink'
+import { BackLink } from '@/components/ui/backLink'
 import { TournamentForm } from '@/components/tournaments/tournamentForm'
 import { Page } from '@/components/ui/page'
 

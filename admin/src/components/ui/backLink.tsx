@@ -5,7 +5,7 @@ const LISTS = { '/tactics': 'Back to the tactics', '/tournaments': 'Back to the 
 
 export function BackLink({ to }: { to: keyof typeof LISTS }) {
   return (
-    <Link to={to} className="flex items-center gap-2 self-start underline hover:no-underline">
+    <Link to={to} className="flex items-center gap-2 self-start link">
       <ArrowLeft aria-hidden className="size-4" />
       {LISTS[to]}
     </Link>

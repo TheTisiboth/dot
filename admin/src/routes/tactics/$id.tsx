@@ -3,15 +3,14 @@ import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-ro
 import { Link as LinkIcon, Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useCan } from '@/auth'
-import { BackLink } from '@/components/backLink'
+import { BackLink } from '@/components/ui/backLink'
 import { Gallery } from '@/components/tactics/gallery'
-import { TacticNotFound } from '@/components/tactics/tacticNotFound'
+import { NotFound } from '@/components/notFound'
 import { type Tactic, TacticPills } from '@/components/tactics/tacticSummary'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardTitle } from '@/components/ui/card'
+import { Confirm } from '@/components/ui/confirm'
 import { Page } from '@/components/ui/page'
-import { Panel } from '@/components/ui/panel'
-import { Refusal } from '@/components/ui/refusal'
 import { useOrpc } from '@/orpc'
 
 export const Route = createFileRoute('/tactics/$id')({
@@ -21,7 +20,7 @@ export const Route = createFileRoute('/tactics/$id')({
     // The list in the cache may be older than a tactic just added
     if (!isIn(await queryClient.ensureQueryData(query)) && !isIn(await queryClient.fetchQuery(query))) throw notFound()
   },
-  notFoundComponent: TacticNotFound,
+  notFoundComponent: () => <NotFound to="/tactics" />,
   component: TacticPage
 })
 
@@ -30,19 +29,14 @@ function DeleteTactic({ id, onBack }: { id: number; onBack: () => void }) {
   const navigate = useNavigate()
   const remove = useMutation(orpc.deleteTactic.mutationOptions({ onSuccess: async () => { await navigate({ to: '/tactics' }) } }))
   return (
-    <Panel label="Delete">
-      <p className="w-full font-medium">Delete it for good, with its pictures and videos?</p>
-      <Button variant="danger" size="sm" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}>Confirm</Button>
-      <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
-      <Refusal error={remove.error} />
-    </Panel>
+    <Confirm danger label="Delete" question="Delete it for good, with its pictures and videos?" pending={remove.isPending} error={remove.error} onConfirm={() => { remove.mutate({ id }) }} onBack={onBack} />
   )
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card className="flex flex-col gap-2 wrap-anywhere">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <CardTitle className="">{title}</CardTitle>
       {children}
     </Card>
   )
@@ -73,7 +67,7 @@ function Links({ links }: Pick<Tactic['details'], 'links'>) {
       <ul className="flex flex-col gap-1.5">
         {links.map(({ label, url }, index) => (
           <li key={index}>
-            <a href={url} target="_blank" rel="noreferrer" className="flex gap-2 underline hover:no-underline">
+            <a href={url} target="_blank" rel="noreferrer" className="flex gap-2 link">
               <LinkIcon aria-hidden className="h-lh w-4 shrink-0" />
               <span>{label}</span>
             </a>
@@ -102,7 +96,7 @@ function TacticPage() {
       beside={<TacticPills {...tactic.details} />}
       actions={(
         <>
-          <Link to="/tactics/edit/$id" params={{ id }} className={buttonVariants({ variant: 'edit', size: 'sm' })}>
+          <Link to="/tactics/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
             <Pencil aria-hidden className="size-4" />
             Edit
           </Link>
@@ -116,7 +110,7 @@ function TacticPage() {
       )}
     >
       {deleting && <DeleteTactic id={tactic.id} onBack={() => { setDeleting(false) }} />}
-      <p className="wrap-anywhere">{summary}</p>
+      <p className="max-w-prose text-base wrap-anywhere">{summary}</p>
       {aliases.length > 0 && <p className="text-muted-foreground wrap-anywhere">{`Also known as ${aliases.join(', ')}`}</p>}
       <div className={`grid items-start gap-4 ${aside ? 'lg:grid-cols-[3fr_2fr]' : ''}`}>
         <div className="flex min-w-0 flex-col gap-4">

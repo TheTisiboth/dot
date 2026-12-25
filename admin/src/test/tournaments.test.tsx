@@ -215,7 +215,7 @@ test('a deadline stands out when it is near, says when it is not known, and is l
     const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournament] }), LIST)
     await screen.findByText(NAME)
     const line = screen.queryByText(/deadline|Apply/)
-    const seen = line && { text: line.textContent, standsOut: line.closest('p')?.className.includes('text-red') }
+    const seen = line && { text: line.textContent, standsOut: line.closest('p')?.className.includes('text-danger') }
     unmount()
     return seen
   }

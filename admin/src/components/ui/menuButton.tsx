@@ -12,7 +12,7 @@ export function MenuButton({ className = '', children }: { className?: string; c
         <Menu aria-hidden className="size-6" />
       </PopoverTrigger>
       <PopoverPortal>
-        <PopoverContent aria-label="Menu" align="end" sideOffset={4} collisionPadding={12} className={`z-50 max-h-(--radix-popover-content-available-height) w-64 overflow-y-auto rounded-2xl border border-white/20 bg-primary p-2 [--ring:var(--tram)] text-primary-foreground shadow-xl ${className}`}>
+        <PopoverContent aria-label="Menu" align="end" sideOffset={4} collisionPadding={12} className={`z-50 max-h-(--radix-popover-content-available-height) w-64 overflow-y-auto ground rounded-shape border-2 border-ink bg-primary p-2 shadow-xl ${className}`}>
           {children(() => { setOpen(false) })}
         </PopoverContent>
       </PopoverPortal>

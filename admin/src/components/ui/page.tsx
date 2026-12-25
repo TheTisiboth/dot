@@ -4,11 +4,11 @@ import { type ReactNode, useEffect } from 'react'
 export function Page({ title, back, beside, actions, children }: { title: string; back?: ReactNode; beside?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
   useEffect(() => { document.title = `${title} · dot` }, [title])
   return (
-    <div className="flex flex-col gap-4 text-sm">
+    <div className="flex flex-col gap-5 text-sm">
       {back}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-2xl font-semibold wrap-anywhere">{title}</h1>
+          <h1 className="font-ink text-4xl leading-none text-balance wrap-anywhere sm:text-5xl">{title}</h1>
           {beside}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

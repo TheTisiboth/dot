@@ -1,48 +1,93 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource/delicious-handrawn";
+@import "@fontsource-variable/ubuntu-sans";
 
-/* shadcn/ui tokens, light only: cream paper on the dark green of the team jersey, in the ink and font of hundflachwerfen.club */
+/*
+ * The club's drawings on the team's jersey (DOT-019): cream shapes in thick black ink, straight on the green.
+ * Two places to write: the `ground`, green with white text, and the `paper` of a shape, cream with ink text.
+ */
 :root {
-  --background: #fbf6ea;
-  --card: #fff;
-  --foreground: #0b0620;
+  --ink: #0b0620;
+  --card: #fbf6ea;
+  /* What is pressed or typed in, and the dogs: white, so that it lifts off the cream */
+  --field: #fff;
+  --foreground: var(--ink);
+  --muted: #f1ead9;
+  --ink-muted: #4b5d59;
+  --muted-foreground: var(--ink-muted);
+  /* Only parts things within a shape; what can be pressed or typed in has the `control` around it */
+  --border: #e0d6be;
+  --control: var(--ink);
+  --ring: var(--primary);
+
   --primary: #004b41;
   --primary-foreground: #fff;
-  --muted: #f1ead9;
-  --muted-foreground: #636363;
-  --border: #e4dac4;
-  /* What a field or a button is seen by; a `border` only parts things, too pale for that */
-  --control: #857a5e;
-  /* Around what has the keyboard's focus; the tram's yellow where the background is dark */
-  --ring: var(--primary);
-  --radius: 0.375rem;
+  --on-ground: #fff;
+  --on-ground-muted: #bcd8d1;
+
+  /* The tram: its yellow is the main action and where you are, its red the stripe under it */
+  --tram: #f2d51c;
+  --tram-light: #ffe85e;
+  --tram-red: #c4281c;
+
+  /* How it goes: the text, then what it stands on */
+  --success: #14663a;
+  --success-soft: #dcf3e2;
+  --warning: #7d4a00;
+  --warning-soft: #fdf0b4;
+  --danger: #a81e14;
+  --danger-soft: #fde5e1;
+  /* A status, filled, under ink: strong enough for the cream and for the green; the fourth is the tram's yellow */
+  --status-neutral: #ddd0b0;
+  --status-success: #7fd79a;
+  --status-danger: #f6a397;
+
   /* The attendance chart's bars, by outcome: the jersey's green and its tram's yellow */
   --chart-held: var(--primary);
-  --chart-low: #e4cc24;
+  --chart-low: var(--tram);
   /* The outline of the trainings you were not in */
-  --chart-absent: #94886a;
+  --chart-absent: #768c86;
   /* The quiz chart's dots and bars: one quiz, behind the trend */
-  --chart-quiz: #6b9c94;
-  --tram: #f2d51c;
+  --chart-quiz: #5b9187;
   /* Under the selected one of a PillGroup */
   --pill: var(--primary);
 }
 
 @theme inline {
-  --font-sans: 'Inter Variable', sans-serif;
-  --color-background: var(--background);
+  --font-sans: 'Ubuntu Sans Variable', sans-serif;
+  /* As the dog writes: for titles on the ground and what he says, never for a control */
+  --font-ink: 'Delicious Handrawn', 'Ubuntu Sans Variable', sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --color-ink: var(--ink);
   --color-card: var(--card);
-  --color-tram: var(--tram);
+  --color-field: var(--field);
   --color-foreground: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
   --color-control: var(--control);
   --color-ring: var(--ring);
-  --radius-md: calc(var(--radius) - 2px);
-  --animate-rise: rise 0.4s ease-out;
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-tram: var(--tram);
+  --color-tram-light: var(--tram-light);
+  --color-tram-red: var(--tram-red);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-status-neutral: var(--status-neutral);
+  --color-status-success: var(--status-success);
+  --color-status-danger: var(--status-danger);
+  /* Drawn by hand: no two corners alike */
+  --radius-shape: 1.4rem 0.9rem 1.6rem 1rem / 1rem 1.5rem 0.9rem 1.3rem;
+  --radius-control: 0.8rem 0.55rem 0.9rem 0.6rem / 0.6rem 0.85rem 0.55rem 0.8rem;
+  --radius-bubble: 3.2rem 4rem 3.6rem 4.4rem / 2.8rem 3.4rem 3rem 2.6rem;
+  --ease-settle: cubic-bezier(0.25, 1, 0.5, 1);
+  --animate-rise: rise 0.25s var(--ease-settle);
   --animate-sway: sway 5s ease-in-out infinite alternate;
   /* The disc flies to the dog, who jumps for it, or back from its throw */
   --animate-fly-in: fly-in 2s linear both;
@@ -55,13 +100,33 @@
   --animate-walk: walk 11s linear both;
 }
 
+/* What stands on it is written in white, and focused in the tram's yellow */
+/* Words that lead somewhere */
+@utility link {
+  @apply underline underline-offset-2 hover:no-underline;
+}
+
+@utility ground {
+  --foreground: var(--on-ground);
+  --muted-foreground: var(--on-ground-muted);
+  --ring: var(--tram);
+  color: var(--foreground);
+}
+
+/* Undoes the `ground` in a shape on it. Not the ring: around a button, it is seen on what the button stands on */
+@utility paper {
+  --foreground: var(--ink);
+  --muted-foreground: var(--ink-muted);
+  color: var(--foreground);
+}
+
 /* The page stays put behind a full-screen view */
 html:has(dialog:modal) {
   overflow: hidden;
 }
 
 @keyframes rise {
-  from { opacity: 0; translate: 0 0.75rem; }
+  from { opacity: 0; translate: 0 0.5rem; }
 }
 
 @keyframes sway {
@@ -120,6 +185,12 @@ html {
 
 body {
   @apply bg-primary text-foreground accent-primary antialiased;
+  caret-color: currentColor;
+}
+
+/* Its space is too narrow to part two words */
+.font-ink {
+  word-spacing: 0.12em;
 }
 
 /* On everything, so that no component has to think of it */
@@ -130,6 +201,11 @@ body {
   }
 }
 
+::selection {
+  background: var(--tram);
+  color: var(--ink);
+}
+
 /* Tailwind leaves them the arrow, unlike links */
 button:enabled {
   @apply cursor-pointer;
@@ -137,5 +213,5 @@ button:enabled {
 
 #root {
   /* Isolated, so that the scene behind the page can still be tapped */
-  @apply relative isolate flex min-h-dvh flex-col pb-64 xl:pb-60;
+  @apply ground relative isolate flex min-h-dvh flex-col pb-64;
 }

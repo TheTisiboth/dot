@@ -1,6 +1,6 @@
 import { type StandardSchemaV1, revalidateLogic } from '@tanstack/react-form'
 import { type UseMutationResult } from '@tanstack/react-query'
-import { useAppForm } from '@/components/form'
+import { useAppForm } from '@/components/ui/form'
 import { fieldErrorsText } from '@/errors'
 
 /** A settings form saved whole by `save`: checked from the first Save on, the outcome of a Save forgotten at the next change. */
