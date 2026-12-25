@@ -1,7 +1,7 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useStore } from '@tanstack/react-form'
 import { botSettingsSchema } from '#contract'
-import { type SectionName, SettingsSection, SettingsSections, isInvalid } from '@/components/settings/settingsSection'
+import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberText } from '@/components/settings/settingsSection'
 import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { useOrpc } from '@/orpc'
 
@@ -26,7 +26,7 @@ export function BotSettings({ opened }: { opened: SectionName | undefined }) {
             name="data"
             opened={opened}
             invalid={isInvalid(errors, ['purge'])}
-            summary={purge.enabled ? `Training posts and 👍 deleted after ${purge.retentionDays} days` : 'Training posts and 👍 are never deleted'}
+            summary={purge.enabled ? `Training posts and 👍 deleted after ${numberText(purge.retentionDays)} days` : 'Training posts and 👍 are never deleted'}
           >
             <form.AppField name="purge.enabled">{field => <field.CheckboxField label="Delete old training posts and 👍" hint="Off: the weekly purge only counts what it would delete." />}</form.AppField>
             <form.AppField name="purge.retentionDays">{field => <field.NumberField label="Keep them" unit="days after the training" hint="How far back players see their own attendance." />}</form.AppField>

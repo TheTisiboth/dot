@@ -2,13 +2,13 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useStore } from '@tanstack/react-form'
 import { Link } from '@tanstack/react-router'
 import { trainerSettingsSchema } from '#contract'
-import { type SectionName, SettingsSection, SettingsSections, isInvalid } from '@/components/settings/settingsSection'
+import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberText } from '@/components/settings/settingsSection'
 import { useSettingsForm } from '@/components/settings/useSettingsForm'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Tabs, tab } from '@/components/ui/tabs'
-import { dayStart, daysUntil, formatDays } from '@/format'
+import { daysUntil, formatDays } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
 export const SEASONS = ['winter', 'summer'] as const
@@ -22,21 +22,21 @@ const trainingsSummary = ({ postsEnabled, reminderEnabled, reminderHoursBefore, 
   if (!postsEnabled) return 'Off. No announcement, reminder or alert'
   return [
     'Announced the day before',
-    reminderEnabled ? `team reminded ${reminderHoursBefore} h before` : 'no reminder',
-    cancelNoticeEnabled ? `trainers alerted ${cancelHoursBefore} h before` : 'no alert to the trainers'
+    reminderEnabled ? `team reminded ${numberText(reminderHoursBefore)} h before` : 'no reminder',
+    cancelNoticeEnabled ? `trainers alerted ${numberText(cancelHoursBefore)} h before` : 'no alert to the trainers'
   ].join(', ')
 }
 
 const tournamentsSummary = ({ postsEnabled, deadlineReminderEnabled, reminderDaysBefore }: Settings['tournaments']): string => {
   if (!postsEnabled) return 'Off. No post, no reminder to apply'
-  return deadlineReminderEnabled ? `Posted when added, team reminded to apply ${reminderDaysBefore} days before the deadline` : 'Posted when added, no reminder to apply'
+  return deadlineReminderEnabled ? `Posted when added, team reminded to apply ${numberText(reminderDaysBefore)} days before the deadline` : 'Posted when added, no reminder to apply'
 }
 
 const startText = ({ month, day }: Settings['seasons'][Season]['startDate']): string => new Date(2025, month - 1, day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
 const seasonSummary = ({ seasons, trainingBreak }: Pick<Settings, 'seasons' | 'trainingBreak'>): string => {
   const starts = `Winter from ${startText(seasons.winter.startDate)}, summer from ${startText(seasons.summer.startDate)}`
-  const breakAhead = trainingBreak && !Number.isNaN(dayStart(trainingBreak.to).getTime()) && daysUntil(trainingBreak.to) >= 0
+  const breakAhead = trainingBreak?.from && trainingBreak.to && daysUntil(trainingBreak.to) >= 0
   return breakAhead ? `${starts}, no trainings ${formatDays(trainingBreak.from, trainingBreak.to)}` : starts
 }
 
