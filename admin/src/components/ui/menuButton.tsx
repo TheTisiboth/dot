@@ -8,7 +8,7 @@ export function MenuButton({ className = '', children }: { className?: string; c
   const [open, setOpen] = useState(false)
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger aria-label="Menu" className={buttonVariants({ variant: 'menu', className })}>
+      <PopoverTrigger aria-label="Menu" className={buttonVariants({ variant: 'menu', size: 'icon', className: `-mr-2 ${className}` })}>
         <Menu aria-hidden className="size-6" />
       </PopoverTrigger>
       <PopoverPortal>

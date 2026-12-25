@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ADMIN, ATTENDANCE, TRAINER } from './fixtures'
-import { clientWith, renderAt } from './render'
+import { clientWith, pick, renderAt } from './render'
 
 const YEAR_PAGE = '/stats?year=2026'
+const WHOSE = 'Attendance of'
 const CANCELLED = 'Cancelled: 1'
 
 afterEach(() => { vi.restoreAllMocks() })
@@ -14,24 +15,27 @@ test('the attendance page reads the year from the URL and shows its summary', as
 
   expect(await screen.findByText(CANCELLED)).toBeInTheDocument()
   expect(screen.getByText(/Wednesday: 9\.0 players on average \(1 training\)/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: '2027' })).toHaveAttribute('href', '/stats?year=2027')
   // Read twice when the page's chunk takes over a second to load
   expect(new Set(years)).toEqual(new Set([2026]))
+
+  await pick(screen.getByRole('combobox', { name: 'Year' }), '2027')
+  await waitFor(() => { expect(years).toContain(2027) })
 })
 
 test('the chart is everyone\'s until you ask for yours, and the choice survives a change of year', async () => {
   renderAt(clientWith(async () => ADMIN), YEAR_PAGE)
 
-  expect(await screen.findByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await screen.findByRole('combobox', { name: WHOSE })).toHaveTextContent('Everyone')
   expect(screen.getByText('Enough players: 1')).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Just me' }))
+  await pick(screen.getByRole('combobox', { name: WHOSE }), 'Just me')
 
   expect(await screen.findByText(/1 of 1 training \(100%\)/)).toBeInTheDocument()
   expect(screen.getByText('You were in: 1')).toBeInTheDocument()
   expect(screen.queryByText(/No data/)).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Just me' })).toHaveAttribute('aria-pressed', 'true')
-  expect(screen.getByRole('link', { name: '2027' })).toHaveAttribute('href', '/stats?year=2027&who=me')
+  await pick(screen.getByRole('combobox', { name: 'Year' }), '2027')
+  await waitFor(() => { expect(screen.getByRole('combobox', { name: 'Year' })).toHaveTextContent('2027') })
+  expect(screen.getByRole('combobox', { name: WHOSE })).toHaveTextContent('Just me')
 })
 
 test('a training whose 👍 are not kept is neither in nor out', async () => {
@@ -47,7 +51,7 @@ test('a guest, who has no attendance, gets everyone\'s without the choice', asyn
   renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { attendance: async () => ({ ...ATTENDANCE, mine: null }) }), '/stats?year=2026&who=me')
 
   expect(await screen.findByText('Enough players: 1')).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Just me' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: WHOSE })).not.toBeInTheDocument()
 })
 
 test('a year with no record shows an empty state', async () => {

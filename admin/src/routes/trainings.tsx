@@ -16,7 +16,7 @@ import { Confirm } from '@/components/ui/confirm'
 import { DatePicker } from '@/components/ui/datePicker'
 import { Labelled } from '@/components/ui/labelled'
 import { Page } from '@/components/ui/page'
-import { Panel } from '@/components/ui/panel'
+import { Panel, PanelButtons } from '@/components/ui/panel'
 import { Pill } from '@/components/ui/pill'
 import { TRAINING_STATE_LABELS, formatDateTime } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
@@ -30,9 +30,10 @@ export const Route = createFileRoute('/trainings')({
 type Training = ApiOutputs['trainings'][number]
 type Action = 'cancel' | 'move' | 'undo'
 
-const STATE_TONES = { regular: 'neutral', extra: 'success', moved: 'warning', cancelled: 'danger' } as const satisfies Record<Training['state'], string>
+const STATE_TONES = { extra: 'success', moved: 'warning', cancelled: 'danger' } as const satisfies Record<Exclude<Training['state'], 'regular'>, string>
 
-const LABELS = { cancel: 'Cancel', move: 'Change', undo: 'Back to the schedule' }
+const ANNOUNCE = 'Announce now'
+const LABELS = { cancel: 'Cancel the training', move: 'Change the training', undo: 'Put it back' }
 const QUESTIONS = { cancel: 'Cancel this training?', move: 'Change this training?', undo: 'Put this training back to the schedule?' }
 /** What the team hears of the change, by whether the bot announced the training already. */
 const ANNOUNCED = 'Already announced: the bot tells the team in a reply to the announcement.'
@@ -80,8 +81,10 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
               <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
             </>
           )}
-          <Button type="submit" size="sm" disabled={change.isPending}>Confirm</Button>
-          <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
+          <PanelButtons>
+            <Button type="submit" size="sm" disabled={change.isPending}>{LABELS[action]}</Button>
+            <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
+          </PanelButtons>
           <Refusal error={change.error} className="w-full" />
         </form.Form>
       </Panel>
@@ -101,18 +104,18 @@ function Announce({ training: { scheduledAt, startsAt }, onDone }: { training: T
   if (posts) {
     const names = Object.keys(POSTS) as (keyof Posts)[]
     return (
-      <Panel label="Announce">
+      <Panel label={ANNOUNCE}>
         <ul className="w-full">{names.map(name => <li key={name}>{`${POSTS[name]}: ${postText(posts[name])}`}</li>)}</ul>
         {names.some(name => posts[name].status === 'failed') && (
           <Alert className="w-full">
-            {posts.announcement.status === 'failed' ? 'The team was not told: try Announce again.' : 'The bot will not send the failed one again: write it in the chat yourself.'}
+            {posts.announcement.status === 'failed' ? 'The team was not told: try Announce now again.' : 'The bot will not send the failed one again: write it in the chat yourself.'}
           </Alert>
         )}
         <Button variant="outline" size="sm" onClick={onDone}>Close</Button>
       </Panel>
     )
   }
-  return <Confirm label="Announce" question={`Announce this training now? ${formatDateTime(startsAt)}. The team and the trainers get now what the bot sends the day before.`} pending={announce.isPending} error={announce.error} onConfirm={() => { announce.mutate({ scheduledAt }) }} onBack={onDone} />
+  return <Confirm label={ANNOUNCE} question={`Announce this training now? ${formatDateTime(startsAt)}. The team and the trainers get now what the bot sends the day before.`} pending={announce.isPending} error={announce.error} onConfirm={() => { announce.mutate({ scheduledAt }) }} onBack={onDone} />
 }
 
 const extraTrainingFields = extraTrainingSchema.omit({ date: true })
@@ -139,8 +142,10 @@ function ExtraTraining({ date, usual, onDone }: { date: string; usual: ApiOutput
           </>
         )}
         <p className="w-full text-muted-foreground">The bot announces it 24h before. If it starts sooner than that, use "Announce now" in the list.</p>
-        <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add</Button>
-        <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
+        <PanelButtons>
+          <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add</Button>
+          <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
+        </PanelButtons>
         <Refusal error={add.error} className="w-full" />
       </form.Form>
     </form.AppForm>
@@ -187,7 +192,8 @@ function Trainings() {
       sortFn: 'text',
       cell: ({ row: { original: { state, changedBy, cancelReason, title } } }) => (
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <Pill tone={STATE_TONES[state]}>{TRAINING_STATE_LABELS[state]}</Pill>
+          {/* As most are: only the others stand out */}
+          {state === 'regular' ? <span className="text-muted-foreground">{TRAINING_STATE_LABELS[state]}</span> : <Pill tone={STATE_TONES[state]}>{TRAINING_STATE_LABELS[state]}</Pill>}
           {title && (
             <span className="text-xs">
               <span className="text-muted-foreground">Instead:</span>
@@ -211,11 +217,9 @@ function Trainings() {
       id: 'actions',
       header: 'Actions',
       cell: ({ row: { original: { state, scheduledAt, announceable } } }) => (
-        <span className="inline-flex gap-1.5">
+        <span className="flex flex-wrap gap-2">
           {[...(announceable ? ['announce' as const] : []), ...ACTIONS[state]].map(action => (
-            <Button key={action} variant="outline" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}>
-              <ActionIcon action={action} />
-            </Button>
+            <Button key={action} variant="outline" size="icon" onClick={() => { setOpen({ at: scheduledAt.getTime(), action }) }}><ActionIcon action={action} /></Button>
           ))}
         </span>
       )

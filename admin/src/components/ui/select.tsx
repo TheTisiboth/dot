@@ -32,7 +32,7 @@ export function Select({ value, options, onPick, placeholder, disabled, classNam
         <Icon className="shrink-0"><ChevronDown aria-hidden className={tone ? 'size-4' : 'size-4 text-muted-foreground'} /></Icon>
       </Trigger>
       <Portal>
-        <Content position="popper" sideOffset={4} collisionPadding={8} className="z-50 max-h-[min(18rem,var(--radix-select-content-available-height))] min-w-(--radix-select-trigger-width) overflow-hidden rounded-control border-2 border-ink bg-card shadow-lg">
+        <Content position="popper" sideOffset={4} collisionPadding={8} className="z-50 max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-(--radix-select-trigger-width) overflow-hidden rounded-control border-2 border-ink bg-card shadow-lg">
           <Viewport className="p-1">
             {options.map(([option, text]) => (
               <Item key={option} value={option || BLANK} className="relative flex cursor-pointer items-center rounded-control py-2 pr-8 pl-2 text-sm -outline-offset-2 select-none data-disabled:opacity-50 data-highlighted:bg-muted">

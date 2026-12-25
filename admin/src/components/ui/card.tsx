@@ -9,7 +9,7 @@ const TONES = {
   out: 'bg-muted'
 }
 
-const SHAPE = 'paper rounded-shape border-2 border-ink p-4 [--ring:var(--primary)] sm:p-5'
+const SHAPE = 'paper rounded-shape border-2 border-ink p-4 [--panel-edge:transparent] [--ring:var(--primary)] sm:p-5'
 
 /** A cream shape in ink on the jersey's green; never one in another. */
 export const CARD = `${SHAPE} ${TONES.neutral}`

@@ -3,6 +3,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useCan } from '@/auth'
 import { DataTable, columnsOf, tableSearchSchema } from '@/components/ui/dataTable'
 import { useAppForm } from '@/components/ui/form'
+import { ActionIcon } from '@/components/ui/actionIcon'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -31,12 +32,12 @@ function Review({ id, stale }: { id: number; stale: boolean }) {
   return (
     <form.AppForm>
       <form.Form className="flex flex-wrap items-center gap-2">
-        {!stale && <Button size="sm" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}>Approve</Button>}
-        <div className="flex w-full gap-2">
+        {!stale && <Button size="icon" disabled={review.isPending} onClick={() => { review.mutate({ id, decision: 'approve' }) }}><ActionIcon action="approve" /></Button>}
+        <div className="flex min-w-0 flex-1 gap-2">
           <form.Field name="reason">
             {field => <Input name={field.name} value={field.state.value} onChange={event => { field.handleChange(event.target.value) }} onBlur={field.handleBlur} aria-label="Why you reject it" placeholder="Why you reject it" className="min-w-0 flex-1" />}
           </form.Field>
-          <Button type="submit" variant="outline" size="sm" disabled={review.isPending}>Reject</Button>
+          <Button type="submit" variant="outline" size="icon" disabled={review.isPending}><ActionIcon action="reject" /></Button>
         </div>
         <Refusal error={review.error} className="w-full" />
       </form.Form>
@@ -48,7 +49,7 @@ const statusText = ({ status, reason }: Request): string => reason ? `${STATUS_L
 
 function Status({ status, reason }: Request) {
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="inline-flex flex-col items-start gap-1 align-top">
       <Pill tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Pill>
       {reason && <span className="max-w-xs text-muted-foreground">{reason}</span>}
     </div>

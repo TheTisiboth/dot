@@ -6,7 +6,7 @@ export function Alert({ className = '', children }: { className?: string; childr
   return (
     <span role="alert" className={`flex w-fit gap-1.5 rounded-control bg-danger-soft px-2.5 py-1 text-sm font-medium text-danger ${className}`}>
       <TriangleAlert aria-hidden className="h-lh w-4 shrink-0" />
-      <span className="min-w-0">{children}</span>
+      <span className="min-w-0 first-letter:uppercase">{children}</span>
     </span>
   )
 }

@@ -1,12 +1,10 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Link, useNavigate} from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { Bar, CartesianGrid, Cell, ComposedChart, Curve, type CurveProps, Line, Tooltip, type TooltipContentProps, XAxis, YAxis, usePlotArea } from 'recharts'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@/components/ui/chart'
-import { PillGroup } from '@/components/ui/pillGroup'
+import { FilterSelect, Filters } from '@/components/ui/filters'
 import { Speech } from '@/components/ui/speech'
-import { Tabs, tab } from '@/components/ui/tabs'
 import { WEEKDAYS, formatDay, formatPercent } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
@@ -92,23 +90,16 @@ const countsOf = ({ records, summary }: Attendance, mine: Attendance['mine']): A
   ? [['joined', mine.joined], ['missed', mine.trainings - mine.joined], ['unknown', records.length - summary.cancelled - mine.trainings], ['cancelled', summary.cancelled]]
   : [['held', summary.held], ['lowAttendance', summary.lowAttendance], ['cancelled', summary.cancelled]]
 
-/** The years with a record, and this one even before it has any. */
-function YearTabs({ years, year, who }: { years: number[]; year: number; who: 'me' | undefined }) {
-  const shown = [...new Set([...years, new Date().getFullYear()])].sort((a, b) => a - b)
+/** Whose attendance, unless only the team's is known, and which year, while there is another one. */
+function AttendanceFilters({ years, year, mine }: { years: number[]; year: number; mine: boolean | undefined }) {
+  const navigate = useNavigate({ from: '/stats' })
+  const shown = [...new Set([...years, new Date().getFullYear(), year])].sort((a, b) => a - b).map(String)
+  if (mine === undefined && shown.length === 1) return null
   return (
-    <Tabs label="Year">
-      {shown.map(other => <Link key={other} to="/stats" search={{ year: other, who }} {...tab(other === year)}>{String(other)}</Link>)}
-    </Tabs>
-  )
-}
-
-function WhoseAttendance({ year, mine }: { year: number; mine: boolean }) {
-  const navigate = useNavigate()
-  return (
-    <PillGroup role="group" aria-label="Whose attendance" boxed>
-      <Button size="sm" variant="choice" aria-pressed={!mine} onClick={() => navigate({ to: '/stats', search: { year } })}>Everyone</Button>
-      <Button size="sm" variant="choice" aria-pressed={mine} onClick={() => navigate({ to: '/stats', search: { year, who: 'me' } })}>Just me</Button>
-    </PillGroup>
+    <Filters>
+      {mine !== undefined && <FilterSelect label="Attendance of" value={mine ? 'me' : ''} options={[['', 'Everyone'], ['me', 'Just me']]} onPick={who => { void navigate({ search: previous => ({ ...previous, who: who === 'me' ? who : undefined }) }) }} />}
+      {shown.length > 1 && <FilterSelect label="Year" value={String(year)} options={shown.map(other => [other, other])} onPick={picked => { void navigate({ search: previous => ({ ...previous, year: Number(picked) }) }) }} />}
+    </Filters>
   )
 }
 
@@ -120,11 +111,8 @@ export function AttendanceStats({ year, who }: { year: number; who: 'me' | undef
   const mine = who === 'me' ? attendance.mine : null
   const points = records.map((record): Point => ({ ...record, day: formatDay(record.trainingAt), look: mine ? myLook(record) : record.outcome }))
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <YearTabs years={years} year={year} who={who} />
-        {attendance.mine && <WhoseAttendance year={year} mine={!!mine} />}
-      </div>
+    <div className="flex flex-col gap-5">
+      <AttendanceFilters years={years} year={year} mine={attendance.mine ? !!mine : undefined} />
       {records.length === 0
         ? <Speech><p>{`No training recorded in ${year}.`}</p></Speech>
         : (

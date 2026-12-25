@@ -5,13 +5,11 @@ import { Card, CardTitle } from '@/components/ui/card'
 import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@/components/ui/chart'
 import { Fact, Facts } from '@/components/ui/facts'
 import { Speech } from '@/components/ui/speech'
-import { formatPercent, formatShortDate, formatVotes } from '@/format'
+import { QUIZ_LEVEL_LABELS, formatPercent, formatShortDate, formatVotes } from '@/format'
 import { type ApiOutputs, useOrpc } from '@/orpc'
 
 type Progress = ApiOutputs['quizProgress']
 type Quiz = Progress['quizzes'][number]
-
-const LEVEL_LABELS: Record<Progress['byDifficulty'][number]['difficulty'], string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 
 const quizzesText = (count: number): string => `${count} ${count === 1 ? 'quiz' : 'quizzes'}`
 
@@ -92,7 +90,7 @@ export function QuizStats() {
         <CardTitle>Right votes by level</CardTitle>
         <Facts className="grid-cols-3">
           {byDifficulty.map(({ difficulty, quizzes: asked, rate }) => (
-            <Fact key={difficulty} label={LEVEL_LABELS[difficulty]}>
+            <Fact key={difficulty} label={QUIZ_LEVEL_LABELS[difficulty]}>
               <span className="block text-lg font-semibold">{formatPercent(rate)}</span>
               <span className="text-muted-foreground">{quizzesText(asked)}</span>
             </Fact>

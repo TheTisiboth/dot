@@ -63,7 +63,7 @@ function TournamentCard({ tournament }: { tournament: Tournament }) {
           <StatusBadge status={status} />
         </div>
         <TournamentSummary tournament={tournament} />
-        <div className="mt-auto flex flex-col items-start gap-2 border-t border-border pt-3">
+        <div className="mt-auto flex flex-col items-start gap-3 border-t border-border pt-3">
           <Headcount {...tournament} />
           {!isPast(tournament) && <MyAnswer tournament={tournament} />}
           <Link to="/tournaments/$id" params={{ id: String(id) }} aria-label={`See players and details of ${name}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>See players and details</Link>
@@ -108,7 +108,7 @@ function Tournaments() {
         <FilterSelect label="Your answer" value={answer ?? ''} options={ANSWER_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, answer: searchSchema.shape.answer.parse(value) }), replace: true }) }} />
         <FilterSelect wide label="Our application" value={status ?? ''} options={STATUS_OPTIONS} onPick={value => { void navigate({ search: previous => ({ ...previous, status: searchSchema.shape.status.parse(value) }), replace: true }) }} />
         {waiting > 0 && answer !== 'open' && (
-          <p className="flex min-h-10 flex-wrap items-center gap-x-1.5 font-medium">
+          <p className="col-span-full flex min-h-10 flex-wrap items-center gap-x-1.5 font-medium">
             <CircleQuestionMark aria-hidden className="size-5 shrink-0 text-tram" />
             {waiting === 1 ? '1 tournament waits for your answer.' : `${waiting} tournaments wait for your answer.`}
             <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open', status: undefined })} className="link">{waiting === 1 ? 'Show it' : 'Show them'}</Link>

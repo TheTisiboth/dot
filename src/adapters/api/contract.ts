@@ -37,9 +37,13 @@ export const quizQuestionSchema = z.object({
   explanation: z.string().trim().min(1, NOT_BLANK).max(POLL_LIMITS.message - HEADER_ROOM, `at most ${POLL_LIMITS.message - HEADER_ROOM} characters`).optional(),
   image: assetImage.optional(),
   answerImage: assetImage.optional(),
-  source: z.object({ title: z.string().trim().min(1, NOT_BLANK).max(SOURCE_TITLE_MAX, `at most ${SOURCE_TITLE_MAX} characters`), url: z.string().refine(url => URL.canParse(url), 'must be a URL') }),
+  source: z.object({ title: z.string().trim().min(1, NOT_BLANK).max(SOURCE_TITLE_MAX, `at most ${SOURCE_TITLE_MAX} characters`), url: z.string().refine(url => URL.canParse(url), 'must be a link, like https://example.com') }),
   signal: z.boolean()
-}).refine(({ answer, wrong }) => new Set([answer, ...wrong]).size === wrong.length + 1, { path: ['wrong'], message: 'the options must all differ' })
+}).refine(({ answer, wrong }) => {
+  // The blank ones are refused as such
+  const written = [answer, ...wrong].filter(Boolean)
+  return new Set(written).size === written.length
+}, { path: ['wrong'], message: 'the options must all differ' })
   // The answer is then the photo's caption, the right option and the source included
   .refine(({ answerImage, explanation = '' }) => answerImage === undefined || explanation.length <= POLL_LIMITS.caption - HEADER_ROOM, {
     path: ['explanation'], message: `at most ${POLL_LIMITS.caption - HEADER_ROOM} characters when the answer comes with a photo`
@@ -97,7 +101,7 @@ const date = z.iso.date('Date must be YYYY-MM-DD')
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must be HH:MM')
 const place = z.object({
   name: z.string().trim().min(1, 'Place needs a name'),
-  url: z.string().trim().refine(url => URL.canParse(url), 'Link must be a URL').optional()
+  url: z.string().trim().refine(url => URL.canParse(url), 'Map link must be a link, like https://example.com').optional()
 })
 
 /** A one-off training, on a day without one. */
@@ -178,7 +182,7 @@ const format = z.enum(['fours', 'fives', 'sixes', 'sevens'])
 const surface = z.enum(['grass', 'sand', 'indoorHall', 'indoorSand', 'astroTurfLong', 'astroTurfShort'])
 const level = z.enum(['low', 'medium', 'high', 'all'])
 const applicationStatus = z.enum(['notApplied', 'applied', 'waitingList', 'acceptedNotReplied', 'acceptedNotConfirmed', 'confirmed', 'notAccepted', 'cancelled'])
-const matching = z.enum(['fmp', 'mmp'])
+const matching = z.enum(['fmp', 'mmp'], 'pick one')
 
 /** A tournament as the panel edits it: its name, first day, place and who applies are needed, the rest may come later. */
 export const tournamentSchema = z.object({

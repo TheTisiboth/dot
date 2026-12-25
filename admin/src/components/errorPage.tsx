@@ -42,14 +42,22 @@ export function RootError({ error }: ErrorComponentProps) {
     return (
       <Centered>
         <Speech>
-          <p className="font-semibold">Only members of the team chat can use the panel.</p>
+          <h1 className="font-semibold">Only members of the team chat can use the panel.</h1>
           <p>Sit, stay, and ask a teammate to add you.</p>
         </Speech>
         <a href="/auth/logout" className={buttonVariants({ variant: 'outline' })}>Log out</a>
       </Centered>
     )
   }
-  return <Centered><Speech><p>{`Something went wrong: ${error instanceof Error ? error.message : String(error)}`}</p></Speech></Centered>
+  return (
+    <Centered>
+      <Speech>
+        <h1 className="font-semibold">Something went wrong</h1>
+        <p>{error instanceof Error ? error.message : String(error)}</p>
+      </Speech>
+      <a href={href} className={buttonVariants()}>Try again</a>
+    </Centered>
+  )
 }
 
 /** Instead of the whole panel, in Telegram Web's frame, where the browser drops its cookies: a link to it in a tab of its own. */

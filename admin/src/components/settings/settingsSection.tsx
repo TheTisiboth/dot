@@ -35,7 +35,7 @@ interface SectionProps {
   /** Its name in the page's address, if it opens. */
   name?: SectionName;
   opened?: SectionName;
-  /** Opened whatever the address says: a hidden invalid field would keep Save off with nothing to see. */
+  /** Opened whatever the address says: a hidden invalid field would have Save refuse with nothing to see. */
   invalid?: boolean;
   children?: ReactNode;
 }

@@ -48,7 +48,7 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
   const save = useMutation(orpc.updateTrainerSettings.mutationOptions())
   const { form, outcome } = useSettingsForm(settings, trainerSettingsSchema, save)
   const { values: { attendance, seasons, trainingBreak, rulesQuiz, tournaments, tactics }, errors } = useStore(form.store)
-  /** What a checkbox turned off hides, unless it is what keeps Save off. */
+  /** What a checkbox turned off hides, unless it is what Save refuses. */
   const shown = (enabled: boolean, path: string) => enabled || isInvalid(errors, [path])
   const otherSeason = season === 'winter' ? 'summer' : 'winter'
 

@@ -1,6 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Pencil } from 'lucide-react'
+import { Archive, ArchiveRestore, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { NotFound } from '@/components/notFound'
 import { BackLink } from '@/components/ui/backLink'
@@ -23,17 +23,13 @@ export const Route = createFileRoute('/quiz/$id')({
   component: QuizQuestion
 })
 
-const timesAsked = (times: number): string => {
-  if (times === 0) return 'Never asked'
-  return times === 1 ? 'Asked once' : `Asked ${times} times`
-}
-
 function QuizQuestion() {
   const orpc = useOrpc()
   const { id } = Route.useParams()
   const { data: question } = useSuspenseQuery(orpc.quizQuestion.queryOptions({ input: { id } }))
   const { data: { archived, version } } = useSuspenseQuery(orpc.quizDraft.queryOptions({ input: { id } }))
   const [archiving, setArchiving] = useState(false)
+  const ArchiveIcon = archived ? ArchiveRestore : Archive
   return (
     <Page
       back={<BackLink to="/quiz" />}
@@ -46,7 +42,10 @@ function QuizQuestion() {
             <Pencil aria-hidden className="size-4" />
             Edit
           </Link>
-          <Button variant="outline" size="sm" aria-expanded={archiving} onClick={() => { setArchiving(!archiving) }}>{archived ? 'Unarchive' : 'Archive'}</Button>
+          <Button variant="outline" size="sm" aria-expanded={archiving} onClick={() => { setArchiving(!archiving) }}>
+            <ArchiveIcon aria-hidden className="size-4" />
+            {archived ? 'Unarchive' : 'Archive'}
+          </Button>
         </>
       )}
     >
@@ -78,10 +77,14 @@ function QuizQuestion() {
           {question.answerImage && <img src={question.answerImage} alt="Sent with the answer" className="max-w-xs" />}
         </Card>
       </div>
-      <Card aria-label="History">
-        <CardTitle>{timesAsked(question.askedAt.length)}</CardTitle>
-        <ul>{question.askedAt.map(at => <li key={at.getTime()}>{formatDateTime(at)}</li>)}</ul>
-      </Card>
+      {question.askedAt.length === 0
+        ? <p className="text-muted-foreground">Never asked yet.</p>
+        : (
+            <Card aria-label="History">
+              <CardTitle>{question.askedAt.length === 1 ? 'Asked once' : `Asked ${question.askedAt.length} times`}</CardTitle>
+              <ul>{question.askedAt.map(at => <li key={at.getTime()}>{formatDateTime(at)}</li>)}</ul>
+            </Card>
+          )}
     </Page>
   )
 }

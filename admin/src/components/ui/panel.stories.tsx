@@ -1,7 +1,7 @@
 import { type Meta, type StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import { Button } from './button'
-import { Panel } from './panel'
+import { Panel, PanelButtons } from './panel'
 
 const meta: Meta<typeof Panel> = { title: 'Design system/Panel', component: Panel }
 export default meta
@@ -14,8 +14,10 @@ function Deletion() {
       {open && (
         <Panel label="Delete">
           <p className="w-full font-medium">Delete it for good?</p>
-          <Button variant="danger" size="sm">Confirm</Button>
-          <Button variant="outline" size="sm" onClick={() => { setOpen(false) }}>Back</Button>
+          <PanelButtons>
+            <Button variant="danger" size="sm">Delete</Button>
+            <Button variant="outline" size="sm" onClick={() => { setOpen(false) }}>Back</Button>
+          </PanelButtons>
         </Panel>
       )}
     </div>

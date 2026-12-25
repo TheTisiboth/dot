@@ -90,7 +90,7 @@ test('unarchiving from the question page asks first, then offers to archive agai
 
   fireEvent.click(await screen.findByRole('button', { name: 'Unarchive' }))
   expect(changes).toHaveLength(0)
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Unarchive' })).getByRole('button', { name: 'Unarchive' }))
 
   expect(await screen.findByRole('button', { name: 'Archive' })).toBeInTheDocument()
   expect(changes).toEqual([{ kind: 'unarchive', id: 'pick_up', baseVersion: 3 }])
@@ -102,7 +102,7 @@ test('archiving from the quiz table asks first, then sends the version the table
 
   fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
   expect(changes).toHaveLength(0)
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Archive' })).getByRole('button', { name: 'Archive' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent(/request 8/)
   expect(changes).toEqual([{ kind: 'archive', id: 'pick_up', baseVersion: 3 }])
@@ -147,9 +147,9 @@ test('each filter narrows the questions, and "Any" lifts it', async () => {
   }
   const all = [PICK_UP_QUESTION, STALL_QUESTION, SIGNAL_QUESTION]
 
-  await narrow('Level', 'medium', [SIGNAL_QUESTION])
+  await narrow('Level', 'Medium', [SIGNAL_QUESTION])
   await narrow('Level', 'Any', all)
-  await narrow('Indoor / outdoor', 'indoor', [PICK_UP_QUESTION, SIGNAL_QUESTION])
+  await narrow('Indoor / outdoor', 'Indoor', [PICK_UP_QUESTION, SIGNAL_QUESTION])
   await narrow('Indoor / outdoor', 'Any', all)
   await narrow('Type', 'Hand signals', [SIGNAL_QUESTION])
   await narrow('Type', 'Rules', [PICK_UP_QUESTION, STALL_QUESTION])
@@ -171,7 +171,7 @@ test('an archive the server refuses says why', async () => {
   renderAt(clientWith(async () => ADMIN, { submitQuizChange: async () => { throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the question changed since it was opened' }) } }), QUESTION_PAGE)
 
   fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Archive' })).getByRole('button', { name: 'Archive' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('the question changed since it was opened')
 })

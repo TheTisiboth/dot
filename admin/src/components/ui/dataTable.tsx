@@ -71,7 +71,7 @@ interface DataTableProps<Row extends RowData> {
 const REVERSED = ' reversed'
 const sortValue = ({ id, desc }: SortingState[number]) => desc ? `${id}${REVERSED}` : id
 
-/** Every table of the panel: a click on a header sorts, long ones are paged. On a phone, a list of rows, each under its first column, with a select to sort. */
+/** Every table of the panel: a click on a header sorts, long ones are paged. On a phone, a list of rows, each under its first column and over its last, with a select to sort. */
 export function DataTable<Row extends RowData>({ columns, data, rowId, noun, detail }: DataTableProps<Row>) {
   const pages = Math.max(Math.ceil(data.length / PAGE_SIZE), 1)
   const { page, sorting, show } = useTableSearch(pages)
@@ -102,7 +102,7 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
           />
         </Labelled>
       </div>
-      <div className="relative overflow-x-auto">
+      <div className="relative sm:overflow-x-auto">
         <table className="w-full text-left tabular-nums max-sm:block sm:[&_tr>*]:px-2 sm:[&_tr>*:last-child]:pr-4">
           <thead className="max-sm:hidden">
             {table.getHeaderGroups().map(group => (
@@ -133,7 +133,7 @@ export function DataTable<Row extends RowData>({ columns, data, rowId, noun, det
                 <Fragment key={row.id}>
                   <tr className="border-t border-border first:border-t-0 hover:bg-muted/50 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-4 max-sm:gap-y-1 max-sm:py-3">
                     {row.getAllCells().map(cell => (
-                      <td key={cell.id} data-label={cell.column.getCanSort() ? cell.column.columnDef.header : undefined} className="max-sm:empty:hidden max-sm:first:w-full max-sm:first:text-base max-sm:first:font-semibold max-sm:first:before:hidden max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)_'_'] sm:py-2">
+                      <td key={cell.id} data-label={cell.column.getCanSort() ? cell.column.columnDef.header : undefined} className="max-sm:empty:hidden max-sm:first:w-full max-sm:first:text-base max-sm:first:font-semibold max-sm:first:before:hidden max-sm:last:mt-1.5 max-sm:last:w-full max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)_'_'] sm:py-2">
                         <table.FlexRender cell={cell} />
                       </td>
                     ))}

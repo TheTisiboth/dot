@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_PAGE, USUAL, dayIn } from './fixtures'
 import { clientWith, pick, pickDay, renderAt } from './render'
@@ -8,9 +8,14 @@ const LATER = new Date(2027, 5, 16, 19, 0)
 const MOVE = 'Change training'
 const CANCEL = 'Cancel training'
 const ANNOUNCE = 'Announce now'
+const CONFIRM_CANCEL = 'Cancel the training'
+const CONFIRM_MOVE = 'Change the training'
 const UNANNOUNCED = [...TRAININGS, { ...TRAININGS[0], scheduledAt: LATER, startsAt: LATER, announced: null, announceable: true }]
 const ADD = 'Add a training'
 const EXTRA_DAY = dayIn(30)
+
+/** The button that opened the question has the same name. */
+const confirmAnnounce = () => within(screen.getByRole('region', { name: ANNOUNCE })).getByRole('button', { name: ANNOUNCE })
 
 test('the trainings page lists each training with its status, why and by whom it changed, and count, and offers what applies to it', async () => {
   renderAt(clientWith(async () => ADMIN), TRAININGS_PAGE)
@@ -26,9 +31,9 @@ test('a cancel asks for confirmation first, then calls the API once with the tra
 
   fireEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
   expect(calls).toHaveLength(0)
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
 
-  await waitFor(() => { expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument() })
+  await waitFor(() => { expect(screen.queryByRole('button', { name: CONFIRM_CANCEL })).not.toBeInTheDocument() })
   expect(calls).toEqual([{ scheduledAt: NEXT }])
 })
 
@@ -38,7 +43,7 @@ test('a cancel sends the reason typed', async () => {
 
   fireEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
   fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Test game' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, reason: 'Test game' }]) })
 })
@@ -49,10 +54,10 @@ test('a refused move shows what is wrong and keeps the form open', async () => {
 
   fireEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
   fireEvent.change(screen.getByLabelText('New place'), { target: { value: 'Gym' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/new time, a new place/)
-  expect(screen.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: CONFIRM_MOVE })).toBeInTheDocument()
   expect(screen.getByLabelText('New place')).toHaveValue('Gym')
 })
 
@@ -67,7 +72,7 @@ test('a change sends the title typed, trimmed, and the row shows what it is inst
 
   fireEvent.click(await screen.findByRole('button', { name: MOVE }))
   fireEvent.change(screen.getByLabelText(/Instead of a training/), { target: { value: ' Testspiel ' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, title: 'Testspiel' }]) })
   expect(await screen.findByRole('cell', { name: /Changed.*Testspiel/ })).toBeInTheDocument()
@@ -92,7 +97,7 @@ test('a cancelled training shows as such at once: the page reads its data again'
   }), TRAININGS_PAGE)
 
   fireEvent.click(await screen.findByRole('button', { name: CANCEL }))
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
 
   expect(await screen.findByRole('cell', { name: 'Cancelled' })).toBeInTheDocument()
 })
@@ -103,7 +108,7 @@ test('a move sends only what was filled in', async () => {
 
   fireEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
   fireEvent.change(screen.getByLabelText('New place'), { target: { value: ' Gym ' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, time: undefined, location: { name: 'Gym', url: undefined } }]) })
 })
@@ -114,7 +119,7 @@ test('a map link without its place is sent too, for the API to refuse rather tha
 
   fireEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
   fireEvent.change(screen.getByLabelText(/^Map link/), { target: { value: 'https://maps.example' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, time: undefined, location: { name: '', url: 'https://maps.example' } }]) })
 })
@@ -123,10 +128,10 @@ test('a change saved but not told to the team says so, until closed', async () =
   renderAt(clientWith(async () => ADMIN, { cancelTraining: async () => ({ training: TRAININGS[0], teamTold: 'failed' }) }), TRAININGS_PAGE)
 
   fireEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/could not tell the team/)
-  expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: CONFIRM_CANCEL })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
@@ -145,7 +150,7 @@ test('only a training the API would announce offers it, which asks for confirmat
 
   fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
   expect(calls).toHaveLength(0)
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(confirmAnnounce())
 
   expect(await screen.findByText('Announcement: sent')).toBeInTheDocument()
   expect(screen.getByText('Key request: not sent (off for summer)')).toBeInTheDocument()
@@ -160,12 +165,12 @@ test('a failed announcement says so, and Announce can be tried again', async () 
   renderAt(clientWith(async () => ADMIN, { trainings: async () => UNANNOUNCED, announceTraining: async () => ({ announcement: { status: 'failed' }, keyRequest: notSent, trainerRequest: notSent }) }), TRAININGS_PAGE)
 
   fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(confirmAnnounce())
 
-  expect(await screen.findByRole('alert')).toHaveTextContent(/try Announce again/)
+  expect(await screen.findByRole('alert')).toHaveTextContent(/try Announce now again/)
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   fireEvent.click(screen.getByRole('button', { name: ANNOUNCE }))
-  expect(screen.getByRole('button', { name: 'Confirm' })).toBeEnabled()
+  expect(confirmAnnounce()).toBeEnabled()
 })
 
 test('a guest sees Announce, and is told that nothing was sent', async () => {
@@ -173,7 +178,7 @@ test('a guest sees Announce, and is told that nothing was sent', async () => {
   renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { trainings: async () => UNANNOUNCED, announceTraining: async () => { throw refusal } }), TRAININGS_PAGE)
 
   fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(confirmAnnounce())
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing changed/)
 })

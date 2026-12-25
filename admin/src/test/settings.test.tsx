@@ -64,7 +64,7 @@ test('an invalid setting is refused in the form, before any call, and its sectio
 
   expect(await screen.findByLabelText(ANSWER)).toBeInTheDocument()
   expect(screen.getByRole('alert')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  refuseSave()
   expect(calls).toHaveLength(0)
 })
 
@@ -86,7 +86,8 @@ test('a break needs both its days, and is gone once unticked', async () => {
   const first = () => screen.getByRole('combobox', { name: /first day without/i })
   const last = () => screen.getByRole('combobox', { name: /last day without/i })
   refuseSave()
-  await waitFor(() => { expect(first()).toBeInvalid() })
+  await waitFor(() => { expect(first()).toHaveFocus() })
+  expect(first()).toBeInvalid()
   expect(last()).toBeInvalid()
   expect(calls).toHaveLength(0)
   await pickDay(last(), dayIn(37))
@@ -172,8 +173,8 @@ test('a season start is picked by month and day, without a year nor a 29 Februar
   expect(calls.map(({ seasons }) => seasons.winter.startDate)).toEqual([{ month: 2, day: 28 }])
 })
 
-test('a blank number is refused in plain words, and named from the other season as it keeps Save off', async () => {
-  asTrainer(SEASON_OPEN)
+test('a blank number is refused in plain words, and named from the other season as Save refuses it', async () => {
+  const calls = asTrainer(SEASON_OPEN)
 
   fireEvent.change(await screen.findByLabelText(/players needed/i), { target: { value: '' } })
   refuseSave()
@@ -181,7 +182,8 @@ test('a blank number is refused in plain words, and named from the other season 
   fireEvent.click(screen.getByRole('link', { name: 'Summer' }))
 
   await waitFor(() => { expect(screen.getByRole('alert')).toHaveTextContent('Winter') })
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  refuseSave()
+  expect(calls).toHaveLength(0)
 })
 
 test('only an admin sees the technical settings, saved apart from the trainers\' ones', async () => {
@@ -281,7 +283,7 @@ test('a save refused without details shows its message', async () => {
 })
 
 test('two weekly trainings on the same day are refused, and the rows stay those that would be saved', async () => {
-  asTrainer(SEASON_OPEN)
+  const calls = asTrainer(SEASON_OPEN)
   const days = () => screen.getAllByRole('combobox', { name: 'Day' }).map(({ textContent }) => textContent)
   const choose = async (row: number, day: string) => { await pick(screen.getAllByRole('combobox', { name: 'Day' })[row] as HTMLElement, day) }
 
@@ -290,13 +292,14 @@ test('two weekly trainings on the same day are refused, and the rows stay those 
   expect(days()).toEqual(['Wednesday', 'Sunday', 'Sunday'])
   refuseSave()
   expect(await screen.findByRole('alert')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  refuseSave()
+  expect(calls).toHaveLength(0)
 
   await choose(0, 'Sunday')
   await choose(0, 'Friday')
   await choose(1, 'Monday')
   expect(days()).toEqual(['Friday', 'Monday', 'Sunday'])
-  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1] as HTMLElement)
   expect(days()).toEqual(['Friday', 'Sunday'])

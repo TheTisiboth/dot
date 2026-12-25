@@ -108,7 +108,7 @@ test('only a trainer deletes a tactic, after a confirmation', async () => {
   renderAt(clientWith(async () => TRAINER, { tactics, deleteTactic }), PAGE)
   fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
   expect(deleteTactic).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(within(screen.getByRole('region', { name: 'Delete' })).getByRole('button', { name: 'Delete' }))
   await screen.findByRole('link', { name: 'Add a tactic' })
   expect(deleteTactic).toHaveBeenCalledOnce()
 })
