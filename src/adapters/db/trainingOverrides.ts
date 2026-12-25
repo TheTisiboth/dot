@@ -1,4 +1,4 @@
-import { type Database } from '#adapters/db/database'
+import { type Database } from './database'
 import { type OverrideStore } from '#training/ports'
 import { type TrainingOverride } from '#training/domain/overrides'
 

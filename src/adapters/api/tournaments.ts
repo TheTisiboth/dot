@@ -1,6 +1,6 @@
 import { readsOnly } from '#panel/application/permissions'
 import { type Tournaments } from '#tournament/application/tournaments'
-import { apiFor, readApiFor, unlessRefused } from '#adapters/api/procedures'
+import { apiFor, readApiFor, unlessRefused } from './procedures'
 
 const readApi = readApiFor('usePanel')
 const api = apiFor('usePanel')

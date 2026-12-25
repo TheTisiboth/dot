@@ -12,7 +12,7 @@ import type { BotConfig, Settings } from '#config/env'
 import { messageUrl } from '#shared/chat'
 import { formatTime } from '#shared/formatters'
 import { atTime } from '#shared/time'
-import { apiFor, readApiFor, refusal, unlessRefused } from '#adapters/api/procedures'
+import { apiFor, readApiFor, refusal, unlessRefused } from './procedures'
 
 // The trainings page's reach
 const WEEKS_AHEAD = 8

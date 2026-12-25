@@ -1,5 +1,5 @@
 import { type TrainingCalendar, type Training } from '#training/domain/calendar'
-import { POST_NAMES, type TrainingMessages } from '#training/application/messages'
+import { POST_NAMES, type TrainingMessages } from './messages'
 import * as templates from '#training/domain/templates'
 import type { BotConfig, Settings } from '#config/env'
 import { withTimeout } from '#shared/async'
@@ -8,8 +8,8 @@ import { DAY_MS, hoursBefore } from '#shared/time'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { type Attendance, type CheckName, type CheckStatuses, checkSkipReason, planChecks } from '#training/domain/attendance'
 import { type ChatPoster, type Messenger, type Timer, type TrainingHistory, type TrainingStore } from '#training/ports'
-import { recordSent } from '#training/application/record'
-import { trainingsAhead } from '#training/application/status'
+import { recordSent } from './record'
+import { trainingsAhead } from './status'
 
 // A command reply waits for it: past this, the reply goes out without the count
 export const LIVE_COUNT_TIMEOUT_MS = 5_000

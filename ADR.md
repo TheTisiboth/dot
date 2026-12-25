@@ -241,7 +241,7 @@ migrations and typed queries are more than a few lines, and SQLite through `bett
 it to one file on a volume.
 Node runs the TypeScript of `src/` as it is, in development, tests and production: no build of the bot, no runner
 (`tsx`), no alias rewriting. The price is syntax Node can strip (no enum, no parameter property: `erasableSyntaxOnly`)
-and imports through aliases (DOT-020).
+and a resolver of a few lines (DOT-020).
 
 **Enforced by:** knip (unused files, exports, dependencies), review.
 
@@ -638,21 +638,23 @@ already is dark).
 
 ---
 
-## DOT-020: Every import goes through a `#` alias
+## DOT-020: Imports have no extension
 
 **Status:** Accepted
 
 **Context:** Node runs the TypeScript as it is (DOT-008) and resolves a relative import only with its extension:
-`./files` fails, `./files.ts` works.
+`./files` fails, `./files.ts` works. An alias of `package.json` adds it.
 
-**Decision:** in `src/` and `test/`, our own files are always imported through the `#` aliases of `package.json`, siblings
-too, and never with an extension: `#adapters/api/files` for `src/`, `#test/helpers/clock` for `test/`. A folder's index is
-named: `#config/index`.
+**Decision:** no import of our own files has an extension. Relative in the same folder or below (`./files`), the `#` alias
+of `src/` across folders (`#adapters/api/files`). A folder's index is named (`#quiz/data/index`). `src/resolveTs.ts` adds the `.ts` to the relative
+ones: every command that runs our TypeScript loads it (`node --import ./src/resolveTs.ts`).
 
-**Why:** no hardcoded `.ts` in an import, one way to write a path, and moving a file does not break what it imports.
-Rejected: relative imports with `.ts` (the extension in each of them), a resolver hook or `tsx` (one more tool every start command loads).
+**Why:** a short path says the file is next door, an alias that it is not, and both are written the same way.
+Rejected: `.ts` on relative imports only (`./files.ts` next to `#adapters/api/quiz` reads as if the second were no TypeScript
+file) or on all of them (noise); an alias for siblings too (long paths within a folder); `tsx` (a dependency in
+production, or a compile step, for the one thing we need of it).
 
-**Consequence:** the path of a sibling is longer. The panel (`admin/`) is bundled by Vite, which resolves relative imports
-without extension: it keeps them, and `@/`. The generated Prisma client keeps its `.ts` imports.
+**Consequence:** a command without the `--import` stops at once with `ERR_MODULE_NOT_FOUND`. `module.registerHooks` is a
+release candidate in Node 26: check it at a Node upgrade. The generated Prisma client keeps its `.ts` imports.
 
-**Enforced by:** lint (relative imports and extensions refused), type check.
+**Enforced by:** lint (extensions and `../` refused), type check, the tests, which run through the resolver.

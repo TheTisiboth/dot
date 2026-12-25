@@ -4,7 +4,7 @@ import { type Messenger } from '#quiz/ports'
 import type { Settings } from '#config/env'
 import { type ChatTarget } from '#shared/chat'
 import { escapeHtml } from '#shared/html'
-import { type Command } from '#adapters/commands/registry'
+import { type Command } from './registry'
 
 const KIND_LABELS = { create: 'New question', update: 'Edit of', archive: 'Archive of', unarchive: 'Unarchive of' }
 // Taps from Telegram carry no reason: the panel's Quiz requests page asks for one

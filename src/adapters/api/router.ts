@@ -3,12 +3,12 @@ import { type RulesQuizService } from '#quiz/application/service'
 import { type NextTraining } from '#quiz/ports'
 import { type AnnouncementStatus } from '#training/application/status'
 import { type ChatTarget, messageUrl } from '#shared/chat'
-import { readApiFor } from '#adapters/api/procedures'
-import { type QuizDeps, quizProcedures } from '#adapters/api/quiz'
-import { type SettingsDeps, settingsProcedures } from '#adapters/api/settings'
-import { type TacticDeps, tacticProcedures } from '#adapters/api/tactics'
-import { type TournamentDeps, tournamentProcedures } from '#adapters/api/tournaments'
-import { type TrainingDeps, shownTraining, trainingProcedures } from '#adapters/api/trainings'
+import { readApiFor } from './procedures'
+import { type QuizDeps, quizProcedures } from './quiz'
+import { type SettingsDeps, settingsProcedures } from './settings'
+import { type TacticDeps, tacticProcedures } from './tactics'
+import { type TournamentDeps, tournamentProcedures } from './tournaments'
+import { type TrainingDeps, shownTraining, trainingProcedures } from './trainings'
 
 // The /health probes' shape, declared here: adapters never import each other
 interface Check { status: 'ok' | 'disabled' | 'down'; error?: string }

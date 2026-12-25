@@ -9,8 +9,7 @@ import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need
 import pluginQuery from '@tanstack/eslint-plugin-query'
 import pluginRouter from '@tanstack/eslint-plugin-router'
 
-// Node resolves no import without its extension, but package.json adds it to an alias
-const relativeImports = { regex: '^\\.\\.?/', message: "imports use the alias: '#shared/time', not './time' (in test/: '#test/…')" }
+const parentImports = { regex: '^\\.\\./', message: "imports across folders use the alias: '#shared/time', not '../shared/time'" }
 
 // The hexagons (DOT-001)
 const FEATURES = ['training', 'quiz', 'tournament', 'tactic', 'panel', 'sharedCalendar']
@@ -49,7 +48,7 @@ export default tseslint.config(
         fixStyle: 'inline-type-imports',
       }],
       'import-x/extensions': ['error', 'never'],
-      'import-x/no-useless-path-segments': ['error', { noUselessIndex: true }],
+      'import-x/no-useless-path-segments': 'error',
       'import-x/no-restricted-paths': ['error', {
         zones: [
           { target: './src/shared', from: './src', except: ['./shared'], message: 'shared/ knows no feature (DOT-001)' },
@@ -79,14 +78,14 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.ts', 'test/**/*.ts', 'prisma.config.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [relativeImports] }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [parentImports] }] },
   },
   {
     files: FEATURES.map(feature => `src/${feature}/**/*.ts`),
     rules: {
-      // replaces the src rule above for these files, so it repeats relativeImports
+      // replaces the src rule above for these files, so it repeats parentImports
       'no-restricted-imports': ['error', {
-        patterns: [relativeImports, { regex: '^(grammy|ollama)(/|$)', message: 'features import no I/O library, they go through their ports (DOT-001)' }],
+        patterns: [parentImports, { regex: '^(grammy|ollama)(/|$)', message: 'features import no I/O library, they go through their ports (DOT-001)' }],
       }],
     },
   },

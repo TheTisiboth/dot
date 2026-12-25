@@ -1,8 +1,8 @@
-import '#test/helpers/testEnv'
+import './helpers/testEnv'
 import { test, mock, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { type ButtonContext, type Command, type CommandContext, parseCommand, publishCommandMenus, routeCommands } from '#adapters/commands/registry'
-import { BOT_USERNAME, makeFakeBot } from '#test/fakes/bot'
+import { BOT_USERNAME, makeFakeBot } from './fakes/bot'
 import { senderFor } from '#adapters/telegram/sender'
 
 const ADMIN = { chatId: 100 }

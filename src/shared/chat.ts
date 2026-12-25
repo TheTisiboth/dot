@@ -1,4 +1,4 @@
-import { link } from '#shared/html'
+import { link } from './html'
 
 /** A chat, optionally one forum topic in it. */
 export interface ChatTarget {

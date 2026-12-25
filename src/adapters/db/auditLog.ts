@@ -1,4 +1,4 @@
-import { type Database } from '#adapters/db/database'
+import { type Database } from './database'
 import { type AuditLog } from '#panel/ports'
 
 // Dates become ISO strings, as JSON stores them

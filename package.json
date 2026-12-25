@@ -8,24 +8,23 @@
   "description": "Telegram bot for Ultimate Frisbee training notifications with seasonal scheduling",
   "type": "module",
   "imports": {
-    "#*": "./src/*.ts",
-    "#test/*": "./test/*.ts"
+    "#*": "./src/*.ts"
   },
   "scripts": {
     "postinstall": "prisma generate",
-    "dev": "prisma migrate deploy && node src/seed.ts && node --watch src/main.ts",
+    "dev": "prisma migrate deploy && node --import ./src/resolveTs.ts src/seed.ts && node --import ./src/resolveTs.ts --watch src/main.ts",
     "build": "prisma generate && npm run build -w admin",
-    "start": "node src/main.ts",
-    "test": "node --test test/*.test.ts",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-lines=84 --test-coverage-branches=87 --test-coverage-functions=93 --test-coverage-include-all --test-coverage-include='src/**' --test-coverage-exclude='src/quiz/data/**' --test-coverage-exclude='src/adapters/db/generated/**' test/*.test.ts",
+    "start": "node --import ./src/resolveTs.ts src/main.ts",
+    "test": "node --import ./src/resolveTs.ts --test test/*.test.ts",
+    "test:coverage": "node --import ./src/resolveTs.ts --test --experimental-test-coverage --test-coverage-lines=84 --test-coverage-branches=87 --test-coverage-functions=93 --test-coverage-include-all --test-coverage-include='src/**' --test-coverage-exclude='src/quiz/data/**' --test-coverage-exclude='src/adapters/db/generated/**' test/*.test.ts",
     "lint": "eslint .",
     "format": "eslint . --fix",
     "type-check": "tsc && npm run type-check -w admin",
     "check": "npm run type-check && npm run lint && knip",
     "verify": "npm run check && npm test && npm test -w admin",
-    "db:seed": "node src/seed.ts",
-    "db:seed:dev": "node src/seed.ts --dev",
-    "panel:mock-telegram": "npm run build -w admin && node test/panelDemo.ts",
+    "db:seed": "node --import ./src/resolveTs.ts src/seed.ts",
+    "db:seed:dev": "node --import ./src/resolveTs.ts src/seed.ts --dev",
+    "panel:mock-telegram": "npm run build -w admin && node --import ./src/resolveTs.ts test/panelDemo.ts",
     "panel:real-telegram": "PANEL_URL=https://dot.localtest.me:5173 npm run dev & npm run dev -w admin -- --mode telegram",
     "docker:up": "docker compose up --build",
     "release": "npm version --no-git-tag-version"

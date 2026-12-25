@@ -1,5 +1,5 @@
-import { type QuizDifficulty, type QuizMode, type QuizQuestion } from '#quiz/domain/question'
-import { type Random } from '#quiz/domain/picker'
+import { type QuizDifficulty, type QuizMode, type QuizQuestion } from './question'
+import { type Random } from './picker'
 import { POLL_LIMITS } from '#shared/pollLimits'
 
 const LEVELS: Record<QuizDifficulty, string> = { easy: '🟢 Easy', medium: '🟡 Medium', hard: '🔴 Hard' }

@@ -1,4 +1,4 @@
-import { type Database } from '#adapters/db/database'
+import { type Database } from './database'
 import { type ExtraTrainingStore } from '#training/ports'
 import { type ExtraTraining } from '#training/domain/extraTraining'
 

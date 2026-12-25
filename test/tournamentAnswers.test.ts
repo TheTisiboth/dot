@@ -1,11 +1,11 @@
-import '#test/helpers/testEnv'
+import './helpers/testEnv'
 import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { routeCommands } from '#adapters/commands/registry'
 import { answerButtons, tournamentAnswerButtons } from '#adapters/commands/tournamentAnswers'
 import { senderFor } from '#adapters/telegram/sender'
 import { type Tournaments } from '#tournament/application/tournaments'
-import { makeFakeBot } from '#test/fakes/bot'
+import { makeFakeBot } from './fakes/bot'
 
 const PANEL = new URL('https://panel.example')
 const POST = { chatId: -500, topicId: 24, messageId: 5 }

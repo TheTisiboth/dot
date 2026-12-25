@@ -1,9 +1,9 @@
 import { type BankQuestion } from '#quiz/domain/question'
 import { type QuizChange, type QuizChangeRequest, changedId, effectOf } from '#quiz/domain/edits'
 import { type Applied, type QuizChangeStore } from '#quiz/ports'
-import { type Database } from '#adapters/db/database'
-import { type Prisma, type QuizChangeRequest as RequestRow, type QuizQuestion as Row } from '#adapters/db/generated/client'
-import { toRow, toStored } from '#adapters/db/quizBank'
+import { type Database } from './database'
+import { type Prisma, type QuizChangeRequest as RequestRow, type QuizQuestion as Row } from './generated/client'
+import { toRow, toStored } from './quizBank'
 
 // Why an approval did not apply: the request is then rejected with it
 const NOT_APPLIED: Record<'stale' | 'taken' | 'missing', string> = {

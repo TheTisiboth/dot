@@ -1,4 +1,4 @@
-import '#test/helpers/testEnv'
+import './helpers/testEnv'
 import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { MessageReactionUpdated } from 'grammy/types'
@@ -6,7 +6,7 @@ import { reactionUpdateOf } from '#adapters/telegram/reactions'
 import { recordReaction } from '#training/application/reactions'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { EMOJIS } from '#shared/emojis'
-import { migratedDatabase } from '#test/helpers/database'
+import { migratedDatabase } from './helpers/database'
 
 const TEAM = { chatId: '-100', threadId: 3 }
 const TRAINING = new Date(Date.UTC(2026, 11, 10, 19))

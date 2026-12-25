@@ -1,4 +1,4 @@
-import '#test/helpers/testEnv'
+import './helpers/testEnv'
 import { mock, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { attendanceSummary } from '#training/domain/attendanceHistory'
@@ -7,10 +7,10 @@ import { attendanceHistory } from '#adapters/db/attendanceHistory'
 import { sentPosts } from '#adapters/db/sentPosts'
 import { type TrainingCalendar } from '#training/domain/calendar'
 import { type TrainingOverride } from '#training/domain/overrides'
-import { migratedDatabase } from '#test/helpers/database'
-import { HOUR_MS, MINUTE_MS } from '#test/helpers/clock'
-import { SUMMER_TRAINING, at } from '#test/fixtures/dates'
-import { calendarOf, practices, testConfig } from '#test/fixtures/config'
+import { migratedDatabase } from './helpers/database'
+import { HOUR_MS, MINUTE_MS } from './helpers/clock'
+import { SUMMER_TRAINING, at } from './fixtures/dates'
+import { calendarOf, practices, testConfig } from './fixtures/config'
 
 const config = testConfig()
 const { teamChat } = config.telegram

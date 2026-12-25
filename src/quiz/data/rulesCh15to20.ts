@@ -1,5 +1,5 @@
 import { type QuizBatch } from '#quiz/domain/question'
-import { ALL_MODES, OUTDOOR_ONLY } from '#quiz/data/modes'
+import { ALL_MODES, OUTDOOR_ONLY } from './modes'
 
 const BACK_TO_THROWER = 'The disc goes back to the thrower'
 const PLAY_STANDS = 'The play stands'

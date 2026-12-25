@@ -4,7 +4,7 @@ import { QUIZ_QUESTIONS } from '#quiz/data/index'
 import { type StoredQuestion } from '#quiz/domain/edits'
 import { type VotedQuiz, quizProgress } from '#quiz/domain/progress'
 import { type BankQuestion, type QuizDifficulty } from '#quiz/domain/question'
-import { at } from '#test/fixtures/dates'
+import { at } from './fixtures/dates'
 
 const [TEMPLATE] = QUIZ_QUESTIONS as [BankQuestion]
 const question = (id: string, difficulty: QuizDifficulty = 'easy', archived = false): StoredQuestion => ({ ...TEMPLATE, id, question: `About ${id}?`, difficulty, archived, version: 1 })

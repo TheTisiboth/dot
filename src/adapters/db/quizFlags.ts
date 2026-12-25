@@ -1,5 +1,5 @@
 import { type QuizFlagStore } from '#quiz/ports'
-import { type Database } from '#adapters/db/database'
+import { type Database } from './database'
 
 /** The players' flags on quiz questions, kept in the QuizFlag table. */
 export const quizFlags = (database: Database): QuizFlagStore => ({

@@ -1,4 +1,4 @@
-import '#test/helpers/testEnv'
+import './helpers/testEnv'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -7,12 +7,12 @@ import { allCommands } from '#adapters/commands/index'
 import { commandList } from '#adapters/commands/registry'
 import { announcer } from '#training/application/announcer'
 import { trainingOverrides } from '#training/application/overrides'
-import { makeFakeBot } from '#test/fakes/bot'
-import { makeFakeOverrideStore, makeFakeTrainingStore } from '#test/fakes/trainingHistory'
-import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeRulesQuiz } from '#test/fakes/rulesQuiz'
-import { calendarOf, testConfig } from '#test/fixtures/config'
+import { makeFakeBot } from './fakes/bot'
+import { makeFakeOverrideStore, makeFakeTrainingStore } from './fakes/trainingHistory'
+import { makeFakeQuizBank, makeFakeQuizPublisher, makeFakeRulesQuiz } from './fakes/rulesQuiz'
+import { calendarOf, testConfig } from './fixtures/config'
 import { senderFor } from '#adapters/telegram/sender'
-import { attendanceMonitor, templateMessages } from '#test/attendanceMonitor'
+import { attendanceMonitor, templateMessages } from './attendanceMonitor'
 
 const readme = readFileSync('README.md', 'utf8')
 const configuration = readFileSync('docs/configuration.md', 'utf8')
