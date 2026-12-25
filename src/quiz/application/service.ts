@@ -3,7 +3,7 @@ import { answerTimeFor } from '#quiz/domain/answer'
 import { type QuizPublisher } from './publisher'
 import type { Settings } from '#config/env'
 import { type BankQuestion } from '#quiz/domain/question'
-import { type PartResult } from '#shared/report'
+import { type FailureAlert, type PartResult } from '#shared/report'
 import { withTimeout } from '#shared/async'
 import { formatDateTimeLocale } from '#shared/formatters'
 import { errorMessage, log } from '#shared/logger'
@@ -14,7 +14,7 @@ import { type LatestQuiz, type NextTraining, type QuizBank, type QuizHistory, ty
 const POST_TIMEOUT_MS = 3 * 60_000
 const RETRY_DELAY_MS = 10 * 60_000
 
-export const QUIZ_PART_NAMES = { quiz: 'Quiz question' } as const
+export const QUIZ_PART_NAMES = { quiz: 'Quiz question', quizAnswer: 'Quiz answer' } as const
 
 export interface RulesQuizDeps {
   /** The rules chat; undefined when none is configured. */
@@ -26,6 +26,7 @@ export interface RulesQuizDeps {
   timer: Timer;
   bank: QuizBank;
   store: Pick<QuizStore, 'recordPost' | 'recordAnswer'>;
+  alertFailures: FailureAlert;
 }
 
 /**
@@ -91,6 +92,7 @@ export class RulesQuizService {
       await this.postNext(now)
     } catch (error) {
       log.error('Retrying rules quiz (giving up until the next training)', error)
+      await this.deps.alertFailures({ quiz: { status: 'failed', error: errorMessage(error) } }, QUIZ_PART_NAMES)
     }
   }
 
@@ -160,6 +162,7 @@ export class RulesQuizService {
       await this.enqueue(() => this.answerLatestQuiz(now, quizMessageId))
     } catch (error) {
       log.error('Answering rules quiz', error)
+      await this.deps.alertFailures({ quizAnswer: { status: 'failed', error: errorMessage(error) } }, QUIZ_PART_NAMES)
     }
   }
 

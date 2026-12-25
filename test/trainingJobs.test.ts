@@ -335,6 +335,22 @@ test('below the threshold at cancellation time, one notice goes to the trainer c
   assert.ok(isCancellationNotice(bot.sent[0].text))
 })
 
+test('a reminder or a cancellation notice that fails tells the admins, with the error', async () => {
+  for (const [failingChat, name] of [[TEAM_CHAT, POST_NAMES.attendanceReminder], [TRAINER_CHAT, POST_NAMES.cancellationNotice]] as const) {
+    startAt(beforeTraining(4 * HOUR_MS))
+    const { attendance, bot } = build({ failingChat, history: { thumbsUp: THRESHOLD - 1 } })
+    attendance.armNextChecks(new Date())
+
+    await advance(4 * HOUR_MS)
+
+    const alerts = bot.sentTo(ADMIN_CHAT)
+    assert.equal(alerts.length, 1)
+    assert.ok(alerts[0].text.includes(name))
+    assert.ok(alerts[0].text.includes('Telegram is down'))
+    mock.timers.reset()
+  }
+})
+
 test('a cancellation already in the trainer chat is not sent again', async () => {
   startAt(beforeTraining(2 * HOUR_MS))
   const { attendance, bot } = build({ history: { attendanceReminder: true, cancellationNotice: true } })

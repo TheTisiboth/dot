@@ -47,7 +47,7 @@ const build = ({ random }: { random?: () => number } = {}) => {
   const publisher = quizPublisher(senderFor(bot.api), flagButtons)
   const { reads, history } = recordingHistory()
   const bank = makeFakeQuizBank()
-  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher, nextTraining, history, timer, bank, store: makeFakeQuizStore() })
+  const rulesQuiz = new RulesQuizService({ chat: config.rulesChat, settings: () => config.team, publisher, nextTraining, history, timer, bank, store: makeFakeQuizStore(), alertFailures: async () => {} })
   const attendance = attendanceMonitor({ config, api: bot.api, calendar })
   const commands: Command[] = [
     ...publicCommands({ teamChat: config.telegram.teamChat, calendar, attendance }),
