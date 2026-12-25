@@ -647,14 +647,16 @@ already is dark).
 
 **Decision:** no import of our own files has an extension. Relative in the same folder or below (`./files`), the `#` alias
 of `src/` across folders (`#adapters/api/files`). A folder stands for its `index.ts`: `./config`, or `#quiz/data`, which has its own
-line in the `imports` of `package.json`. `src/resolveTs.ts` completes the relative ones: every command that runs our TypeScript loads it (`node --import ./src/resolveTs.ts`).
+line in the `imports` of `package.json`. `src/resolveTs.ts` completes the relative ones: `node.config.json` loads it, and
+every command that runs our TypeScript reads that file (`node --config-file src/main.ts`, Node 26.12 or later).
 
 **Why:** a short path says the file is next door, an alias that it is not, and both are written the same way.
 Rejected: `.ts` on relative imports only (`./files.ts` next to `#adapters/api/quiz` reads as if the second were no TypeScript
 file) or on all of them (noise); an alias for siblings too (long paths within a folder); `tsx` (a dependency in
 production, or a compile step, for the one thing we need of it).
 
-**Consequence:** a command without the `--import` stops at once with `ERR_MODULE_NOT_FOUND`. `module.registerHooks` is a
+**Consequence:** a command without `--config-file` stops at once, on the first relative import. `npm run dev` names the
+resolver itself (`--import`): `--watch` does not hand the config file to the process it restarts. `module.registerHooks` is a
 release candidate in Node 26: check it at a Node upgrade. The generated Prisma client keeps its `.ts` imports.
 
 **Enforced by:** lint (extensions and `../` refused), type check, the tests, which run through the resolver.
