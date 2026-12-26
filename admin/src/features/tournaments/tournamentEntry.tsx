@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { DAY_ENTRY } from '@/components/ui/dayEntry'
-import { APPLICATION_LABELS } from './labels'
-import { ANSWERED } from './myAnswer'
-import { AvailabilityIcon, type Tournament, myAnswer } from './tournamentSummary'
+import { AvailabilityIcon } from './availability'
+import { ANSWERED, APPLICATION_LABELS } from './labels'
+import { type Tournament, myAnswer } from './tournament'
 
 /** A tournament on a day of the calendar. Its colour says whether the team goes, as its last line; the icon, on white to show on either colour, my answer. */
 export function TournamentEntry({ tournament }: { tournament: Tournament }) {

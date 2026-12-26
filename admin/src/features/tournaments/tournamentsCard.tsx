@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { Trophy } from 'lucide-react'
 import { Card, CardTitle } from '@/components/ui/card'
 import { useOrpc } from '@/lib/orpc'
-import { isPast, toAnswer, waitingText } from './tournamentSummary'
+import { isPast, toAnswer, waitingText } from './tournament'
 
 /** On the overview: whether a tournament waits for my answer. */
 export function TournamentsCard() {

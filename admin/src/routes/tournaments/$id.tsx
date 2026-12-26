@@ -1,145 +1,36 @@
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
-import { Clock, Globe, Pencil, Send, Trash2 } from 'lucide-react'
+import { createFileRoute } from '@tanstack/react-router'
+import { Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { useCan } from '@/lib/auth'
+import { NotFound } from '@/app/notFound'
 import { BackLink } from '@/components/ui/backLink'
+import { ButtonLink } from '@/components/ui/buttonLink'
+import { Card } from '@/components/ui/card'
+import { ExpandButton } from '@/components/ui/expandButton'
+import { Page } from '@/components/ui/page'
+import { AVAILABILITY_TONES } from '@/features/tournaments/availability'
+import { DeleteTournament } from '@/features/tournaments/deleteTournament'
+import { Details } from '@/features/tournaments/details'
+import { KeyFacts } from '@/features/tournaments/keyFacts'
 import { MyAnswer } from '@/features/tournaments/myAnswer'
 import { PlayerLists } from '@/features/tournaments/playerLists'
-import { NotFound } from '@/app/notFound'
-import { AVAILABILITY_TONES, Applicants, Deadline, STATUS_TONES, type Tournament, When, Where, canApply, isPast } from '@/features/tournaments/tournamentSummary'
-import { Refusal } from '@/components/ui/refusal'
-import { Button } from '@/components/ui/button'
-import { ButtonAnchor, ButtonLink } from '@/components/ui/buttonLink'
-import { Card } from '@/components/ui/card'
-import { Confirm } from '@/components/ui/confirm'
-import { Fact, Facts } from '@/components/ui/facts'
-import { Page } from '@/components/ui/page'
-import { Select } from '@/components/ui/select'
-import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS, formatFee } from '@/features/tournaments/labels'
+import { StatusSelect } from '@/features/tournaments/status'
+import { isPast, myAnswer } from '@/features/tournaments/tournament'
+import { useCan } from '@/lib/auth'
+import { ensureOneOf, useOneOf } from '@/lib/oneOf'
 import { useOrpc } from '@/lib/orpc'
-import { useOptimisticSave } from '@/lib/useOptimisticSave'
 
 export const Route = createFileRoute('/tournaments/$id')({
-  loader: async ({ context: { orpc, queryClient }, params: { id } }) => {
-    const query = orpc.tournaments.queryOptions()
-    const isIn = (tournaments: Tournament[]) => tournaments.some(tournament => String(tournament.id) === id)
-    // The list in the cache may be older than a tournament just added
-    if (!isIn(await queryClient.ensureQueryData(query)) && !isIn(await queryClient.fetchQuery(query))) throw notFound()
-  },
+  loader: ({ context: { orpc, queryClient }, params: { id } }) => ensureOneOf(queryClient, orpc.tournaments.queryOptions(), id),
   notFoundComponent: () => <NotFound to="/tournaments" />,
   component: TournamentPage
 })
 
-/** The tournament of the page, also when it is deleted while open. */
-const useTournament = (id: string): Tournament => {
-  const { data: tournament } = useSuspenseQuery(useOrpc().tournaments.queryOptions({ select: tournaments => tournaments.find(candidate => String(candidate.id) === id) }))
-  if (!tournament) throw notFound()
-  return tournament
-}
-
-const STATUSES = Object.keys(APPLICATION_LABELS) as Tournament['status'][]
-const statusOf = (value: string): Tournament['status'] => STATUSES.find(status => status === value) ?? 'notApplied'
-
-/** The status of our application, changed where it is shown. */
-function StatusSelect({ id, status }: { id: number; status: Tournament['status'] }) {
-  const orpc = useOrpc()
-  const change = useMutation(orpc.setTournamentStatus.mutationOptions())
-  const { shown, pending, save } = useOptimisticSave(status, change.mutateAsync, input => input.status)
-  return (
-    <>
-      <Select label="Our application" tone={STATUS_TONES[shown]} value={shown} disabled={pending} options={STATUSES.map(value => [value, APPLICATION_LABELS[value]])} onPick={value => { save({ id, status: statusOf(value) }) }} className="max-w-full" />
-      <Refusal error={change.error} className="w-full" />
-    </>
-  )
-}
-
-function DeleteTournament({ id, onBack }: { id: number; onBack: () => void }) {
-  const orpc = useOrpc()
-  const navigate = useNavigate()
-  const remove = useMutation(orpc.deleteTournament.mutationOptions({ onSuccess: async () => { await navigate({ to: '/tournaments' }) } }))
-  return (
-    <Confirm danger label="Delete the tournament" question="Delete this tournament for good, with everyone's answers?" pending={remove.isPending} error={remove.error} onConfirm={() => { remove.mutate({ id }) }} onBack={onBack} />
-  )
-}
-
-// Above these, the notes would push the players off the screen
-const LONG_NOTES = { characters: 600, lines: 8 }
-
-function Notes({ notes }: { notes: string }) {
-  const [open, setOpen] = useState(false)
-  const long = notes.length > LONG_NOTES.characters || notes.split('\n').length > LONG_NOTES.lines
-  return (
-    <Facts className="">
-      <Fact label="More info">
-        <p className={`wrap-anywhere whitespace-pre-line ${long && !open ? 'line-clamp-6' : ''}`}>{notes}</p>
-        {long && <button type="button" aria-expanded={open} className="py-1 link" onClick={() => { setOpen(!open) }}>{open ? 'Show less' : 'Show more'}</button>}
-      </Fact>
-    </Facts>
-  )
-}
-
-/** How it is played, what it costs, where to read more: only what is known. */
-function Details({ details: { division, format, surface, level, teamFee, playerFee, website, telegramGroup, timePlan, notes } }: Tournament) {
-  const facts = [
-    ['Division', division && DIVISION_LABELS[division]],
-    ['Players on the field', format && FORMAT_LABELS[format]],
-    ['Surface', surface && SURFACE_LABELS[surface]],
-    ['Level', level && LEVEL_LABELS[level]],
-    ['Team fee', teamFee === null ? null : formatFee(teamFee)],
-    ['Player fee', playerFee === null ? null : formatFee(playerFee)]
-  ].filter(([, value]) => value)
-  const links = [
-    { url: website, label: 'Website', icon: Globe },
-    { url: telegramGroup, label: 'Telegram group', icon: Send },
-    { url: timePlan, label: 'Time plan', icon: Clock }
-  ].filter(({ url }) => url)
-  const known = facts.length + links.length > 0
-  if (!known && !notes) return null
-  return (
-    <Card aria-label="Details" className={`grid gap-4 ${known && notes ? 'lg:grid-cols-2 lg:gap-6' : ''}`}>
-      {known && (
-        <div className="flex flex-col gap-4">
-          {facts.length > 0 && (
-            <Facts className={`grid-cols-2 ${notes ? '' : 'sm:grid-cols-3 lg:grid-cols-6'}`}>
-              {facts.map(([label, value]) => <Fact key={label} label={label ?? ''}><span className="font-medium">{value}</span></Fact>)}
-            </Facts>
-          )}
-          {links.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {links.map(({ url, label, icon: Icon }) => (
-                <ButtonAnchor key={label} href={url ?? undefined} target="_blank" rel="noreferrer" variant="outline" size="sm" icon={Icon}>{label}</ButtonAnchor>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {notes && <div className={known ? 'border-t border-border pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6' : ''}><Notes notes={notes} /></div>}
-    </Card>
-  )
-}
-
-/** When and where, by when to apply, while the team can, and who does; a guest is not told who. */
-function KeyFacts({ tournament, className }: { tournament: Tournament; className: string }) {
-  const { applicants, details } = tournament
-  return (
-    <Card aria-label="Key facts" className={className}>
-      <Facts className="sm:grid-cols-2">
-        <Fact label="When"><When details={details} /></Fact>
-        <Fact label="Where"><Where details={details} /></Fact>
-        {canApply(tournament) && <Fact label="Application deadline"><Deadline applyBy={details.applyBy} unknown="Not announced yet" /></Fact>}
-        {applicants.length > 0 && <Fact label="In charge of applying"><Applicants applicants={applicants} /></Fact>}
-      </Facts>
-    </Card>
-  )
-}
-
 function TournamentPage() {
   const { id } = Route.useParams()
   const can = useCan()
-  const tournament = useTournament(id)
+  const tournament = useOneOf(useOrpc().tournaments.queryOptions(), id)
   const [deleting, setDeleting] = useState(false)
-  const mine = tournament.players.find(player => player.mine)
+  const answer = myAnswer(tournament)
   const answerable = !isPast(tournament)
   return (
     <Page
@@ -149,9 +40,7 @@ function TournamentPage() {
       actions={(
         <>
           <ButtonLink to="/tournaments/edit/$id" params={{ id }} variant="outline" size="sm" icon={Pencil}>Edit</ButtonLink>
-          {can('deleteTournaments') && (
-            <Button variant="danger" size="sm" icon={Trash2} aria-expanded={deleting} onClick={() => { setDeleting(!deleting) }}>Delete</Button>
-          )}
+          {can('deleteTournaments') && <ExpandButton variant="danger" icon={Trash2} open={deleting} setOpen={setDeleting}>Delete</ExpandButton>}
         </>
       )}
     >
@@ -159,9 +48,9 @@ function TournamentPage() {
       {/* While the answer's form is open, the card next to it keeps its height */}
       <div className="grid gap-4 has-[form]:items-start lg:grid-cols-3">
         <KeyFacts tournament={tournament} className={answerable ? 'lg:col-span-2' : 'lg:col-span-3'} />
-        {answerable && <Card tone={mine && AVAILABILITY_TONES[mine.availability]} aria-label="Your answer"><MyAnswer large tournament={tournament} /></Card>}
+        {answerable && <Card tone={answer && AVAILABILITY_TONES[answer]} aria-label="Your answer"><MyAnswer large tournament={tournament} /></Card>}
       </div>
-      <Details {...tournament} />
+      <Details details={tournament.details} />
       <PlayerLists tournament={tournament} />
     </Page>
   )

@@ -1,15 +1,12 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { BackLink } from '@/components/ui/backLink'
 import { TacticForm } from '@/features/tactics/tacticForm'
 import { NotFound } from '@/app/notFound'
 import { Page } from '@/components/ui/page'
+import { fetchOneOf } from '@/lib/oneOf'
 
 export const Route = createFileRoute('/tactics/edit/$id')({
-  loader: async ({ context: { orpc, queryClient }, params }) => {
-    const tactic = (await queryClient.fetchQuery(orpc.tactics.queryOptions())).find(({ id }) => String(id) === params.id)
-    if (!tactic) throw notFound()
-    return tactic
-  },
+  loader: ({ context: { orpc, queryClient }, params: { id } }) => fetchOneOf(queryClient, orpc.tactics.queryOptions(), id),
   notFoundComponent: () => <NotFound to="/tactics" />,
   component: EditTactic
 })

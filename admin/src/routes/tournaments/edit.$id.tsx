@@ -1,15 +1,12 @@
-import { createFileRoute, notFound } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { BackLink } from '@/components/ui/backLink'
 import { TournamentForm } from '@/features/tournaments/tournamentForm'
 import { NotFound } from '@/app/notFound'
 import { Page } from '@/components/ui/page'
+import { fetchOneOf } from '@/lib/oneOf'
 
 export const Route = createFileRoute('/tournaments/edit/$id')({
-  loader: async ({ context: { orpc, queryClient }, params }) => {
-    const tournament = (await queryClient.fetchQuery(orpc.tournaments.queryOptions())).find(({ id }) => String(id) === params.id)
-    if (!tournament) throw notFound()
-    return tournament
-  },
+  loader: ({ context: { orpc, queryClient }, params: { id } }) => fetchOneOf(queryClient, orpc.tournaments.queryOptions(), id),
   notFoundComponent: () => <NotFound to="/tournaments" />,
   component: EditTournament
 })

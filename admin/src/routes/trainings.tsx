@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { ExpandButton } from '@/components/ui/expandButton'
 import { Page } from '@/components/ui/page'
 import { tableSearchSchema } from '@/components/ui/table/tableSearch'
 import { AddTraining } from '@/features/trainings/addTraining'
@@ -18,7 +18,7 @@ function Trainings() {
   return (
     <Page
       title="Trainings"
-      actions={<Button size="sm" icon={Plus} aria-expanded={adding} onClick={() => { setAdding(!adding) }}>Add a training</Button>}
+      actions={<ExpandButton icon={Plus} open={adding} setOpen={setAdding}>Add a training</ExpandButton>}
     >
       {adding && <AddTraining onDone={() => { setAdding(false) }} />}
       <TrainingsTable />

@@ -9,7 +9,7 @@ import { daysOf, monthOf } from '@/features/calendar/month'
 import { Day, MonthGrid } from '@/features/calendar/monthGrid'
 import { MonthNavigation } from '@/features/calendar/monthNavigation'
 import { TournamentEntry } from '@/features/tournaments/tournamentEntry'
-import { isOn } from '@/features/tournaments/tournamentSummary'
+import { isOn } from '@/features/tournaments/tournament'
 import { TrainingEntry } from '@/features/trainings/trainingEntry'
 import { useOrpc } from '@/lib/orpc'
 
