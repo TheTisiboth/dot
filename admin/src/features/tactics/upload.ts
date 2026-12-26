@@ -13,4 +13,10 @@ export const uploadFile = async (file: File): Promise<string> => {
 /** Where an upload is served. */
 export const fileUrl = (file: string): string => `/files/${file}`
 
+// Its first moment: a phone shows no picture of a video until a moment of it is asked for
+const START_SECONDS = 0.1
+
+/** A video, from `seconds` on. */
+export const videoUrl = (file: string, seconds = START_SECONDS): string => `${fileUrl(file)}#t=${seconds}`
+
 export const isVideo = (file: string): boolean => /\.(mp4|webm)$/.test(file)
