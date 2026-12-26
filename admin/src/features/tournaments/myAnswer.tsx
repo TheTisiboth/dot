@@ -7,9 +7,9 @@ import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Panel, PanelButtons } from '@/components/ui/panel'
 import { PillGroup } from '@/components/ui/pillGroup'
-import { AVAILABILITY_LABELS, MATCHING_LABELS } from '@/format'
-import { type ApiClient, useOrpc } from '@/orpc'
-import { useOptimisticSave } from '@/useOptimisticSave'
+import { AVAILABILITY_LABELS, MATCHING_LABELS } from './labels'
+import { type ApiClient, useOrpc } from '@/lib/orpc'
+import { useOptimisticSave } from '@/lib/useOptimisticSave'
 import { AvailabilityIcon, type Tournament } from './tournamentSummary'
 
 type Player = Tournament['players'][number]

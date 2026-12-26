@@ -1,7 +1,7 @@
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { type ApiClient, orpcFor } from '@/orpc'
-import { createAppRouter } from '@/router'
+import { type ApiClient, orpcFor } from '@/lib/orpc'
+import { createAppRouter } from '@/app/router'
 import { ATTENDANCE, BOT_SETTINGS, CATALOG, DRAFT, MEMBERS, type Me, OVERVIEW, PROGRESS, QUESTION, REQUESTS, TRAININGS, TRAINER_SETTINGS, USUAL, tournamentWith } from './fixtures'
 
 // The library boundary: the stand-in implements only the procedures the pages call

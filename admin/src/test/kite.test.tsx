@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { CALM, fly, type Flight, type Room, windFrom } from '@/components/kite'
+import { CALM, fly, type Flight, type Room, windFrom } from '@/app/kite'
 import { ADMIN } from './fixtures'
 import { clientWith, renderAt } from './render'
 

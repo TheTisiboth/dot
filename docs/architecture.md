@@ -50,7 +50,12 @@ src/
 │   └── http/            # Inbound: health server on Hono, which also serves the panel routes and files
 └── shared/              # Domain-free helpers: chat target, time, formatting, HTML, logger, async, emojis, reports
 admin/                   # Admin panel workspace: React SPA, built to admin/dist, served by the bot; imports only the API contract from src/
-└── src/components/ui/   # Its design system: each component with its Storybook stories (DOT-017)
+└── src/                 # Imports go one way, each folder from those above it (DOT-021)
+    ├── lib/             # API client, who is signed in, dates, errors
+    ├── components/ui/   # Its design system: each component with its Storybook stories (DOT-017)
+    ├── features/        # One folder per subject: its components, words and rules
+    ├── app/             # Around every page: router, menu, scene, error pages
+    └── routes/          # The pages, by address: puts the features together
 prisma/                  # Schema and migrations
 assets/signals/          # Hand-signal images
 ```

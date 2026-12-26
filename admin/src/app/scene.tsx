@@ -6,9 +6,9 @@ import gate from '@/assets/gate.svg'
 import hedge from '@/assets/hedge.svg'
 import tram from '@/assets/tram.svg'
 import waterTower from '@/assets/waterTower.svg'
-import { Kite } from '@/components/kite'
+import { Kite } from './kite'
 import { Bubble } from '@/components/ui/bubble'
-import { MENU } from '@/menu'
+import { MENU } from './menu'
 
 const FIRST_THROW_SECONDS = 0.6
 const FLIGHT_SECONDS = 2

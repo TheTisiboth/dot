@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { useCan } from '@/auth'
-import { submitOutcome } from '@/components/questionForm'
+import { useCan } from '@/lib/auth'
+import { submitOutcome } from './questionForm'
 import { Confirm } from '@/components/ui/confirm'
 import { Panel } from '@/components/ui/panel'
-import { useOrpc } from '@/orpc'
+import { useOrpc } from '@/lib/orpc'
 
 /** A user's is only a request: their button must not promise more. */
 const TEXTS = {

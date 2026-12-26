@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import { BackLink } from '@/components/ui/backLink'
-import { TournamentForm } from '@/components/tournaments/tournamentForm'
-import { NotFound } from '@/components/notFound'
+import { TournamentForm } from '@/features/tournaments/tournamentForm'
+import { NotFound } from '@/app/notFound'
 import { Page } from '@/components/ui/page'
 
 export const Route = createFileRoute('/tournaments/edit/$id')({

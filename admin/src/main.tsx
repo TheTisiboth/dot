@@ -1,11 +1,11 @@
 import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { updateOnReturn } from './autoUpdate'
-import { apiClient, orpcFor } from './orpc'
-import { OpenInTab } from './components/errorPage'
-import { createAppRouter } from './router'
-import { enterFromTelegram, startPage } from './telegramApp'
+import { updateOnReturn } from './app/autoUpdate'
+import { apiClient, orpcFor } from './lib/orpc'
+import { OpenInTab } from './app/errorPage'
+import { createAppRouter } from './app/router'
+import { enterFromTelegram, startPage } from './app/telegramApp'
 import './index.css'
 
 const root = createRoot(document.getElementById('root')!)

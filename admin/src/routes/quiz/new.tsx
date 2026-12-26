@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { BackLink } from '@/components/ui/backLink'
-import { type QuestionDraft, QuestionForm } from '@/components/questionForm'
+import { type QuestionDraft, QuestionForm } from '@/features/quiz/questionForm'
 import { Page } from '@/components/ui/page'
 
 const EMPTY: QuestionDraft = {

@@ -1,15 +1,17 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { CircleQuestionMark, ClipboardCheck, HeartPulse, Megaphone, Trophy } from 'lucide-react'
-import { PlayersIn } from '@/components/playersIn'
-import { matchesFilters } from '@/components/quizFilters'
-import { isPast, toAnswer } from '@/components/tournaments/tournamentSummary'
+import { PlayersIn } from '@/features/trainings/playersIn'
+import { matchesFilters } from '@/features/quiz/quizFilters'
+import { isPast, toAnswer } from '@/features/tournaments/tournamentSummary'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Page } from '@/components/ui/page'
 import { Pill } from '@/components/ui/pill'
 import { Speech } from '@/components/ui/speech'
-import { TRAINING_STATE_LABELS, formatDateTime, formatVotes } from '@/format'
-import { type ApiOutputs, useOrpc } from '@/orpc'
+import { formatVotes } from '@/features/quiz/labels'
+import { TRAINING_STATE_LABELS } from '@/features/trainings/labels'
+import { formatDateTime } from '@/lib/format'
+import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 export const Route = createFileRoute('/')({
   loader: ({ context: { orpc, queryClient } }) => Promise.all([

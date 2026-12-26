@@ -1,7 +1,7 @@
 import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
-import { AttendanceStats } from '@/components/stats/attendanceStats'
-import { QuizStats } from '@/components/stats/quizStats'
+import { AttendanceStats } from '@/features/trainings/attendanceStats'
+import { QuizStats } from '@/features/quiz/quizStats'
 import { Page } from '@/components/ui/page'
 import { Tabs, tab } from '@/components/ui/tabs'
 

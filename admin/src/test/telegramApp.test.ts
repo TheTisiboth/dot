@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { enterFromTelegram } from '@/telegramApp'
+import { enterFromTelegram } from '@/app/telegramApp'
 
 const INIT_DATA = 'user=%7B%22id%22%3A5%7D&auth_date=1&hash=ab'
 

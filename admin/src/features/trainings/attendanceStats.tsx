@@ -7,8 +7,8 @@ import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@
 import { PillGroup } from '@/components/ui/pillGroup'
 import { Speech } from '@/components/ui/speech'
 import { Tabs, tab } from '@/components/ui/tabs'
-import { WEEKDAYS, formatDay, formatPercent } from '@/format'
-import { type ApiOutputs, useOrpc } from '@/orpc'
+import { WEEKDAYS, formatDay, formatPercent } from '@/lib/format'
+import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 type Attendance = ApiOutputs['attendance']
 type Training = Attendance['records'][number]

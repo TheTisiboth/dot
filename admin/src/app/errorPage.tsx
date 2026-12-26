@@ -5,7 +5,7 @@ import clubDisc from '@/assets/clubDisc.svg'
 import { buttonVariants } from '@/components/ui/button'
 import { Page } from '@/components/ui/page'
 import { Speech } from '@/components/ui/speech'
-import { inTelegram } from '@/telegramApp'
+import { inTelegram } from './telegramApp'
 
 function Centered({ children }: { children: ReactNode }) {
   return (

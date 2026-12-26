@@ -1,9 +1,9 @@
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type RouterHistory, createRouter } from '@tanstack/react-router'
-import { PageError } from './components/errorPage'
-import { Scene } from './components/scene'
-import { type Orpc } from './orpc'
-import { routeTree } from './routeTree.gen'
+import { PageError } from './errorPage'
+import { Scene } from './scene'
+import { type Orpc } from '@/lib/orpc'
+import { routeTree } from '@/routeTree.gen'
 
 export const createAppRouter = (orpc: Orpc, history?: RouterHistory) => {
   const queryClient: QueryClient = new QueryClient({

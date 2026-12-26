@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import js from '@eslint/js'
 import stylistic from '@stylistic/eslint-plugin'
 import importX, { createNodeResolver } from 'eslint-plugin-import-x'
@@ -13,6 +14,9 @@ const parentImports = { regex: '^\\.\\./', message: "imports across folders use 
 
 // The hexagons (DOT-001)
 const FEATURES = ['training', 'quiz', 'tournament', 'tactic', 'panel', 'sharedCalendar']
+
+const PANEL = './admin/src'
+const PANEL_FEATURES = readdirSync(`${import.meta.dirname}/admin/src/features`)
 
 export default tseslint.config(
   { ignores: ['.claude/', 'dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/storybook-static/', 'admin/src/routeTree.gen.ts'] },
@@ -126,6 +130,17 @@ export default tseslint.config(
         patterns: [
           { regex: '^(\\.\\./)+src/', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },
           { regex: '^#(?!contract$)', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },
+        ],
+      }],
+      // replaces the zones of src/ above, which hold no file of the panel
+      'import-x/no-restricted-paths': ['error', {
+        zones: [
+          { target: `${PANEL}/lib`, from: PANEL, except: ['./lib'], message: 'lib/ knows nothing of the panel (DOT-021)' },
+          { target: `${PANEL}/components`, from: PANEL, except: ['./components', './lib', './assets'], message: 'the design system knows no feature (DOT-021)' },
+          ...PANEL_FEATURES.map(feature => (
+            { target: `${PANEL}/features/${feature}`, from: PANEL, except: [`./features/${feature}`, './components', './lib', './assets'], message: 'a feature imports no other: a route puts them together (DOT-021)' }
+          )),
+          { target: `${PANEL}/app`, from: [`${PANEL}/routes`, `${PANEL}/features`], message: 'app/ is around the pages, it knows none (DOT-021)' },
         ],
       }],
     },

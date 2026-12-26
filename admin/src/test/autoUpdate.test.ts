@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { updateOnReturn } from '@/autoUpdate'
+import { updateOnReturn } from '@/app/autoUpdate'
 
 const reload = vi.fn()
 const pageOf = (entry: string) => `<head><script type="module" crossorigin src="/assets/${entry}.js"></script></head>`

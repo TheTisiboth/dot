@@ -1,6 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useCan } from '@/auth'
+import { useCan } from '@/lib/auth'
 import { DataTable, columnsOf, tableSearchSchema } from '@/components/ui/dataTable'
 import { useAppForm } from '@/components/ui/form'
 import { ActionIcon } from '@/components/ui/actionIcon'
@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Page } from '@/components/ui/page'
 import { Pill } from '@/components/ui/pill'
-import { formatDateTime } from '@/format'
-import { type ApiOutputs, useOrpc } from '@/orpc'
+import { formatDateTime } from '@/lib/format'
+import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 export const Route = createFileRoute('/requests')({
   validateSearch: tableSearchSchema,

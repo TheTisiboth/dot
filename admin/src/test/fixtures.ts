@@ -1,4 +1,4 @@
-import { type ApiOutputs } from '@/orpc'
+import { type ApiOutputs } from '@/lib/orpc'
 
 export type Me = ApiOutputs['me']
 type Overview = ApiOutputs['overview']

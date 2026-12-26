@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { type ApiOutputs, useOrpc } from '@/orpc'
+import { type ApiOutputs, useOrpc } from './orpc'
 
 export type Permission = ApiOutputs['me']['permissions'][number]
 
