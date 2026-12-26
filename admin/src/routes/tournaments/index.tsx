@@ -3,7 +3,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { CalendarDays, CircleQuestionMark, Plus } from 'lucide-react'
 import { z } from 'zod'
 import { MyAnswer } from '@/features/tournaments/myAnswer'
-import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast, myAnswer, toAnswer } from '@/features/tournaments/tournamentSummary'
+import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast, myAnswer, toAnswer, waitingText } from '@/features/tournaments/tournamentSummary'
 import { ButtonLink } from '@/components/ui/buttonLink'
 import { Card, CardTitle } from '@/components/ui/card'
 import { FilterSelect, Filters, anyOf } from '@/components/ui/filters'
@@ -96,7 +96,7 @@ function Tournaments() {
         {waiting > 0 && answer !== 'open' && (
           <p className="col-span-full flex min-h-10 flex-wrap items-center gap-x-1.5 font-medium">
             <CircleQuestionMark aria-hidden className="size-5 shrink-0 text-tram" />
-            {waiting === 1 ? '1 tournament waits for your answer.' : `${waiting} tournaments wait for your answer.`}
+            {`${waitingText(waiting)}.`}
             <Link from={Route.fullPath} search={previous => ({ ...previous, answer: 'open', status: undefined })} className="link">{waiting === 1 ? 'Show it' : 'Show them'}</Link>
           </p>
         )}

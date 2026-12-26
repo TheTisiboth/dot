@@ -5,7 +5,7 @@ import { Place } from '@/components/ui/place'
 import { Pill } from '@/components/ui/pill'
 import { Tooltip } from '@/components/ui/tooltip'
 import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCHING_LABELS, SURFACE_LABELS } from './labels'
-import { dayStart, daysUntil, formatDay, formatDays } from '@/lib/format'
+import { counted, dayStart, daysUntil, formatDay, formatDays } from '@/lib/format'
 import { type ApiOutputs } from '@/lib/orpc'
 
 export type Tournament = ApiOutputs['tournaments'][number]
@@ -23,11 +23,23 @@ export const isPast = ({ details: { endDate } }: Tournament) => daysUntil(endDat
 
 export const myAnswer = ({ players }: Tournament) => players.find(({ mine }) => mine)?.availability
 
+/** Whether the team still plays it, or may. */
+const isStillOn = ({ status }: Tournament): boolean => status !== 'notAccepted' && status !== 'cancelled'
+
+/** Whether it is played on `day`, and still on. */
+export const isOn = (day: Date) => (tournament: Tournament): boolean => {
+  const { startDate, endDate } = tournament.details
+  return isStillOn(tournament) && dayStart(startDate) <= day && day <= dayStart(endDate)
+}
+
 /** No answer of mine yet, or a Maybe, for a tournament the team still plays. */
 export const toAnswer = (tournament: Tournament): boolean => {
   const answer = myAnswer(tournament)
-  return tournament.status !== 'notAccepted' && tournament.status !== 'cancelled' && (answer === undefined || answer === 'maybe')
+  return isStillOn(tournament) && (answer === undefined || answer === 'maybe')
 }
+
+/** How many tournaments wait for my answer, in words. */
+export const waitingText = (count: number): string => `${counted(count, 'tournament')} ${count === 1 ? 'waits' : 'wait'} for your answer`
 
 export function StatusBadge({ status }: { status: Tournament['status'] }) {
   return <Pill tone={STATUS_TONES[status]}>{APPLICATION_LABELS[status]}</Pill>
