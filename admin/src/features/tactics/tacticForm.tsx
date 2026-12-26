@@ -12,9 +12,9 @@ import { Button } from '@/components/ui/button'
 import { FileButton } from '@/components/ui/fileButton'
 import { Group } from '@/components/ui/group'
 import { Refusal } from '@/components/ui/refusal'
-import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/format'
-import { type ApiOutputs, useOrpc } from '@/orpc'
-import { fileUrl, isVideo, uploadFile } from '@/upload'
+import { SIDE_LABELS, TACTIC_MODE_LABELS } from './labels'
+import { type ApiOutputs, useOrpc } from '@/lib/orpc'
+import { fileUrl, isVideo, uploadFile } from './upload'
 
 type Draft = Omit<z.input<typeof tacticSchema>, 'side'> & { side?: z.input<typeof tacticSchema>['side'] }
 

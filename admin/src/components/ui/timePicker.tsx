@@ -1,4 +1,4 @@
-import { twoDigits } from '@/format'
+import { twoDigits } from '@/lib/format'
 import { Select } from './select'
 
 const STEP_MINUTES = 15

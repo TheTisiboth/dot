@@ -3,15 +3,15 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { z } from 'zod'
 import { SIDES, TACTIC_MODES } from '#contract'
-import { type Tactic, TacticCover, TacticPills } from '@/components/tactics/tacticSummary'
+import { type Tactic, TacticCover, TacticPills } from '@/features/tactics/tacticSummary'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { FilterSelect, Filters, SearchFilter } from '@/components/ui/filters'
 import { Page } from '@/components/ui/page'
 import { type Option } from '@/components/ui/select'
 import { Speech } from '@/components/ui/speech'
-import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/format'
-import { useOrpc } from '@/orpc'
+import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/features/tactics/labels'
+import { useOrpc } from '@/lib/orpc'
 
 const searchSchema = z.object({
   q: z.string().min(1).optional().catch(undefined),

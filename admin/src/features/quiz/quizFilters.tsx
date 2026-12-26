@@ -2,8 +2,8 @@ import { z } from 'zod'
 import { DIFFICULTIES, MODES } from '#contract'
 import { FilterSelect, Filters as FilterRow, SearchFilter } from '@/components/ui/filters'
 import { type Option } from '@/components/ui/select'
-import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from './labels'
+import { type ApiOutputs } from '@/lib/orpc'
 
 type Question = ApiOutputs['quizQuestions']['questions'][number]
 

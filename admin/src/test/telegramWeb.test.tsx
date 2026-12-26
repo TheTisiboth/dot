@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
-import { OpenInTab } from '@/components/errorPage'
-import { startPage } from '@/telegramApp'
+import { OpenInTab } from '@/app/errorPage'
+import { startPage } from '@/app/telegramApp'
 
 // As Telegram Web loads the Mini App in its frame: the link's startapp= value is in the launch data
 const launchedWith = (startParam?: string) => {

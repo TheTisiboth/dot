@@ -431,7 +431,7 @@ which nothing outside the bot process can do. SQLite takes one writer.
   One table, `src/panel/application/permissions.ts`, says what each role adds to the one below.
 - The API alone protects: every procedure is declared for a permission (`apiFor` in
   `src/adapters/api/procedures.ts`) and refuses anyone without it before reading their input. The
-  panel gets its permissions from the API and asks them through `useCan` (`admin/src/auth.ts`),
+  panel gets its permissions from the API and asks them through `useCan` (`admin/src/lib/auth.ts`),
   only to hide what would be refused.
 
 **Why:** a change made in the panel takes effect in the process that acts on it, through the
@@ -659,3 +659,33 @@ of our own, loaded by `node.config.json` (a workaround to maintain, on a Node AP
 binary, into the image. The generated Prisma client keeps its `.ts` imports.
 
 **Enforced by:** lint (extensions and `../` refused), type check, the tests, which run through `tsx`.
+
+---
+
+## DOT-021: Panel folders, one per feature
+
+**Status:** Accepted
+
+**Context:** the panel's code was sorted by kind: a page's parts were in its route file, in `components/` or in a folder
+of it, its words in one `format.ts` for all pages. A change to one page went through all of these, and nothing said what may
+import what.
+
+**Decision:** the folders of [bulletproof-react](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md),
+as few as we need. Imports go one way, each folder only from those above it:
+- `lib/`: the API client, who is signed in, dates, errors. No component.
+- `components/ui/`: the design system (DOT-017).
+- `features/<feature>/`: all of one subject (tournaments, tactics, quiz...): its components, words and rules. A feature
+  never imports another.
+- `app/`: what is around every page: router, menu, scene, errors. It knows no feature.
+- `routes/`: the pages by address, in the files TanStack Router asks for. The one place that puts features together, as
+  the overview does.
+
+A file is imported by its own path, never through an `index.ts` that lists a feature's.
+
+**Why:** what changes together is in one folder, and a feature can be read, changed or removed alone. Rejected: Feature-Sliced
+Design (seven layers to learn, for a panel of ten pages); pages in their feature (the overview and the calendar have several);
+`api/`, `hooks/`, `types/` folders in each feature (a folder per file or two); index files (Vite loads all they list).
+
+**Consequence:** what two features need moves up: to the design system if it is seen, to `lib/` if not.
+
+**Enforced by:** lint (`import-x/no-restricted-paths`), review.

@@ -3,14 +3,14 @@ import { useStore } from '@tanstack/react-form'
 import { Link } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { trainerSettingsSchema } from '#contract'
-import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberText } from '@/components/settings/settingsSection'
-import { useSettingsForm } from '@/components/settings/useSettingsForm'
+import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberText } from './settingsSection'
+import { useSettingsForm } from './useSettingsForm'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Folder, folderTab } from '@/components/ui/folder'
-import { daysUntil, formatDays } from '@/format'
-import { type ApiOutputs, useOrpc } from '@/orpc'
+import { daysUntil, formatDays } from '@/lib/format'
+import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 export const SEASONS = ['winter', 'summer'] as const
 type Season = typeof SEASONS[number]

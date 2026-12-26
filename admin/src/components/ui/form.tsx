@@ -10,7 +10,7 @@ import { Labelled } from '@/components/ui/labelled'
 import { Select } from '@/components/ui/select'
 import { TimePicker } from '@/components/ui/timePicker'
 import { Switch } from '@/components/ui/switch'
-import { WEEKDAYS, twoDigits } from '@/format'
+import { WEEKDAYS, twoDigits } from '@/lib/format'
 
 // The form fields of the panel, bound to TanStack Form: each reads and writes its field, and shows its errors
 

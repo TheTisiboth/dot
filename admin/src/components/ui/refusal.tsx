@@ -1,4 +1,4 @@
-import { errorText } from '@/errors'
+import { errorText } from '@/lib/errors'
 import { Alert } from './alert'
 
 /** Why the server refused, in its words, once it has. */

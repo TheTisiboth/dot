@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { BackLink } from '@/components/ui/backLink'
-import { TacticForm } from '@/components/tactics/tacticForm'
+import { TacticForm } from '@/features/tactics/tacticForm'
 import { Page } from '@/components/ui/page'
 
 export const Route = createFileRoute('/tactics/new')({ component: NewTactic })

@@ -1,9 +1,9 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useStore } from '@tanstack/react-form'
 import { botSettingsSchema } from '#contract'
-import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberText } from '@/components/settings/settingsSection'
-import { useSettingsForm } from '@/components/settings/useSettingsForm'
-import { useOrpc } from '@/orpc'
+import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberText } from './settingsSection'
+import { useSettingsForm } from './useSettingsForm'
+import { useOrpc } from '@/lib/orpc'
 
 /** How the bot works: for admins only. */
 export function BotSettings({ opened }: { opened: SectionName | undefined }) {

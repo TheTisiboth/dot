@@ -1,7 +1,7 @@
 import { type StandardSchemaV1, revalidateLogic } from '@tanstack/react-form'
 import { type UseMutationResult } from '@tanstack/react-query'
 import { useAppForm } from '@/components/ui/form'
-import { fieldErrorsText } from '@/errors'
+import { fieldErrorsText } from '@/lib/errors'
 
 /** A settings form saved whole by `save`, with the version its values are from: checked from the first Save on, the outcome of a Save forgotten at the next change. */
 export function useSettingsForm<Settings extends { version: string }>(settings: Settings, schema: StandardSchemaV1<Settings>, save: UseMutationResult<Settings, Error, Settings>) {

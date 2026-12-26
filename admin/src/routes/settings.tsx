@@ -1,9 +1,9 @@
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'
-import { useCan } from '@/auth'
-import { BotSettings } from '@/components/settings/botSettings'
-import { SECTIONS } from '@/components/settings/settingsSection'
-import { SEASONS, TrainerSettings } from '@/components/settings/trainerSettings'
+import { useCan } from '@/lib/auth'
+import { BotSettings } from '@/features/settings/botSettings'
+import { SECTIONS } from '@/features/settings/settingsSection'
+import { SEASONS, TrainerSettings } from '@/features/settings/trainerSettings'
 import { Page } from '@/components/ui/page'
 
 const DEFAULT_SEASON = 'winter'

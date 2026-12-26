@@ -3,8 +3,9 @@ import { Fragment } from 'react'
 import { IconLine } from '@/components/ui/iconLine'
 import { Pill } from '@/components/ui/pill'
 import { Tooltip } from '@/components/ui/tooltip'
-import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCHING_LABELS, SURFACE_LABELS, dayStart, daysUntil, formatDay, formatDays } from '@/format'
-import { type ApiOutputs } from '@/orpc'
+import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCHING_LABELS, SURFACE_LABELS } from './labels'
+import { dayStart, daysUntil, formatDay, formatDays } from '@/lib/format'
+import { type ApiOutputs } from '@/lib/orpc'
 
 export type Tournament = ApiOutputs['tournaments'][number]
 type Player = Tournament['players'][number]

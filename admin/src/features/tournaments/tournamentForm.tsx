@@ -6,8 +6,8 @@ import { useAppForm } from '@/components/ui/form'
 import { Alert } from '@/components/ui/alert'
 import { Group } from '@/components/ui/group'
 import { Refusal } from '@/components/ui/refusal'
-import { DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS } from '@/format'
-import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
+import { DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, SURFACE_LABELS } from './labels'
+import { type ApiClient, type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 type Added = Parameters<ApiClient['addTournament']>[0]
 /** `withAnswers` is asked when adding only: an edit posts nothing new. `captainIds` when editing only: a new one has no players yet. */

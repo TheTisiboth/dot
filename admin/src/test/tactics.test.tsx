@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { UPLOAD_MAX_MB } from '#contract'
-import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/format'
+import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/features/tactics/labels'
 import { PLAYER, TRAINER, tacticWith } from './fixtures'
 import { clientWith, pick, renderAt } from './render'
 

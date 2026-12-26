@@ -1,5 +1,5 @@
 import { CalendarDays, ChartColumn, CircleQuestionMark, Dumbbell, House, Inbox, type LucideIcon, Settings, Trophy, Waypoints } from 'lucide-react'
-import { type Permission } from '@/auth'
+import { type Permission } from '@/lib/auth'
 import { type FileRouteTypes } from '@/routeTree.gen'
 
 interface MenuEntry {

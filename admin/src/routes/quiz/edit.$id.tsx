@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { BackLink } from '@/components/ui/backLink'
-import { QuestionForm } from '@/components/questionForm'
+import { QuestionForm } from '@/features/quiz/questionForm'
 import { Page } from '@/components/ui/page'
 
 export const Route = createFileRoute('/quiz/edit/$id')({

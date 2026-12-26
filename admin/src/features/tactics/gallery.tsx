@@ -4,7 +4,7 @@ import { ActionIcon } from '@/components/ui/actionIcon'
 import { Button } from '@/components/ui/button'
 import { Carousel } from '@/components/ui/carousel'
 import { FullScreen } from '@/components/ui/fullScreen'
-import { fileUrl, isVideo } from '@/upload'
+import { fileUrl, isVideo } from './upload'
 
 interface Item { file: string; caption: string }
 

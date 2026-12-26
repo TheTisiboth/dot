@@ -5,8 +5,9 @@ import { Card, CardTitle } from '@/components/ui/card'
 import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@/components/ui/chart'
 import { Fact, Facts } from '@/components/ui/facts'
 import { Speech } from '@/components/ui/speech'
-import { QUIZ_LEVEL_LABELS, formatPercent, formatShortDate, formatVotes } from '@/format'
-import { type ApiOutputs, useOrpc } from '@/orpc'
+import { QUIZ_LEVEL_LABELS, formatVotes } from './labels'
+import { formatPercent, formatShortDate } from '@/lib/format'
+import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 type Progress = ApiOutputs['quizProgress']
 type Quiz = Progress['quizzes'][number]

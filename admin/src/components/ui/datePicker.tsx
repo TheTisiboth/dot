@@ -2,7 +2,7 @@ import { Popover, PopoverContent, PopoverPortal, PopoverTrigger } from '@radix-u
 import { CalendarIcon } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { DayPicker } from 'react-day-picker'
-import { dayStart, formatWholeDay, twoDigits } from '@/format'
+import { dayStart, formatWholeDay, twoDigits } from '@/lib/format'
 import { Button, buttonVariants } from './button'
 import { INPUT } from './input'
 

@@ -1,7 +1,7 @@
 import { Pill } from '@/components/ui/pill'
-import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/format'
-import { type ApiOutputs } from '@/orpc'
-import { fileUrl } from '@/upload'
+import { SIDE_LABELS, TACTIC_MODE_LABELS } from './labels'
+import { type ApiOutputs } from '@/lib/orpc'
+import { fileUrl } from './upload'
 
 export type Tactic = ApiOutputs['tactics'][number]
 type Details = Tactic['details']

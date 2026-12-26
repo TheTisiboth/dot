@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { APPLICATION_LABELS, SURFACE_LABELS, formatMonth } from '@/format'
-import { type Tournament } from '@/components/tournaments/tournamentSummary'
+import { APPLICATION_LABELS, SURFACE_LABELS } from '@/features/tournaments/labels'
+import { formatMonth } from '@/lib/format'
+import { type Tournament } from '@/features/tournaments/tournamentSummary'
 import { PLAYER, TRAINER, dayIn, tournamentWith } from './fixtures'
 import { clientWith, pick, pickDay, renderAt } from './render'
 

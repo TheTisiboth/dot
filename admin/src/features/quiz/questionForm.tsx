@@ -3,14 +3,14 @@ import { useMutation } from '@tanstack/react-query'
 import { useNavigate} from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { MODES, quizQuestionSchema } from '#contract'
-import { useCan } from '@/auth'
+import { useCan } from '@/lib/auth'
 import { useAppForm } from '@/components/ui/form'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Group } from '@/components/ui/group'
-import { errorText } from '@/errors'
-import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from '@/format'
-import { type ApiClient, type ApiOutputs, useOrpc } from '@/orpc'
+import { errorText } from '@/lib/errors'
+import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from './labels'
+import { type ApiClient, type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 type Change = Parameters<ApiClient['submitQuizChange']>[0]
 export type QuestionDraft = Extract<Change, { kind: 'create' }>['question']
