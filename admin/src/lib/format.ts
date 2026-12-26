@@ -43,3 +43,6 @@ const DAY_MS = 24 * 60 * 60_000
 
 /** Negative once it is past; rounded, as a clock change makes one day 23 or 25 hours long. */
 export const daysUntil = (day: string): number => Math.round((dayStart(day).getTime() - new Date().setHours(0, 0, 0, 0)) / DAY_MS)
+
+/** "1 quiz", "3 quizzes", "No quizzes" */
+export const counted = (count: number | 'No', one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`

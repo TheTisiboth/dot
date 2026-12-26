@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { DIFFICULTIES, MODES } from '#contract'
-import { FilterSelect, Filters as FilterRow, SearchFilter } from '@/components/ui/filters'
-import { type Option } from '@/components/ui/select'
+import { FilterSelect, Filters as FilterRow, SearchFilter, anyOf } from '@/components/ui/filters'
 import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from './labels'
 import { type ApiOutputs } from '@/lib/orpc'
 
@@ -29,16 +28,14 @@ export const matchesFilters = ({ q = '', difficulty, mode, signal, status }: Fil
   && (signal === undefined || question.signal === signal)
   && (status !== 'flagged' || question.flags > 0)
 
-const ANY: Option = ['', 'Any']
-
 export function QuizFilters({ filters, onChange }: { filters: Filters; onChange: (change: Filters) => void }) {
   const { q = '', difficulty = '', mode = '', signal = '', status = '' } = filters
   return (
     <FilterRow>
       <SearchFilter value={q} onChange={text => { onChange({ q: text }) }} />
-      <FilterSelect label="Level" value={difficulty} options={[ANY, ...Object.entries(QUIZ_LEVEL_LABELS)]} onPick={value => { onChange({ difficulty: difficultyOf.parse(value) }) }} />
-      <FilterSelect label="Indoor / outdoor" value={mode} options={[ANY, ...Object.entries(QUIZ_MODE_LABELS)]} onPick={value => { onChange({ mode: modeOf.parse(value) }) }} />
-      <FilterSelect label="Type" value={String(signal)} options={[ANY, ['false', 'Rules'], ['true', 'Hand signals']]} onPick={value => { onChange({ signal: value === '' ? undefined : value === 'true' }) }} />
+      <FilterSelect label="Level" value={difficulty} options={anyOf(QUIZ_LEVEL_LABELS)} onPick={value => { onChange({ difficulty: difficultyOf.parse(value) }) }} />
+      <FilterSelect label="Indoor / outdoor" value={mode} options={anyOf(QUIZ_MODE_LABELS)} onPick={value => { onChange({ mode: modeOf.parse(value) }) }} />
+      <FilterSelect label="Type" value={String(signal)} options={anyOf({ false: 'Rules', true: 'Hand signals' })} onPick={value => { onChange({ signal: value === '' ? undefined : value === 'true' }) }} />
       <FilterSelect label="Status" value={status} options={[['', 'In use'], ['flagged', 'Flagged'], ['archived', 'Archived']]} onPick={value => { onChange({ status: statusOf.parse(value) }) }} />
     </FilterRow>
   )

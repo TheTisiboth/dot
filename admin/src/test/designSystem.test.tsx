@@ -7,6 +7,7 @@ import * as datePickerStories from '@/components/ui/datePicker.stories'
 import * as fullScreenStories from '@/components/ui/fullScreen.stories'
 import * as selectStories from '@/components/ui/select.stories'
 import * as timePickerStories from '@/components/ui/timePicker.stories'
+import * as yearlyDatePickerStories from '@/components/ui/yearlyDatePicker.stories'
 import { pick } from './render'
 
 const components = Object.keys(import.meta.glob(['../components/ui/*.tsx', '!../components/ui/*.stories.tsx']))
@@ -27,7 +28,8 @@ const { Default: LongCarousel, Few } = composeStories(carouselStories)
 const { Several, Alone } = composeStories(fullScreenStories)
 const { WithBlankOption } = composeStories(selectStories)
 const { OffTheQuarters } = composeStories(timePickerStories)
-const { Clearable, EveryYear } = composeStories(datePickerStories)
+const { Clearable } = composeStories(datePickerStories)
+const { EveryYear } = composeStories(yearlyDatePickerStories)
 
 test('a full-screen view turns with its buttons or the arrow keys, round past either end, and closes', () => {
   render(<Several />)

@@ -1,11 +1,10 @@
-import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { type z } from 'zod'
 import { PICTURE_TYPES, TACTIC_MODES, UPLOAD_MAX_MB, VIDEO_TYPES, tacticSchema } from '#contract'
-import { useAppForm } from '@/components/ui/form'
+import { checkedBy, useAppForm } from '@/components/ui/form'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -55,9 +54,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
   })
   const form = useAppForm({
     defaultValues: draft,
-    // Errors wait for the first Add or Save, then go as each field is fixed
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: tacticSchema },
+    ...checkedBy(tacticSchema),
     onSubmit: async ({ value }) => { await save.mutateAsync(tacticSchema.parse(value)) }
   })
 
@@ -132,10 +129,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
                         </Row>
                       ))}
                     </ul>
-                    <Button variant="outline" size="sm" className="self-start" onClick={() => { field.pushValue({ name: '', job: '' }) }}>
-                      <Plus aria-hidden className="size-4" />
-                      Add a role
-                    </Button>
+                    <Button variant="outline" size="sm" icon={Plus} className="self-start" onClick={() => { field.pushValue({ name: '', job: '' }) }}>Add a role</Button>
                     <field.Errors />
                   </>
                 )}
@@ -153,10 +147,7 @@ export function TacticForm({ draft, stored }: { draft: Draft; stored?: { id: num
                         </Row>
                       ))}
                     </ul>
-                    <Button variant="outline" size="sm" className="self-start" onClick={() => { field.pushValue({ label: '', url: '' }) }}>
-                      <Plus aria-hidden className="size-4" />
-                      Add a link
-                    </Button>
+                    <Button variant="outline" size="sm" icon={Plus} className="self-start" onClick={() => { field.pushValue({ label: '', url: '' }) }}>Add a link</Button>
                     <field.Errors />
                   </>
                 )}

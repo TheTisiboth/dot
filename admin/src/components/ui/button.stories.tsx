@@ -1,4 +1,5 @@
 import { type Meta, type StoryObj } from '@storybook/react-vite'
+import { Plus } from 'lucide-react'
 import { ActionIcon } from './actionIcon'
 import { Button } from './button'
 
@@ -14,6 +15,8 @@ export const Outline: Story = { args: { variant: 'outline', children: 'Back' } }
 export const Danger: Story = { args: { variant: 'danger', children: 'Delete' } }
 
 export const Small: Story = { args: { size: 'sm', children: 'Confirm' } }
+
+export const WithIcon: Story = { args: { variant: 'outline', size: 'sm', icon: Plus, children: 'Add a role' } }
 
 export const Remove: Story = { args: { variant: 'danger', size: 'icon', children: <ActionIcon action="remove" /> } }
 

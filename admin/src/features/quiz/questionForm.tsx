@@ -1,10 +1,9 @@
-import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate} from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { MODES, quizQuestionSchema } from '#contract'
 import { useCan } from '@/lib/auth'
-import { useAppForm } from '@/components/ui/form'
+import { checkedBy, useAppForm } from '@/components/ui/form'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Group } from '@/components/ui/group'
@@ -36,9 +35,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
   }))
   const form = useAppForm({
     defaultValues: draft,
-    // Errors wait for the first Add or Save, then go as each field is fixed
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: quizQuestionSchema },
+    ...checkedBy(quizQuestionSchema),
     onSubmit: async ({ value }) => {
       await submit.mutateAsync(stored ? { kind: 'update', question: { ...value, id: stored.id }, baseVersion: stored.version } : { kind: 'create', question: value })
     }
@@ -62,10 +59,7 @@ export function QuestionForm({ draft, stored }: { draft: QuestionDraft; stored?:
                     </div>
                   ))}
                   <options.Errors />
-                  <Button variant="outline" size="sm" className="self-start" onClick={() => { options.pushValue('') }}>
-                    <Plus aria-hidden className="size-4" />
-                    Add a wrong option
-                  </Button>
+                  <Button variant="outline" size="sm" icon={Plus} className="self-start" onClick={() => { options.pushValue('') }}>Add a wrong option</Button>
                 </div>
               )}
             </form.AppField>

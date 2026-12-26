@@ -7,7 +7,7 @@ import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@
 import { PillGroup } from '@/components/ui/pillGroup'
 import { Speech } from '@/components/ui/speech'
 import { Tabs, tab } from '@/components/ui/tabs'
-import { WEEKDAYS, formatDay, formatPercent } from '@/lib/format'
+import { WEEKDAYS, counted, formatDay, formatPercent } from '@/lib/format'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 type Attendance = ApiOutputs['attendance']
@@ -34,8 +34,6 @@ const myLook = ({ outcome, joined }: Training): Look => {
 
 // The players are known even when whether you were one is not
 const playersInText = (look: Look): string => look === 'unknown' ? 'Players in' : `Players in (${LOOKS[look].label.toLowerCase()})`
-
-const trainingsText = (count: number): string => `${count} ${count === 1 ? 'training' : 'trainings'}`
 
 /** From edge to edge: by default a line stops at the middle of the first and last bars. */
 function NeededLine({ points = [], ...curve }: CurveProps) {
@@ -72,7 +70,7 @@ function TeamSummary({ average, byWeekday }: Attendance['summary']) {
   return (
     <ul className="flex flex-col gap-1">
       <li className="text-lg font-bold">{`${average.toFixed(1)} players on average`}</li>
-      {byWeekday.map(({ weekday, trainings, average }) => <li key={weekday}>{`${WEEKDAYS[weekday]}: ${average.toFixed(1)} players on average (${trainingsText(trainings)})`}</li>)}
+      {byWeekday.map(({ weekday, trainings, average }) => <li key={weekday}>{`${WEEKDAYS[weekday]}: ${average.toFixed(1)} players on average (${counted(trainings, 'training')})`}</li>)}
     </ul>
   )
 }
@@ -81,7 +79,7 @@ function MySummary({ trainings, joined, byWeekday }: NonNullable<Attendance['min
   if (trainings === 0) return <p className="font-medium">The bot has none of your 👍 for these trainings.</p>
   return (
     <ul className="flex flex-col gap-1">
-      <li className="text-lg font-bold">{`You were in for ${joined} of ${trainingsText(trainings)} (${formatPercent(joined / trainings)})`}</li>
+      <li className="text-lg font-bold">{`You were in for ${joined} of ${counted(trainings, 'training')} (${formatPercent(joined / trainings)})`}</li>
       {byWeekday.map(({ weekday, trainings, joined }) => <li key={weekday}>{`${WEEKDAYS[weekday]}: ${joined} of ${trainings}`}</li>)}
     </ul>
   )

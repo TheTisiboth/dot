@@ -1,12 +1,13 @@
-import { revalidateLogic } from '@tanstack/react-form'
 import { keepPreviousData, useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { type z } from 'zod'
 import { extraTrainingSchema } from '#contract'
-import { DataTable, columnsOf, tableSearchSchema } from '@/components/ui/dataTable'
-import { useAppForm } from '@/components/ui/form'
+import { DataTable } from '@/components/ui/dataTable'
+import { columnsOf } from '@/components/ui/table/tableFeatures'
+import { tableSearchSchema } from '@/components/ui/table/tableSearch'
+import { checkedBy, useAppForm } from '@/components/ui/form'
 import { playersText } from '@/features/trainings/playersIn'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Refusal } from '@/components/ui/refusal'
@@ -16,7 +17,7 @@ import { Confirm } from '@/components/ui/confirm'
 import { DatePicker } from '@/components/ui/datePicker'
 import { Labelled } from '@/components/ui/labelled'
 import { Page } from '@/components/ui/page'
-import { Panel, PanelButtons } from '@/components/ui/panel'
+import { Panel } from '@/components/ui/panel'
 import { Pill } from '@/components/ui/pill'
 import { TRAINING_STATE_LABELS } from '@/features/trainings/labels'
 import { formatDateTime } from '@/lib/format'
@@ -70,24 +71,19 @@ function Change({ training, action, onDone }: { training: Training; action: Acti
   return (
     <form.AppForm>
       <Panel label={LABELS[action]}>
-        <form.Form className="contents">
+        <form.PanelForm action={LABELS[action]} pending={change.isPending} error={change.error} onBack={onDone}>
           <p className="w-full font-medium">{`${QUESTIONS[action]} ${formatDateTime(scheduledAt)}. ${training.announced ? ANNOUNCED : UNANNOUNCED[action]}`}</p>
           {action === 'cancel' && <form.AppField name="reason">{field => <field.TextField label="Reason, told to the team" optional />}</form.AppField>}
           {action === 'move' && (
             <>
               <form.AppField name="title">{field => <field.TextField label="Title, if it is not a usual training" placeholder="Testspiel vs Disc Devils" optional />}</form.AppField>
-              <form.AppField name="time">{field => <field.TextField label="New start time, same day" type="time" />}</form.AppField>
+              <form.AppField name="time">{field => <field.TimeField label="New start time, same day" />}</form.AppField>
               <form.AppField name="place">{field => <field.TextField label="New place" placeholder="Name of the place" />}</form.AppField>
               <form.AppField name="link">{field => <field.TextField label="Map link of the new place" type="url" optional />}</form.AppField>
               <p className="w-full text-muted-foreground">Leave blank what doesn't change.</p>
             </>
           )}
-          <PanelButtons>
-            <Button type="submit" size="sm" disabled={change.isPending}>{LABELS[action]}</Button>
-            <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
-          </PanelButtons>
-          <Refusal error={change.error} className="w-full" />
-        </form.Form>
+        </form.PanelForm>
       </Panel>
     </form.AppForm>
   )
@@ -128,27 +124,21 @@ function ExtraTraining({ date, usual, onDone }: { date: string; usual: ApiOutput
   const draft: z.input<typeof extraTrainingFields> = { time: usual?.time ?? '', location: { name: usual?.location.name ?? '', url: usual?.location.url } }
   const form = useAppForm({
     defaultValues: draft,
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: extraTrainingFields },
+    ...checkedBy(extraTrainingFields),
     onSubmit: async ({ value }) => { await add.mutateAsync({ date, ...value }) }
   })
   return (
     <form.AppForm>
-      <form.Form className="contents">
+      <form.PanelForm action="Add the training" pending={!usual || add.isPending} error={add.error} onBack={onDone}>
         {usual && (
           <>
-            <form.AppField name="time">{field => <field.TextField label="Start time" type="time" />}</form.AppField>
+            <form.AppField name="time">{field => <field.TimeField label="Start time" />}</form.AppField>
             <form.AppField name="location.name">{field => <field.TextField label="Place" />}</form.AppField>
             <form.AppField name="location.url">{field => <field.TextField label="Map link" type="url" optional />}</form.AppField>
           </>
         )}
         <p className="w-full text-muted-foreground">The bot announces it 24h before. If it starts sooner than that, use "Announce now" in the list.</p>
-        <PanelButtons>
-          <Button type="submit" size="sm" disabled={!usual || add.isPending}>Add the training</Button>
-          <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
-        </PanelButtons>
-        <Refusal error={add.error} className="w-full" />
-      </form.Form>
+      </form.PanelForm>
     </form.AppForm>
   )
 }
@@ -230,10 +220,7 @@ function Trainings() {
     <Page
       title="Trainings"
       actions={(
-        <Button size="sm" aria-expanded={adding} onClick={() => { setAdding(!adding) }}>
-          <Plus aria-hidden className="size-4" />
-          Add a training
-        </Button>
+        <Button size="sm" icon={Plus} aria-expanded={adding} onClick={() => { setAdding(!adding) }}>Add a training</Button>
       )}
     >
       {adding && <AddTraining onDone={() => { setAdding(false) }} />}

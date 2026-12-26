@@ -1,5 +1,5 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
 import { Clock, Globe, Pencil, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useCan } from '@/lib/auth'
@@ -9,7 +9,8 @@ import { PlayerLists } from '@/features/tournaments/playerLists'
 import { NotFound } from '@/app/notFound'
 import { AVAILABILITY_TONES, Applicants, Deadline, STATUS_TONES, type Tournament, When, Where, canApply, isPast } from '@/features/tournaments/tournamentSummary'
 import { Refusal } from '@/components/ui/refusal'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { ButtonAnchor, ButtonLink } from '@/components/ui/buttonLink'
 import { Card } from '@/components/ui/card'
 import { Confirm } from '@/components/ui/confirm'
 import { Fact, Facts } from '@/components/ui/facts'
@@ -107,10 +108,7 @@ function Details({ details: { division, format, surface, level, teamFee, playerF
           {links.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {links.map(({ url, label, icon: Icon }) => (
-                <a key={label} href={url ?? undefined} target="_blank" rel="noreferrer" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                  <Icon aria-hidden className="size-4" />
-                  {label}
-                </a>
+                <ButtonAnchor key={label} href={url ?? undefined} target="_blank" rel="noreferrer" variant="outline" size="sm" icon={Icon}>{label}</ButtonAnchor>
               ))}
             </div>
           )}
@@ -150,15 +148,9 @@ function TournamentPage() {
       beside={<StatusSelect id={tournament.id} status={tournament.status} />}
       actions={(
         <>
-          <Link to="/tournaments/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            <Pencil aria-hidden className="size-4" />
-            Edit
-          </Link>
+          <ButtonLink to="/tournaments/edit/$id" params={{ id }} variant="outline" size="sm" icon={Pencil}>Edit</ButtonLink>
           {can('deleteTournaments') && (
-            <Button variant="danger" size="sm" aria-expanded={deleting} onClick={() => { setDeleting(!deleting) }}>
-              <Trash2 aria-hidden className="size-4" />
-              Delete
-            </Button>
+            <Button variant="danger" size="sm" icon={Trash2} aria-expanded={deleting} onClick={() => { setDeleting(!deleting) }}>Delete</Button>
           )}
         </>
       )}

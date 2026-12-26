@@ -543,7 +543,7 @@ calendars ignore the panel's colours and font, and look different on every phone
 - Every table is a `DataTable`: on a phone its rows become a list, sorted with a select. An empty list says so
   in a `Speech`.
 - Each component has its stories next to it (`button.stories.tsx`), shown by Storybook
-  (`npm run storybook -w admin`).
+  (`npm run storybook -w admin`). The parts of a big one are in a folder of their own (`table/`, `fields/`, `calendar/`), shown by its stories.
 - Popups (lists, calendars) come from Radix and react-day-picker, for the keyboard and screen readers;
   a native input that CSS fully reaches (text, number, checkbox, radio) keeps its element and takes our look.
 

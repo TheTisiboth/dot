@@ -6,13 +6,13 @@ import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@
 import { Fact, Facts } from '@/components/ui/facts'
 import { Speech } from '@/components/ui/speech'
 import { QUIZ_LEVEL_LABELS, formatVotes } from './labels'
-import { formatPercent, formatShortDate } from '@/lib/format'
+import { counted, formatPercent, formatShortDate } from '@/lib/format'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 type Progress = ApiOutputs['quizProgress']
 type Quiz = Progress['quizzes'][number]
 
-const quizzesText = (count: number): string => `${count} ${count === 1 ? 'quiz' : 'quizzes'}`
+const quizzesText = (count: number): string => counted(count, 'quiz', 'quizzes')
 
 /** Compared as shown: 58% against 58% is the same, whatever the decimals. */
 const changeText = (rate: number, previousRate: number): string => {

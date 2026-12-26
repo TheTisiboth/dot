@@ -4,12 +4,11 @@ import { CalendarDays, CircleQuestionMark, Plus } from 'lucide-react'
 import { z } from 'zod'
 import { MyAnswer } from '@/features/tournaments/myAnswer'
 import { Headcount, StatusBadge, type Tournament, TournamentSummary, isPast, myAnswer, toAnswer } from '@/features/tournaments/tournamentSummary'
-import { buttonVariants } from '@/components/ui/button'
+import { ButtonLink } from '@/components/ui/buttonLink'
 import { Card, CardTitle } from '@/components/ui/card'
-import { FilterSelect, Filters } from '@/components/ui/filters'
+import { FilterSelect, Filters, anyOf } from '@/components/ui/filters'
 import { Page } from '@/components/ui/page'
 import { SectionTitle } from '@/components/ui/sectionTitle'
-import { type Option } from '@/components/ui/select'
 import { Speech } from '@/components/ui/speech'
 import { Tabs, tab } from '@/components/ui/tabs'
 import { APPLICATION_LABELS, AVAILABILITY_LABELS } from '@/features/tournaments/labels'
@@ -31,8 +30,8 @@ export const Route = createFileRoute('/tournaments/')({
 
 type Answer = z.infer<typeof searchSchema>['answer']
 
-const ANSWER_OPTIONS: Option[] = [['', 'Any'], ['open', 'To answer'], ...Object.entries(AVAILABILITY_LABELS)]
-const STATUS_OPTIONS: Option[] = [['', 'Any'], ...Object.entries(APPLICATION_LABELS)]
+const ANSWER_OPTIONS = anyOf({ open: 'To answer', ...AVAILABILITY_LABELS })
+const STATUS_OPTIONS = anyOf(APPLICATION_LABELS)
 
 const answered = (answer: Answer) => (tournament: Tournament): boolean =>
   answer === undefined || (answer === 'open' ? toAnswer(tournament) : myAnswer(tournament) === answer)
@@ -59,7 +58,7 @@ function TournamentCard({ tournament }: { tournament: Tournament }) {
         <div className="mt-auto flex flex-col items-start gap-3 border-t border-border pt-3">
           <Headcount {...tournament} />
           {!isPast(tournament) && <MyAnswer tournament={tournament} />}
-          <Link to="/tournaments/$id" params={{ id: String(id) }} aria-label={`See players and details of ${name}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>See players and details</Link>
+          <ButtonLink to="/tournaments/$id" params={{ id: String(id) }} aria-label={`See players and details of ${name}`} variant="outline" size="sm">See players and details</ButtonLink>
         </div>
       </Card>
     </li>
@@ -82,14 +81,8 @@ function Tournaments() {
       title="Tournaments"
       actions={(
         <>
-          <Link to="/calendar" search={{ month: nextMonth }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            <CalendarDays aria-hidden className="size-4" />
-            Month view
-          </Link>
-          <Link to="/tournaments/new" className={buttonVariants({ size: 'sm' })}>
-            <Plus aria-hidden className="size-4" />
-            Add a tournament
-          </Link>
+          <ButtonLink to="/calendar" search={{ month: nextMonth }} variant="outline" size="sm" icon={CalendarDays}>Month view</ButtonLink>
+          <ButtonLink to="/tournaments/new" size="sm" icon={Plus}>Add a tournament</ButtonLink>
         </>
       )}
     >

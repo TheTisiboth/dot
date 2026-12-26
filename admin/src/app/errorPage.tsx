@@ -1,8 +1,8 @@
 import { ORPCError } from '@orpc/client'
-import { type ErrorComponentProps, Link, useLocation } from '@tanstack/react-router'
+import { type ErrorComponentProps, useLocation } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import clubDisc from '@/assets/clubDisc.svg'
-import { buttonVariants } from '@/components/ui/button'
+import { ButtonAnchor, ButtonLink } from '@/components/ui/buttonLink'
 import { Page } from '@/components/ui/page'
 import { Speech } from '@/components/ui/speech'
 import { inTelegram } from './telegramApp'
@@ -35,7 +35,7 @@ export function RootError({ error }: ErrorComponentProps) {
         <p lang="de" className="text-lg text-balance">Alles für den Dackel, alles für den Club</p>
         <p>Trainings, tournaments, tactics and the rules quiz, for members of the team chat.</p>
         {/* Inside Telegram, its login page cannot hand over to the app it is already in: the bot's Mini App knows who opens it */}
-        <a href={`${inTelegram() ? '/auth/telegram-app' : '/auth/login'}?to=${encodeURIComponent(href)}`} className={buttonVariants()}>Log in with Telegram</a>
+        <ButtonAnchor href={`${inTelegram() ? '/auth/telegram-app' : '/auth/login'}?to=${encodeURIComponent(href)}`}>Log in with Telegram</ButtonAnchor>
       </FrontDoor>
     )
   }
@@ -47,8 +47,8 @@ export function RootError({ error }: ErrorComponentProps) {
           <p>Ask a teammate to add you to it in Telegram, then try again.</p>
         </Speech>
         <div className="flex flex-wrap justify-center gap-2">
-          <a href={href} className={buttonVariants()}>Try again</a>
-          <a href="/auth/logout" className={buttonVariants({ variant: 'outline' })}>Log out</a>
+          <ButtonAnchor href={href}>Try again</ButtonAnchor>
+          <ButtonAnchor href="/auth/logout" variant="outline">Log out</ButtonAnchor>
         </div>
       </Centered>
     )
@@ -60,7 +60,7 @@ export function RootError({ error }: ErrorComponentProps) {
         <p>Check your connection and try again. If it keeps failing, send an admin this message:</p>
         <p className="text-sm text-muted-foreground wrap-anywhere">{error instanceof Error ? error.message : String(error)}</p>
       </Speech>
-      <a href={href} className={buttonVariants()}>Try again</a>
+      <ButtonAnchor href={href}>Try again</ButtonAnchor>
     </Centered>
   )
 }
@@ -69,7 +69,7 @@ export function RootError({ error }: ErrorComponentProps) {
 export function OpenInTab({ href }: { href: string }) {
   return (
     <FrontDoor>
-      <a href={href} target="_blank" rel="noopener" className={buttonVariants()}>Open the panel in a new tab</a>
+      <ButtonAnchor href={href} target="_blank" rel="noopener">Open the panel in a new tab</ButtonAnchor>
     </FrontDoor>
   )
 }
@@ -80,7 +80,7 @@ export function PageError(props: ErrorComponentProps) {
   return (
     <Page title="You do not have access to this page">
       <Speech><p>It is for trainers and admins. Need something changed there? Ask one of them.</p></Speech>
-      <Link to="/" className={`${buttonVariants()} self-start`}>Back to the overview</Link>
+      <ButtonLink to="/" className="self-start">Back to the overview</ButtonLink>
     </Page>
   )
 }

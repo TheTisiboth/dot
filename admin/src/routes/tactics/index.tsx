@@ -4,11 +4,10 @@ import { Plus } from 'lucide-react'
 import { z } from 'zod'
 import { SIDES, TACTIC_MODES } from '#contract'
 import { type Tactic, TacticCover, TacticPills } from '@/features/tactics/tacticSummary'
-import { buttonVariants } from '@/components/ui/button'
+import { ButtonLink } from '@/components/ui/buttonLink'
 import { Card, CardTitle } from '@/components/ui/card'
-import { FilterSelect, Filters, SearchFilter } from '@/components/ui/filters'
+import { FilterSelect, Filters, SearchFilter, anyOf } from '@/components/ui/filters'
 import { Page } from '@/components/ui/page'
-import { type Option } from '@/components/ui/select'
 import { Speech } from '@/components/ui/speech'
 import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/features/tactics/labels'
 import { useOrpc } from '@/lib/orpc'
@@ -27,9 +26,8 @@ export const Route = createFileRoute('/tactics/')({
   component: Tactics
 })
 
-const ANY: Option = ['', 'Any']
-const MODE_OPTIONS: Option[] = [ANY, ...Object.entries(TACTIC_MODE_LABELS)]
-const SIDE_OPTIONS: Option[] = [ANY, ...Object.entries(SIDE_LABELS)]
+const MODE_OPTIONS = anyOf(TACTIC_MODE_LABELS)
+const SIDE_OPTIONS = anyOf(SIDE_LABELS)
 
 const matches = ({ q = '', mode, side }: Search) => ({ details }: Tactic): boolean =>
   [details.title, details.summary, ...details.aliases, ...details.roles.map(({ name }) => name)].join('\n').toLowerCase().includes(q.trim().toLowerCase())
@@ -62,10 +60,7 @@ function Tactics() {
     <Page
       title="Tactics"
       actions={(
-        <Link to="/tactics/new" className={buttonVariants({ size: 'sm' })}>
-          <Plus aria-hidden className="size-4" />
-          Add a tactic
-        </Link>
+        <ButtonLink to="/tactics/new" size="sm" icon={Plus}>Add a tactic</ButtonLink>
       )}
     >
       <Filters>

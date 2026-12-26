@@ -1,8 +1,7 @@
-import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, useNavigate} from '@tanstack/react-router'
 import { tournamentSchema } from '#contract'
-import { useAppForm } from '@/components/ui/form'
+import { checkedBy, useAppForm } from '@/components/ui/form'
 import { Alert } from '@/components/ui/alert'
 import { Group } from '@/components/ui/group'
 import { Refusal } from '@/components/ui/refusal'
@@ -25,9 +24,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
   })
   const form = useAppForm({
     defaultValues: draft,
-    // Errors wait for the first Add or Save, then go as each field is fixed
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: tournamentSchema },
+    ...checkedBy(tournamentSchema),
     onSubmit: async ({ value }) => { await save.mutateAsync({ details: tournamentSchema.parse(value), withAnswers: value.withAnswers === true, captainIds: value.captainIds }) }
   })
 
@@ -46,9 +43,9 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
             <Group title="The tournament">
               <form.AppField name="name">{field => <field.TextField label="Name" />}</form.AppField>
               <div className="grid grid-cols-2 gap-3">
-                <form.AppField name="startDate">{field => <field.TextField label="First day" type="date" />}</form.AppField>
+                <form.AppField name="startDate">{field => <field.DateField label="First day" />}</form.AppField>
                 <form.Subscribe selector={state => state.values.startDate}>
-                  {startDate => <form.AppField name="endDate">{field => <field.TextField label="Last day" type="date" optional from={startDate} fallback={startDate} />}</form.AppField>}
+                  {startDate => <form.AppField name="endDate">{field => <field.DateField label="Last day" optional from={startDate} fallback={startDate} />}</form.AppField>}
                 </form.Subscribe>
               </div>
               <p className="text-sm text-muted-foreground">Two weekends? Add it twice, so each has its own players.</p>
@@ -57,7 +54,7 @@ export function TournamentForm({ draft, stored }: { draft: Draft; stored?: { id:
             </Group>
             <Group title="Our application">
               <form.AppField name="applicantIds">{field => <field.MembersField label="In charge of applying" members={members} hint="Not in the list? They need to log in to the panel once." />}</form.AppField>
-              <form.AppField name="applyBy">{field => <field.TextField label="Apply by" type="date" optional hint="Empty if not announced yet" />}</form.AppField>
+              <form.AppField name="applyBy">{field => <field.DateField label="Apply by" optional hint="Empty if not announced yet" />}</form.AppField>
               {!stored && <form.AppField name="withAnswers">{field => <field.CheckboxField label="Let the team answer in the tournament chat" hint="Unticked, the post there only announces it" />}</form.AppField>}
             </Group>
             {stored && stored.candidates.length > 0 && (
