@@ -6,6 +6,7 @@ import { useCan, useMe } from '@/lib/auth'
 import { RootError } from '@/app/errorPage'
 import { Logo } from '@/app/logo'
 import { buttonVariants } from '@/components/ui/button'
+import { ButtonLink } from '@/components/ui/buttonLink'
 import { Card } from '@/components/ui/card'
 import { MenuButton } from '@/components/ui/menuButton'
 import { Page } from '@/components/ui/page'
@@ -89,7 +90,7 @@ function NotFound() {
       <Card className="flex flex-col items-start gap-4 self-start">
         <img src={dackel} alt="Alles für den Dackel, alles für den Club" lang="de" className="w-md max-w-full" />
         <p className="text-base">The Dackel must have buried it.</p>
-        <Link to="/" className={buttonVariants()}>Back to the overview</Link>
+        <ButtonLink to="/">Back to the overview</ButtonLink>
       </Card>
     </Page>
   )

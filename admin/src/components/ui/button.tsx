@@ -1,4 +1,5 @@
 import { type VariantProps, cva } from 'class-variance-authority'
+import { type LucideIcon } from 'lucide-react'
 import { type ComponentProps } from 'react'
 
 /** A thick lower edge, as on a key: fields have the same outline, but not this. Gone while pressed. */
@@ -36,6 +37,14 @@ export const buttonVariants = cva(
   }
 )
 
-export function Button({ variant, size, className, type = 'button', ...props }: ComponentProps<'button'> & VariantProps<typeof buttonVariants>) {
-  return <button type={type} className={buttonVariants({ variant, size, className })} {...props} />
+/** How a button looks, its `icon` before its words. */
+export type ButtonLook = VariantProps<typeof buttonVariants> & { icon?: LucideIcon }
+
+export function Button({ variant, size, className, type = 'button', icon: Icon, children, ...props }: ComponentProps<'button'> & ButtonLook) {
+  return (
+    <button type={type} className={buttonVariants({ variant, size, className })} {...props}>
+      {Icon && <Icon aria-hidden className="size-4" />}
+      {children}
+    </button>
+  )
 }

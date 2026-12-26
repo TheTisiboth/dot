@@ -1,8 +1,9 @@
 import { DackelBar } from '@/components/ui/dackelBar'
+import { counted } from '@/lib/format'
 
 /** How many players are in and whether that is enough, in words. */
 export const playersText = (count: number, needed: number): string => {
-  const players = `${count} ${count === 1 ? 'player' : 'players'} in`
+  const players = `${counted(count, 'player')} in`
   return count >= needed ? `${players}, enough (${needed} needed)` : `${players}, ${needed - count} more needed (of ${needed})`
 }
 

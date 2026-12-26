@@ -1,11 +1,10 @@
-import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { availabilitySchema } from '#contract'
-import { useAppForm } from '@/components/ui/form'
+import { checkedBy, useAppForm } from '@/components/ui/form'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
-import { Panel, PanelButtons } from '@/components/ui/panel'
+import { Panel } from '@/components/ui/panel'
 import { PillGroup } from '@/components/ui/pillGroup'
 import { AVAILABILITY_LABELS, MATCHING_LABELS } from './labels'
 import { type ApiClient, useOrpc } from '@/lib/orpc'
@@ -41,8 +40,7 @@ function Choices({ name, shown, disabled, onPick }: { name: string; shown: Avail
 function AnswerForm({ name, draft, first, sending, onSend, onBack }: { name: string; draft: Draft; first: boolean; sending: boolean; onSend: (answer: Answer) => void; onBack: () => void }) {
   const form = useAppForm({
     defaultValues: draft,
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: availabilitySchema },
+    ...checkedBy(availabilitySchema),
     onSubmit: ({ value }) => { onSend(availabilitySchema.parse(value)) }
   })
   return (
@@ -52,14 +50,10 @@ function AnswerForm({ name, draft, first, sending, onSend, onBack }: { name: str
           <>
             <Choices name={name} shown={availability} disabled={sending} onPick={picked => { if (first && picked === 'out') onSend({ id: draft.id, availability: picked }); else form.setFieldValue('availability', picked) }} />
             <Panel label="Your answer">
-              <form.Form className="contents">
+              <form.PanelForm action="Save" pending={sending} onBack={onBack}>
                 {availability !== 'out' && <form.AppField name="matching">{field => <field.RadioField legend="You play as" labels={MATCHING_CHOICES} />}</form.AppField>}
                 <form.AppField name="note">{field => <field.TextField label="Note" placeholder="only Sunday" optional />}</form.AppField>
-                <PanelButtons>
-                  <Button type="submit" size="sm" disabled={sending}>Save</Button>
-                  <Button variant="outline" size="sm" onClick={onBack}>Back</Button>
-                </PanelButtons>
-              </form.Form>
+              </form.PanelForm>
             </Panel>
           </>
         )}

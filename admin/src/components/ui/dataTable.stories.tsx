@@ -1,6 +1,7 @@
 import { type Meta, type StoryObj } from '@storybook/react-vite'
 import { inRouter } from '../../../.storybook/inRouter'
-import { DataTable, columnsOf } from './dataTable'
+import { DataTable } from './dataTable'
+import { columnsOf } from './table/tableFeatures'
 
 const meta: Meta = { title: 'Design system/DataTable', decorators: [inRouter] }
 export default meta

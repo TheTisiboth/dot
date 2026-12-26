@@ -1,16 +1,15 @@
-import { revalidateLogic } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import { pickupSchema } from '#contract'
-import { useAppForm } from '@/components/ui/form'
+import { checkedBy, useAppForm } from '@/components/ui/form'
 import { MATCHING_CHOICES } from './myAnswer'
 import { ActionIcon } from '@/components/ui/actionIcon'
 import { Refusal } from '@/components/ui/refusal'
 import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Panel, PanelButtons } from '@/components/ui/panel'
+import { Panel } from '@/components/ui/panel'
 import { Pill } from '@/components/ui/pill'
 import { SectionTitle } from '@/components/ui/sectionTitle'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -106,14 +105,13 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
   const draft: Pickup = { id, name: '', availability: 'in' }
   const form = useAppForm({
     defaultValues: draft,
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: pickupSchema },
+    ...checkedBy(pickupSchema),
     onSubmit: async ({ value }) => { await add.mutateAsync(pickupSchema.parse(value)) }
   })
   return (
     <form.AppForm>
       <Panel label="Add a pickup">
-        <form.Form className="contents">
+        <form.PanelForm action="Add the player" pending={add.isPending} error={add.error} onBack={onDone}>
           <p className="w-full font-medium">Add a player who is not on the panel. Teammates answer for themselves.</p>
           <form.AppField name="name">{field => <field.TextField label="Name" />}</form.AppField>
           <form.AppField name="matching">{field => <field.RadioField legend="Plays as" labels={MATCHING_CHOICES} />}</form.AppField>
@@ -126,12 +124,7 @@ function AddPickup({ id, onDone }: { id: number; onDone: () => void }) {
               </label>
             )}
           </form.Field>
-          <PanelButtons>
-            <Button type="submit" size="sm" disabled={add.isPending}>Add the player</Button>
-            <Button variant="outline" size="sm" onClick={onDone}>Back</Button>
-          </PanelButtons>
-          <Refusal error={add.error} className="w-full" />
-        </form.Form>
+        </form.PanelForm>
       </Panel>
     </form.AppForm>
   )
@@ -159,10 +152,7 @@ export function PlayerLists({ tournament: { id, players, headcount } }: { tourna
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionTitle>Players</SectionTitle>
-        <Button size="sm" aria-expanded={adding} onClick={() => { setAdding(!adding) }}>
-          <Plus aria-hidden className="size-4" />
-          Add a pickup
-        </Button>
+        <Button size="sm" icon={Plus} aria-expanded={adding} onClick={() => { setAdding(!adding) }}>Add a pickup</Button>
       </div>
       {adding && <AddPickup id={id} onDone={() => { setAdding(false) }} />}
       <div className="grid gap-4 lg:grid-cols-3">

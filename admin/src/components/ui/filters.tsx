@@ -3,6 +3,9 @@ import { Input } from './input'
 import { Labelled } from './labelled'
 import { type Option, Select } from './select'
 
+/** The options of a filter by one of the `labels`' keys, Any first. */
+export const anyOf = (labels: Record<string, string>): Option[] => [['', 'Any'], ...Object.entries(labels)]
+
 /** The row over a list that says which of it to show; two by two on a phone. */
 export function Filters({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-2 items-end gap-3 *:min-w-0 *:has-[input]:col-span-full sm:flex sm:flex-wrap">{children}</div>

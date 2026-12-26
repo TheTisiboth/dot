@@ -1,6 +1,7 @@
 import { CalendarClock, CalendarDays, CircleCheck, CircleQuestionMark, CircleX, Disc3, MapPin, TriangleAlert, User } from 'lucide-react'
 import { Fragment } from 'react'
 import { IconLine } from '@/components/ui/iconLine'
+import { Place } from '@/components/ui/place'
 import { Pill } from '@/components/ui/pill'
 import { Tooltip } from '@/components/ui/tooltip'
 import { APPLICATION_LABELS, DIVISION_LABELS, FORMAT_LABELS, LEVEL_LABELS, MATCHING_LABELS, SURFACE_LABELS } from './labels'
@@ -131,7 +132,7 @@ export function When({ details: { startDate, endDate } }: Pick<Tournament, 'deta
 }
 
 export function Where({ details: { location, locationUrl } }: Pick<Tournament, 'details'>) {
-  return <IconLine icon={MapPin} className="font-medium">{locationUrl ? <a href={locationUrl} target="_blank" rel="noreferrer" title="Open the map" className="link">{location}</a> : location}</IconLine>
+  return <IconLine icon={MapPin} className="font-medium"><Place name={location} url={locationUrl} /></IconLine>
 }
 
 /** When, where, how it is played, and the application. */

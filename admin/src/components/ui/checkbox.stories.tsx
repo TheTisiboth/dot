@@ -1,5 +1,5 @@
 import { type Meta, type StoryObj } from '@storybook/react-vite'
-import { Checkbox, Radio } from './checkbox'
+import { Checkbox, CheckboxLine, Radio } from './checkbox'
 
 const meta: Meta<typeof Checkbox> = { title: 'Design system/Checkbox', component: Checkbox }
 export default meta
@@ -40,3 +40,5 @@ export const Radios: Story = {
     </fieldset>
   )
 }
+
+export const WithHint: Story = { render: () => <CheckboxLine label="Remind the team to apply" hint="Only while the team has not applied yet." defaultChecked /> }

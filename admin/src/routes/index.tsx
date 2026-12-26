@@ -10,7 +10,7 @@ import { Pill } from '@/components/ui/pill'
 import { Speech } from '@/components/ui/speech'
 import { formatVotes } from '@/features/quiz/labels'
 import { TRAINING_STATE_LABELS } from '@/features/trainings/labels'
-import { formatDateTime } from '@/lib/format'
+import { counted, formatDateTime } from '@/lib/format'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 
 export const Route = createFileRoute('/')({
@@ -32,8 +32,6 @@ const FLAGGED = { status: 'flagged' } as const
 const POSTED = 'Posted in the team chat'
 const HEALTH_LABELS = { ok: 'working', down: 'not working', disabled: 'off' }
 const HEALTH_TONES = { ok: 'success', down: 'danger', disabled: 'neutral' } as const
-
-const counted = (count: number, noun: string): string => `${count === 0 ? 'No' : count} ${noun}${count === 1 ? '' : 's'}`
 
 const checkText = (check: Check, condition: string): string => {
   if (!check) return 'planned once the announcement is posted'
@@ -142,8 +140,8 @@ function ReviewCard() {
   return (
     <Card className="flex flex-col gap-1.5">
       <CardTitle icon={ClipboardCheck}>Quiz review</CardTitle>
-      <Link to="/requests" className="link">{`${counted(waiting, 'change')} waiting for a review`}</Link>
-      <Link to="/quiz" search={FLAGGED} className="link">{counted(flagged, 'flagged question')}</Link>
+      <Link to="/requests" className="link">{`${counted(waiting || 'No', 'change')} waiting for a review`}</Link>
+      <Link to="/quiz" search={FLAGGED} className="link">{counted(flagged || 'No', 'flagged question')}</Link>
     </Card>
   )
 }

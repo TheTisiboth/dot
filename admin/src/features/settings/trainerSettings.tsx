@@ -7,7 +7,7 @@ import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberT
 import { useSettingsForm } from './useSettingsForm'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { CheckboxLine } from '@/components/ui/checkbox'
 import { Folder, folderTab } from '@/components/ui/folder'
 import { daysUntil, formatDays } from '@/lib/format'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
@@ -113,19 +113,18 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
           >
             <form.AppField name="trainingBreak">
               {field => (
-                <label className="flex items-start gap-2 text-sm">
-                  <Checkbox checked={field.state.value !== undefined} onChange={event => { field.handleChange(event.target.checked ? { from: '', to: '' } : undefined) }} className="mt-0.5" />
-                  <span className="flex flex-col">
-                    No trainings between two dates
-                    <span className="text-muted-foreground">For holidays: nothing is planned or announced on those days.</span>
-                  </span>
-                </label>
+                <CheckboxLine
+                  label="No trainings between two dates"
+                  hint="For holidays: nothing is planned or announced on those days."
+                  checked={field.state.value !== undefined}
+                  onChange={event => { field.handleChange(event.target.checked ? { from: '', to: '' } : undefined) }}
+                />
               )}
             </form.AppField>
             {trainingBreak && (
               <div className="flex flex-wrap gap-4 pl-6">
-                <form.AppField name="trainingBreak.from">{field => <field.TextField type="date" label="First day without training" />}</form.AppField>
-                <form.AppField name="trainingBreak.to">{field => <field.TextField type="date" label="Last day without training" from={trainingBreak.from} />}</form.AppField>
+                <form.AppField name="trainingBreak.from">{field => <field.DateField label="First day without training" />}</form.AppField>
+                <form.AppField name="trainingBreak.to">{field => <field.DateField label="Last day without training" from={trainingBreak.from} />}</form.AppField>
               </div>
             )}
             <Folder
@@ -145,15 +144,12 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
                     {practices.state.value.map((_, index) => (
                       <div key={`practice-${String(index)}`} className="flex flex-wrap items-end gap-3">
                         <form.AppField name={`seasons.${season}.practices[${index}].day`}>{field => <field.WeekdayField label="Day" />}</form.AppField>
-                        <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeField label="Start time" />}</form.AppField>
+                        <form.AppField name={`seasons.${season}.practices[${index}].time`}>{field => <field.TimeOfDayField label="Start time" />}</form.AppField>
                         <Button variant="danger" size="sm" onClick={() => { practices.removeValue(index) }}>Remove</Button>
                       </div>
                     ))}
                     <practices.Errors />
-                    <Button variant="outline" size="sm" className="self-start" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }}>
-                      <Plus aria-hidden className="size-4" />
-                      Add a weekly training
-                    </Button>
+                    <Button variant="outline" size="sm" icon={Plus} className="self-start" onClick={() => { practices.pushValue({ day: 0, time: { hour: 19, minute: 0 } }) }}>Add a weekly training</Button>
                   </fieldset>
                 )}
               </form.AppField>

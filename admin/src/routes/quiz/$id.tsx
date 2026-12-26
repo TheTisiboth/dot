@@ -5,12 +5,13 @@ import { useState } from 'react'
 import { NotFound } from '@/app/notFound'
 import { BackLink } from '@/components/ui/backLink'
 import { ArchiveQuestion } from '@/features/quiz/archiveQuestion'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { ButtonLink } from '@/components/ui/buttonLink'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Page } from '@/components/ui/page'
-import { Link, createFileRoute, notFound } from '@tanstack/react-router'
+import { createFileRoute, notFound } from '@tanstack/react-router'
 import { FLAG_REASON_LABELS } from '@/features/quiz/labels'
-import { formatDateTime } from '@/lib/format'
+import { counted, formatDateTime } from '@/lib/format'
 import { useOrpc } from '@/lib/orpc'
 
 export const Route = createFileRoute('/quiz/$id')({
@@ -39,21 +40,15 @@ function QuizQuestion() {
       beside={<code className="text-xs text-muted-foreground">{question.id}</code>}
       actions={(
         <>
-          <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            <Pencil aria-hidden className="size-4" />
-            Edit
-          </Link>
-          <Button variant="outline" size="sm" aria-expanded={archiving} onClick={() => { setArchiving(!archiving) }}>
-            <ArchiveIcon aria-hidden className="size-4" />
-            {archived ? 'Unarchive' : 'Archive'}
-          </Button>
+          <ButtonLink to="/quiz/edit/$id" params={{ id }} variant="outline" size="sm" icon={Pencil}>Edit</ButtonLink>
+          <Button variant="outline" size="sm" icon={ArchiveIcon} aria-expanded={archiving} onClick={() => { setArchiving(!archiving) }}>{archived ? 'Unarchive' : 'Archive'}</Button>
         </>
       )}
     >
       {archiving && <ArchiveQuestion id={id} version={version} archived={archived} onDone={() => { setArchiving(false) }} />}
       {question.flags.length > 0 && (
         <Card aria-label="Flags">
-          <CardTitle>{question.flags.length === 1 ? '🚩 Flagged by 1 person' : `🚩 Flagged by ${question.flags.length} people`}</CardTitle>
+          <CardTitle>{`🚩 Flagged by ${counted(question.flags.length, 'person', 'people')}`}</CardTitle>
           <ul>{question.flags.map(({ reason, flaggedAt }) => <li key={`${reason} ${flaggedAt.getTime()}`}>{`${FLAG_REASON_LABELS[reason]}, ${formatDateTime(flaggedAt)}`}</li>)}</ul>
           <p className="text-muted-foreground">Flags clear once the question is edited or archived.</p>
         </Card>

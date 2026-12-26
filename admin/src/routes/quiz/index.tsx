@@ -4,10 +4,13 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { DIFFICULTIES, MODES } from '#contract'
 import { ArchiveQuestion } from '@/features/quiz/archiveQuestion'
-import { DataTable, columnsOf, tableSearchSchema } from '@/components/ui/dataTable'
+import { DataTable } from '@/components/ui/dataTable'
+import { columnsOf } from '@/components/ui/table/tableFeatures'
+import { tableSearchSchema } from '@/components/ui/table/tableSearch'
 import { type Filters, QuizFilters, matchesFilters, quizFiltersSchema } from '@/features/quiz/quizFilters'
 import { ActionIcon } from '@/components/ui/actionIcon'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { ButtonLink } from '@/components/ui/buttonLink'
 import { Page } from '@/components/ui/page'
 import { Speech } from '@/components/ui/speech'
 import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from '@/features/quiz/labels'
@@ -54,7 +57,7 @@ function QuizTable() {
       header: 'Actions',
       cell: ({ row: { original: { id, archived } } }) => (
         <span className="flex gap-2">
-          <Link to="/quiz/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'icon' })}><ActionIcon action="edit" /></Link>
+          <ButtonLink to="/quiz/edit/$id" params={{ id }} variant="outline" size="icon"><ActionIcon action="edit" /></ButtonLink>
           <Button variant="outline" size="icon" onClick={() => { setArchiving(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>
         </span>
       )
@@ -65,10 +68,7 @@ function QuizTable() {
     <Page
       title="Quiz"
       actions={(
-        <Link to="/quiz/new" className={buttonVariants({ size: 'sm' })}>
-          <Plus aria-hidden className="size-4" />
-          Add a question
-        </Link>
+        <ButtonLink to="/quiz/new" size="sm" icon={Plus}>Add a question</ButtonLink>
       )}
     >
       <QuizFilters filters={filters} onChange={refine} />

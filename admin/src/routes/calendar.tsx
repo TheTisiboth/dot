@@ -6,6 +6,7 @@ import { ANSWERED } from '@/features/tournaments/myAnswer'
 import { AvailabilityIcon, type Tournament } from '@/features/tournaments/tournamentSummary'
 import { buttonVariants } from '@/components/ui/button'
 import { Page } from '@/components/ui/page'
+import { Place } from '@/components/ui/place'
 import { Pill } from '@/components/ui/pill'
 import { SectionTitle } from '@/components/ui/sectionTitle'
 import { Speech } from '@/components/ui/speech'
@@ -52,15 +53,14 @@ const monthDays = (month: string, trainings: Training[], tournaments: Tournament
 
 const ENTRY = 'rounded-control px-2 py-1 text-xs wrap-anywhere'
 
-function TrainingEntry({ training: { startsAt, location: { name, url }, cancelled, cancelReason, title = 'Training' } }: { training: Training }) {
-  const place = url ? <a href={url} target="_blank" rel="noreferrer" title="Open the map" className="link">{name}</a> : name
+function TrainingEntry({ training: { startsAt, location, cancelled, cancelReason, title = 'Training' } }: { training: Training }) {
   return (
     <p className={`${ENTRY} bg-muted`}>
       {cancelled && <span className="mb-1 block"><Pill tone="danger">Cancelled</Pill></span>}
       <span className={cancelled ? 'line-through' : ''}>
         <strong>{`${formatTime(startsAt)} ${title}`}</strong>
         {' · '}
-        {place}
+        <Place {...location} />
       </span>
       {cancelReason && (
         <span className="mt-1 block">

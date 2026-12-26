@@ -1,5 +1,5 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
 import { Link as LinkIcon, Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useCan } from '@/lib/auth'
@@ -7,7 +7,8 @@ import { BackLink } from '@/components/ui/backLink'
 import { Gallery } from '@/features/tactics/gallery'
 import { NotFound } from '@/app/notFound'
 import { type Tactic, TacticPills } from '@/features/tactics/tacticSummary'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { ButtonLink } from '@/components/ui/buttonLink'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Confirm } from '@/components/ui/confirm'
 import { Page } from '@/components/ui/page'
@@ -96,15 +97,9 @@ function TacticPage() {
       beside={<TacticPills {...tactic.details} />}
       actions={(
         <>
-          <Link to="/tactics/edit/$id" params={{ id }} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-            <Pencil aria-hidden className="size-4" />
-            Edit
-          </Link>
+          <ButtonLink to="/tactics/edit/$id" params={{ id }} variant="outline" size="sm" icon={Pencil}>Edit</ButtonLink>
           {can('deleteTactics') && (
-            <Button variant="danger" size="sm" aria-expanded={deleting} onClick={() => { setDeleting(!deleting) }}>
-              <Trash2 aria-hidden className="size-4" />
-              Delete
-            </Button>
+            <Button variant="danger" size="sm" icon={Trash2} aria-expanded={deleting} onClick={() => { setDeleting(!deleting) }}>Delete</Button>
           )}
         </>
       )}
