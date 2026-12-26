@@ -2,7 +2,7 @@ import { CalendarDays, ChartColumn, CircleQuestionMark, Dumbbell, House, Inbox, 
 import { type Permission } from '@/lib/auth'
 import { type FileRouteTypes } from '@/routeTree.gen'
 
-interface MenuEntry {
+export interface MenuEntry {
   to: FileRouteTypes['to'];
   label: string;
   icon: LucideIcon;

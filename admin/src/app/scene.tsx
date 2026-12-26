@@ -1,56 +1,31 @@
 import { useLocation } from '@tanstack/react-router'
 import { useState } from 'react'
-import disc from '@/assets/disc.svg'
-import dog from '@/assets/dog.svg'
 import gate from '@/assets/gate.svg'
 import hedge from '@/assets/hedge.svg'
 import tram from '@/assets/tram.svg'
 import waterTower from '@/assets/waterTower.svg'
-import { Kite } from './kite'
 import { Bubble } from '@/components/ui/bubble'
+import { DogAndDisc } from './dogAndDisc'
+import { Kite } from './kite'
 import { MENU } from './menu'
 
-const FIRST_THROW_SECONDS = 0.6
-const FLIGHT_SECONDS = 2
-/** The dog moves this long before the disc leaves, or lands. */
-const SWING_SECONDS = 0.4
-const pauseSeconds = () => 10 + Math.random() * 30
-
-/** The dog catches the disc and, a while later, throws it back: the end of a flight plans the next one, a tap on the dog starts it now, and makes it bark. */
-function DogAndDisc() {
-  const [{ caught, pause, flying, taps }, setFlight] = useState({ caught: false, pause: FIRST_THROW_SECONDS, flying: false, taps: 0 })
-  const [barks, setBarks] = useState(0)
+/** In front of the page, it drives to the stop of the open one, and further when tapped. */
+function Tram() {
+  const stop = useLocation({ select: ({ pathname }) => MENU.findIndex(({ to }) => to.split('/')[1] === pathname.split('/')[1]) })
+  const [rides, setRides] = useState(0)
   return (
-    <>
-      <img
-        key={`dog ${taps}`}
-        src={dog}
-        alt=""
-        onClick={() => {
-          setBarks(barks + 1)
-          if (!flying) setFlight({ caught, pause: SWING_SECONDS, flying, taps: taps + 1 })
-        }}
-        className={`pointer-events-auto absolute bottom-28 left-5 w-22 cursor-pointer motion-safe:transition-[rotate] motion-safe:hover:-rotate-6 ${caught ? 'motion-safe:animate-toss' : 'motion-safe:animate-catch'}`}
-        style={{ animationDelay: `${(caught ? pause : pause + FLIGHT_SECONDS) - SWING_SECONDS}s` }}
-      />
-      <img
-        key={`disc ${taps}`}
-        src={disc}
-        alt=""
-        className={`absolute bottom-36 left-24 w-16 ${caught ? 'motion-safe:animate-fly-out' : 'motion-safe:animate-fly-in'}`}
-        style={{ animationDelay: `${pause}s` }}
-        onAnimationStart={() => { setFlight({ caught, pause, flying: true, taps }) }}
-        onAnimationEnd={() => { setFlight({ caught: !caught, pause: pauseSeconds(), flying: false, taps }) }}
-      />
-      {barks > 0 && <Bubble key={`bark ${barks}`} text="Wuff!" className="bottom-50 left-22" />}
-    </>
+    <div
+      onClick={() => { setRides(rides + 1) }}
+      className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 h-14 cursor-pointer bg-size-[auto_100%] bg-repeat-x ease-in-out motion-safe:transition-[background-position] motion-safe:duration-1500"
+      style={{ backgroundImage: `url("${tram}")`, backgroundPositionX: `${stop * -18 - rides * 40}rem` }}
+    >
+      {rides > 0 && <Bubble key={rides} text="Ding ding!" className="bottom-full left-1/2 -translate-x-1/2" />}
+    </div>
   )
 }
 
-/** The scene of the team jersey, along the bottom of the window: the tram, in front of the page, drives to the stop of the open one, and further when tapped. */
+/** The scene of the team jersey, along the bottom of the window. */
 export function Scene() {
-  const stop = useLocation({ select: ({ pathname }) => MENU.findIndex(({ to }) => to.split('/')[1] === pathname.split('/')[1]) })
-  const [rides, setRides] = useState(0)
   return (
     <div aria-hidden className="pointer-events-none">
       {/* At the end of the page, never behind the content, which stands on the same green */}
@@ -61,13 +36,7 @@ export function Scene() {
         <DogAndDisc />
         <Kite />
       </div>
-      <div
-        onClick={() => { setRides(rides + 1) }}
-        className="pointer-events-auto fixed inset-x-0 bottom-0 z-10 h-14 cursor-pointer bg-size-[auto_100%] bg-repeat-x ease-in-out motion-safe:transition-[background-position] motion-safe:duration-1500"
-        style={{ backgroundImage: `url("${tram}")`, backgroundPositionX: `${stop * -18 - rides * 40}rem` }}
-      >
-        {rides > 0 && <Bubble key={rides} text="Ding ding!" className="bottom-full left-1/2 -translate-x-1/2" />}
-      </div>
+      <Tram />
     </div>
   )
 }

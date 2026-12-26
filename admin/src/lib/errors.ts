@@ -11,3 +11,6 @@ export const errorText = (error: Error): string => issuesOf(error)?.map(({ messa
 /** The same for a form of many fields: each message after its field's path. */
 export const fieldErrorsText = (error: Error): string =>
   issuesOf(error)?.map(({ message, path }) => `${path?.join('.') ?? ''}: ${message}`).join('; ') ?? error.message
+
+/** Whether the API refused with this `code`. */
+export const isRefusedWith = (error: unknown, code: 'UNAUTHORIZED' | 'FORBIDDEN' | 'NOT_FOUND'): boolean => error instanceof ORPCError && error.code === code

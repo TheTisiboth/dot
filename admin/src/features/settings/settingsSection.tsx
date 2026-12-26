@@ -3,18 +3,7 @@ import { ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { Card } from '@/components/ui/card'
 import { SectionTitle } from '@/components/ui/sectionTitle'
-
-export const SECTIONS = ['trainings', 'quiz', 'tournaments', 'season', 'data', 'calendar'] as const
-export type SectionName = typeof SECTIONS[number]
-
-const isUnder = (path: string, prefixes: readonly string[]): boolean => prefixes.some(prefix => path === prefix || path.startsWith(`${prefix}.`) || path.startsWith(`${prefix}[`))
-
-/** Whether a field under one of `prefixes` is invalid, from a form's errors. */
-export const isInvalid = (errors: readonly unknown[], prefixes: readonly string[]): boolean =>
-  errors.flatMap(error => Object.keys(error ?? {})).some(path => isUnder(path, prefixes))
-
-/** A number in a summary, which shows the fields before they are checked: one may be blank. */
-export const numberText = (value: number): string => Number.isNaN(value) ? '…' : String(value)
+import { type SectionName } from './sections'
 
 /** Settings that go together, on one list with the others. */
 export function SettingsSections({ title, children }: { title: string; children: ReactNode }) {
@@ -23,6 +12,16 @@ export function SettingsSections({ title, children }: { title: string; children:
       <SectionTitle>{title}</SectionTitle>
       <Card className="divide-y divide-border py-1 sm:py-1">{children}</Card>
     </section>
+  )
+}
+
+/** Opens the section `name`, or closes it, in the page's address. */
+function Opener({ name, open, children }: { name: SectionName; open: boolean; children: ReactNode }) {
+  return (
+    <Link to="/settings" search={previous => ({ ...previous, section: open ? undefined : name })} replace resetScroll={false} aria-expanded={open} className="flex min-w-0 flex-1 gap-2 rounded-control">
+      <ChevronRight aria-hidden className={`mt-1 size-4 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+      {children}
+    </Link>
   )
 }
 
@@ -52,17 +51,15 @@ export function SettingsSection({ title, summary, toggle, name, opened, invalid 
   return (
     <section aria-label={title} className="py-4">
       <div className="flex items-start justify-between gap-3">
-        {name
-          ? (
-              <Link to="/settings" search={previous => ({ ...previous, section: open ? undefined : name })} replace resetScroll={false} aria-expanded={open} className="flex min-w-0 flex-1 gap-2 rounded-control">
-                <ChevronRight aria-hidden className={`mt-1 size-4 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
-                {heading}
-              </Link>
-            )
-          : <div className="min-w-0 flex-1 pl-6">{heading}</div>}
+        {name ? <Opener name={name} open={open}>{heading}</Opener> : <div className="min-w-0 flex-1 pl-6">{heading}</div>}
         {toggle}
       </div>
       {open && <div className="flex flex-col gap-4 pt-4 pl-6">{children}</div>}
     </section>
   )
+}
+
+/** Settings that count only with the checkbox above them: hidden once it is off, unless one is what Save refuses. */
+export function Dependent({ enabled, invalid, children }: { enabled: boolean; invalid: boolean; children: ReactNode }) {
+  return (enabled || invalid) && <div className="pl-6">{children}</div>
 }

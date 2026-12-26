@@ -1,7 +1,8 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useStore } from '@tanstack/react-form'
 import { botSettingsSchema } from '#contract'
-import { type SectionName, SettingsSection, SettingsSections, isInvalid, numberText } from './settingsSection'
+import { type SectionName, isInvalid, numberText } from './sections'
+import { SettingsSection, SettingsSections } from './settingsSection'
 import { useSettingsForm } from './useSettingsForm'
 import { useOrpc } from '@/lib/orpc'
 

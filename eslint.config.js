@@ -145,6 +145,15 @@ export default tseslint.config(
       }],
     },
   },
+  // One thing per file and per function (DOT-022)
+  {
+    files: ['admin/src/**/*.{ts,tsx}'],
+    ignores: ['admin/src/test/**', 'admin/src/**/*.stories.tsx'],
+    rules: {
+      'max-lines': ['error', { max: 100, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 45, skipBlankLines: true, skipComments: true }],
+    },
+  },
   // The panel's pages take their fields from the design system, which alone wraps the browser's (DOT-017)
   {
     files: ['admin/src/**/*.tsx'],
