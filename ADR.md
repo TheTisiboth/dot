@@ -689,3 +689,24 @@ Design (seven layers to learn, for a panel of ten pages); pages in their feature
 **Consequence:** what two features need moves up: to the design system if it is seen, to `lib/` if not.
 
 **Enforced by:** lint (`import-x/no-restricted-paths`), review.
+
+## DOT-022: One thing per component, function and file of the panel
+
+**Status:** Accepted
+
+**Context:** pages of 170 lines held their queries, rules, form, dialogs and markup in one component; the same blocks were
+copied from one page to the next, and drifted.
+
+**Decision:** split as in [Thinking in React](https://react.dev/learn/thinking-in-react): a component does one thing, named by it.
+- A route loads its data and puts features together; markup, filters and tables are the feature's.
+- Rules on a feature's data (is it past, may the team apply) are pure functions in a `.ts` file named after it (`tournament.ts`),
+  words in `labels.ts`.
+- A big form is one `useAppForm`, its groups of fields each a component by `withForm`.
+- What is written a second time in another feature goes to `components/ui/` or `lib/`; markup that only looks alike stays apart.
+
+**Why:** a short component is read whole, changed without side effects and tested alone. Rejected: a hook or a container per
+component (indirection for one caller); splitting by size alone (parts nobody can name).
+
+**Consequence:** more, smaller files. A function over the limit is split where a part has a name of its own.
+
+**Enforced by:** lint (`max-lines` 100, `max-lines-per-function` 45, tests and stories aside), review.
