@@ -5,6 +5,7 @@ import importX, { createNodeResolver } from 'eslint-plugin-import-x'
 import sonarjs from 'eslint-plugin-sonarjs'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import react from '@eslint-react/eslint-plugin'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need-an-effect'
 import pluginQuery from '@tanstack/eslint-plugin-query'
@@ -17,6 +18,8 @@ const FEATURES = ['training', 'quiz', 'tournament', 'tactic', 'panel', 'sharedCa
 
 const PANEL = './admin/src'
 const PANEL_FEATURES = readdirSync(`${import.meta.dirname}/admin/src/features`)
+// Rules that both React plugins have: React's own are kept, they know the Compiler
+const REACT_TWINS = Object.keys(react.configs['disable-conflict-eslint-plugin-react-hooks'].rules).map(rule => rule.replace('react-hooks/', '@eslint-react/'))
 
 export default tseslint.config(
   { ignores: ['.claude/', 'dist/', '**/*.js', 'src/adapters/db/generated/', 'admin/dist/', 'admin/storybook-static/', 'admin/src/routeTree.gen.ts'] },
@@ -118,6 +121,7 @@ export default tseslint.config(
   {
     files: ['admin/**/*.{ts,tsx}'],
     extends: [
+      react.configs['strict-typescript'],
       reactHooks.configs.flat.recommended,
       reactYouMightNotNeedAnEffect.configs.strict,
       ...pluginQuery.configs['flat/recommended'],
@@ -126,6 +130,12 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser, parserOptions: { project: ['./admin/tsconfig.json'] } },
     settings: { 'import-x/resolver-next': [createNodeResolver({ extensions: ['.ts', '.tsx'], tsconfig: { configFile: `${import.meta.dirname}/admin/tsconfig.json` } })] },
     rules: {
+      ...Object.fromEntries(REACT_TWINS.map(rule => [rule, 'off'])),
+      // The Compiler memoizes them
+      '@eslint-react/no-unstable-context-value': 'off',
+      '@eslint-react/no-unstable-default-props': 'off',
+      // Our lists whose items have no id are only read, or hold no state of their own
+      '@eslint-react/no-array-index-key': 'off',
       'no-restricted-imports': ['error', {
         patterns: [
           { regex: '^(\\.\\./)+src/', message: 'admin/ imports only the API contract from src/, as #contract (DOT-014)' },
@@ -145,14 +155,25 @@ export default tseslint.config(
       }],
     },
   },
-  // One thing per file and per function (DOT-022)
+  // The one place that shows HTML: the bot's own reply, which it escaped itself (DOT-004)
+  {
+    files: ['admin/src/features/quiz/questionDetails.tsx'],
+    rules: { '@eslint-react/dom-no-dangerously-set-innerhtml': 'off' },
+  },
+  // One thing per function; a file may hold several that belong together (DOT-022)
   {
     files: ['admin/src/**/*.{ts,tsx}'],
     ignores: ['admin/src/test/**', 'admin/src/**/*.stories.tsx'],
     rules: {
-      'max-lines': ['error', { max: 100, skipBlankLines: true, skipComments: true }],
-      'max-lines-per-function': ['error', { max: 45, skipBlankLines: true, skipComments: true }],
+      'max-lines': ['error', { max: 300, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 50, skipBlankLines: true, skipComments: true }],
     },
+  },
+  // Markup takes lines without adding logic
+  {
+    files: ['admin/src/**/*.tsx'],
+    ignores: ['admin/src/test/**', 'admin/src/**/*.stories.tsx'],
+    rules: { 'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }] },
   },
   // The panel's pages take their fields from the design system, which alone wraps the browser's (DOT-017)
   {

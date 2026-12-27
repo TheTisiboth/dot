@@ -35,12 +35,12 @@ export function Gallery({ title, items }: { title: string; items: Item[] }) {
   const shown = picked < items.length ? picked : 0
   const { file, caption } = items[shown]
   const name = caption || title
-  const video = useRef<HTMLVideoElement>(null)
+  const videoRef = useRef<HTMLVideoElement>(null)
   /** Where the video goes on over the whole window, in seconds; undefined while that is closed. */
   const [openedAt, setOpenedAt] = useState<number>()
   const open = () => {
-    video.current?.pause()
-    setOpenedAt(video.current?.currentTime ?? 0)
+    videoRef.current?.pause()
+    setOpenedAt(videoRef.current?.currentTime ?? 0)
   }
   const turn = (index: number) => {
     setPicked(index)
@@ -49,7 +49,7 @@ export function Gallery({ title, items }: { title: string; items: Item[] }) {
   return (
     <figure className="flex flex-col gap-3">
       <div className="relative aspect-4/3 rounded-control bg-muted sm:aspect-auto sm:h-[27rem]">
-        <LargeMedia file={file} name={name} ref={video} onOpen={open} />
+        <LargeMedia file={file} name={name} ref={videoRef} onOpen={open} />
         <div className="absolute top-2 right-2"><Button variant="outline" size="icon" onClick={open}><ActionIcon action="fullScreen" /></Button></div>
       </div>
       {openedAt !== undefined && (
