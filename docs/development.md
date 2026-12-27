@@ -33,6 +33,29 @@ Two ways to run it on this machine:
 `npm test -w admin` runs the panel's Vitest tests. A production build (`npm run build`) is served by the bot itself
 from `admin/dist`.
 
+### Adding to the panel
+
+What to read first, and where each rule is. `npm run lint` checks what a tool can.
+
+| Before you write | Read |
+|---|---|
+| any React | [Rules of React](https://react.dev/reference/rules), [DOT-015](../ADR.md#dot-015-panel-code): no effect, no memo, data by Router and Query |
+| a route, a table | the skill that ships with our version: `node_modules/@tanstack/{router-core,react-router,react-table}/skills/` |
+| a component | [DOT-022](../ADR.md#dot-022-one-thing-per-component-and-function-files-by-subject): one thing each, in one file with the parts it alone uses |
+| a file | [DOT-021](../ADR.md#dot-021-panel-folders-one-per-feature): which folder, and what it may import |
+| anything seen | [DOT-017](../ADR.md#dot-017-panel-ui-from-the-design-system) (components), [DOT-019](../ADR.md#dot-019-the-panel-looks-like-the-clubs-drawings) (look), [DOT-018](../ADR.md#dot-018-accessible-panel-wcag-22-level-aa) (accessibility), [Voice](#voice) |
+
+**A page:**
+
+1. What it reads or saves is a procedure of the API, with its permission: `src/adapters/api/` ([DOT-014](../ADR.md#dot-014-admin-panel-architecture)).
+2. The route in `admin/src/routes/` loads the data, checks its search params, and puts the features' components in a `Page`.
+3. The components, words and rules go in `admin/src/features/<feature>/`.
+4. In the menu? Add it to `MENU` in `admin/src/app/menu.ts`.
+5. Add its address to `PAGES` in `admin/src/test/accessibility.test.tsx`, and test what one does on it.
+
+**A design system component:** look in [Storybook](https://storybook.dot.leojan.fr) first, it may exist. A new one goes in
+`admin/src/components/ui/`, with its stories: the tests render them all and check their accessibility.
+
 ### Design system
 
 The panel's controls and recurring pieces live in `admin/src/components/ui/`, each with its stories next to it
