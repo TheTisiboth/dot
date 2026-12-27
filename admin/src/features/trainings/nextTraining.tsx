@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { Speech } from '@/components/ui/speech'
+import { Speech } from '@/components/ui/feedback/speech'
 import { formatDateTime } from '@/lib/format'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 import { TRAINING_STATE_LABELS } from './labels'

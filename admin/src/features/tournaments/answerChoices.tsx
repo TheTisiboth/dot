@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button'
-import { PillGroup } from '@/components/ui/pillGroup'
+import { Button } from '@/components/ui/actions/button'
+import { PillGroup } from '@/components/ui/layout/pillGroup'
 import { AVAILABILITY_LABELS } from './labels'
 import { type Availability } from './tournament'
 

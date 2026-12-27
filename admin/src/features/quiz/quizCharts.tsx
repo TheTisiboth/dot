@@ -1,6 +1,6 @@
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, Scatter, Tooltip, type TooltipContentProps, XAxis, YAxis } from 'recharts'
-import { CardTitle } from '@/components/ui/card'
-import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@/components/ui/chart'
+import { CardTitle } from '@/components/ui/layout/card'
+import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@/components/ui/display/chart'
 import { formatPercent, formatShortDate } from '@/lib/format'
 import { type ApiOutputs } from '@/lib/orpc'
 import { formatVotes } from './labels'

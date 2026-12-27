@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { DAY_ENTRY } from '@/components/ui/dayEntry'
+import { DAY_ENTRY } from '@/components/ui/display/dayEntry'
 import { AvailabilityIcon } from './availability'
 import { ANSWERED, APPLICATION_LABELS } from './labels'
 import { type Tournament, myAnswer } from './tournament'

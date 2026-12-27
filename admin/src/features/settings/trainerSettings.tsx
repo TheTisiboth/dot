@@ -2,6 +2,7 @@ import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { trainerSettingsSchema } from '#contract'
 import { useOrpc } from '@/lib/orpc'
 import { QuizSection } from './quizSection'
+import { SavedForm } from './savedForm'
 import { type Season } from './season'
 import { SeasonSection } from './seasonSection'
 import { type SectionName } from './sections'
@@ -19,7 +20,7 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
   const { form, outcome } = useSettingsForm(settings, trainerSettingsSchema, save)
   return (
     <form.AppForm>
-      <form.SavedForm {...outcome}>
+      <SavedForm {...outcome}>
         <SettingsSections title="What the bot posts">
           <TrainingsSection form={form} opened={opened} />
           <QuizSection form={form} opened={opened} />
@@ -29,7 +30,7 @@ export function TrainerSettings({ opened, season }: { opened: SectionName | unde
         <SettingsSections title="When the trainings are">
           <SeasonSection form={form} opened={opened} season={season} />
         </SettingsSections>
-      </form.SavedForm>
+      </SavedForm>
     </form.AppForm>
   )
 }

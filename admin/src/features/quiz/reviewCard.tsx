@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ClipboardCheck } from 'lucide-react'
-import { Card, CardTitle } from '@/components/ui/card'
+import { Card, CardTitle } from '@/components/ui/layout/card'
 import { counted } from '@/lib/format'
 import { useOrpc } from '@/lib/orpc'
 import { matchesFilters } from './quizFilters'

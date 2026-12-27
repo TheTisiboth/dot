@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { BackLink } from '@/components/ui/backLink'
+import { BackLink } from '@/app/backLink'
 import { NEW_TOURNAMENT } from '@/features/tournaments/tournamentFields'
 import { TournamentForm } from '@/features/tournaments/tournamentForm'
-import { Page } from '@/components/ui/page'
+import { Page } from '@/components/ui/layout/page'
 
 export const Route = createFileRoute('/tournaments/new')({
   loader: ({ context: { orpc, queryClient } }) => queryClient.ensureQueryData(orpc.tournamentMembers.queryOptions()),

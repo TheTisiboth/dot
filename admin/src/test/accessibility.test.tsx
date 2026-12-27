@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { type ComponentType } from 'react'
 import { expect, test } from 'vitest'
-import * as panelStories from '@/components/ui/panel.stories'
+import * as panelStories from '@/components/ui/layout/panel.stories'
 import { ADMIN, QUESTION, QUESTION_PAGE, tacticWith } from './fixtures'
 import { clientWith, renderAt } from './render'
 
@@ -34,7 +34,7 @@ test('the login page is accessible', async () => {
   expect(await violations(document.body)).toEqual([])
 })
 
-const storyFiles = import.meta.glob<Parameters<typeof composeStories>[0]>('../components/ui/*.stories.tsx', { eager: true })
+const storyFiles = import.meta.glob<Parameters<typeof composeStories>[0]>('../components/ui/*/*.stories.tsx', { eager: true })
 // The library boundary: stories of any file, each a component that takes no props
 const stories = Object.entries(storyFiles).flatMap(([path, file]) => Object.entries(composeStories(file) as Record<string, ComponentType>).map(([name, Story]) => [`${path.split('/').at(-1)} ${name}`, Story] as const))
 
@@ -73,13 +73,13 @@ test.each([
   expect(contrast(color, paper)).toBeGreaterThanOrEqual(least)
 })
 
-const { Default: Deletion } = composeStories(panelStories)
+const { Default: AddTraining } = composeStories(panelStories)
 
 test('a panel takes the focus as it opens, and gives it back to its button as it closes', async () => {
-  render(<Deletion />)
-  const opener = screen.getByRole('button', { name: 'Delete' })
+  render(<AddTraining />)
+  const opener = screen.getByRole('button', { name: 'Add a training' })
   await userEvent.click(opener)
-  expect(screen.getByRole('region', { name: 'Delete' })).toHaveFocus()
+  expect(screen.getByRole('region', { name: 'Add a training' })).toHaveFocus()
 
   await userEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(opener).toHaveFocus()

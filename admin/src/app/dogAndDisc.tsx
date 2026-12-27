@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import disc from '@/assets/disc.svg'
 import dog from '@/assets/dog.svg'
-import { Bubble } from '@/components/ui/bubble'
+import { Bubble } from './bubble'
 
 const FIRST_THROW_SECONDS = 0.6
 const FLIGHT_SECONDS = 2

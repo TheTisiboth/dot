@@ -1,9 +1,9 @@
 import { useStore } from '@tanstack/react-form'
 import { Link } from '@tanstack/react-router'
-import { Alert } from '@/components/ui/alert'
-import { CheckboxLine } from '@/components/ui/checkbox'
-import { Folder, folderTab } from '@/components/ui/folder'
-import { withForm } from '@/components/ui/form'
+import { Alert } from '@/components/ui/feedback/alert'
+import { CheckboxLine } from '@/components/ui/forms/checkbox'
+import { TabbedSection, sectionTab } from '@/components/ui/layout/tabbedSection'
+import { withForm } from '@/components/ui/forms/form'
 import { SEASONS, SEASON_LABELS, type Season, seasonSummary } from './season'
 import { SeasonFields } from './seasonFields'
 import { type SectionName, isInvalid } from './sections'
@@ -39,7 +39,7 @@ const BreakFields = withForm({
 })
 
 const tabsWith = (shown: Season) => SEASONS.map(name => (
-  <Link key={name} to="/settings" search={previous => ({ ...previous, season: name })} replace resetScroll={false} {...folderTab(name === shown)}>{SEASON_LABELS[name]}</Link>
+  <Link key={name} to="/settings" search={previous => ({ ...previous, season: name })} replace resetScroll={false} {...sectionTab(name === shown)}>{SEASON_LABELS[name]}</Link>
 ))
 
 /** When the trainings are; `season` is the one whose settings show. */
@@ -60,10 +60,10 @@ export const SeasonSection = withForm({
         summary={seasonSummary({ seasons, trainingBreak })}
       >
         <BreakFields form={form} />
-        <Folder title="Winter and summer" hint="Each season has its own start, trainings, place and players needed." label="Season" tabs={tabsWith(season)}>
+        <TabbedSection title="Winter and summer" hint="Each season has its own start, trainings, place and players needed." label="Season" tabs={tabsWith(season)}>
           {isInvalid(errors, [`seasons.${otherSeason}`]) && <Alert>{`Nothing can be saved yet, fix this season first: ${SEASON_LABELS[otherSeason]}`}</Alert>}
           <SeasonFields form={form} season={season} />
-        </Folder>
+        </TabbedSection>
       </SettingsSection>
     )
   }

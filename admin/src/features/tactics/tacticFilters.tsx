@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { SIDES, TACTIC_MODES } from '#contract'
-import { FilterSelect, Filters as FilterRow, SearchFilter, anyOf } from '@/components/ui/filters'
+import { FilterSelect, Filters as FilterRow, SearchFilter, anyOf } from '@/components/ui/display/filters'
 import { SIDE_LABELS, TACTIC_MODE_LABELS } from './labels'
 import { type Tactic } from './tactic'
 

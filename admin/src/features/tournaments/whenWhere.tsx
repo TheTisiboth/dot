@@ -1,6 +1,6 @@
 import { CalendarDays, MapPin } from 'lucide-react'
-import { IconLine } from '@/components/ui/iconLine'
-import { Place } from '@/components/ui/place'
+import { IconLine } from '@/components/ui/display/iconLine'
+import { Place } from '@/components/ui/display/place'
 import { formatDays } from '@/lib/format'
 import { type Tournament } from './tournament'
 

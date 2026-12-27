@@ -2,8 +2,8 @@ import { Link, createFileRoute, stripSearchParams } from '@tanstack/react-router
 import { z } from 'zod'
 import { AttendanceStats } from '@/features/trainings/attendanceStats'
 import { QuizStats } from '@/features/quiz/quizStats'
-import { Page } from '@/components/ui/page'
-import { Tabs, tab } from '@/components/ui/tabs'
+import { Page } from '@/components/ui/layout/page'
+import { Tabs, tab } from '@/components/ui/layout/tabs'
 
 const TABS = ['attendance', 'quiz'] as const
 type Tab = typeof TABS[number]

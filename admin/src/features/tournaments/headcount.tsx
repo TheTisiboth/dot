@@ -1,4 +1,4 @@
-import { Tooltip } from '@/components/ui/tooltip'
+import { Tooltip } from '@/components/ui/feedback/tooltip'
 import { AvailabilityIcon } from './availability'
 import { MATCHING_LABELS } from './labels'
 import { type Availability, type Matching, type Player, type Tournament, answeredBy, matchingsOf, playsAs } from './tournament'

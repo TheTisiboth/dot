@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useCan } from '@/lib/auth'
-import { Confirm } from '@/components/ui/confirm'
-import { Panel } from '@/components/ui/panel'
+import { Confirm } from '@/components/ui/feedback/confirm'
+import { Panel } from '@/components/ui/layout/panel'
 import { useOrpc } from '@/lib/orpc'
 import { submitOutcome } from './submitOutcome'
 

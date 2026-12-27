@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { Confirm } from '@/components/ui/confirm'
+import { Confirm } from '@/components/ui/feedback/confirm'
 import { useOrpc } from '@/lib/orpc'
 
 export function DeleteTactic({ id, onBack }: { id: number; onBack: () => void }) {

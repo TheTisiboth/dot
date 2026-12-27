@@ -1,11 +1,21 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { type AnimationEvent, useState } from 'react'
 import dackel from '@/assets/dackelWalking.svg'
 import dog from '@/assets/dog.svg'
-import { Bubble } from '@/components/ui/bubble'
-import { useJump } from '@/components/ui/useJump'
+import { Bubble } from './bubble'
 
 const BARKS = ['Wuff!', 'Throw it!', 'Again!', 'Once more!', 'Here comes the Dackel!']
+
+/** A jump under the mouse that always lands: with `:hover` alone it stops in the air once the mouse leaves. */
+function useJump() {
+  const [jumping, setJumping] = useState(false)
+  return {
+    jump: () => { setJumping(true) },
+    // What jumps can hold an animation of its own, whose end is not the landing
+    land: ({ target, currentTarget }: AnimationEvent) => { if (target === currentTarget) setJumping(false) },
+    jumpClass: jumping ? 'motion-safe:animate-jump' : ''
+  }
+}
 
 /** The dog jumps under the mouse and barks when petted; its last bark brings the club's Dackel, who walks along the tram's roof. The name leads home. */
 export function Logo() {

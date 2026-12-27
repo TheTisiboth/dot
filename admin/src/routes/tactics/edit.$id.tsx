@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { BackLink } from '@/components/ui/backLink'
+import { BackLink } from '@/app/backLink'
 import { TacticForm } from '@/features/tactics/tacticForm'
 import { NotFound } from '@/app/notFound'
-import { Page } from '@/components/ui/page'
+import { Page } from '@/components/ui/layout/page'
 import { fetchOneOf } from '@/lib/oneOf'
 
 export const Route = createFileRoute('/tactics/edit/$id')({

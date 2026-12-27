@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
-import { ExpandButton } from '@/components/ui/expandButton'
-import { Page } from '@/components/ui/page'
-import { tableSearchSchema } from '@/components/ui/table/tableSearch'
+import { ExpandButton } from '@/components/ui/actions/expandButton'
+import { Page } from '@/components/ui/layout/page'
+import { tableSearchSchema } from '@/components/ui/display/table/tableSearch'
 import { AddTraining } from '@/features/trainings/addTraining'
 import { TrainingsTable } from '@/features/trainings/trainingsTable'
 

@@ -1,8 +1,8 @@
 import { Link as LinkIcon } from 'lucide-react'
 import { type ReactNode } from 'react'
-import { Card, CardTitle } from '@/components/ui/card'
-import { Column, Columns } from '@/components/ui/columns'
-import { ExternalLink } from '@/components/ui/externalLink'
+import { Card, CardTitle } from '@/components/ui/layout/card'
+import { Column, Columns } from '@/components/ui/layout/columns'
+import { ExternalLink } from '@/components/ui/actions/externalLink'
 import { Gallery } from './gallery'
 import { type TacticDetails as Details } from './tactic'
 

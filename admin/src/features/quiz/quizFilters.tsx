@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { DIFFICULTIES, MODES } from '#contract'
-import { FilterSelect, Filters as FilterRow, SearchFilter, anyOf } from '@/components/ui/filters'
+import { FilterSelect, Filters as FilterRow, SearchFilter, anyOf } from '@/components/ui/display/filters'
 import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from './labels'
 import { type ApiOutputs } from '@/lib/orpc'
 

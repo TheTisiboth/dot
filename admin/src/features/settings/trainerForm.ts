@@ -1,6 +1,6 @@
 import { type StandardSchemaV1 } from '@tanstack/react-form'
 import { trainerSettingsSchema } from '#contract'
-import { checkedBy } from '@/components/ui/form'
+import { checkedBy } from '@/components/ui/forms/form'
 import { type ApiOutputs } from '@/lib/orpc'
 
 export type TrainerSettings = ApiOutputs['trainerSettings']

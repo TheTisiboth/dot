@@ -1,4 +1,4 @@
-import { Pill } from '@/components/ui/pill'
+import { Pill } from '@/components/ui/display/pill'
 import { SIDE_LABELS, TACTIC_MODE_LABELS } from './labels'
 import { type TacticDetails } from './tactic'
 

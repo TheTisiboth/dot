@@ -1,8 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
-import { Card } from '@/components/ui/card'
-import { SectionTitle } from '@/components/ui/sectionTitle'
+import { Card } from '@/components/ui/layout/card'
+import { SectionTitle } from '@/components/ui/layout/sectionTitle'
 import { type SectionName } from './sections'
 
 /** Settings that go together, on one list with the others. */

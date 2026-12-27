@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { BackLink } from '@/components/ui/backLink'
-import { Page } from '@/components/ui/page'
+import { BackLink } from '@/app/backLink'
+import { Page } from '@/components/ui/layout/page'
 import { NEW_QUESTION } from '@/features/quiz/questionFields'
 import { QuestionForm } from '@/features/quiz/questionForm'
 
