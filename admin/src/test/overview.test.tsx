@@ -1,4 +1,5 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { ADMIN, CATALOG, MISSING_PLAYERS, OVERVIEW, PICK_UP_QUESTION, PLACE, PLAYER, POST_LINK, QUESTION_PAGE, STALL_QUESTION, dayIn, tournamentWith } from './fixtures'
 import { clientWith, renderAt } from './render'
@@ -10,7 +11,7 @@ test('the overview shows the next training, the count against the players needed
   expect(screen.getByText(/Summer season · Changed/)).toBeInTheDocument()
   expect(screen.getByText(MISSING_PLAYERS)).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Posted/ })).toHaveAttribute('href', POST_LINK)
-  const ollama = screen.getByText(/Ollama/).closest('li')
+  const ollama = screen.getAllByRole('listitem').find(({ textContent }) => textContent.includes('Ollama'))
   expect(ollama).toHaveTextContent('disconnected')
   expect(ollama).toHaveTextContent(/not working/)
   expect(screen.getByRole('link', { name: '1 change waiting for a review' })).toHaveAttribute('href', '/requests')
@@ -33,9 +34,9 @@ test('the overview links the last question asked, with its votes and when its an
   expect(screen.getByText(/Answer goes out/)).toBeInTheDocument()
   unmount()
 
-  const answered = renderAt(clientWith(async () => PLAYER, { overview: async () => ({ ...OVERVIEW, quiz: { ...OVERVIEW.quiz, latest: { ...latest, answered: true, votes: { voters: 21, correct: 13 } } } }) }))
+  const view = renderAt(clientWith(async () => PLAYER, { overview: async () => ({ ...OVERVIEW, quiz: { ...OVERVIEW.quiz, latest: { ...latest, answered: true, votes: { voters: 21, correct: 13 } } } }) }))
   expect(await screen.findByText('13 of 21 right (62%) · Answer posted')).toBeInTheDocument()
-  answered.unmount()
+  view.unmount()
 
   renderAt(clientWith(async () => PLAYER))
   expect(await screen.findByText(/outdoor question goes out/)).toBeInTheDocument()
@@ -45,7 +46,7 @@ test('the overview links the last question asked, with its votes and when its an
 test('the overview counts the flagged questions in use and links to exactly those', async () => {
   renderAt(clientWith(async () => PLAYER))
 
-  fireEvent.click(await screen.findByRole('link', { name: '1 flagged question' }))
+  await userEvent.click(await screen.findByRole('link', { name: '1 flagged question' }))
 
   expect(await screen.findByRole('link', { name: STALL_QUESTION })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: PICK_UP_QUESTION })).not.toBeInTheDocument()

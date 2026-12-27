@@ -43,6 +43,7 @@ What to read first, and where each rule is. `npm run lint` checks what a tool ca
 | a route, a table | the skill that ships with our version: `node_modules/@tanstack/{router-core,react-router,react-table}/skills/` |
 | a component | [DOT-022](../ADR.md#dot-022-one-thing-per-component-and-function-files-by-subject): one thing each, in one file with the parts it alone uses |
 | a file | [DOT-021](../ADR.md#dot-021-panel-folders-one-per-feature): which folder, and what it may import |
+| a test | [DOT-023](../ADR.md#dot-023-panel-tests-use-the-panel-as-people-do): act and look as a person does, with the helpers of `admin/src/test/render.tsx` |
 | anything seen | [DOT-017](../ADR.md#dot-017-panel-ui-from-the-design-system) (components), [DOT-019](../ADR.md#dot-019-the-panel-looks-like-the-clubs-drawings) (look), [DOT-018](../ADR.md#dot-018-accessible-panel-wcag-22-level-aa) (accessibility), [Voice](#voice) |
 
 **A page:**

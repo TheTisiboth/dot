@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ADMIN, ATTENDANCE, TRAINER } from './fixtures'
 import { clientWith, renderAt } from './render'
@@ -25,7 +26,7 @@ test('the chart is everyone\'s until you ask for yours, and the choice survives 
   expect(await screen.findByRole('button', { name: 'Everyone' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByText('Enough players: 1')).toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Just me' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Just me' }))
 
   expect(await screen.findByText(/1 of 1 training \(100%\)/)).toBeInTheDocument()
   expect(screen.getByText('You were in: 1')).toBeInTheDocument()

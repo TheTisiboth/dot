@@ -1,5 +1,6 @@
 import { composeStories } from '@storybook/react-vite'
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { type ComponentType } from 'react'
 import { expect, test } from 'vitest'
 import * as carouselStories from '@/components/ui/carousel.stories'
@@ -31,29 +32,29 @@ const { OffTheQuarters } = composeStories(timePickerStories)
 const { Clearable } = composeStories(datePickerStories)
 const { EveryYear } = composeStories(yearlyDatePickerStories)
 
-test('a full-screen view turns with its buttons or the arrow keys, round past either end, and closes', () => {
+test('a full-screen view turns with its buttons or the arrow keys, round past either end, and closes', async () => {
   render(<Several />)
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Open' }))
   const view = screen.getByRole('dialog', { name: 'Numbers' })
   expect(view).toHaveFocus()
   expect(view).toHaveTextContent('1 of 3')
 
-  fireEvent.keyDown(view, { key: 'ArrowLeft' })
+  await userEvent.keyboard('{ArrowLeft}')
   expect(view).toHaveTextContent('3 of 3')
-  fireEvent.keyDown(view, { key: 'ArrowRight' })
+  await userEvent.keyboard('{ArrowRight}')
   expect(view).toHaveTextContent('1 of 3')
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Next' }))
   expect(view).toHaveTextContent('2 of 3')
-  fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Previous' }))
   expect(view).toHaveTextContent('1 of 3')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
-test('a full-screen view of a single thing has no arrows', () => {
+test('a full-screen view of a single thing has no arrows', async () => {
   render(<Alone />)
-  fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Open' }))
 
   expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument()
 })
@@ -71,7 +72,7 @@ test('a select shows the option picked, the blank one too', async () => {
 test('a time saved off the quarters of an hour stays among them, in order', async () => {
   render(<OffTheQuarters />)
 
-  fireEvent.click(screen.getByRole('combobox', { name: 'Start time' }))
+  await userEvent.click(screen.getByRole('combobox', { name: 'Start time' }))
   const times = (await screen.findAllByRole('option')).map(option => option.textContent)
   expect(times.slice(times.indexOf('20:00'), times.indexOf('20:00') + 3)).toEqual(['20:00', '20:05', '20:15'])
 })
@@ -81,29 +82,29 @@ test('a day is picked in the calendar, and cleared when it may be', async () => 
   const picker = screen.getByRole('combobox', { name: 'First day' })
   const shown = picker.textContent
 
-  fireEvent.click(picker)
+  await userEvent.click(picker)
   const calendar = within(await screen.findByRole('dialog'))
-  fireEvent.click(calendar.getByRole('button', { name: /^14 Mar/ }))
+  await userEvent.click(calendar.getByRole('button', { name: /^14 Mar/ }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(picker.textContent).not.toBe(shown)
 
-  fireEvent.click(picker)
-  fireEvent.click(await screen.findByRole('button', { name: 'Clear' }))
+  await userEvent.click(picker)
+  await userEvent.click(await screen.findByRole('button', { name: 'Clear' }))
   expect(picker).toHaveTextContent(/pick a day/i)
 })
 
 test('a yearly date has no year to pick, and no 29 February', async () => {
   render(<EveryYear />)
 
-  fireEvent.click(screen.getByRole('combobox', { name: 'Starts every year on' }))
+  await userEvent.click(screen.getByRole('combobox', { name: 'Starts every year on' }))
   const calendar = within(await screen.findByRole('dialog'))
-  for (let month = 10; month > 2; month--) fireEvent.click(calendar.getByRole('button', { name: /previous month/i }))
+  for (let month = 10; month > 2; month--) await userEvent.click(calendar.getByRole('button', { name: /previous month/i }))
   expect(calendar.getByRole('grid', { name: 'February' })).toBeInTheDocument()
   expect(calendar.queryByText(/20\d\d/)).not.toBeInTheDocument()
   expect(calendar.queryByRole('button', { name: '29 February' })).not.toBeInTheDocument()
 })
 
-test('the arrows of a carousel turn its row a page, each off at its end; there are none when all fits', () => {
+test('the arrows of a carousel turn its row a page, each off at its end; there are none when all fits', async () => {
   const { unmount } = render(<LongCarousel />)
   const row = screen.getByRole('list')
   // jsdom lays nothing out, nor tells of a scroll
@@ -112,7 +113,7 @@ test('the arrows of a carousel turn its row a page, each off at its end; there a
   const scrollTo = (left: number) => { row.scrollLeft = left; fireEvent.scroll(row) }
   expect(arrow('Previous')).toBeDisabled()
 
-  fireEvent.click(arrow('Next'))
+  await userEvent.click(arrow('Next'))
   expect(row.scrollLeft).toBe(400)
   fireEvent.scroll(row)
   expect(arrow('Previous')).toBeEnabled()

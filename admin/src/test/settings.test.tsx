@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/client'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { ADMIN, BOT_SETTINGS, TRAINER, TRAINER_SETTINGS, type TrainerSettings, dayIn } from './fixtures'
-import { clientWith, pick, pickDay, renderAt } from './render'
+import { clientWith, dayButton, enter, pick, pickDay, renderAt } from './render'
 
 const ADD_TRAINING = 'Add a weekly training'
 const TRAININGS_OPEN = '/settings?section=trainings'
@@ -21,12 +22,12 @@ const asTrainer = (path: string) => {
 }
 const section = (name: string) => within(screen.getByRole('region', { name }))
 const save = async (form = 0) => {
-  fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[form])
+  await userEvent.click(screen.getAllByRole('button', { name: 'Save' })[form])
   expect(await screen.findByRole('status')).toBeInTheDocument()
 }
 
 /** Save, where the form has something to refuse. */
-const refuseSave = (form = 0) => { fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[form]) }
+const refuseSave = async (form = 0) => { await userEvent.click(screen.getAllByRole('button', { name: 'Save' })[form]) }
 
 test('each section says what the bot does now, and opens on its settings one at a time', async () => {
   asTrainer('/settings')
@@ -35,9 +36,9 @@ test('each section says what the bot does now, and opens on its settings one at 
   expect(section(QUIZ).getByRole('link')).toHaveTextContent(/the day before each training/i)
   expect(screen.queryByLabelText(REMIND)).not.toBeInTheDocument()
 
-  fireEvent.click(trainings)
+  await userEvent.click(trainings)
   expect(await screen.findByLabelText(REMIND)).toBeInTheDocument()
-  fireEvent.click(section(QUIZ).getByRole('link'))
+  await userEvent.click(section(QUIZ).getByRole('link'))
   expect(await screen.findByLabelText(ANSWER)).toBeInTheDocument()
   expect(screen.queryByLabelText(REMIND)).not.toBeInTheDocument()
 })
@@ -45,7 +46,7 @@ test('each section says what the bot does now, and opens on its settings one at 
 test('a main switch off hides the settings of its section, and touches no other', async () => {
   const calls = asTrainer(TRAININGS_OPEN)
 
-  fireEvent.click(await screen.findByRole('switch', { name: TRAININGS_SWITCH }))
+  await userEvent.click(await screen.findByRole('switch', { name: TRAININGS_SWITCH }))
   expect(screen.queryByLabelText(REMIND)).not.toBeInTheDocument()
   expect(section('Trainings').getByText(/^off/i)).toBeInTheDocument()
   await save()
@@ -56,24 +57,24 @@ test('a main switch off hides the settings of its section, and touches no other'
 test('an invalid setting is refused in the form, before any call, and its section stays open until it is fixed', async () => {
   const calls = asTrainer(TRAININGS_OPEN)
 
-  fireEvent.change(await screen.findByLabelText(/^alert/i, { selector: '[type=number]' }), { target: { value: '5' } })
+  await enter(await screen.findByLabelText(/^alert/i, { selector: '[type=number]' }), '5')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  refuseSave()
+  await refuseSave()
   expect(await screen.findByRole('alert')).toBeInTheDocument()
-  fireEvent.click(section(QUIZ).getByRole('link'))
+  await userEvent.click(section(QUIZ).getByRole('link'))
 
   expect(await screen.findByLabelText(ANSWER)).toBeInTheDocument()
   expect(screen.getByRole('alert')).toBeInTheDocument()
-  refuseSave()
+  await refuseSave()
   expect(calls).toHaveLength(0)
 })
 
 test('without the reminder, the alert may be as early as wanted', async () => {
   const calls = asTrainer(TRAININGS_OPEN)
 
-  fireEvent.click(await screen.findByLabelText(REMIND))
+  await userEvent.click(await screen.findByLabelText(REMIND))
   expect(screen.queryByLabelText(/^reminder/i)).not.toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText(/^alert/i, { selector: '[type=number]' }), { target: { value: '5' } })
+  await enter(screen.getByLabelText(/^alert/i, { selector: '[type=number]' }), '5')
   await save()
 
   expect(calls.map(({ attendance }) => [attendance.reminderEnabled, attendance.cancelHoursBefore])).toEqual([[false, 5]])
@@ -82,10 +83,10 @@ test('without the reminder, the alert may be as early as wanted', async () => {
 test('a break needs both its days, and is gone once unticked', async () => {
   const calls = asTrainer(SEASON_OPEN)
 
-  fireEvent.click(await screen.findByLabelText(BREAK))
+  await userEvent.click(await screen.findByLabelText(BREAK))
   const first = () => screen.getByRole('combobox', { name: /first day without/i })
   const last = () => screen.getByRole('combobox', { name: /last day without/i })
-  refuseSave()
+  await refuseSave()
   await waitFor(() => { expect(first()).toHaveFocus() })
   expect(first()).toBeInvalid()
   expect(last()).toBeInvalid()
@@ -94,7 +95,7 @@ test('a break needs both its days, and is gone once unticked', async () => {
   await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
   await pickDay(first(), dayIn(30))
   await save()
-  fireEvent.click(screen.getByLabelText(BREAK))
+  await userEvent.click(screen.getByLabelText(BREAK))
   await waitFor(() => { expect(screen.queryByRole('status')).not.toBeInTheDocument() })
   await save()
 
@@ -104,20 +105,19 @@ test('a break needs both its days, and is gone once unticked', async () => {
 test('a break cannot start in the past nor end before its first day, and its last day is looked for from there', async () => {
   asTrainer(SEASON_OPEN)
 
-  fireEvent.click(await screen.findByLabelText(BREAK))
+  await userEvent.click(await screen.findByLabelText(BREAK))
   const first = screen.getByRole('combobox', { name: /first day without/i })
   const empty = first.textContent
   await pickDay(first, dayIn(-1))
   expect(first).toHaveTextContent(empty)
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  await userEvent.keyboard('{Escape}')
   await pickDay(first, dayIn(200))
   await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
-  fireEvent.click(screen.getByRole('combobox', { name: /last day without/i }))
+  await userEvent.click(screen.getByRole('combobox', { name: /last day without/i }))
 
   const calendar = await screen.findByRole('dialog')
-  const day = (date: string) => calendar.querySelector(`[data-day="${date}"] button`)
-  expect(day(dayIn(199))).toBeDisabled()
-  expect(day(dayIn(200))).toBeEnabled()
+  expect(dayButton(calendar, dayIn(199))).toBeDisabled()
+  expect(dayButton(calendar, dayIn(200))).toBeEnabled()
 })
 
 test('a break just ticked is not refused before a Save, nor is one ticked after an earlier Save', async () => {
@@ -129,11 +129,11 @@ test('a break just ticked is not refused before a Save, nor is one ticked after 
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
   }
 
-  fireEvent.click(await screen.findByLabelText(BREAK))
+  await userEvent.click(await screen.findByLabelText(BREAK))
   expectUnchecked()
-  fireEvent.click(screen.getByLabelText(BREAK))
+  await userEvent.click(screen.getByLabelText(BREAK))
   await save()
-  fireEvent.click(screen.getByLabelText(BREAK))
+  await userEvent.click(screen.getByLabelText(BREAK))
   await waitFor(() => { expect(screen.queryByRole('status')).not.toBeInTheDocument() })
   expectUnchecked()
 
@@ -146,10 +146,10 @@ test('what is typed while a save is sent stays in the form', async () => {
   const saveButton = () => screen.getByRole('button', { name: 'Save' })
 
   const players = await screen.findByLabelText(/players needed/i)
-  fireEvent.change(players, { target: { value: '9' } })
-  fireEvent.click(saveButton())
+  await enter(players, '9')
+  await userEvent.click(saveButton())
   await waitFor(() => { expect(saveButton()).toBeDisabled() })
-  fireEvent.change(players, { target: { value: '11' } })
+  await enter(players, '11')
   answer()
 
   await waitFor(() => { expect(saveButton()).toBeEnabled() })
@@ -162,7 +162,7 @@ test('each save goes with the version the settings were last read or saved at', 
 
   await screen.findByRole('switch', { name: TRAININGS_SWITCH })
   await save()
-  fireEvent.click(screen.getByRole('switch', { name: TRAININGS_SWITCH }))
+  await userEvent.click(screen.getByRole('switch', { name: TRAININGS_SWITCH }))
   await waitFor(() => { expect(screen.queryByRole('status')).not.toBeInTheDocument() })
   await save()
 
@@ -174,12 +174,12 @@ test('a season start is picked by month and day, without a year nor a 29 Februar
 
   const start = await screen.findByRole('combobox', { name: /starts every year/i })
   expect(start).toHaveTextContent('1 October')
-  fireEvent.click(start)
+  await userEvent.click(start)
   const calendar = within(await screen.findByRole('dialog'))
   expect(calendar.queryByText('2025')).not.toBeInTheDocument()
-  for (let month = 10; month > 2; month--) fireEvent.click(calendar.getByRole('button', { name: /previous month/i }))
+  for (let month = 10; month > 2; month--) await userEvent.click(calendar.getByRole('button', { name: /previous month/i }))
   expect(calendar.queryByRole('button', { name: '29 February' })).not.toBeInTheDocument()
-  fireEvent.click(calendar.getByRole('button', { name: '28 February' }))
+  await userEvent.click(calendar.getByRole('button', { name: '28 February' }))
 
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   await save()
@@ -189,13 +189,13 @@ test('a season start is picked by month and day, without a year nor a 29 Februar
 test('a blank number is refused in plain words, and named from the other season as Save refuses it', async () => {
   const calls = asTrainer(SEASON_OPEN)
 
-  fireEvent.change(await screen.findByLabelText(/players needed/i), { target: { value: '' } })
-  refuseSave()
+  await enter(await screen.findByLabelText(/players needed/i), '')
+  await refuseSave()
   expect(await screen.findByRole('alert')).toHaveTextContent('must be a number')
-  fireEvent.click(screen.getByRole('link', { name: 'Summer' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Summer' }))
 
   await waitFor(() => { expect(screen.getByRole('alert')).toHaveTextContent('Winter') })
-  refuseSave()
+  await refuseSave()
   expect(calls).toHaveLength(0)
 })
 
@@ -207,7 +207,7 @@ test('only an admin sees the technical settings, saved apart from the trainers\'
   unmount()
 
   renderAt(clientWith(async () => ADMIN, { updateBotSettings: async (input: unknown) => { calls.push(input); return input } }), '/settings')
-  fireEvent.click(await screen.findByRole('switch', { name: /let AI write/i }))
+  await userEvent.click(await screen.findByRole('switch', { name: /let AI write/i }))
   await save(1)
 
   expect(calls).toEqual([{ ...BOT_SETTINGS, llmEnabled: true }])
@@ -216,8 +216,8 @@ test('only an admin sees the technical settings, saved apart from the trainers\'
 test('an admin sets how long training rows are kept', async () => {
   const calls: unknown[] = []
   renderAt(clientWith(async () => ADMIN, { updateBotSettings: async (input: unknown) => { calls.push(input); return input } }), '/settings?section=data')
-  fireEvent.change(await screen.findByLabelText(/keep them/i), { target: { value: '30' } })
-  fireEvent.click(screen.getByLabelText(/delete old training posts/i))
+  await enter(await screen.findByLabelText(/keep them/i), '30')
+  await userEvent.click(screen.getByLabelText(/delete old training posts/i))
   await save(1)
 
   expect(calls).toEqual([{ ...BOT_SETTINGS, purge: { enabled: true, retentionDays: 30 } }])
@@ -228,11 +228,11 @@ test('an admin sets the shared calendar\'s public link, https only', async () =>
   renderAt(clientWith(async () => ADMIN, { updateBotSettings: async (input: unknown) => { calls.push(input); return input } }), '/settings?section=calendar')
   const link = await screen.findByLabelText(/public link/i)
   const address = 'cloud.example/p/abc'
-  fireEvent.change(link, { target: { value: `http://${address}` } })
-  refuseSave(1)
+  await enter(link, `http://${address}`)
+  await refuseSave(1)
   expect(await screen.findByRole('alert')).toBeInTheDocument()
 
-  fireEvent.change(link, { target: { value: `https://${address}` } })
+  await enter(link, `https://${address}`)
   await save(1)
 
   expect(calls).toEqual([{ ...BOT_SETTINGS, sharedCalendarLink: `https://${address}` }])
@@ -254,15 +254,15 @@ test('a weekly training is on one of the seven weekdays, Sunday being day 0, and
 
   const [day] = await screen.findAllByRole('combobox', { name: 'Day' }) as [HTMLElement]
   expect(day).toHaveTextContent('Wednesday')
-  fireEvent.click(day)
+  await userEvent.click(day)
   expect((await screen.findAllByRole('option')).map(({ textContent }) => textContent)).toEqual(['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
-  fireEvent.click(screen.getByRole('option', { name: 'Friday' }))
+  await userEvent.click(screen.getByRole('option', { name: 'Friday' }))
   await pick(screen.getByRole('combobox', { name: 'Start time' }), '20:15')
-  fireEvent.click(screen.getByRole('button', { name: ADD_TRAINING }))
+  await userEvent.click(screen.getByRole('button', { name: ADD_TRAINING }))
   await save()
 
   expect(calls.map(({ seasons }) => seasons.winter.practices)).toEqual([[{ day: 5, time: { hour: 20, minute: 15 } }, { day: 0, time: { hour: 19, minute: 0 } }]])
-  fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0] as HTMLElement)
+  await userEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0] as HTMLElement)
   expect(screen.getAllByRole('combobox', { name: 'Day' })).toHaveLength(1)
 })
 
@@ -270,8 +270,8 @@ test('a map link left blank is saved as none', async () => {
   const calls = asTrainer(SEASON_OPEN)
 
   const link = await screen.findByLabelText(/map link \(optional\)/i)
-  fireEvent.change(link, { target: { value: 'https://maps.example' } })
-  fireEvent.change(link, { target: { value: '' } })
+  await enter(link, 'https://maps.example')
+  await enter(link, '')
   await save()
 
   expect(calls.map(({ seasons }) => seasons.winter.location.url)).toEqual([undefined])
@@ -281,7 +281,7 @@ test('a save the server refuses names each field it refuses', async () => {
   const issues = [{ path: ['attendance', 'reminderHoursBefore'], message: 'must be more than 0' }, { path: ['seasons', 'winter', 'minAttendance'], message: 'must be at least 1' }]
   renderAt(clientWith(async () => TRAINER, { updateTrainerSettings: async () => { throw new ORPCError('BAD_REQUEST', { data: { issues } }) } }), '/settings')
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('attendance.reminderHoursBefore: must be more than 0; seasons.winter.minAttendance: must be at least 1')
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
@@ -290,7 +290,7 @@ test('a save the server refuses names each field it refuses', async () => {
 test('a save refused without details shows its message', async () => {
   renderAt(clientWith(async () => TRAINER, { updateTrainerSettings: async () => { throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the quiz has no chat' }) } }), '/settings')
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Save' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Nothing changed: the quiz has no chat')
 })
@@ -300,12 +300,12 @@ test('two weekly trainings on the same day are refused, and the rows stay those 
   const days = () => screen.getAllByRole('combobox', { name: 'Day' }).map(({ textContent }) => textContent)
   const choose = async (row: number, day: string) => { await pick(screen.getAllByRole('combobox', { name: 'Day' })[row] as HTMLElement, day) }
 
-  fireEvent.click(await screen.findByRole('button', { name: ADD_TRAINING }))
-  fireEvent.click(screen.getByRole('button', { name: ADD_TRAINING }))
+  await userEvent.click(await screen.findByRole('button', { name: ADD_TRAINING }))
+  await userEvent.click(screen.getByRole('button', { name: ADD_TRAINING }))
   expect(days()).toEqual(['Wednesday', 'Sunday', 'Sunday'])
-  refuseSave()
+  await refuseSave()
   expect(await screen.findByRole('alert')).toBeInTheDocument()
-  refuseSave()
+  await refuseSave()
   expect(calls).toHaveLength(0)
 
   await choose(0, 'Sunday')
@@ -314,7 +314,7 @@ test('two weekly trainings on the same day are refused, and the rows stay those 
   expect(days()).toEqual(['Friday', 'Monday', 'Sunday'])
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
-  fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1] as HTMLElement)
+  await userEvent.click(screen.getAllByRole('button', { name: 'Remove' })[1] as HTMLElement)
   expect(days()).toEqual(['Friday', 'Sunday'])
 })
 
@@ -323,7 +323,7 @@ test('a change after a save is not shown as saved', async () => {
 
   await screen.findByRole('button', { name: 'Save' })
   await save()
-  fireEvent.click(screen.getByRole('switch', { name: TRAININGS_SWITCH }))
+  await userEvent.click(screen.getByRole('switch', { name: TRAININGS_SWITCH }))
 
   await waitFor(() => { expect(screen.queryByRole('status')).not.toBeInTheDocument() })
 })

@@ -1,10 +1,11 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { UPLOAD_MAX_MB } from '#contract'
 import { SIDE_LABELS, TACTIC_MODE_LABELS } from '@/features/tactics/labels'
 import { PLAYER, TRAINER, tacticWith } from './fixtures'
-import { clientWith, pick, renderAt } from './render'
+import { clientWith, enter, pick, renderAt } from './render'
 
 const ADD = 'Add the tactic'
 const LIST = '/tactics'
@@ -21,13 +22,13 @@ const tactics = async () => [
   tacticWith({ id: 2, details: { title: STACK, side: 'offence', modes: ['indoor', 'outdoor'], summary: 'Line up in the middle', aliases: ['Vert'], roles: [], goals: [], links: [] } })
 ]
 const titles = () => screen.queryAllByRole('heading', { level: 2 }).map(heading => heading.textContent)
-const type = (label: string | RegExp, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
+const type = async (label: string | RegExp, value: string) => { await enter(screen.getByLabelText(label), value) }
 const answering = (answer: () => Response) => {
   const fetched = vi.fn(async () => answer())
   vi.stubGlobal('fetch', fetched)
   return fetched
 }
-const pickFiles = async (...files: File[]) => { fireEvent.change(await screen.findByLabelText(ADD_FILES), { target: { files } }) }
+const pickFiles = async (...files: File[]) => { await userEvent.upload(await screen.findByLabelText(ADD_FILES), files) }
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -39,15 +40,15 @@ test('the search finds a tactic by its title, other names or roles; mode and sid
   await screen.findByText(ZONE)
   expect(titles()).toEqual([ZONE, STACK])
 
-  type('Search', 'vert')
+  await type('Search', 'vert')
   await waitFor(() => { expect(titles()).toEqual([STACK]) })
-  type('Search', 'loose wing')
+  await type('Search', 'loose wing')
   await waitFor(() => { expect(titles()).toEqual([ZONE]) })
-  type('Search', '')
+  await type('Search', '')
   await pick(screen.getByRole('combobox', { name: 'Indoor / outdoor' }), TACTIC_MODE_LABELS.outdoor)
   await waitFor(() => { expect(titles()).toEqual([STACK]) })
   await pick(screen.getByRole('combobox', { name: 'Offence / defence' }), SIDE_LABELS.defence)
-  fireEvent.click(await screen.findByRole('link', { name: 'Show all' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'Show all' }))
   await waitFor(() => { expect(titles()).toEqual([ZONE, STACK]) })
 })
 
@@ -69,7 +70,7 @@ test('the gallery shows the picture picked in place of the video', async () => {
   const gallery = within(await screen.findByRole('figure'))
   expect(gallery.getByText('Walkthrough')).toBeInTheDocument()
 
-  fireEvent.click(gallery.getByRole('button', { name: 'The trap' }))
+  await userEvent.click(gallery.getByRole('button', { name: 'The trap' }))
 
   expect(gallery.getByRole('img', { name: 'The trap' })).toHaveAttribute('src', `/files/${PICTURE}`)
   expect(gallery.queryByText('Walkthrough')).not.toBeInTheDocument()
@@ -82,20 +83,21 @@ test('the gallery opens over the whole window where it was, a video too; the arr
   const video = await screen.findByLabelText<HTMLVideoElement>('Walkthrough', { selector: 'figure > div > video' })
   video.currentTime = 42
 
-  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Full screen' }))
   const view = screen.getByRole('dialog', { name: ZONE })
   const large = within(view).getByLabelText('Walkthrough')
   expect(pause).toHaveBeenCalled()
   expect(large).toHaveAttribute('src', `/files/${VIDEO}#t=42`)
 
-  fireEvent.keyDown(large, { key: 'ArrowRight' })
+  // jsdom gives a video no focus
+  fireEvent(large, new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
   expect(large).toBeInTheDocument()
-  fireEvent.keyDown(view, { key: 'ArrowRight' })
+  await userEvent.keyboard('{ArrowRight}')
   expect(within(view).getByRole('img', { name: 'The trap' })).toBeInTheDocument()
 
-  fireEvent.click(within(view).getByRole('button', { name: 'Close' }))
+  await userEvent.click(within(view).getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('img', { name: 'The trap' }))
+  await userEvent.click(screen.getByRole('img', { name: 'The trap' }))
   expect(screen.getByRole('dialog')).toHaveTextContent('2 of 2')
 })
 
@@ -107,9 +109,9 @@ test('only a trainer deletes a tactic, after a confirmation', async () => {
   unmount()
 
   renderAt(clientWith(async () => TRAINER, { tactics, deleteTactic }), PAGE)
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
   expect(deleteTactic).not.toHaveBeenCalled()
-  fireEvent.click(within(screen.getByRole('region', { name: 'Delete the tactic' })).getByRole('button', { name: 'Delete the tactic' }))
+  await userEvent.click(within(screen.getByRole('region', { name: 'Delete the tactic' })).getByRole('button', { name: 'Delete the tactic' }))
   await screen.findByRole('link', { name: 'Add a tactic' })
   expect(deleteTactic).toHaveBeenCalledOnce()
 })
@@ -120,23 +122,23 @@ test('a new tactic is sent with its roles and uploads, in order', async () => {
   answering(() => new Response(names.shift()))
   renderAt(clientWith(async () => PLAYER, { tactics, addTactic: async (input: unknown) => { added.push(input); return { id: 1, teamTold: 'told' } } }), '/tactics/new')
   await screen.findByLabelText('Title')
-  type('Title', ZONE)
-  fireEvent.click(screen.getByRole('radio', { name: SIDE_LABELS.defence }))
-  fireEvent.click(screen.getByRole('checkbox', { name: TACTIC_MODE_LABELS.indoor }))
-  type(/^Summary/, 'Trap them')
-  type(/^How it works/, 'Force right')
-  type(/^Goals/, 'Trap\nOverheads\n')
+  await type('Title', ZONE)
+  await userEvent.click(screen.getByRole('radio', { name: SIDE_LABELS.defence }))
+  await userEvent.click(screen.getByRole('checkbox', { name: TACTIC_MODE_LABELS.indoor }))
+  await type(/^Summary/, 'Trap them')
+  await type(/^How it works/, 'Force right')
+  await type(/^Goals/, 'Trap\nOverheads\n')
   for (const role of ['Mark', 'Deep']) {
-    fireEvent.click(screen.getByRole('button', { name: 'Add a role' }))
-    fireEvent.change(screen.getAllByLabelText('Role').at(-1) ?? document.body, { target: { value: role } })
-    fireEvent.change(screen.getAllByLabelText('What they do').at(-1) ?? document.body, { target: { value: `${role} job` } })
+    await userEvent.click(screen.getByRole('button', { name: 'Add a role' }))
+    await enter(screen.getAllByLabelText('Role').at(-1) ?? document.body, role)
+    await enter(screen.getAllByLabelText('What they do').at(-1) ?? document.body, `${role} job`)
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Move up' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Move up' }))
   await pickFiles(new File(['film'], 'film.mp4', { type: 'video/mp4' }), new File(['pixels'], 'trap.png', { type: 'image/png' }))
   await waitFor(() => { expect(screen.getAllByLabelText('Caption (optional)')).toHaveLength(2) })
   await waitFor(() => { expect(screen.getByRole('button', { name: ADD })).toBeEnabled() })
 
-  fireEvent.click(screen.getByRole('button', { name: ADD }))
+  await userEvent.click(screen.getByRole('button', { name: ADD }))
 
   await waitFor(() => { expect(added).toHaveLength(1) })
   expect(added[0]).toMatchObject({
@@ -149,8 +151,8 @@ test('a file the server refuses says why and which; one too big is not even sent
   const fetched = answering(() => new Response('only pictures', { status: 415 }))
   renderAt(clientWith(async () => PLAYER, { tactics }), EDIT_PAGE)
 
-  await pickFiles(new File(['x'], 'plan.pdf', { type: 'application/pdf' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent(/plan\.pdf.*only pictures/)
+  await pickFiles(new File(['x'], 'plan.png', { type: 'image/png' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(/plan\.png.*only pictures/)
   const big = new File(['x'], 'match.mp4', { type: 'video/mp4' })
   Object.defineProperty(big, 'size', { value: UPLOAD_MAX_MB * 1024 * 1024 + 1 })
   await pickFiles(big)
@@ -163,9 +165,9 @@ test('an edit starts from what is stored, and says when someone else was faster'
   const updateTactic = vi.fn(async () => { throw new ORPCError('BAD_REQUEST', { message: 'someone edited this tactic' }) })
   renderAt(clientWith(async () => PLAYER, { tactics, updateTactic }), EDIT_PAGE)
   expect(await screen.findByLabelText('Title')).toHaveValue(ZONE)
-  type('Title', 'Trap Zone')
+  await type('Title', 'Trap Zone')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('someone edited this tactic')
   expect(screen.getByLabelText('Title')).toHaveValue('Trap Zone')
@@ -174,13 +176,13 @@ test('an edit starts from what is stored, and says when someone else was faster'
 test('a new tactic the team was not told of says so, and links to its page', async () => {
   renderAt(clientWith(async () => PLAYER, { tactics, addTactic: async () => ({ id: 1, teamTold: 'failed' }) }), '/tactics/new')
   await screen.findByLabelText('Title')
-  type('Title', ZONE)
-  fireEvent.click(screen.getByRole('radio', { name: SIDE_LABELS.defence }))
-  fireEvent.click(screen.getByRole('checkbox', { name: TACTIC_MODE_LABELS.indoor }))
-  type(/^Summary/, 'Trap them')
-  type(/^How it works/, 'Force right')
+  await type('Title', ZONE)
+  await userEvent.click(screen.getByRole('radio', { name: SIDE_LABELS.defence }))
+  await userEvent.click(screen.getByRole('checkbox', { name: TACTIC_MODE_LABELS.indoor }))
+  await type(/^Summary/, 'Trap them')
+  await type(/^How it works/, 'Force right')
 
-  fireEvent.click(screen.getByRole('button', { name: ADD }))
+  await userEvent.click(screen.getByRole('button', { name: ADD }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/could not post/)
   expect(screen.getByRole('link', { name: 'Open the tactic' })).toHaveAttribute('href', PAGE)

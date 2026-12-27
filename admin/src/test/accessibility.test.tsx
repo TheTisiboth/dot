@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { ORPCError } from '@orpc/client'
 import { composeStories } from '@storybook/react-vite'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import axe from 'axe-core'
 import { type ComponentType } from 'react'
 import { expect, test } from 'vitest'
@@ -74,29 +75,26 @@ test.each([
 
 const { Default: Deletion } = composeStories(panelStories)
 
-test('a panel takes the focus as it opens, and gives it back to its button as it closes', () => {
+test('a panel takes the focus as it opens, and gives it back to its button as it closes', async () => {
   render(<Deletion />)
   const opener = screen.getByRole('button', { name: 'Delete' })
-  opener.focus()
-  fireEvent.click(opener)
+  await userEvent.click(opener)
   expect(screen.getByRole('region', { name: 'Delete' })).toHaveFocus()
 
-  screen.getByRole('button', { name: 'Back' }).focus()
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
   expect(opener).toHaveFocus()
 })
 
 test('the first link of a page skips the menu', async () => {
-  const { container } = renderAt(clientWith(async () => ADMIN))
+  renderAt(clientWith(async () => ADMIN))
   await screen.findByRole('heading', { level: 1 })
 
-  const target = screen.getAllByRole('link')[0].getAttribute('href') ?? ''
-  expect(container.querySelector(target)?.tagName).toBe('MAIN')
+  expect(screen.getAllByRole('link')[0]).toHaveAttribute('href', `#${screen.getByRole('main').id}`)
 })
 
 test('a field refused is said to be invalid, and why', async () => {
   renderAt(clientWith(async () => ADMIN), '/tournaments/new')
-  fireEvent.click(await screen.findByRole('button', { name: 'Add the tournament' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add the tournament' }))
 
   expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
   expect(screen.getByRole('textbox', { name: /^Name/ })).toBeInvalid()

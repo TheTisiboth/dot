@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test } from 'vitest'
 import { ADMIN, type Me, OVERVIEW, PLACE, PLAYER, REQUESTS_PAGE, TRAINER, TRAININGS_PAGE } from './fixtures'
 import { clientWith, renderAt } from './render'
@@ -73,13 +74,13 @@ test('the menu button opens the pages of the role, who is logged in and the logo
   await screen.findByText(PLACE.name)
   const pages = within(screen.getByRole('navigation')).getAllByRole('link').map(link => link.textContent)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Menu' }))
   const menu = within(await screen.findByRole('dialog', { name: 'Menu' }))
   expect(within(menu.getByRole('navigation')).getAllByRole('link').map(link => link.textContent)).toEqual([...pages, 'Log out'])
   expect(menu.getByText(/Kim · user/)).toBeInTheDocument()
   expect(menu.getByRole('link', { name: /log out/i })).toHaveAttribute('href', '/auth/logout')
 
-  fireEvent.click(menu.getByRole('link', { name: 'Quiz' }))
+  await userEvent.click(menu.getByRole('link', { name: 'Quiz' }))
   await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument() })
   expect(await screen.findByRole('link', { name: 'Quiz' })).toHaveAttribute('data-status', 'active')
 })
@@ -137,16 +138,16 @@ test('a tap on the dog of the scene throws the disc at once, and is left out whi
   await screen.findByText('Alex')
   const find = (selector: string) => container.querySelector<HTMLElement>(selector) ?? expect.fail(`no ${selector}`)
   const disc = () => find(DISC)
-  const tap = () => fireEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]'))
+  const tap = async () => { await userEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]')) }
 
   fireEvent(disc(), new Event('webkitAnimationStart', { bubbles: true }))
   const flying = disc()
-  tap()
+  await tap()
   expect(disc()).toBe(flying)
 
   fireEvent(disc(), new Event('webkitAnimationEnd', { bubbles: true }))
   expect(parseFloat(disc().style.animationDelay)).toBeGreaterThanOrEqual(10)
-  tap()
+  await tap()
   expect(disc().className).toContain('fly-out')
   expect(parseFloat(disc().style.animationDelay)).toBeLessThan(1)
 })
@@ -156,15 +157,15 @@ test('the dog of the scene barks at each tap, also while the disc flies', async 
   await screen.findByText('Alex')
   const find = (selector: string) => container.querySelector<HTMLElement>(selector) ?? expect.fail(`no ${selector}`)
   const bark = () => container.querySelector('[class*="animate-say"]')
-  const tap = () => fireEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]'))
+  const tap = async () => { await userEvent.click(find('img[class*="animate-toss"], img[class*="animate-catch"]')) }
 
   expect(bark()).toBeNull()
-  tap()
+  await tap()
   const first = bark()
   expect(first).toHaveTextContent(/wuff/i)
 
   fireEvent(find(DISC), new Event('webkitAnimationStart', { bubbles: true }))
-  tap()
+  await tap()
   expect(bark()).toHaveTextContent(/wuff/i)
   expect(bark()).not.toBe(first)
 })
@@ -181,14 +182,15 @@ test('petting the logo makes the dog bark, and only the fifth time brings the Da
   const bark = () => container.querySelector('[aria-live]')?.textContent
   const dackels = () => container.querySelectorAll('img[class*="animate-walk"]').length
 
-  const barks = [1, 2, 3, 4].map(() => {
-    fireEvent.click(logo)
-    return bark()
-  })
+  const barks: Array<string | undefined> = []
+  for (let pet = 1; pet < 5; pet++) {
+    await userEvent.click(logo)
+    barks.push(bark())
+  }
   expect(new Set(barks).size).toBe(4)
   expect(dackels()).toBe(0)
 
-  fireEvent.click(logo)
+  await userEvent.click(logo)
   expect(dackels()).toBe(1)
   expect(bark()).toMatch(/dackel/i)
 })
@@ -199,13 +201,13 @@ test('the dog of the logo finishes its jump after the mouse left, also when pett
   const jumping = () => logo.querySelector('[class*="animate-jump"]')
   const ends = (element: Element) => fireEvent(element, new Event('webkitAnimationEnd', { bubbles: true }))
 
-  fireEvent.mouseEnter(logo)
-  fireEvent.click(logo)
-  fireEvent.mouseLeave(logo)
+  await userEvent.hover(logo)
+  await userEvent.click(logo)
+  await userEvent.unhover(logo)
   ends(container.querySelector('header img[class*="animate-flip"]') ?? expect.fail('not petted'))
   ends(jumping() ?? expect.fail('no jump'))
   expect(jumping()).toBeNull()
 
-  fireEvent.mouseEnter(logo)
+  await userEvent.hover(logo)
   expect(jumping()).not.toBeNull()
 })
