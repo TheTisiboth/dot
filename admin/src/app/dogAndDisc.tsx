@@ -11,7 +11,8 @@ const pauseSeconds = () => 10 + Math.random() * 30
 
 /** The dog catches the disc and, a while later, throws it back: the end of a flight plans the next one, a tap on the dog starts it now, and makes it bark. */
 export function DogAndDisc() {
-  const [{ caught, pause, flying, taps }, setFlight] = useState({ caught: false, pause: FIRST_THROW_SECONDS, flying: false, taps: 0 })
+  const [flight, setFlight] = useState({ caught: false, pause: FIRST_THROW_SECONDS, flying: false, taps: 0 })
+  const { caught, pause, flying, taps } = flight
   const [barks, setBarks] = useState(0)
   return (
     <>

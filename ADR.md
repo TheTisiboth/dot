@@ -473,16 +473,20 @@ the TanStack libraries and React 19 already do, as debt.
   hand-rolled cache, fetch hook, form state, table logic or memo: no `useMemo`, `useCallback` or
   `memo` while the Compiler handles them.
 - Search params hold page state worth a link (filters, tabs, pages), typed by the route.
+- What is not written here follows the established docs, not a guide of our own: the [Rules of React](https://react.dev/reference/rules)
+  and react.dev; for TanStack Router and Table, the skills their packages ship (`node_modules/@tanstack/*/skills/`), which match
+  the version we run; [bulletproof-react](https://github.com/alan2207/bulletproof-react) for structure (DOT-021).
 
 **Why:** fewer moving parts and fewer lines, behavior that libraries already test, and code a
-newcomer recognises from the libraries' docs.
+newcomer recognises from the libraries' docs. Rejected: Vercel's React skills (half on Next.js and servers, and memo by hand,
+which the Compiler does); a skill of our own (a copy of these docs, to keep up to date).
 
 **Consequence:** a case these rules do not fit is discussed in its PR and recorded here, never
 silenced with `eslint-disable` (DOT-009).
 
 **Enforced by:** lint (`eslint-plugin-react-you-might-not-need-an-effect`,
-`eslint-plugin-react-hooks` with the Compiler rules, `@tanstack/eslint-plugin-query`,
-`@tanstack/eslint-plugin-router`), review.
+`eslint-plugin-react-hooks` with the Compiler rules, `@eslint-react/eslint-plugin` for keys, React 19's APIs, leaks and raw HTML,
+`@tanstack/eslint-plugin-query`, `@tanstack/eslint-plugin-router`; a warning fails too), review.
 
 ---
 
@@ -588,8 +592,8 @@ hovered, and nothing checked any of it.
   decoration and hidden from screen readers.
 
 **Why:** AA is what the law asks of public services and what most teams aim for; AAA would rule out the
-team's colours. Rejected: `eslint-plugin-jsx-a11y` (does not support our ESLint yet, and axe checks the
-result rather than the source).
+team's colours. Rejected: `eslint-plugin-jsx-a11y` (it does not support our ESLint; its fork `jsx-a11y-x`, which does, found
+only false alarms: the scene, tooltips that take the focus, labels around our own checkbox. axe checks the result).
 
 **Consequence:** axe-core is a dev dependency of the panel. Known gaps: a tooltip cannot be closed with
 Escape (1.4.13); the kite and the dog's disc only stop with the device's reduced motion setting (2.2.2).
@@ -691,23 +695,31 @@ Design (seven layers to learn, for a panel of ten pages); pages in their feature
 
 **Enforced by:** lint (`import-x/no-restricted-paths`), review.
 
-## DOT-022: One thing per component, function and file of the panel
+## DOT-022: One thing per component and function, files by subject
 
 **Status:** Accepted
 
 **Context:** pages of 170 lines held their queries, rules, form, dialogs and markup in one component; the same blocks were
-copied from one page to the next, and drifted.
+copied from one page to the next, and drifted. A first version of this guideline also held every file to 100 lines: parts that
+only one component uses went to files of their own, and reading one card meant opening four.
 
-**Decision:** split as in [Thinking in React](https://react.dev/learn/thinking-in-react): a component does one thing, named by it.
+**Decision:** split components and functions as in [Thinking in React](https://react.dev/learn/thinking-in-react): each does one
+thing, named by it. Then keep in one file what belongs together, as [React's docs](https://react.dev/learn/your-first-component#nesting-and-organizing-components) do.
+- A component's file also holds the parts that it alone uses, each a function of its own at the top level, never defined inside another.
+- A part gets its own file once a second file uses it, or when its file is hard to scan and the part is a subject of its own (a dialog, a chart).
 - A route loads its data and puts features together; markup, filters and tables are the feature's.
 - Rules on a feature's data (is it past, may the team apply) are pure functions in a `.ts` file named after it (`tournament.ts`),
   words in `labels.ts`.
 - A big form is one `useAppForm`, its groups of fields each a component by `withForm`.
 - What is written a second time in another feature goes to `components/ui/` or `lib/`; markup that only looks alike stays apart.
 
-**Why:** a short component is read whole, changed without side effects and tested alone. Rejected: a hook or a container per
+**Why:** a short component is read whole, changed without side effects and tested alone; its parts next to it are read without
+jumping between files. Rejected: a file per component (the reader puts the pieces back together); a hook or a container per
 component (indirection for one caller); splitting by size alone (parts nobody can name).
 
-**Consequence:** more, smaller files. A function over the limit is split where a part has a name of its own.
+**Consequence:** a function over the limit is split where a part has a name of its own, most often in the same file. The limits
+are ESLint's defaults, 50 lines a function and 300 a file, but 80 in a `.tsx`, where markup takes lines without adding logic.
+They only stop what has become several subjects: they are no size to aim for.
 
-**Enforced by:** lint (`max-lines` 100, `max-lines-per-function` 45, tests and stories aside), review.
+**Enforced by:** lint (`max-lines-per-function` 50, 80 in `.tsx`, `max-lines` 300, tests and stories aside; `sonarjs/cognitive-complexity` 15;
+`@eslint-react/no-nested-component-definitions`), review.
