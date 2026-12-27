@@ -534,9 +534,13 @@ calendars ignore the panel's colours and font, and look different on every phone
 **Decision:**
 - The panel's controls and recurring pieces come from its design system, `admin/src/components/ui/`
   (shadcn/ui style, Tailwind, the tokens of `index.css`): button, select, date and time pickers,
-  checkbox and radio, input, card, group, pill, alert, speech, the form's fields, filters, table, chart. A page composes them, never restyles them, and
+  checkbox and radio, input, card, field group, pill, alert, speech, the form's fields, filters, table, chart. A page composes them, never restyles them, and
   never uses a native `<select>` nor a date or time input.
 - A piece needed twice, or a control the design system lacks, is added there first, then used.
+- It belongs there if it is part of the panel's look or behaviour on any page, even used once: a control, a layout, a way to
+  show or say something. It stays out if it knows the panel's pages, a feature's words or rules: in its feature, or in `app/`.
+- Its folders say what a piece is for: `actions/` to press, `layout/` to arrange, `forms/` to fill in, `display/` to show,
+  `feedback/` to tell. Storybook has the same groups.
 - Every page is a `Page`: a link back if it was opened from a list, its title, its actions, then content
   over the full width; a form is in two columns on a wide screen, never a narrow one beside an empty half.
 - What can be pressed looks it before the mouse is on it: a button has a background or a border, a link
@@ -548,7 +552,10 @@ calendars ignore the panel's colours and font, and look different on every phone
 - Every table is a `DataTable`: on a phone its rows become a list, sorted with a select. An empty list says so
   in a `Speech`.
 - Each component has its stories next to it (`button.stories.tsx`), shown by Storybook
-  (`npm run storybook -w admin`). The parts of a big one are in a folder of their own (`table/`, `fields/`, `calendar/`), shown by its stories.
+  (`npm run storybook -w admin`). What pages or several files import of a big one is in a folder of its own (`display/table/`, `forms/fields/`), shown by its stories.
+- A story is a case of the panel, to check a change on: its words, its surface (a card, by `onPaper`, or the green), only
+  variants and states that a page has. All in it answers: a pick shows, a question closes, a link opens in the story's router
+  (`inRouter`), as a bare `<a href="#…">` leaves Storybook; days come from `nextMonth`, as a written one ends up past.
 - Popups (lists, calendars) come from Radix and react-day-picker, for the keyboard and screen readers;
   a native input that CSS fully reaches (text, number, checkbox, radio) keeps its element and takes our look.
 
@@ -561,7 +568,7 @@ components (no isolation, no states to switch, in the production bundle).
 the design system lacks adds it there first.
 
 **Enforced by:** lint (no `input`, `select` nor `textarea` element outside `components/ui/`), test (each
-component has stories, each story renders), review.
+component has stories, each story renders, all that can be used in it answers), review.
 
 ---
 
@@ -616,7 +623,7 @@ ink, on its jerseys and its disc.
   ink text. These two utilities of `index.css` set the text colours; a component never picks white or black itself.
 - **Shapes** lie straight on the ground: cream, a 2 px ink outline, slightly uneven corners, no shadow but
   under popups. Never a sheet around the page, nor a card in a card: parts of a card are parted by a line.
-  The one box in a card is a `Folder`, whose tabs show what they change.
+  The one box in a card is a `TabbedSection`, whose tabs show what they change.
 - **White** (`field`) is for what is pressed or typed in, and the dogs, so that it lifts off the cream.
 - **Tram yellow** is the main action, at most one per form or page header, and where you are in the menu.
   Other buttons are white with an ink outline, those that delete with a red one. A button has a thick lower

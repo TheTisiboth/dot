@@ -1,4 +1,4 @@
-import { SectionTitle } from '@/components/ui/sectionTitle'
+import { SectionTitle } from '@/components/ui/layout/sectionTitle'
 import { dayStart, formatMonth } from '@/lib/format'
 import { type Tournament } from './tournament'
 import { TournamentCard } from './tournamentCard'

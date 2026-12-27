@@ -55,7 +55,9 @@ What to read first, and where each rule is. `npm run lint` checks what a tool ca
 5. Add its address to `PAGES` in `admin/src/test/accessibility.test.tsx`, and test what one does on it.
 
 **A design system component:** look in [Storybook](https://storybook.dot.leojan.fr) first, it may exist. A new one goes in
-`admin/src/components/ui/`, with its stories: the tests render them all and check their accessibility.
+the folder of `admin/src/components/ui/` that says what it is for (`actions/`, `layout/`, `forms/`, `display/`, `feedback/`), with its
+stories, real cases of the panel: the tests render them all, use all that can be used in them and check their accessibility. If it knows
+a page or a feature, it goes in `app/` or in that feature instead.
 
 ### Design system
 

@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { withForm } from '@/components/ui/form'
+import { Button } from '@/components/ui/actions/button'
+import { withForm } from '@/components/ui/forms/form'
 import { type Season } from './season'
 import { trainerForm } from './trainerForm'
 

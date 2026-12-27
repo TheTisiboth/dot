@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { BackLink } from '@/components/ui/backLink'
+import { BackLink } from '@/app/backLink'
 import { QuestionForm } from '@/features/quiz/questionForm'
-import { Page } from '@/components/ui/page'
+import { Page } from '@/components/ui/layout/page'
 
 export const Route = createFileRoute('/quiz/edit/$id')({
   loader: ({ context: { orpc, queryClient }, params: { id } }) => queryClient.fetchQuery(orpc.quizDraft.queryOptions({ input: { id } })),

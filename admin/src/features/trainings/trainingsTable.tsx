@@ -1,14 +1,15 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
+import { Ban, CalendarClock, Megaphone, Undo2 } from 'lucide-react'
 import { useState } from 'react'
-import { ActionIcon } from '@/components/ui/actionIcon'
-import { Button } from '@/components/ui/button'
-import { DataTable } from '@/components/ui/dataTable'
-import { columnsOf } from '@/components/ui/table/tableFeatures'
+import { ActionIcon } from '@/components/ui/actions/actionIcon'
+import { Button } from '@/components/ui/actions/button'
+import { DataTable } from '@/components/ui/display/dataTable'
+import { columnsOf } from '@/components/ui/display/table/tableFeatures'
 import { formatDateTime } from '@/lib/format'
 import { useOrpc } from '@/lib/orpc'
 import { AnnounceTraining } from './announceTraining'
 import { ChangeTraining } from './changeTraining'
-import { TRAINING_STATE_LABELS } from './labels'
+import { TRAINING_ACTION_LABELS, TRAINING_STATE_LABELS } from './labels'
 import { playersText } from './playersIn'
 import { type Training, type TrainingAction, actionsOn } from './training'
 import { TrainingStatus } from './trainingStatus'
@@ -19,11 +20,13 @@ function Announced({ announced }: Pick<Training, 'announced'>) {
   return announced.link ? <a className="link" href={announced.link}>{count}</a> : count
 }
 
+const ACTION_ICONS = { announce: Megaphone, cancel: Ban, move: CalendarClock, undo: Undo2 }
+
 function Actions({ training, onAct }: { training: Training; onAct: (action: TrainingAction) => void }) {
   return (
     <span className="flex flex-wrap gap-2">
       {actionsOn(training).map(action => (
-        <Button key={action} variant="outline" size="icon" onClick={() => { onAct(action) }}><ActionIcon action={action} /></Button>
+        <Button key={action} variant="outline" size="icon" onClick={() => { onAct(action) }}><ActionIcon icon={ACTION_ICONS[action]} label={TRAINING_ACTION_LABELS[action]} /></Button>
       ))}
     </span>
   )

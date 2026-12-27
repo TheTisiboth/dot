@@ -1,6 +1,6 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Refusal } from '@/components/ui/refusal'
+import { Refusal } from '@/components/ui/feedback/refusal'
 import { useOrpc } from '@/lib/orpc'
 import { useOptimisticSave } from '@/lib/useOptimisticSave'
 import { AnswerChoices } from './answerChoices'

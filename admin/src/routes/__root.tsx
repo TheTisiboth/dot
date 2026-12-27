@@ -3,7 +3,7 @@ import { Outlet, createRootRouteWithContext } from '@tanstack/react-router'
 import { RootError } from '@/app/errorPage'
 import { Header } from '@/app/header'
 import { PageNotFound } from '@/app/notFound'
-import { buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/actions/button'
 import { type Orpc } from '@/lib/orpc'
 
 interface RouterContext {

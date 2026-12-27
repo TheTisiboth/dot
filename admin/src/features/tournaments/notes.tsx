@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Fact, Facts } from '@/components/ui/facts'
+import { Fact, Facts } from '@/components/ui/display/facts'
 
 // Above these, the notes would push the players off the screen
 const LONG_NOTES = { characters: 600, lines: 8 }

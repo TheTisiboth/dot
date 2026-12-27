@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Page } from '@/components/ui/page'
+import { Page } from '@/components/ui/layout/page'
 import { HealthCard } from '@/features/health/healthCard'
 import { LatestQuizCard } from '@/features/quiz/latestQuizCard'
 import { ReviewCard } from '@/features/quiz/reviewCard'

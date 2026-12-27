@@ -1,6 +1,6 @@
 import { availabilitySchema } from '#contract'
-import { checkedBy, useAppForm } from '@/components/ui/form'
-import { Panel } from '@/components/ui/panel'
+import { checkedBy, useAppForm } from '@/components/ui/forms/form'
+import { Panel } from '@/components/ui/layout/panel'
 import { type ApiClient } from '@/lib/orpc'
 import { AnswerChoices } from './answerChoices'
 import { MATCHING_CHOICES } from './labels'

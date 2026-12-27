@@ -1,11 +1,12 @@
 import { Link } from '@tanstack/react-router'
+import { Archive, ArchiveRestore, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { DIFFICULTIES, MODES } from '#contract'
-import { ActionIcon } from '@/components/ui/actionIcon'
-import { Button } from '@/components/ui/button'
-import { ButtonLink } from '@/components/ui/buttonLink'
-import { DataTable } from '@/components/ui/dataTable'
-import { columnsOf } from '@/components/ui/table/tableFeatures'
+import { ActionIcon } from '@/components/ui/actions/actionIcon'
+import { Button } from '@/components/ui/actions/button'
+import { ButtonLink } from '@/components/ui/actions/buttonLink'
+import { DataTable } from '@/components/ui/display/dataTable'
+import { columnsOf } from '@/components/ui/display/table/tableFeatures'
 import { formatDay } from '@/lib/format'
 import { type ApiOutputs } from '@/lib/orpc'
 import { ArchiveQuestion } from './archiveQuestion'
@@ -37,8 +38,8 @@ const columnsWith = (onArchive: (id: string) => void) => column.columns([
     header: 'Actions',
     cell: ({ row: { original: { id, archived } } }) => (
       <span className="flex gap-2">
-        <ButtonLink to="/quiz/edit/$id" params={{ id }} variant="outline" size="icon"><ActionIcon action="edit" /></ButtonLink>
-        <Button variant="outline" size="icon" onClick={() => { onArchive(id) }}><ActionIcon action={archived ? 'unarchive' : 'archive'} /></Button>
+        <ButtonLink to="/quiz/edit/$id" params={{ id }} variant="outline" size="icon"><ActionIcon icon={Pencil} label="Edit" /></ButtonLink>
+        <Button variant="outline" size="icon" onClick={() => { onArchive(id) }}>{archived ? <ActionIcon icon={ArchiveRestore} label="Unarchive" /> : <ActionIcon icon={Archive} label="Archive" />}</Button>
       </span>
     )
   })

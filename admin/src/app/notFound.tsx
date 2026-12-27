@@ -1,9 +1,9 @@
 import dackel from '@/assets/dackel.png'
-import { BackLink } from '@/components/ui/backLink'
-import { ButtonLink } from '@/components/ui/buttonLink'
-import { Card } from '@/components/ui/card'
-import { Page } from '@/components/ui/page'
-import { Speech } from '@/components/ui/speech'
+import { ButtonLink } from '@/components/ui/actions/buttonLink'
+import { Card } from '@/components/ui/layout/card'
+import { Page } from '@/components/ui/layout/page'
+import { Speech } from '@/components/ui/feedback/speech'
+import { BackLink } from './backLink'
 
 const BURIED = 'The Dackel must have buried it.'
 

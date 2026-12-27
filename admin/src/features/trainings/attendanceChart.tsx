@@ -1,5 +1,5 @@
 import { Bar, CartesianGrid, Cell, ComposedChart, Curve, type CurveProps, Line, Tooltip, type TooltipContentProps, XAxis, YAxis, usePlotArea } from 'recharts'
-import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@/components/ui/chart'
+import { Chart, ChartTooltip, GRID, Legend, LegendItem, X_AXIS, Y_AXIS } from '@/components/ui/display/chart'
 import { formatDay } from '@/lib/format'
 import { type ApiOutputs } from '@/lib/orpc'
 

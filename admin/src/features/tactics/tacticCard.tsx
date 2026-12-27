@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Card, CardTitle } from '@/components/ui/card'
+import { Card, CardTitle } from '@/components/ui/layout/card'
 import { type Tactic } from './tactic'
 import { TacticCover } from './tacticCover'
 import { TacticPills } from './tacticPills'

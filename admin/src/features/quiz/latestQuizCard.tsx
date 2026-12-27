@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { CircleQuestionMark } from 'lucide-react'
-import { Card, CardTitle } from '@/components/ui/card'
+import { Card, CardTitle } from '@/components/ui/layout/card'
 import { formatDateTime } from '@/lib/format'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 import { formatVotes } from './labels'

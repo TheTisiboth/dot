@@ -1,8 +1,8 @@
 import { Plus } from 'lucide-react'
 import { MODES, quizQuestionSchema } from '#contract'
-import { Button } from '@/components/ui/button'
-import { checkedBy, withForm } from '@/components/ui/form'
-import { Group } from '@/components/ui/group'
+import { Button } from '@/components/ui/actions/button'
+import { checkedBy, withForm } from '@/components/ui/forms/form'
+import { FieldGroup } from '@/components/ui/forms/fieldGroup'
 import { type ApiClient } from '@/lib/orpc'
 import { QUIZ_LEVEL_LABELS, QUIZ_MODE_LABELS } from './labels'
 
@@ -26,7 +26,7 @@ export const PollFields = withForm({
   ...options,
   render: function PollFields({ form }) {
     return (
-      <Group title="The question">
+      <FieldGroup title="The question">
         <form.AppField name="question">{field => <field.TextField label="Question" multiline />}</form.AppField>
         <form.AppField name="answer">{field => <field.TextField label="Right option" />}</form.AppField>
         <form.AppField name="wrong" mode="array">
@@ -44,7 +44,7 @@ export const PollFields = withForm({
           )}
         </form.AppField>
         <form.AppField name="explanation">{field => <field.TextField label="Explanation" optional multiline />}</form.AppField>
-      </Group>
+      </FieldGroup>
     )
   }
 })
@@ -54,14 +54,14 @@ export const AboutFields = withForm({
   ...options,
   render: function AboutFields({ form }) {
     return (
-      <Group title="About it">
+      <FieldGroup title="About it">
         <form.AppField name="difficulty">{field => <field.SelectField label="Level" labels={QUIZ_LEVEL_LABELS} />}</form.AppField>
         <form.AppField name="modes">{field => <field.ChoicesField label="Indoor / outdoor" choices={MODES} labels={QUIZ_MODE_LABELS} />}</form.AppField>
         <form.AppField name="signal">{field => <field.CheckboxField label="Hand signal question" />}</form.AppField>
         <form.AppField name="ref">{field => <field.TextField label="WFDF rule number, e.g. 9.5.1" optional />}</form.AppField>
         <form.AppField name="source.title">{field => <field.TextField label="Source" />}</form.AppField>
         <form.AppField name="source.url">{field => <field.TextField label="Source link" />}</form.AppField>
-      </Group>
+      </FieldGroup>
     )
   }
 })

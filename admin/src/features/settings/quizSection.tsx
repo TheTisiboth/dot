@@ -1,5 +1,5 @@
 import { useStore } from '@tanstack/react-form'
-import { withForm } from '@/components/ui/form'
+import { withForm } from '@/components/ui/forms/form'
 import { type SectionName, isInvalid } from './sections'
 import { SettingsSection } from './settingsSection'
 import { trainerForm } from './trainerForm'

@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react'
 import { z } from 'zod'
-import { FilterSelect, Filters as FilterRow, anyOf } from '@/components/ui/filters'
+import { FilterSelect, Filters as FilterRow, anyOf } from '@/components/ui/display/filters'
 import { APPLICATION_LABELS, AVAILABILITY_LABELS } from './labels'
 import { isStatus } from './status'
 import { type Tournament, myAnswer, toAnswer } from './tournament'

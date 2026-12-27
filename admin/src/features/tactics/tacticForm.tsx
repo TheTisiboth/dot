@@ -2,10 +2,10 @@ import { useMutation } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { type z } from 'zod'
 import { tacticSchema } from '#contract'
-import { Column, Columns } from '@/components/ui/columns'
-import { checkedBy, useAppForm } from '@/components/ui/form'
-import { Refusal } from '@/components/ui/refusal'
-import { SavedUntold } from '@/components/ui/savedUntold'
+import { Column, Columns } from '@/components/ui/layout/columns'
+import { checkedBy, useAppForm } from '@/components/ui/forms/form'
+import { Refusal } from '@/components/ui/feedback/refusal'
+import { SavedNotSent } from '@/components/ui/feedback/savedNotSent'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 import { MediaFields, useUpload } from './mediaFields'
 import { type TacticDraft } from './tactic'
@@ -39,7 +39,7 @@ export function TacticForm({ draft, stored }: { draft: TacticDraft; stored?: Sto
   })
 
   if (save.data?.teamTold === 'failed') return (
-    <SavedUntold link={<Link to="/tactics/$id" params={{ id: String(save.data.id) }} className="link">Open the tactic</Link>}>post it in the tactic topic. It tries again each day.</SavedUntold>
+    <SavedNotSent link={<Link to="/tactics/$id" params={{ id: String(save.data.id) }} className="link">Open the tactic</Link>}>post it in the tactic topic. It tries again each day.</SavedNotSent>
   )
 
   return (

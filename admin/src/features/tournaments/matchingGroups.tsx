@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Tooltip } from '@/components/ui/tooltip'
+import { Tooltip } from '@/components/ui/feedback/tooltip'
 import { MATCHING_LABELS } from './labels'
 import { PlayerNames } from './playerNames'
 import { type Matching, type Player, playsAs } from './tournament'

@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { ActionIcon } from '@/components/ui/actionIcon'
-import { Button } from '@/components/ui/button'
-import { Pill } from '@/components/ui/pill'
-import { Refusal } from '@/components/ui/refusal'
+import { X } from 'lucide-react'
+import { ActionIcon } from '@/components/ui/actions/actionIcon'
+import { Button } from '@/components/ui/actions/button'
+import { Pill } from '@/components/ui/display/pill'
+import { Refusal } from '@/components/ui/feedback/refusal'
 import { useOrpc } from '@/lib/orpc'
 import { type Player } from './tournament'
 
@@ -11,7 +12,7 @@ function RemovePickup({ player: { id, name } }: { player: Player }) {
   const remove = useMutation(orpc.removePickup.mutationOptions())
   return (
     <>
-      <Button variant="danger" size="iconSm" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}><ActionIcon action="remove" /></Button>
+      <Button variant="danger" size="iconSm" aria-label={`Remove ${name}`} disabled={remove.isPending} onClick={() => { remove.mutate({ playerId: id }) }}><ActionIcon icon={X} label="Remove" /></Button>
       <Refusal error={remove.error} className="w-full" />
     </>
   )

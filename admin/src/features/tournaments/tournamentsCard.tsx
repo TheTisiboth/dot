@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Trophy } from 'lucide-react'
-import { Card, CardTitle } from '@/components/ui/card'
+import { Card, CardTitle } from '@/components/ui/layout/card'
 import { useOrpc } from '@/lib/orpc'
 import { isPast, toAnswer, waitingText } from './tournament'
 

@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { ButtonLink } from '@/components/ui/buttonLink'
-import { SectionTitle } from '@/components/ui/sectionTitle'
+import { ButtonLink } from '@/components/ui/actions/buttonLink'
+import { SectionTitle } from '@/components/ui/layout/sectionTitle'
 import { formatMonth } from '@/lib/format'
 import { dayOfMonth, monthOf } from './month'
 

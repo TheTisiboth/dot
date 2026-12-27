@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query'
-import { ActionIcon } from '@/components/ui/actionIcon'
-import { Button } from '@/components/ui/button'
-import { Card, CardTitle } from '@/components/ui/card'
-import { Columns } from '@/components/ui/columns'
-import { Refusal } from '@/components/ui/refusal'
+import { X } from 'lucide-react'
+import { ActionIcon } from '@/components/ui/actions/actionIcon'
+import { Button } from '@/components/ui/actions/button'
+import { Card, CardTitle } from '@/components/ui/layout/card'
+import { Columns } from '@/components/ui/layout/columns'
+import { Refusal } from '@/components/ui/feedback/refusal'
 import { counted, formatDateTime } from '@/lib/format'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 import { FLAG_REASON_LABELS } from './labels'
@@ -15,7 +16,7 @@ function RemoveMyFlag({ id }: Pick<Question, 'id'>) {
   const remove = useMutation(orpc.removeMyQuizFlag.mutationOptions())
   return (
     <>
-      <Button variant="danger" size="iconSm" aria-label="Remove your flag" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}><ActionIcon action="remove" /></Button>
+      <Button variant="danger" size="iconSm" aria-label="Remove your flag" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}><ActionIcon icon={X} label="Remove" /></Button>
       <Refusal error={remove.error} className="w-full" />
     </>
   )

@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { HeartPulse } from 'lucide-react'
-import { Card, CardTitle } from '@/components/ui/card'
-import { Pill } from '@/components/ui/pill'
+import { Card, CardTitle } from '@/components/ui/layout/card'
+import { Pill } from '@/components/ui/display/pill'
 import { formatDateTime } from '@/lib/format'
 import { useOrpc } from '@/lib/orpc'
 

@@ -1,6 +1,7 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { useStore } from '@tanstack/react-form'
 import { botSettingsSchema } from '#contract'
+import { SavedForm } from './savedForm'
 import { type SectionName, isInvalid, numberText } from './sections'
 import { SettingsSection, SettingsSections } from './settingsSection'
 import { useSettingsForm } from './useSettingsForm'
@@ -15,7 +16,7 @@ export function BotSettings({ opened }: { opened: SectionName | undefined }) {
   const { values: { llmEnabled, purge, sharedCalendarLink }, errors } = useStore(form.store)
   return (
     <form.AppForm>
-      <form.SavedForm {...outcome}>
+      <SavedForm {...outcome}>
         <SettingsSections title="Technical, for admins">
           <SettingsSection
             title="AI-written messages"
@@ -42,7 +43,7 @@ export function BotSettings({ opened }: { opened: SectionName | undefined }) {
             <form.AppField name="sharedCalendarLink">{field => <field.TextField label="Public link" hint="Shown on the Calendar page, for people to subscribe to." optional />}</form.AppField>
           </SettingsSection>
         </SettingsSections>
-      </form.SavedForm>
+      </SavedForm>
     </form.AppForm>
   )
 }

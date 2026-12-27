@@ -5,7 +5,7 @@ import { BotSettings } from '@/features/settings/botSettings'
 import { SEASONS } from '@/features/settings/season'
 import { SECTIONS } from '@/features/settings/sections'
 import { TrainerSettings } from '@/features/settings/trainerSettings'
-import { Page } from '@/components/ui/page'
+import { Page } from '@/components/ui/layout/page'
 
 const DEFAULT_SEASON = 'winter'
 

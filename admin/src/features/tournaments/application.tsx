@@ -1,7 +1,7 @@
 import { CalendarClock, TriangleAlert, User } from 'lucide-react'
 import { Fragment } from 'react'
-import { ExternalLink } from '@/components/ui/externalLink'
-import { IconLine } from '@/components/ui/iconLine'
+import { ExternalLink } from '@/components/ui/actions/externalLink'
+import { IconLine } from '@/components/ui/display/iconLine'
 import { dayStart, daysUntil, formatDay } from '@/lib/format'
 import { type Tournament } from './tournament'
 

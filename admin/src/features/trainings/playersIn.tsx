@@ -1,4 +1,4 @@
-import { DackelBar } from '@/components/ui/dackelBar'
+import { DackelBar } from '@/components/ui/display/dackelBar'
 import { counted } from '@/lib/format'
 
 /** How many players are in and whether that is enough, in words. */

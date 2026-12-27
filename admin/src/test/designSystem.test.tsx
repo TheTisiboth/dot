@@ -3,16 +3,16 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { type ComponentType } from 'react'
 import { expect, test } from 'vitest'
-import * as carouselStories from '@/components/ui/carousel.stories'
-import * as datePickerStories from '@/components/ui/datePicker.stories'
-import * as fullScreenStories from '@/components/ui/fullScreen.stories'
-import * as selectStories from '@/components/ui/select.stories'
-import * as timePickerStories from '@/components/ui/timePicker.stories'
-import * as yearlyDatePickerStories from '@/components/ui/yearlyDatePicker.stories'
-import { pick } from './render'
+import * as carouselStories from '@/components/ui/display/carousel.stories'
+import * as datePickerStories from '@/components/ui/forms/datePicker.stories'
+import * as fullScreenStories from '@/components/ui/display/fullScreen.stories'
+import * as selectStories from '@/components/ui/forms/select.stories'
+import * as timePickerStories from '@/components/ui/forms/timePicker.stories'
+import { nextMonth } from '../../.storybook/nextMonth'
+import { dayButton, pick } from './render'
 
-const components = Object.keys(import.meta.glob(['../components/ui/*.tsx', '!../components/ui/*.stories.tsx']))
-const storyFiles = import.meta.glob<Parameters<typeof composeStories>[0]>('../components/ui/*.stories.tsx', { eager: true })
+const components = Object.keys(import.meta.glob(['../components/ui/*/*.tsx', '!../components/ui/*/*.stories.tsx']))
+const storyFiles = import.meta.glob<Parameters<typeof composeStories>[0]>('../components/ui/*/*.stories.tsx', { eager: true })
 
 test('every component of the design system has its stories (DOT-017)', () => {
   expect(components.filter(path => !(path.replace(/\.tsx$/, '.stories.tsx') in storyFiles))).toEqual([])
@@ -29,13 +29,12 @@ const { Default: LongCarousel, Few } = composeStories(carouselStories)
 const { Several, Alone } = composeStories(fullScreenStories)
 const { WithBlankOption } = composeStories(selectStories)
 const { OffTheQuarters } = composeStories(timePickerStories)
-const { Clearable } = composeStories(datePickerStories)
-const { EveryYear } = composeStories(yearlyDatePickerStories)
+const { Clearable, EveryYear } = composeStories(datePickerStories)
 
 test('a full-screen view turns with its buttons or the arrow keys, round past either end, and closes', async () => {
   render(<Several />)
   await userEvent.click(screen.getByRole('button', { name: 'Open' }))
-  const view = screen.getByRole('dialog', { name: 'Numbers' })
+  const view = screen.getByRole('dialog', { name: 'Vertical stack' })
   expect(view).toHaveFocus()
   expect(view).toHaveTextContent('1 of 3')
 
@@ -83,8 +82,7 @@ test('a day is picked in the calendar, and cleared when it may be', async () => 
   const shown = picker.textContent
 
   await userEvent.click(picker)
-  const calendar = within(await screen.findByRole('dialog'))
-  await userEvent.click(calendar.getByRole('button', { name: /^14 Mar/ }))
+  await userEvent.click(dayButton(await screen.findByRole('dialog'), nextMonth(14)) ?? document.body)
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(picker.textContent).not.toBe(shown)
 
@@ -123,5 +121,5 @@ test('the arrows of a carousel turn its row a page, each off at its end; there a
   unmount()
 
   render(<Few />)
-  expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument()
 })

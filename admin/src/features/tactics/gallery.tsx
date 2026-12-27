@@ -1,8 +1,9 @@
+import { Maximize } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { ActionIcon } from '@/components/ui/actionIcon'
-import { Button } from '@/components/ui/button'
-import { Carousel } from '@/components/ui/carousel'
-import { FullScreen } from '@/components/ui/fullScreen'
+import { ActionIcon } from '@/components/ui/actions/actionIcon'
+import { Button } from '@/components/ui/actions/button'
+import { Carousel } from '@/components/ui/display/carousel'
+import { FullScreen } from '@/components/ui/display/fullScreen'
 import { LargeMedia, Thumbnail } from './media'
 
 interface Item { file: string; caption: string }
@@ -50,7 +51,7 @@ export function Gallery({ title, items }: { title: string; items: Item[] }) {
     <figure className="flex flex-col gap-3">
       <div className="relative aspect-4/3 rounded-control bg-muted sm:aspect-auto sm:h-[27rem]">
         <LargeMedia file={file} name={name} ref={videoRef} onOpen={open} />
-        <div className="absolute top-2 right-2"><Button variant="outline" size="icon" onClick={open}><ActionIcon action="fullScreen" /></Button></div>
+        <div className="absolute top-2 right-2"><Button variant="outline" size="icon" onClick={open}><ActionIcon icon={Maximize} label="Full screen" /></Button></div>
       </div>
       {openedAt !== undefined && (
         <FullScreen label={title} index={shown} count={items.length} caption={caption} onTurn={turn} onClose={() => { setOpenedAt(undefined) }}>

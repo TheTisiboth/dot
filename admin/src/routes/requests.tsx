@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { Page } from '@/components/ui/page'
-import { tableSearchSchema } from '@/components/ui/table/tableSearch'
+import { Page } from '@/components/ui/layout/page'
+import { tableSearchSchema } from '@/components/ui/display/table/tableSearch'
 import { RequestsTable } from '@/features/quiz/requestsTable'
 import { useCan } from '@/lib/auth'
 

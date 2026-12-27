@@ -1,11 +1,11 @@
 import { useMutation, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { tournamentSchema } from '#contract'
-import { Column, Columns } from '@/components/ui/columns'
-import { checkedBy, useAppForm } from '@/components/ui/form'
-import { Group } from '@/components/ui/group'
-import { Refusal } from '@/components/ui/refusal'
-import { SavedUntold } from '@/components/ui/savedUntold'
+import { Column, Columns } from '@/components/ui/layout/columns'
+import { checkedBy, useAppForm } from '@/components/ui/forms/form'
+import { FieldGroup } from '@/components/ui/forms/fieldGroup'
+import { Refusal } from '@/components/ui/feedback/refusal'
+import { SavedNotSent } from '@/components/ui/feedback/savedNotSent'
 import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 import { ApplicationFields, DetailFields, EventFields, type TournamentDraft } from './tournamentFields'
 
@@ -40,7 +40,7 @@ export function TournamentForm({ draft, stored }: { draft: TournamentDraft; stor
   })
 
   if (save.data?.teamTold === 'failed') return (
-    <SavedUntold link={<Link to="/tournaments/$id" params={{ id: String(save.data.id) }} className="link">Open the tournament</Link>}>tell the team: write to them in the tournament chat.</SavedUntold>
+    <SavedNotSent link={<Link to="/tournaments/$id" params={{ id: String(save.data.id) }} className="link">Open the tournament</Link>}>tell the team: write to them in the tournament chat.</SavedNotSent>
   )
 
   return (
@@ -51,9 +51,9 @@ export function TournamentForm({ draft, stored }: { draft: TournamentDraft; stor
             <EventFields form={form} />
             <ApplicationFields form={form} adding={!stored} members={members} />
             {stored && stored.candidates.length > 0 && (
-              <Group title="Our team">
+              <FieldGroup title="Our team">
                 <form.AppField name="captainIds">{field => <field.MembersField label="Captains" members={stored.candidates} hint="Not in the list? They need to answer first, even if they can't join." />}</form.AppField>
-              </Group>
+              </FieldGroup>
             )}
           </Column>
           <DetailFields form={form} />

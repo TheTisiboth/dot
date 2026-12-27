@@ -1,5 +1,5 @@
-import { Card } from '@/components/ui/card'
-import { Fact, Facts } from '@/components/ui/facts'
+import { Card } from '@/components/ui/layout/card'
+import { Fact, Facts } from '@/components/ui/display/facts'
 import { Applicants, Deadline } from './application'
 import { type Tournament, canApply } from './tournament'
 import { When, Where } from './whenWhere'
