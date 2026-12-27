@@ -51,7 +51,10 @@ export const makeFakeQuizFlags = (): QuizFlagStore => {
   const rows = new Map<string, QuizFlag>()
   return {
     record: async (flag, telegramId) => { rows.set(`${flag.questionId} ${telegramId}`, flag) },
-    flags: async () => [...rows.values()].sort((a, b) => b.flaggedAt.getTime() - a.flaggedAt.getTime())
+    remove: async (questionId, telegramId) => rows.delete(`${questionId} ${telegramId}`),
+    flags: async () => [...rows.values()].sort((a, b) => b.flaggedAt.getTime() - a.flaggedAt.getTime()),
+    ofQuestion: async (questionId, viewerId) => [...rows].filter(([, flag]) => flag.questionId === questionId)
+      .map(([key, flag]) => ({ ...flag, mine: key === `${questionId} ${viewerId}` })).sort((a, b) => b.flaggedAt.getTime() - a.flaggedAt.getTime())
   }
 }
 

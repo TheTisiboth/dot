@@ -343,8 +343,8 @@ export const contract = {
     /** Where the panel loads the photos from, when the question has them. */
     image: z.string().nullable(), answerImage: z.string().nullable(),
     askedAt: z.array(z.date()),
-    /** Newest first, without who made them. */
-    flags: z.array(z.object({ reason: flagReason, flaggedAt: z.date() }))
+    /** Newest first, without who made them, but for the one asking. */
+    flags: z.array(z.object({ reason: flagReason, flaggedAt: z.date(), mine: z.boolean() }))
   })),
   /** A question's fields as stored, for its edit form, with the version an edit is made on. */
   quizDraft: oc.input(z.object({ id: z.string() })).output(storedQuestion.extend({ archived: z.boolean(), version: z.number() })),
@@ -371,6 +371,8 @@ export const contract = {
     z.object({ id: z.number().int(), decision: z.literal('approve') }),
     z.object({ id: z.number().int(), decision: z.literal('reject'), reason: z.string().trim().min(1, 'say why, the requester sees it') })
   ])).output(z.object({ status: z.enum(['approved', 'rejected']) })),
+  /** Takes back the flag of the one asking, never someone else's. */
+  removeMyQuizFlag: oc.input(z.object({ id: z.string() })).output(z.object({ id: z.string() })),
   /** One year of the attendance history, for the chart, and which trainings the one asking joined. */
   attendance: oc.input(z.object({ year: z.number().int() })).output(attendanceYear),
   /** Seasons and attendance checks. Validated with the bot's own schema, so a refusal reads as the bot's. A save is refused when they changed since `version`. */

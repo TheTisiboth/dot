@@ -1,16 +1,38 @@
+import { useMutation } from '@tanstack/react-query'
+import { ActionIcon } from '@/components/ui/actionIcon'
+import { Button } from '@/components/ui/button'
 import { Card, CardTitle } from '@/components/ui/card'
 import { Columns } from '@/components/ui/columns'
+import { Refusal } from '@/components/ui/refusal'
 import { counted, formatDateTime } from '@/lib/format'
-import { type ApiOutputs } from '@/lib/orpc'
+import { type ApiOutputs, useOrpc } from '@/lib/orpc'
 import { FLAG_REASON_LABELS } from './labels'
 
 type Question = ApiOutputs['quizQuestion']
 
-function Flags({ flags }: Pick<Question, 'flags'>) {
+function RemoveMyFlag({ id }: Pick<Question, 'id'>) {
+  const orpc = useOrpc()
+  const remove = useMutation(orpc.removeMyQuizFlag.mutationOptions())
+  return (
+    <>
+      <Button variant="danger" size="iconSm" aria-label="Remove your flag" disabled={remove.isPending} onClick={() => { remove.mutate({ id }) }}><ActionIcon action="remove" /></Button>
+      <Refusal error={remove.error} className="w-full" />
+    </>
+  )
+}
+
+function Flags({ id, flags }: Pick<Question, 'id' | 'flags'>) {
   return (
     <Card aria-label="Flags">
       <CardTitle>{`🚩 Flagged by ${counted(flags.length, 'person', 'people')}`}</CardTitle>
-      <ul>{flags.map(({ reason, flaggedAt }) => <li key={`${reason} ${flaggedAt.getTime()}`}>{`${FLAG_REASON_LABELS[reason]}, ${formatDateTime(flaggedAt)}`}</li>)}</ul>
+      <ul>
+        {flags.map(({ reason, flaggedAt, mine }) => (
+          <li key={`${reason} ${flaggedAt.getTime()}`} className="flex flex-wrap items-center gap-x-2 py-1">
+            {`${FLAG_REASON_LABELS[reason]}, ${formatDateTime(flaggedAt)}${mine ? ' (you)' : ''}`}
+            {mine && <RemoveMyFlag id={id} />}
+          </li>
+        ))}
+      </ul>
       <p className="text-muted-foreground">Flags clear once the question is edited or archived.</p>
     </Card>
   )
@@ -54,7 +76,7 @@ function History({ askedAt }: Pick<Question, 'askedAt'>) {
 export function QuestionDetails({ question }: { question: Question }) {
   return (
     <>
-      {question.flags.length > 0 && <Flags flags={question.flags} />}
+      {question.flags.length > 0 && <Flags {...question} />}
       <Columns>
         <Poll {...question} />
         <Answer {...question} />

@@ -45,6 +45,7 @@ import { extraTrainings } from './training/application/extraTrainings'
 import { attendanceYear, hasJoined, recordAttendance } from './training/application/attendanceHistory'
 import { quizCatalog } from './quiz/application/catalog'
 import { quizEdits } from './quiz/application/edits'
+import { flagRemoval } from './quiz/application/flag'
 import { flagButtons, quizFlagButtons } from './adapters/commands/quizFlags'
 import { answerButtons, tournamentAnswerButtons } from './adapters/commands/tournamentAnswers'
 import { requestNotices } from './adapters/commands/quizRequests'
@@ -180,7 +181,7 @@ export const buildApp = (config: BotConfig, { bot, ollama, database }: Clients, 
   }), config.panel.url, () => bot.botInfo.username, {
     config, settings, status: trainingStatus(calendar, attendance, settings), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceRecords),
     attendance, announceOnce: trainingAnnouncer.announceOnce, overrides, extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged }), audit, settingsStore, updateSettings: saveSettings, attendanceYear: attendanceYear(attendanceRecords, teamChat), hasJoined: hasJoined(attendanceRecords, teamChat),
-    quizCatalog: catalog, quizEdits: edits, rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
+    quizCatalog: catalog, quizEdits: edits, removeFlag: flagRemoval(flags), rulesQuiz, nextTraining, dependencies: probeDependencies, startedAt, version,
     tournaments: teamTournaments, tactics: teamTactics, tacticFiles: uploads
   })
   const files = staticFiles(PANEL_DIST_DIR, linkCards({ tournament: teamTournaments.card, tactic: teamTactics.card, question: catalog.card, panelUrl: config.panel.url }))

@@ -7,7 +7,9 @@ import { apiRouter } from '#adapters/api/router'
 import { auditLog } from '#adapters/db/auditLog'
 import { seedQuizQuestions } from '#adapters/db/quizBank'
 import { quizChanges } from '#adapters/db/quizChanges'
+import { quizFlags } from '#adapters/db/quizFlags'
 import { quizEdits } from '#quiz/application/edits'
+import { flagRemoval } from '#quiz/application/flag'
 import { QUIZ_QUESTIONS } from '#quiz/data'
 import { quizProgress } from '#quiz/domain/progress'
 import { type Authentication } from '#panel/application/access'
@@ -62,7 +64,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, readCoun
     config, settings: () => config.team, status: trainingStatus(calendar, attendance, () => config.team), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: trainingsOfMonth(calendar, attendanceHistory(database)), attendance, announceOnce,
     overrides: trainingOverrides({ config, calendar, store, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: async () => {} }), audit: auditLog(database),
     settingsStore: { current: () => config.team }, updateSettings: async () => ({ settings: config.team }), attendanceYear: attendanceYear(attendanceHistory(database), config.telegram.teamChat), hasJoined: hasJoined(attendanceHistory(database), config.telegram.teamChat), quizCatalog: { list: async () => ({ questions: [] }), question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => quizProgress([], []) },
-    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }),
+    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), removeFlag: flagRemoval(quizFlags(database)),
     rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     dependencies: async () => health, startedAt: at(2027, 6, 1), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, settings: () => testConfig().team.tournaments, report: async () => {}, panelUrl: new URL('https://panel.example') }),
     tactics: tactics({ store: tacticRows(database), files: { have: async () => true, removeUnused: async () => 0 }, record: auditLog(database), chat: undefined, settings: () => testConfig().team.tactics, report: async () => {}, panelUrl: new URL('https://panel.example') })
@@ -70,7 +72,7 @@ const build = async ({ health = HEALTHY, announced = true, failingChat, readCoun
   const context = as('admin')
   const teamNotices = () => bot.sentTo(config.telegram.teamChat.chatId).filter(({ text }) => isChangeNotice(text))
   const audited = async () => await database.auditEntry.findMany({ orderBy: { id: 'asc' } })
-  return { router, context, bot, teamNotices, audited, attendance: attendanceHistory(database), storedPosts: sentPosts(database) }
+  return { router, context, bot, flags: quizFlags(database), teamNotices, audited, attendance: attendanceHistory(database), storedPosts: sentPosts(database) }
 }
 
 afterEach(() => { mock.timers.reset() })
@@ -435,6 +437,7 @@ const ACCESS: Record<keyof typeof contract, { needs: Role; guest?: true; input?:
   quizDraft: { needs: 'user', guest: true, input: { id: 'nope' } },
   submitQuizChange: { needs: 'user', input: ARCHIVE },
   quizRequests: { needs: 'user', guest: true },
+  removeMyQuizFlag: { needs: 'user', input: { id: 'nope' } },
   reviewQuizRequest: { needs: 'trainer', input: { id: 1, decision: 'approve' } },
   trainings: { needs: 'trainer', guest: true },
   announceTraining: { needs: 'trainer', input: { scheduledAt: TRAINING } },
@@ -544,6 +547,23 @@ test('a user sees their own change requests with the reason of a rejection, not 
   const seen = await call(router.quizRequests, undefined, as('user', '11'))
   assert.deepEqual(seen.map(({ id, status, reason }) => ({ id, status, reason })), [{ id: mine.requested, status: 'rejected', reason: 'Still asked' }])
   assert.equal((await call(router.quizRequests, undefined, as('trainer'))).length, 2)
+})
+
+test('a person takes back their own flag only, a trainer too, and the audit log does not keep who flagged', async () => {
+  startAt(beforeTraining(20 * HOUR_MS))
+  const { router, flags, audited } = await build()
+  const flag = { questionId: ARCHIVE.id, reason: 'typo' as const, flaggedAt: at(2027, 5, 1, 20, 0) }
+  await flags.record(flag, '11')
+  await flags.record({ ...flag, questionId: 'another' }, '11')
+  await flags.record({ ...flag, reason: 'unclear' }, '12')
+
+  await assert.rejects(call(router.removeMyQuizFlag, { id: ARCHIVE.id }, as('trainer', '13')), { code: 'BAD_REQUEST' })
+  assert.equal((await flags.flags()).length, 3)
+
+  await call(router.removeMyQuizFlag, { id: ARCHIVE.id }, as('user', '11'))
+  assert.deepEqual((await flags.ofQuestion(ARCHIVE.id, '12')).map(({ reason, mine }) => ({ reason, mine })), [{ reason: 'unclear', mine: true }])
+  assert.equal((await flags.ofQuestion('another', '11')).length, 1)
+  assert.deepEqual(await audited(), [])
 })
 
 test('a trainer\'s own quiz change applies at once', async () => {

@@ -48,7 +48,7 @@ test('an archived question is listed as such', async () => {
 })
 
 test('a question shows as the bot posts it: poll with its options, the answer, and when it was asked', async () => {
-  const question = await (await build()).question(FIRST.id)
+  const question = await (await build()).question(FIRST.id, '12')
 
   assert.ok(question)
   assert.ok(question.poll.includes(FIRST.question) || question.intro?.includes(FIRST.question))
@@ -58,7 +58,7 @@ test('a question shows as the bot posts it: poll with its options, the answer, a
   assert.deepEqual(question.askedAt, [at(2027, 5, 5, 18, 0), at(2027, 5, 1, 18, 0)])
 })
 
-test('a question counts the people who flagged it, and its page lists their reasons, newest first, not who they are', async () => {
+test('a question counts the people who flagged it, and its page lists their reasons, newest first, not who they are but for the one asking', async () => {
   const flags = makeFakeQuizFlags()
   await flags.record({ questionId: FIRST.id, reason: 'typo', flaggedAt: at(2027, 5, 1, 20, 0) }, '11')
   await flags.record({ questionId: FIRST.id, reason: 'unclear', flaggedAt: at(2027, 5, 2, 20, 0) }, '12')
@@ -67,9 +67,9 @@ test('a question counts the people who flagged it, and its page lists their reas
 
   const counts = new Map((await catalog.list()).questions.map(question => [question.id, question.flags]))
   assert.deepEqual([FIRST, SECOND, THIRD].map(({ id }) => counts.get(id)), [2, 1, 0])
-  assert.deepEqual((await catalog.question(FIRST.id))?.flags, [
-    { reason: 'unclear', flaggedAt: at(2027, 5, 2, 20, 0) },
-    { reason: 'typo', flaggedAt: at(2027, 5, 1, 20, 0) }
+  assert.deepEqual((await catalog.question(FIRST.id, '12'))?.flags, [
+    { reason: 'unclear', flaggedAt: at(2027, 5, 2, 20, 0), mine: true },
+    { reason: 'typo', flaggedAt: at(2027, 5, 1, 20, 0), mine: false }
   ])
 })
 
@@ -102,5 +102,5 @@ test('the progress counts the polls that got a vote, not those without one nor t
 })
 
 test('an id the bank lacks is no question', async () => {
-  assert.equal(await (await build()).question('nope'), undefined)
+  assert.equal(await (await build()).question('nope', '12'), undefined)
 })

@@ -11,5 +11,10 @@ export const quizFlags = (database: Database): QuizFlagStore => ({
     })
   },
 
-  flags: async () => await database.quizFlag.findMany({ orderBy: { flaggedAt: 'desc' }, select: { questionId: true, reason: true, flaggedAt: true } })
+  remove: async (questionId, telegramId) => (await database.quizFlag.deleteMany({ where: { questionId, telegramId } })).count > 0,
+
+  flags: async () => await database.quizFlag.findMany({ orderBy: { flaggedAt: 'desc' }, select: { questionId: true, reason: true, flaggedAt: true } }),
+
+  ofQuestion: async (questionId, viewerId) => (await database.quizFlag.findMany({ where: { questionId }, orderBy: { flaggedAt: 'desc' } }))
+    .map(({ telegramId, ...flag }) => ({ ...flag, mine: telegramId === viewerId }))
 })

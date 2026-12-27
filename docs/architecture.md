@@ -346,7 +346,8 @@ node_app_composition -->|"puts the flag button under each poll"| node_quiz_flag_
 node_quiz_flag_buttons -->|"uses registry"| node_command_registry
 node_quiz_flag_buttons -->|"flags a question"| node_quiz_flag
 node_quiz_flag -->|"checks the question"| node_quiz_bank
-node_quiz_flag -->|"records"| node_quiz_flag_rows
+node_quiz_flag -->|"records, removes"| node_quiz_flag_rows
+node_panel_routes -->|"removes one's own flag"| node_quiz_flag
 node_quiz_flag_rows -->|"queries"| node_database
 node_panel_routes -->|"edit, archive, review"| node_quiz_edits
 node_quiz_request_commands -->|"approve, reject"| node_quiz_edits
