@@ -1,7 +1,7 @@
 import { ORPCError } from '@orpc/client'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ADMIN, CATALOG, DRAFT, OLD_QUESTION, PICK_UP_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, RIGHT_OPTION, SIGNAL_QUESTION, STALL_QUESTION } from './fixtures'
+import { ADMIN, CATALOG, DRAFT, OLD_QUESTION, PICK_UP_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, RIGHT_OPTION, SIGNAL_QUESTION, STALL_QUESTION, TRAINER } from './fixtures'
 import { clientWith, pick, renderAt } from './render'
 
 test('the quiz table applies the filters in the URL', async () => {
@@ -118,7 +118,7 @@ test('a question shows its poll with the right option, the bot\'s answer and its
 
 test('a flagged question says how many people flagged it and why; one nobody flagged says nothing', async () => {
   const { unmount } = renderAt(clientWith(async () => PLAYER, {
-    quizQuestion: async () => ({ ...QUESTION, flags: [{ reason: 'unclear', flaggedAt: new Date(2027, 4, 7) }, { reason: 'typo', flaggedAt: new Date(2027, 4, 6) }] })
+    quizQuestion: async () => ({ ...QUESTION, flags: [{ reason: 'unclear', flaggedAt: new Date(2027, 4, 7), mine: false }, { reason: 'typo', flaggedAt: new Date(2027, 4, 6), mine: false }] })
   }), QUESTION_PAGE)
 
   const flags = await screen.findByRole('region', { name: 'Flags' })
@@ -129,6 +129,24 @@ test('a flagged question says how many people flagged it and why; one nobody fla
   renderAt(clientWith(async () => PLAYER), QUESTION_PAGE)
   await screen.findByRole('region', { name: 'Poll' })
   expect(screen.queryByRole('region', { name: 'Flags' })).not.toBeInTheDocument()
+})
+
+test('only one\'s own flag has a button to remove it, a trainer\'s view included', async () => {
+  const removed: unknown[] = []
+  const other = { reason: 'unclear', flaggedAt: new Date(2027, 4, 7), mine: false }
+  let flags = [other, { reason: 'typo', flaggedAt: new Date(2027, 4, 6), mine: true }]
+  renderAt(clientWith(async () => TRAINER, {
+    quizQuestion: async () => ({ ...QUESTION, flags }),
+    removeMyQuizFlag: async (input: unknown) => { removed.push(input); flags = [other]; return { id: 'pick_up' } }
+  }), QUESTION_PAGE)
+
+  const [others, mine] = within(await screen.findByRole('region', { name: 'Flags' })).getAllByRole('listitem') as [HTMLElement, HTMLElement]
+  expect(within(others).queryByRole('button')).not.toBeInTheDocument()
+  fireEvent.click(within(mine).getByRole('button', { name: /remove your flag/i }))
+
+  await waitFor(() => { expect(screen.queryByRole('button', { name: /remove your flag/i })).not.toBeInTheDocument() })
+  expect(screen.getByRole('region', { name: 'Flags' })).toHaveTextContent(/1 person/)
+  expect(removed).toEqual([{ id: 'pick_up' }])
 })
 
 test('an unknown question id says so inside the layout', async () => {

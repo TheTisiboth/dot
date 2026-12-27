@@ -6,7 +6,7 @@ import axe from 'axe-core'
 import { type ComponentType } from 'react'
 import { expect, test } from 'vitest'
 import * as panelStories from '@/components/ui/panel.stories'
-import { ADMIN, QUESTION_PAGE, tacticWith } from './fixtures'
+import { ADMIN, QUESTION, QUESTION_PAGE, tacticWith } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 /** What breaks DOT-018, but for the contrast: jsdom draws nothing. */
@@ -19,7 +19,7 @@ const PAGES = ['/', '/calendar', '/trainings', '/tournaments', '/tournaments/1',
 
 test.each(PAGES)('the page %s is accessible, and named in the browser tab', async path => {
   document.title = ''
-  renderAt(clientWith(async () => ADMIN, { tactics: async () => [tacticWith()], reviewQuizRequest: async () => ({ status: 'approved' }) }), path)
+  renderAt(clientWith(async () => ADMIN, { tactics: async () => [tacticWith()], quizQuestion: async () => ({ ...QUESTION, flags: [{ reason: 'typo', flaggedAt: new Date(2027, 4, 7), mine: true }] }), reviewQuizRequest: async () => ({ status: 'approved' }) }), path)
   const title = await screen.findByRole('heading', { level: 1 })
 
   expect(document.title).toContain(title.textContent)

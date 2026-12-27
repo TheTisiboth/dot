@@ -8,7 +8,9 @@ import { extraTrainings as extraRows } from '#adapters/db/extraTrainings'
 import { tournamentRows } from '#adapters/db/tournaments'
 import { tournaments } from '#tournament/application/tournaments'
 import { quizChanges } from '#adapters/db/quizChanges'
+import { quizFlags } from '#adapters/db/quizFlags'
 import { quizEdits } from '#quiz/application/edits'
+import { flagRemoval } from '#quiz/application/flag'
 import { teamSettings } from '#adapters/db/teamSettings'
 import { startSchedule } from '#adapters/scheduler/schedule'
 import { senderFor } from '#adapters/telegram/sender'
@@ -73,7 +75,7 @@ const build = async ({ withRulesChat = true, announced = false } = {}) => {
     config, settings: store.current, status: trainingStatus(calendar, attendance, store.current), stateOf: trainingState(calendar), trainingsAhead: trainingsAhead(calendar), trainingsOfMonth: async () => { throw new Error('not read here') }, attendance, announceOnce: trainingAnnouncer.announceOnce,
     overrides: trainingOverrides({ config, calendar, store: overrideStore, attendance, messenger: senderFor(bot.api) }), extras: extraTrainings({ calendar, store: extraStore, practiceTimesChanged: schedule.practiceTimesChanged }), audit: auditLog(database),
     settingsStore: store, updateSettings: saveSettings, hasJoined: async () => false, attendanceYear: async () => { throw new Error('not read here') }, quizCatalog: { list: async () => { throw new Error('not read here') }, question: async () => undefined, latest: async () => undefined, card: async () => undefined, progress: async () => { throw new Error('not read here') } },
-    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
+    quizEdits: quizEdits({ store: quizChanges(database), record: auditLog(database), notices: [], report: async () => {} }), removeFlag: flagRemoval(quizFlags(database)), rulesQuiz: { answerDue: () => undefined }, nextTraining: { mode: () => 'outdoor' },
     dependencies: async () => ({}), startedAt: new Date(), version: '9.9.9', tournaments: tournaments({ store: tournamentRows(database), record: auditLog(database), chat: undefined, settings: () => testConfig().team.tournaments, report: async () => {}, panelUrl: new URL('https://panel.example') }),
     tactics: { all: async () => [], add: async () => ({ id: 1, teamTold: 'told' }), update: async () => ({ id: 1 }), remove: async () => ({ id: 1 }) }
   })

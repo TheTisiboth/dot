@@ -7,7 +7,7 @@ import { type QuizBank, type QuizFlagStore, type QuizStore } from '#quiz/ports'
 interface CatalogDeps {
   bank: Pick<QuizBank, 'stored' | 'find'>;
   store: Pick<QuizStore, 'posts'>;
-  flags: Pick<QuizFlagStore, 'flags'>;
+  flags: Pick<QuizFlagStore, 'flags' | 'ofQuestion'>;
   /** The rules chat: without one, nothing was asked. */
   chat: ChatTarget | undefined;
 }
@@ -51,8 +51,8 @@ export const quizCatalog = ({ bank, store, flags, chat }: CatalogDeps) => {
       return question && questionCard(question)
     },
 
-    /** One question as the bot posts it, the poll and its answer, with when it was asked and its flags; undefined if the bank has no such id. */
-    async question(id: string) {
+    /** One question as the bot posts it, the poll and its answer, with when it was asked and its flags, `viewerId`'s own marked; undefined if the bank has no such id. */
+    async question(id: string, viewerId: string) {
       const question = await bank.find(id)
       if (!question) return undefined
       const { intro, poll, options, correctOptionId } = buildQuizPost(question, UNSHUFFLED)
@@ -62,7 +62,7 @@ export const quizCatalog = ({ bank, store, flags, chat }: CatalogDeps) => {
         answerHtml: buildAnswer(question, question.source),
         image: question.image ?? null, answerImage: question.answerImage ?? null,
         askedAt: (await posts()).filter(post => post.questionId === id).map(({ postedAt }) => postedAt),
-        flags: (await flags.flags()).filter(({ questionId }) => questionId === id).map(({ reason, flaggedAt }) => ({ reason, flaggedAt }))
+        flags: (await flags.ofQuestion(id, viewerId)).map(({ reason, flaggedAt, mine }) => ({ reason, flaggedAt, mine }))
       }
     }
   }

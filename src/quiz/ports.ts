@@ -97,12 +97,16 @@ export interface QuizChangeStore {
   reject: (id: number, reviewer: Editor, reason: string, at: Date) => Promise<boolean>;
 }
 
-/** The players' flags, each kept until its question changes. */
+/** The players' flags, each kept until its question changes or whoever made it removes it. */
 export interface QuizFlagStore {
   /** One per person and question: flagging again replaces the reason. */
   record: (flag: QuizFlag, telegramId: string) => Promise<void>;
+  /** That person's flag on the question; false when they have none. */
+  remove: (questionId: string, telegramId: string) => Promise<boolean>;
   /** Every flag, newest first. */
   flags: () => Promise<QuizFlag[]>;
+  /** The question's flags, newest first, each with whether `viewerId` made it. */
+  ofQuestion: (questionId: string, viewerId: string) => Promise<Array<QuizFlag & { mine: boolean }>>;
 }
 
 /** What the quiz needs to know of the next training. */

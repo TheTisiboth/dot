@@ -45,6 +45,7 @@ who sees the poll can flag it, once per question: flagging again replaces the re
 
 The panel counts the flags in the Quiz table, filters on them, and lists the reasons on the question's page, never who
 flagged. The overview links to the flagged questions, and to the last question asked, with whether its answer went out. An applied edit, archive or unarchive clears the question's flags.
+Whoever flagged a question can remove their own flag on its page, never someone else's; the audit log does not record it.
 
 ## Editing questions
 

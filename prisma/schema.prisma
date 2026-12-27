@@ -246,7 +246,7 @@ enum QuizFlagReason {
   other
 }
 
-/// A player's flag on a quiz question. Holds a Telegram user id, only to count each person once: deleted when the question changes (ADR DOT-012)
+/// A player's flag on a quiz question. Holds a Telegram user id, only to count each person once: deleted when the question changes or that person removes it (ADR DOT-012)
 model QuizFlag {
   questionId String
   telegramId String

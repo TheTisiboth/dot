@@ -12,3 +12,7 @@ export const flagQuestion = async ({ bank, store }: FlagDeps, flag: QuizFlag, te
   await store.record(flag, telegramId)
   return true
 }
+
+/** Takes a person's own flag back. Not in the audit log, which would keep who flagged (DOT-012). */
+export const flagRemoval = (store: Pick<QuizFlagStore, 'remove'>) => async (questionId: string, telegramId: string): Promise<{ id: string } | { refused: string }> =>
+  await store.remove(questionId, telegramId) ? { id: questionId } : { refused: 'your flag is already gone' }

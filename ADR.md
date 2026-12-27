@@ -326,7 +326,8 @@ panel then has no data for the older trainings. Rows tied to a row being
 deleted go with it through a foreign key with `onDelete: Cascade`. Everything about the rules
 quiz is kept without expiry: it is tied to no training, and the rotation needs its full history.
 Except the flags on its questions: each holds a Telegram user id, so that a person counts once, and goes
-when its question is edited, archived or unarchived, in the same transaction. The panel never shows the id.
+when its question is edited, archived or unarchived, in the same transaction,
+or when that person removes it, which the audit log leaves out. The panel never shows the id.
 So is the attendance history (one row per training: 👍 count, players needed, outcome), which holds
 counts only, no Telegram user id: a chart across seasons needs it, and it protects no one's data.
 Tournaments are kept without expiry too, with who could play them: names, Telegram user ids, notes. It is
