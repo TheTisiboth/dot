@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import { PLAYER, PROGRESS, STALL_QUESTION } from './fixtures'
 import { clientWith, renderAt } from './render'
@@ -11,7 +12,7 @@ afterEach(() => { vi.restoreAllMocks() })
 
 test('the quiz tab opens from the stats, with the rate, how it moved, the levels asked, and the questions missed', async () => {
   renderAt(clientWith(async () => PLAYER), '/stats')
-  fireEvent.click(within(await screen.findByRole('navigation', { name: 'Stats' })).getByRole('link', { name: 'Quiz' }))
+  await userEvent.click(within(await screen.findByRole('navigation', { name: 'Stats' })).getByRole('link', { name: 'Quiz' }))
 
   expect(await screen.findByText(/62% right over the last 10 quizzes/)).toBeInTheDocument()
   expect(screen.getByText(/Up from 55%/)).toBeInTheDocument()

@@ -1,11 +1,12 @@
 import { ORPCError } from '@orpc/client'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { APPLICATION_LABELS, SURFACE_LABELS } from '@/features/tournaments/labels'
 import { formatMonth } from '@/lib/format'
 import { type Tournament } from '@/features/tournaments/tournament'
 import { PLAYER, TRAINER, dayIn, tournamentWith } from './fixtures'
-import { clientWith, pick, pickDay, renderAt } from './render'
+import { clientWith, dayButton, enter, pick, pickDay, renderAt } from './render'
 
 const LIST = '/tournaments'
 const PAGE = '/tournaments/1'
@@ -28,6 +29,7 @@ const refused = async () => { throw new ORPCError('FORBIDDEN', { message: 'Nothi
 const MINE = { id: 9, name: PLAYER.name, availability: 'maybe', matching: 'fmp', note: SUNDAY, addedBy: null, captain: false, mine: true } as const
 
 const headings = (level: number) => () => screen.queryAllByRole('heading', { level }).map(heading => heading.textContent)
+const lineWith = (text: string) => screen.getAllByRole('paragraph').find(({ textContent }) => textContent.includes(text))
 const names = headings(3)
 const months = headings(2)
 const recorder = () => {
@@ -37,9 +39,9 @@ const recorder = () => {
 
 /** What a new tournament needs, whoever adds it applying. */
 const fillIn = async () => {
-  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
+  await enter(await screen.findByLabelText('Name'), NAME)
   await pickDay(screen.getByRole('combobox', { name: /^First day/ }), NEW_DAY)
-  fireEvent.change(screen.getByLabelText(/^City/), { target: { value: 'Berlin' } })
+  await enter(screen.getByLabelText(/^City/), 'Berlin')
 }
 
 test('the list shows the tournaments ahead, the last day included, and the past ones apart, latest first', async () => {
@@ -88,11 +90,11 @@ test('the answer filter keeps those still to answer, a Maybe included and those 
   expect(names()).toEqual(['Unanswered', 'Maybe'])
   await pick(screen.getByRole('combobox', { name: ANSWER }), IN)
   await waitFor(() => { expect(names()).toEqual(['Going']) })
-  fireEvent.click(screen.getByRole('link', { name: 'Past' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Past' }))
   await waitFor(() => { expect(names()).toEqual(['Played']) })
   await pick(screen.getByRole('combobox', { name: ANSWER }), 'Maybe')
   await waitFor(() => { expect(names()).toEqual([]) })
-  fireEvent.click(screen.getByRole('link', { name: 'Show all' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Show all' }))
   await waitFor(() => { expect(names()).toEqual(['Skipped', 'Played']) })
 })
 
@@ -102,17 +104,17 @@ test('a banner counts the tournaments ahead waiting for your answer, a Maybe inc
   const answers = [answering(-1, undefined), answering(1, undefined), answering(2, 'maybe'), answering(3, 'in'), answering(4, 'out'), answering(5, undefined, { status: 'cancelled' })]
   const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers }), LIST)
 
-  fireEvent.click(await screen.findByRole('link', { name: SHOW_WAITING }))
+  await userEvent.click(await screen.findByRole('link', { name: SHOW_WAITING }))
   await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 2']) })
   expect(screen.queryByRole('link', { name: SHOW_WAITING })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('link', { name: 'Past' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Past' }))
   await waitFor(() => { expect(names()).toEqual(['Cup -1']) })
   expect(screen.queryByRole('link', { name: SHOW_WAITING })).not.toBeInTheDocument()
   unmount()
 
-  const one = renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers.filter(({ id }) => id !== 1) }), LIST)
+  const view = renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers.filter(({ id }) => id !== 1) }), LIST)
   await screen.findByText(/^1 tournament/)
-  one.unmount()
+  view.unmount()
 
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => answers.filter(({ id }) => id > 2) }), LIST)
   await screen.findByText('Cup 3')
@@ -141,11 +143,11 @@ test('the status filter keeps the tournaments where the team stands as picked, w
   await waitFor(() => { expect(names()).toEqual(['Cup 2']) })
   await pick(screen.getByRole('combobox', { name: ANSWER }), OUT)
   await waitFor(() => { expect(names()).toEqual([]) })
-  fireEvent.click(screen.getByRole('link', { name: 'Show all' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Show all' }))
   await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 2', 'Cup 3', 'Cup 4']) })
   await pick(screen.getByRole('combobox', { name: STATUS }), APPLICATION_LABELS.confirmed)
   await waitFor(() => { expect(names()).toEqual(['Cup 2', 'Cup 3']) })
-  fireEvent.click(screen.getByRole('link', { name: SHOW_WAITING }))
+  await userEvent.click(screen.getByRole('link', { name: SHOW_WAITING }))
   await waitFor(() => { expect(names()).toEqual(['Cup 1', 'Cup 3', 'Cup 4']) })
 })
 
@@ -164,11 +166,11 @@ test('the first answer asks what you play as, then is sent with the note', async
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { setAvailability: procedure }), LIST)
 
-  fireEvent.click(await screen.findByRole('button', { name: IN }))
+  await userEvent.click(await screen.findByRole('button', { name: IN }))
   expect(calls).toEqual([])
-  fireEvent.click(screen.getByLabelText(FMP))
-  fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'by car' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByLabelText(FMP))
+  await enter(screen.getByLabelText(/^Note/), 'by car')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'in', matching: 'fmp', note: 'by car' }]) })
 })
@@ -178,7 +180,7 @@ test('once you played as something, an answer is one tap, on another tournament 
   const tournaments = async () => [tournamentWith({ players: [MINE] }), tournamentWith({ id: 2, details: { name: 'Other' }, players: [] })]
   renderAt(clientWith(async () => PLAYER, { tournaments, setAvailability: procedure }), LIST)
 
-  fireEvent.click(within(await screen.findByRole('group', { name: /Other/ })).getByRole('button', { name: IN }))
+  await userEvent.click(within(await screen.findByRole('group', { name: /Other/ })).getByRole('button', { name: IN }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 2, availability: 'in', matching: 'fmp' }]) })
 })
@@ -186,11 +188,12 @@ test('once you played as something, an answer is one tap, on another tournament 
 test('once answered, the buttons make way for one line; Change brings them back, and Back leaves the answer as it was', async () => {
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ players: [MINE] })] }), LIST)
 
-  expect((await screen.findByText(/You might join as FMP/)).closest('p')).toHaveTextContent(SUNDAY)
+  await screen.findByText(/You might join as FMP/)
+  expect(lineWith('You might join as FMP')).toHaveTextContent(SUNDAY)
   expect(screen.queryByRole('button', { name: OUT })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Change' }))
   expect(screen.getByRole('button', { name: 'Maybe' })).toHaveAttribute('aria-pressed', 'true')
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
 
   expect(screen.getByText(/You might join as FMP/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: OUT })).not.toBeInTheDocument()
@@ -200,13 +203,13 @@ test('changing your answer is saved whole, with the note being typed; who cannot
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ players: [MINE] })], setAvailability: procedure }), LIST)
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Change' }))
   expect(screen.getByLabelText(/^Note/)).toHaveValue(SUNDAY)
-  fireEvent.change(screen.getByLabelText(/^Note/), { target: { value: 'on holiday' } })
-  fireEvent.click(screen.getByRole('button', { name: OUT }))
+  await enter(screen.getByLabelText(/^Note/), 'on holiday')
+  await userEvent.click(screen.getByRole('button', { name: OUT }))
   expect(screen.queryByLabelText(FMP)).not.toBeInTheDocument()
   expect(calls).toEqual([])
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'out', matching: 'fmp', note: 'on holiday' }]) })
   expect(await screen.findByRole('button', { name: 'Change' })).toBeInTheDocument()
@@ -217,7 +220,7 @@ test('a deadline stands out when it is near, says when it is not known, and is l
     const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournament] }), LIST)
     await screen.findByText(NAME)
     const line = screen.queryByText(/deadline|Apply/)
-    const seen = line && { text: line.textContent, standsOut: line.closest('p')?.className.includes('text-danger') }
+    const seen = line && { text: line.textContent, standsOut: lineWith(line.textContent)?.className.includes('text-danger') }
     unmount()
     return seen
   }
@@ -260,9 +263,9 @@ test('a fee is saved as a number, and as none once blanked', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ details: { teamFee: 200, playerFee: null } })], updateTournament: procedure }), EDIT_PAGE)
 
-  fireEvent.change(await screen.findByLabelText(/^Team fee/), { target: { value: '' } })
-  fireEvent.change(screen.getByLabelText(/^Player fee/), { target: { value: '12.5' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await enter(await screen.findByLabelText(/^Team fee/), '')
+  await enter(screen.getByLabelText(/^Player fee/), '12.5')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ details: expect.objectContaining({ teamFee: null, playerFee: 12.5 }) as object })]) })
 })
@@ -280,7 +283,7 @@ test('a tournament\'s page counts and groups who joins, then who may, by matchin
   expect(screen.getByRole('region', { name: /^Can't join 1/ })).toHaveTextContent(/Jo/)
   const removals = screen.getAllByRole('button', { name: /^Remove/ })
   expect(removals).toHaveLength(1)
-  fireEvent.click(removals[0] as HTMLElement)
+  await userEvent.click(removals[0] as HTMLElement)
 
   await waitFor(() => { expect(calls).toEqual([{ playerId: 2 }]) })
 })
@@ -289,11 +292,11 @@ test('a pickup is added by name, with what they play as', async () => {
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { addPickup: procedure }), PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Add a pickup' }))
-  fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Flo' } })
-  fireEvent.click(screen.getByLabelText('Male-matching (MMP)'))
-  fireEvent.click(screen.getByLabelText('Not sure yet'))
-  fireEvent.click(screen.getByRole('button', { name: 'Add the player' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add a pickup' }))
+  await enter(screen.getByLabelText('Name'), 'Flo')
+  await userEvent.click(screen.getByLabelText('Male-matching (MMP)'))
+  await userEvent.click(screen.getByLabelText('Not sure yet'))
+  await userEvent.click(screen.getByRole('button', { name: 'Add the player' }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, name: 'Flo', availability: 'maybe', matching: 'mmp', note: null }]) })
 })
@@ -315,9 +318,9 @@ test('only trainers see Delete, which asks for confirmation, then goes back to t
 
   let tournaments = [tournamentWith()]
   renderAt(clientWith(async () => TRAINER, { tournaments: async () => tournaments, deleteTournament: async () => { tournaments = []; return { id: 1 } } }), PAGE)
-  fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete' }))
   expect(tournaments).toHaveLength(1)
-  fireEvent.click(within(screen.getByRole('region', { name: 'Delete the tournament' })).getByRole('button', { name: 'Delete the tournament' }))
+  await userEvent.click(within(screen.getByRole('region', { name: 'Delete the tournament' })).getByRole('button', { name: 'Delete the tournament' }))
 
   expect(await screen.findByText(/No tournament ahead/)).toBeInTheDocument()
 })
@@ -329,7 +332,7 @@ test('a guest sees how many play, is told why there are no names, and that nothi
   expect(screen.getAllByRole('img', { name: '1 joining' })).toHaveLength(2)
   expect(screen.getByRole('heading', { name: 'Players' })).toBeInTheDocument()
   expect(screen.getByText(/Only the team sees/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: OUT }))
+  await userEvent.click(screen.getByRole('button', { name: OUT }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing changed/)
 })
@@ -340,7 +343,7 @@ test('a new tournament is applied for by who adds it, lasts one day unless said,
 
   await fillIn()
   await pick(screen.getByRole('combobox', { name: 'Surface' }), SURFACE_LABELS.sand)
-  fireEvent.click(screen.getByRole('button', { name: ADD }))
+  await userEvent.click(screen.getByRole('button', { name: ADD }))
 
   expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
   expect(calls).toEqual([{ withAnswers: true, details: expect.objectContaining({ name: NAME, startDate: NEW_DAY, endDate: NEW_DAY, location: 'Berlin', surface: 'sand', applicantIds: [2] }) as object }])
@@ -351,9 +354,9 @@ test('a tournament added from the list opens, though the list was read before it
   const addTournament = async () => { tournaments = [tournamentWith()]; return { id: 1, teamTold: 'told' } }
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => tournaments, addTournament }), LIST)
 
-  fireEvent.click(await screen.findByRole('link', { name: /^Add/ }))
+  await userEvent.click(await screen.findByRole('link', { name: /^Add/ }))
   await fillIn()
-  fireEvent.click(screen.getByRole('button', { name: ADD }))
+  await userEvent.click(screen.getByRole('button', { name: ADD }))
 
   expect(await screen.findByRole('heading', { name: NAME })).toBeInTheDocument()
 })
@@ -363,8 +366,8 @@ test('unticking the post adds the tournament without one; editing never offers i
   const { unmount } = renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), NEW_PAGE)
 
   await fillIn()
-  fireEvent.click(screen.getByLabelText(POST))
-  fireEvent.click(screen.getByRole('button', { name: ADD }))
+  await userEvent.click(screen.getByLabelText(POST))
+  await userEvent.click(screen.getByRole('button', { name: ADD }))
   await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ withAnswers: false })]) })
   unmount()
 
@@ -377,7 +380,7 @@ test('a tournament saved but not posted says so instead of the form, with the wa
   renderAt(clientWith(async () => PLAYER, { addTournament: async () => ({ id: 1, teamTold: 'failed' }) }), NEW_PAGE)
 
   await fillIn()
-  fireEvent.click(screen.getByRole('button', { name: ADD }))
+  await userEvent.click(screen.getByRole('button', { name: ADD }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/could not tell the team/)
   expect(screen.queryByRole('button', { name: ADD })).not.toBeInTheDocument()
@@ -388,18 +391,18 @@ test('typing in a new tournament shows no error; Add sends nothing and shows wha
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { addTournament: procedure }), NEW_PAGE)
 
-  fireEvent.change(await screen.findByLabelText('Name'), { target: { value: NAME } })
+  await enter(await screen.findByLabelText('Name'), NAME)
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
-  fireEvent.click(screen.getByRole('button', { name: ADD }))
+  await userEvent.click(screen.getByRole('button', { name: ADD }))
   expect(await screen.findAllByRole('alert')).toHaveLength(2)
-  fireEvent.change(screen.getByLabelText(/^City/), { target: { value: 'Berlin' } })
+  await enter(screen.getByLabelText(/^City/), 'Berlin')
   await waitFor(() => { expect(screen.getAllByRole('alert')).toHaveLength(1) })
   expect(calls).toEqual([])
 
   await pickDay(screen.getByRole('combobox', { name: /^First day/ }), NEW_DAY)
   await waitFor(() => { expect(screen.queryByRole('alert')).not.toBeInTheDocument() })
-  fireEvent.click(screen.getByRole('button', { name: ADD }))
+  await userEvent.click(screen.getByRole('button', { name: ADD }))
   await waitFor(() => { expect(calls).toHaveLength(1) })
 })
 
@@ -407,9 +410,9 @@ test('editing shows no error while typing; Save refuses a link that is not a web
   const { calls, procedure } = recorder()
   renderAt(clientWith(async () => PLAYER, { updateTournament: procedure }), EDIT_PAGE)
 
-  fireEvent.change(await screen.findByLabelText(/^Website/), { target: { value: 'ask Sam' } })
+  await enter(await screen.findByLabelText(/^Website/), 'ask Sam')
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/must be a link/)
   expect(calls).toEqual([])
@@ -420,8 +423,8 @@ test('an edit is sent with the version it was opened on, and a refused one keeps
   const refusal = new ORPCError('BAD_REQUEST', { message: 'Nothing changed: someone edited this tournament' })
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentWith({ version: 4 })], updateTournament: async (input: unknown) => { calls.push(input); throw refusal } }), EDIT_PAGE)
 
-  fireEvent.change(await screen.findByLabelText('City'), { target: { value: 'Potsdam' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await enter(await screen.findByLabelText('City'), 'Potsdam')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/someone edited/)
   expect(screen.getByLabelText('City')).toHaveValue('Potsdam')
@@ -434,7 +437,7 @@ test('moving the first day of a one-day tournament moves it whole', async () => 
   renderAt(clientWith(async () => PLAYER, { tournaments, updateTournament: procedure }), EDIT_PAGE)
 
   await pickDay(await screen.findByRole('combobox', { name: /^First day/ }), NEW_DAY)
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, captainIds: [], details: expect.objectContaining({ startDate: NEW_DAY, endDate: NEW_DAY }) as object }]) })
 })
@@ -447,7 +450,7 @@ test.each([/^First day/, /^Last day/, /^Apply by/])('a day in the past cannot be
   await pickDay(picker, dayIn(-1))
   expect(picker).toHaveTextContent(empty)
 
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  await userEvent.keyboard('{Escape}')
   await pickDay(picker, dayIn(0))
   expect(picker).not.toHaveTextContent(empty)
 })
@@ -462,7 +465,7 @@ test('a last day before the first day cannot be picked', async () => {
   await pickDay(last, dayIn(39))
   expect(last).toHaveTextContent(shown)
 
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  await userEvent.keyboard('{Escape}')
   await pickDay(last, dayIn(41))
   expect(last).not.toHaveTextContent(shown)
 })
@@ -474,10 +477,10 @@ test('the last day shows the first day until another is picked, and its calendar
   await pickDay(first, NEW_DAY)
   const last = screen.getByRole('combobox', { name: /^Last day/ })
   expect(last).toHaveTextContent(first.textContent)
-  fireEvent.click(last)
+  await userEvent.click(last)
 
   const calendar = await screen.findByRole('dialog')
-  expect(calendar.querySelector(`[data-day="${NEW_DAY}"]:not([data-outside])`)).toHaveAttribute('data-selected', 'true')
+  expect(within(calendar).getByRole('gridcell', { selected: true })).toContainElement(dayButton(calendar, NEW_DAY))
 })
 
 test('several people can be put in charge, each taken off again, but never nobody', async () => {
@@ -485,15 +488,15 @@ test('several people can be put in charge, each taken off again, but never nobod
   renderAt(clientWith(async () => PLAYER, { updateTournament: procedure }), EDIT_PAGE)
   const inCharge = within(await screen.findByRole('group', { name: /^In charge/ }))
 
-  fireEvent.click(inCharge.getByRole('button', { name: 'Remove Sam' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(inCharge.getByRole('button', { name: 'Remove Sam' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   expect(await inCharge.findByRole('alert')).toHaveTextContent(/pick who applies/)
   expect(calls).toEqual([])
 
   for (const name of [PLAYER.name, 'Sam']) await pick(inCharge.getByRole('combobox', { name: 'Add someone' }), name)
   await waitFor(() => { expect(inCharge.queryByRole('alert')).not.toBeInTheDocument() })
   expect(inCharge.getAllByRole('button', { name: /^Remove/ })).toHaveLength(2)
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ id: 1, baseVersion: 1, details: expect.objectContaining({ applicantIds: [2, 1] }) as object })]) })
 })
@@ -506,10 +509,10 @@ test('captains are picked among whoever answered, playing or not, never a pickup
   const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments, updateTournament: procedure }), EDIT_PAGE)
   const captains = within(await screen.findByRole('group', { name: 'Captains' }))
 
-  fireEvent.click(captains.getByRole('combobox'))
+  await userEvent.click(captains.getByRole('combobox'))
   expect((await screen.findAllByRole('option')).map(option => option.textContent)).toEqual(['Alex', 'Robin', 'Jo'])
-  fireEvent.click(screen.getByRole('option', { name: 'Jo' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByRole('option', { name: 'Jo' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => { expect(calls).toEqual([expect.objectContaining({ captainIds: [9, 4] })]) })
   unmount()
 
@@ -522,8 +525,8 @@ test('the time plan is added once it is known, and opens from the tournament\'s 
   const timePlan = 'https://cup.example/plan'
   const { calls, procedure } = recorder()
   const { unmount } = renderAt(clientWith(async () => PLAYER, { updateTournament: procedure }), EDIT_PAGE)
-  fireEvent.change(await screen.findByLabelText(/time plan/), { target: { value: timePlan } })
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await enter(await screen.findByLabelText(/time plan/), timePlan)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => { expect(calls).toEqual([{ id: 1, baseVersion: 1, captainIds: [], details: expect.objectContaining({ timePlan }) as object }]) })
   unmount()
 
@@ -539,7 +542,7 @@ test('long notes are cut until asked for whole; short ones are shown as they are
   unmount()
 
   renderAt(withNotes('Indoor shoes only. '.repeat(50)), PAGE)
-  fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Show more' }))
   expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
 })
 
@@ -582,7 +585,7 @@ test('a refused answer leaves none picked, and says why', async () => {
   renderAt(clientWith(async () => PLAYER, { tournaments, setAvailability: refused }), LIST)
 
   const answers = within(await screen.findByRole('group', { name: /Other/ }))
-  fireEvent.click(answers.getByRole('button', { name: IN }))
+  await userEvent.click(answers.getByRole('button', { name: IN }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
   await waitFor(() => { expect(answers.getByRole('button', { name: IN })).toHaveAttribute('aria-pressed', 'false') })
@@ -607,9 +610,9 @@ test('who answered in the chat without saying what they play as is listed apart,
   renderAt(clientWith(async () => PLAYER, { tournaments: async () => [unset], setAvailability: procedure }), PAGE)
 
   expect(await screen.findByRole('group', { name: /not set.*1/ })).toHaveTextContent(PLAYER.name)
-  fireEvent.click(screen.getByRole('button', { name: 'Answer' }))
-  fireEvent.click(screen.getByLabelText(FMP))
-  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Answer' }))
+  await userEvent.click(screen.getByLabelText(FMP))
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
   await waitFor(() => { expect(calls).toEqual([{ id: 1, availability: 'in', matching: 'fmp', note: null }]) })
 })

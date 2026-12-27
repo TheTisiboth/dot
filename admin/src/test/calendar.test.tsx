@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { PLACE, PLAYER, dayIn, tournamentWith } from './fixtures'
 import { clientWith, renderAt } from './render'
@@ -68,19 +69,19 @@ test('the arrows go to the month before and after, over new year too, each asked
   renderAt(clientWith(async () => PLAYER, { monthTrainings, tournaments: async () => [] }), '/calendar?month=2026-12')
 
   expect(await screen.findByText(/No training and no tournament/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('link', { name: 'Next month' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Next month' }))
   expect(await screen.findByRole('heading', { name: 'January 2027' })).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('link', { name: 'Previous month' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Previous month' }))
   expect(await screen.findByRole('heading', { name: 'December 2026' })).toBeInTheDocument()
   expect(asked).toContainEqual({ month: '2027-01' })
 })
 
 test('without a month, or with one that does not exist, the calendar opens on this month, today marked', async () => {
   for (const path of ['/calendar', '/calendar?month=2027-13']) {
-    const { container, unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentOn(1, CUP, dayIn(0), dayIn(0))] }), path)
+    const { unmount } = renderAt(clientWith(async () => PLAYER, { tournaments: async () => [tournamentOn(1, CUP, dayIn(0), dayIn(0))] }), path)
 
     await screen.findByText(CUP)
-    expect(container.querySelector('[aria-current="date"]')?.closest('li')).toHaveTextContent(CUP)
+    expect(screen.getAllByRole('listitem').find(day => within(day).queryByRole('paragraph', { current: 'date' }))).toHaveTextContent(CUP)
     expect(screen.queryByRole('link', { name: 'This month' })).not.toBeInTheDocument()
     unmount()
   }

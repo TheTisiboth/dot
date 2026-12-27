@@ -34,6 +34,7 @@ Rules only; the why lives in [`ADR.md`](ADR.md). Glossary: [`docs/development.md
 - DOT-020 No import has an extension: `./time` in the same folder or below, `#shared/time` across folders, a folder stands for its index (`./config`; as an alias, `#quiz/data`, it has its own line in `package.json` `imports`); `tsx` completes the relative ones: run our TypeScript with `tsx <file>` (`npx tsx <file>`)
 - DOT-021 Panel folders, imports only from those before: `lib/` (API client, auth, dates, errors), `components/ui/`, `features/<feature>/` (its components, labels, rules; never another feature), `app/` (router, menu, scene, errors), `routes/` (pages, the one place that puts features together); no index files; what two features need goes up to `components/ui/` or `lib/`
 - DOT-022 Panel: one thing per component and function (lint: 50 lines a function, 80 in `.tsx`); a file holds a component with the parts it alone uses, at the top level; a part moves out once a second file uses it or it is a subject of its own (lint: 300 lines a file, no size to aim for); routes load and put together, a feature's rules in a pure `.ts` named after it, its words in `labels.ts`, a big form's groups by `withForm`; written twice across features → `components/ui/` or `lib/`
+- DOT-023 Panel tests use the panel as people do (Testing Library): `await userEvent.…`, never `fireEvent.click/change/keyDown`; find by role and name, label, then text, never by class or parent (scene and charts aside); `enter`, `pick`, `pickDay` of `admin/src/test/render.tsx`; no role finds it → fix the component first
 
 Breaking a guideline means changing `ADR.md` in the same PR, with the reason.
 
@@ -42,4 +43,5 @@ Breaking a guideline means changing `ADR.md` in the same PR, with the reason.
 - Env var: change the zod schema in `src/config/env.ts`, the `environment:` list of `docker-compose.yml` and `.env.example` in the same change. Otherwise it never reaches the container (ADR-005)
 - Secrets stay in `.env`, never committed
 - Tests assert invariants and flows (👍 present, markers, numbers, who gets what when), not exact wording
+- New dependency: `mise exec -- npm i`, then read the `package-lock.json` diff: the same package nested many times means that ours is too old, bump it in the same change
 - One PR per issue, branched off `main`

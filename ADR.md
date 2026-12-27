@@ -723,3 +723,36 @@ They only stop what has become several subjects: they are no size to aim for.
 
 **Enforced by:** lint (`max-lines-per-function` 50, 80 in `.tsx`, `max-lines` 300, tests and stories aside; `sonarjs/cognitive-complexity` 15;
 `@eslint-react/no-nested-component-definitions`), review.
+
+---
+
+## DOT-023: Panel tests use the panel as people do
+
+**Status:** Accepted
+
+**Context:** the panel's tests fired single DOM events by hand, 240 times, and looked for elements by class or by their place in
+the tree. An event fired by hand reaches what nobody can press or pick: one test sent a PDF through a file button that offers
+pictures only, others moved the focus themselves. A class or a parent changes with the look, and the test fails for nothing.
+
+**Decision:** [Testing Library's principles](https://testing-library.com/docs/guiding-principles): the more a test resembles the
+use, the more it proves. DOT-007 holds too.
+
+| Not | But |
+|---|---|
+| `fireEvent.click`, `change`, `keyDown` | `await userEvent.click`, `upload`, `hover`; `keyboard`, which goes to what has the focus |
+| `element.focus()` before a click | nothing: the click moves the focus, and that is part of the test |
+| `container.querySelector`, `closest`, `parentElement` | `getByRole` with its name, then `getByLabelText`, then `getByText`; a part of the page by `within` |
+| typing, a select or a date by hand | `enter`, `pick`, `pickDay`, `dayButton` of `admin/src/test/render.tsx` |
+| the queries that `render` returns | `screen` |
+
+- What no role finds is often what a screen reader does not find either: look at the component first (DOT-018).
+- The scene and the charts are drawings, hidden from screen readers: their tests alone (named in `eslint.config.js`) look by selector.
+- `fireEvent(element, new Event(...))` only for what jsdom never does by itself: the end of an animation, a scroll, a key in a video.
+
+**Why:** a test passes when a person could do it, and survives a change of look or markup. Rejected: tests in a real browser
+(minutes and a browser on CI, for what jsdom already shows of these pages); `userEvent.setup()` in each test (only needed to
+hold a key from one action to the next).
+
+**Consequence:** `@testing-library/user-event` is a dev dependency of the panel; every action is awaited.
+
+**Enforced by:** lint (`eslint-plugin-testing-library`, with `prefer-user-event`), review.

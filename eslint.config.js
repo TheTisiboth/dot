@@ -8,6 +8,7 @@ import tseslint from 'typescript-eslint'
 import react from '@eslint-react/eslint-plugin'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactYouMightNotNeedAnEffect from 'eslint-plugin-react-you-might-not-need-an-effect'
+import testingLibrary from 'eslint-plugin-testing-library'
 import pluginQuery from '@tanstack/eslint-plugin-query'
 import pluginRouter from '@tanstack/eslint-plugin-router'
 
@@ -174,6 +175,17 @@ export default tseslint.config(
     files: ['admin/src/**/*.tsx'],
     ignores: ['admin/src/test/**', 'admin/src/**/*.stories.tsx'],
     rules: { 'max-lines-per-function': ['error', { max: 80, skipBlankLines: true, skipComments: true }] },
+  },
+  // The panel's tests use it as people do (DOT-023)
+  {
+    files: ['admin/src/test/**/*.tsx'],
+    extends: [testingLibrary.configs['flat/react']],
+    rules: { 'testing-library/prefer-user-event': 'error' },
+  },
+  // The scene and the charts are drawings, hidden from screen readers: no role finds their parts
+  {
+    files: ['layout', 'kite', 'attendance', 'quizStats'].map(name => `admin/src/test/${name}.test.tsx`),
+    rules: { 'testing-library/no-container': 'off', 'testing-library/no-node-access': 'off' },
   },
   // The panel's pages take their fields from the design system, which alone wraps the browser's (DOT-017)
   {

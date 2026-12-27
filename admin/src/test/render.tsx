@@ -1,5 +1,7 @@
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { dayStart, formatWholeDay } from '@/lib/format'
 import { type ApiClient, orpcFor } from '@/lib/orpc'
 import { createAppRouter } from '@/app/router'
 import { ATTENDANCE, BOT_SETTINGS, CATALOG, DRAFT, MEMBERS, type Me, OVERVIEW, PROGRESS, QUESTION, REQUESTS, TRAININGS, TRAINER_SETTINGS, USUAL, tournamentWith } from './fixtures'
@@ -11,19 +13,27 @@ export const clientWith = (me: () => Promise<Me>, procedures: Partial<Record<key
 export const renderAt = (client: ApiClient, path = '/') =>
   render(<RouterProvider router={createAppRouter(orpcFor(client), createMemoryHistory({ initialEntries: [path] }))} />)
 
+/** Replaces what is in the `field` by `value`, at once, as from the clipboard. */
+export const enter = async (field: HTMLElement, value: string) => {
+  await userEvent.clear(field)
+  if (value !== '') await userEvent.paste(value)
+}
+
 /** Opens the select, or time picker, and picks the option named `option`. */
 export const pick = async (select: HTMLElement, option: string | RegExp) => {
-  fireEvent.click(select)
-  fireEvent.click(await screen.findByRole('option', { name: option }))
+  await userEvent.click(select)
+  await userEvent.click(await screen.findByRole('option', { name: option }))
 }
+
+/** The button of `day`, YYYY-MM-DD, in an open calendar; null while it shows another month. */
+export const dayButton = (calendar: HTMLElement, day: string) => within(calendar).queryByRole('button', { name: formatWholeDay(dayStart(day)) })
 
 /** Opens the date picker and picks `day`, YYYY-MM-DD, month by month from the one it opens on. */
 export const pickDay = async (picker: HTMLElement, day: string) => {
-  fireEvent.click(picker)
+  await userEvent.click(picker)
   const calendar = await screen.findByRole('dialog')
-  const cell = () => calendar.querySelector(`[data-day="${day}"]:not([data-outside]) button`)
-  const shown = calendar.querySelector('[data-day]:not([data-outside])')?.getAttribute('data-day') ?? day
-  const step = within(calendar).getByRole('button', { name: day < shown ? /previous month/i : /next month/i })
-  for (let month = 0; month < 24 && !cell(); month++) fireEvent.click(step)
-  fireEvent.click(cell() ?? calendar)
+  const firstShown = new Date(`1 ${within(calendar).getByRole('grid').getAttribute('aria-label') ?? ''}`)
+  const step = within(calendar).getByRole('button', { name: dayStart(day) < firstShown ? /previous month/i : /next month/i })
+  for (let month = 0; month < 24 && !dayButton(calendar, day); month++) await userEvent.click(step)
+  await userEvent.click(dayButton(calendar, day) ?? calendar)
 }

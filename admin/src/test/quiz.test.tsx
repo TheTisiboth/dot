@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/client'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { ADMIN, CATALOG, DRAFT, OLD_QUESTION, PICK_UP_QUESTION, PLAYER, QUESTION, QUESTION_PAGE, RIGHT_OPTION, SIGNAL_QUESTION, STALL_QUESTION, TRAINER } from './fixtures'
-import { clientWith, pick, renderAt } from './render'
+import { clientWith, enter, pick, renderAt } from './render'
 
 test('the quiz table applies the filters in the URL', async () => {
   renderAt(clientWith(async () => ADMIN), '/quiz?difficulty=hard')
@@ -26,11 +27,11 @@ test('a click on a header sorts by it, the next one the other way round', async 
   renderAt(clientWith(async () => ADMIN), '/quiz')
   const header = async () => await screen.findByRole('columnheader', { name: 'Question' })
 
-  fireEvent.click(within(await header()).getByRole('button'))
+  await userEvent.click(within(await header()).getByRole('button'))
   await waitFor(async () => { expect(await header()).toHaveAttribute('aria-sort', 'ascending') })
   expect(shownQuestions()).toEqual([STALL_QUESTION, SIGNAL_QUESTION, PICK_UP_QUESTION])
 
-  fireEvent.click(within(await header()).getByRole('button'))
+  await userEvent.click(within(await header()).getByRole('button'))
   await waitFor(async () => { expect(await header()).toHaveAttribute('aria-sort', 'descending') })
   expect(shownQuestions()).toEqual([PICK_UP_QUESTION, SIGNAL_QUESTION, STALL_QUESTION])
 })
@@ -57,7 +58,7 @@ test('a long table is paged, and a page or a sort the table does not have still 
 
   expect(await screen.findByText('1–25 of 30 questions')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled()
-  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Next page' }))
   expect(await screen.findByText('26–30 of 30 questions')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled()
   unmount()
@@ -88,9 +89,9 @@ test('unarchiving from the question page asks first, then offers to archive agai
     submitQuizChange: async (input: unknown) => { changes.push(input); archived = false; return { applied: 'pick_up' } }
   }), QUESTION_PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Unarchive' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Unarchive' }))
   expect(changes).toHaveLength(0)
-  fireEvent.click(within(screen.getByRole('region', { name: 'Unarchive' })).getByRole('button', { name: 'Unarchive' }))
+  await userEvent.click(within(screen.getByRole('region', { name: 'Unarchive' })).getByRole('button', { name: 'Unarchive' }))
 
   expect(await screen.findByRole('button', { name: 'Archive' })).toBeInTheDocument()
   expect(changes).toEqual([{ kind: 'unarchive', id: 'pick_up', baseVersion: 3 }])
@@ -100,9 +101,9 @@ test('a user archiving from the quiz table is told it is only a request, then se
   const changes: unknown[] = []
   renderAt(clientWith(async () => PLAYER, { submitQuizChange: async (input: unknown) => { changes.push(input); return { requested: 8 } } }), '/quiz?q=pick_up')
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive' }))
   expect(changes).toHaveLength(0)
-  fireEvent.click(within(screen.getByRole('region', { name: 'Ask to archive' })).getByRole('button', { name: 'Ask to archive' }))
+  await userEvent.click(within(screen.getByRole('region', { name: 'Ask to archive' })).getByRole('button', { name: 'Ask to archive' }))
 
   expect(await screen.findByRole('status')).toHaveTextContent(/request 8/)
   expect(changes).toEqual([{ kind: 'archive', id: 'pick_up', baseVersion: 3 }])
@@ -142,7 +143,7 @@ test('only one\'s own flag has a button to remove it, a trainer\'s view included
 
   const [others, mine] = within(await screen.findByRole('region', { name: 'Flags' })).getAllByRole('listitem') as [HTMLElement, HTMLElement]
   expect(within(others).queryByRole('button')).not.toBeInTheDocument()
-  fireEvent.click(within(mine).getByRole('button', { name: /remove your flag/i }))
+  await userEvent.click(within(mine).getByRole('button', { name: /remove your flag/i }))
 
   await waitFor(() => { expect(screen.queryByRole('button', { name: /remove your flag/i })).not.toBeInTheDocument() })
   expect(screen.getByRole('region', { name: 'Flags' })).toHaveTextContent(/1 person/)
@@ -174,7 +175,7 @@ test('each filter narrows the questions, and "Any" lifts it', async () => {
   await narrow('Type', 'Any', all)
   await narrow('Status', 'Flagged', [STALL_QUESTION])
   await narrow('Status', 'In use', all)
-  fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'STALL' } })
+  await enter(screen.getByLabelText('Search'), 'STALL')
   await waitFor(() => { expect(shownQuestions()).toEqual([STALL_QUESTION]) })
 })
 
@@ -188,8 +189,8 @@ test('a filter the table does not have is left out of the URL\'s filters', async
 test('an archive the server refuses says why', async () => {
   renderAt(clientWith(async () => ADMIN, { submitQuizChange: async () => { throw new ORPCError('BAD_REQUEST', { message: 'Nothing changed: the question changed since it was opened' }) } }), QUESTION_PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
-  fireEvent.click(within(screen.getByRole('region', { name: 'Archive' })).getByRole('button', { name: 'Archive' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Archive' }))
+  await userEvent.click(within(screen.getByRole('region', { name: 'Archive' })).getByRole('button', { name: 'Archive' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent('the question changed since it was opened')
 })

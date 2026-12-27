@@ -1,8 +1,9 @@
 import { ORPCError } from '@orpc/client'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { ADMIN, MISSING_PLAYERS, NEXT, POST_LINK, TRAINER, TRAININGS, TRAININGS_PAGE, USUAL, dayIn } from './fixtures'
-import { clientWith, pick, pickDay, renderAt } from './render'
+import { clientWith, enter, pick, pickDay, renderAt } from './render'
 
 const LATER = new Date(2027, 5, 16, 19, 0)
 const MOVE = 'Change training'
@@ -29,9 +30,9 @@ test('a cancel asks for confirmation first, then calls the API once with the tra
   const calls: unknown[] = []
   renderAt(clientWith(async () => ADMIN, { cancelTraining: async (input: unknown) => { calls.push(input); return { training: TRAININGS[0], teamTold: 'told' } } }), TRAININGS_PAGE)
 
-  fireEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
+  await userEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
   expect(calls).toHaveLength(0)
-  fireEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
+  await userEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
 
   await waitFor(() => { expect(screen.queryByRole('button', { name: CONFIRM_CANCEL })).not.toBeInTheDocument() })
   expect(calls).toEqual([{ scheduledAt: NEXT }])
@@ -41,9 +42,9 @@ test('a cancel sends the reason typed', async () => {
   const calls: unknown[] = []
   renderAt(clientWith(async () => ADMIN, { cancelTraining: async (input: unknown) => { calls.push(input); return { training: TRAININGS[0], teamTold: 'told' } } }), TRAININGS_PAGE)
 
-  fireEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
-  fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Test game' } })
-  fireEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
+  await userEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
+  await enter(screen.getByLabelText(/Reason/), 'Test game')
+  await userEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, reason: 'Test game' }]) })
 })
@@ -52,9 +53,9 @@ test('a refused move shows what is wrong and keeps the form open', async () => {
   const refusal = new ORPCError('BAD_REQUEST', { message: 'Input validation failed', data: { issues: [{ message: 'Give a new time, a new place, or both' }] } })
   renderAt(clientWith(async () => ADMIN, { moveTraining: async () => { throw refusal } }), TRAININGS_PAGE)
 
-  fireEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
-  fireEvent.change(screen.getByLabelText('New place'), { target: { value: 'Gym' } })
-  fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
+  await userEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
+  await enter(screen.getByLabelText('New place'), 'Gym')
+  await userEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/new time, a new place/)
   expect(screen.getByRole('button', { name: CONFIRM_MOVE })).toBeInTheDocument()
@@ -70,9 +71,9 @@ test('a change sends the title typed, trimmed, and the row shows what it is inst
     moveTraining: async (input: unknown) => { calls.push(input); trainings = [changed]; return { training: changed, teamTold: 'told' } }
   }), TRAININGS_PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: MOVE }))
-  fireEvent.change(screen.getByLabelText(/Title, if it is not/), { target: { value: ' Testspiel ' } })
-  fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
+  await userEvent.click(await screen.findByRole('button', { name: MOVE }))
+  await enter(screen.getByLabelText(/Title, if it is not/), ' Testspiel ')
+  await userEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, title: 'Testspiel' }]) })
   expect(await screen.findByRole('cell', { name: /Changed.*Testspiel/ })).toBeInTheDocument()
@@ -82,10 +83,10 @@ test('a change says whether the bot replies to the announcement: only once the t
   renderAt(clientWith(async () => ADMIN, { trainings: async () => UNANNOUNCED }), TRAININGS_PAGE)
 
   const [announced, unannounced] = await screen.findAllByRole('button', { name: MOVE })
-  fireEvent.click(announced as HTMLElement)
+  await userEvent.click(announced as HTMLElement)
   expect(screen.getByText(/reply to the announcement/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-  fireEvent.click(unannounced as HTMLElement)
+  await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+  await userEvent.click(unannounced as HTMLElement)
   expect(screen.getByText(/Not announced yet/)).toBeInTheDocument()
 })
 
@@ -96,8 +97,8 @@ test('a cancelled training shows as such at once: the page reads its data again'
     cancelTraining: async () => { trainings = trainings.map(training => ({ ...training, state: 'cancelled' })); return { training: trainings[0], teamTold: 'told' } }
   }), TRAININGS_PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: CANCEL }))
-  fireEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
+  await userEvent.click(await screen.findByRole('button', { name: CANCEL }))
+  await userEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
 
   expect(await screen.findByRole('cell', { name: 'Cancelled' })).toBeInTheDocument()
 })
@@ -106,9 +107,9 @@ test('a move sends only what was filled in', async () => {
   const calls: unknown[] = []
   renderAt(clientWith(async () => ADMIN, { moveTraining: async (input: unknown) => { calls.push(input); return { training: TRAININGS[0], teamTold: 'notAnnounced' } } }), TRAININGS_PAGE)
 
-  fireEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
-  fireEvent.change(screen.getByLabelText('New place'), { target: { value: ' Gym ' } })
-  fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
+  await userEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
+  await enter(screen.getByLabelText('New place'), ' Gym ')
+  await userEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, time: undefined, location: { name: 'Gym', url: undefined } }]) })
 })
@@ -117,9 +118,9 @@ test('a map link without its place is sent too, for the API to refuse rather tha
   const calls: unknown[] = []
   renderAt(clientWith(async () => ADMIN, { moveTraining: async (input: unknown) => { calls.push(input); return { training: TRAININGS[0], teamTold: 'notAnnounced' } } }), TRAININGS_PAGE)
 
-  fireEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
-  fireEvent.change(screen.getByLabelText(/^Map link/), { target: { value: 'https://maps.example' } })
-  fireEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
+  await userEvent.click((await screen.findAllByRole('button', { name: MOVE }))[0] as HTMLElement)
+  await enter(screen.getByLabelText(/^Map link/), 'https://maps.example')
+  await userEvent.click(screen.getByRole('button', { name: CONFIRM_MOVE }))
 
   await waitFor(() => { expect(calls).toEqual([{ scheduledAt: NEXT, time: undefined, location: { name: '', url: 'https://maps.example' } }]) })
 })
@@ -127,12 +128,12 @@ test('a map link without its place is sent too, for the API to refuse rather tha
 test('a change saved but not told to the team says so, until closed', async () => {
   renderAt(clientWith(async () => ADMIN, { cancelTraining: async () => ({ training: TRAININGS[0], teamTold: 'failed' }) }), TRAININGS_PAGE)
 
-  fireEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
-  fireEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
+  await userEvent.click((await screen.findAllByRole('button', { name: CANCEL }))[0] as HTMLElement)
+  await userEvent.click(screen.getByRole('button', { name: CONFIRM_CANCEL }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/could not tell the team/)
   expect(screen.queryByRole('button', { name: CONFIRM_CANCEL })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
@@ -148,9 +149,9 @@ test('only a training the API would announce offers it, which asks for confirmat
     }
   }), TRAININGS_PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
+  await userEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
   expect(calls).toHaveLength(0)
-  fireEvent.click(confirmAnnounce())
+  await userEvent.click(confirmAnnounce())
 
   expect(await screen.findByText('Announcement: sent')).toBeInTheDocument()
   expect(screen.getByText('Key request: not sent (off for summer)')).toBeInTheDocument()
@@ -164,12 +165,12 @@ test('a failed announcement says so, and Announce can be tried again', async () 
   const notSent = { status: 'skipped', reason: 'announcement failed' }
   renderAt(clientWith(async () => ADMIN, { trainings: async () => UNANNOUNCED, announceTraining: async () => ({ announcement: { status: 'failed' }, keyRequest: notSent, trainerRequest: notSent }) }), TRAININGS_PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
-  fireEvent.click(confirmAnnounce())
+  await userEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
+  await userEvent.click(confirmAnnounce())
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/try Announce now again/)
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
-  fireEvent.click(screen.getByRole('button', { name: ANNOUNCE }))
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+  await userEvent.click(screen.getByRole('button', { name: ANNOUNCE }))
   expect(confirmAnnounce()).toBeEnabled()
 })
 
@@ -177,14 +178,14 @@ test('a guest sees Announce, and is told that nothing was sent', async () => {
   const refusal = new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' })
   renderAt(clientWith(async () => ({ ...TRAINER, role: 'guest' }), { trainings: async () => UNANNOUNCED, announceTraining: async () => { throw refusal } }), TRAININGS_PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
-  fireEvent.click(confirmAnnounce())
+  await userEvent.click(await screen.findByRole('button', { name: ANNOUNCE }))
+  await userEvent.click(confirmAnnounce())
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/Nothing changed/)
 })
 
 const pickDate = async (date: string) => {
-  fireEvent.click(await screen.findByRole('button', { name: ADD }))
+  await userEvent.click(await screen.findByRole('button', { name: ADD }))
   await pickDay(screen.getByRole('combobox', { name: 'Date' }), date)
   return await screen.findByLabelText('Place')
 }
@@ -211,7 +212,7 @@ test('a training is added on the date picked, from the usual time and place unle
   // Added too late for the automatic announcement
   expect(screen.getByText(new RegExp(ANNOUNCE))).toBeInTheDocument()
   await pick(screen.getByRole('combobox', { name: 'Start time' }), '10:15')
-  fireEvent.click(screen.getByRole('button', { name: 'Add the training' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Add the training' }))
 
   expect(await screen.findByRole('cell', { name: 'Extra' })).toBeInTheDocument()
   expect(calls).toEqual([{ date: EXTRA_DAY, time: '10:15', location: USUAL.location }])
@@ -222,7 +223,7 @@ test('a training is added on the date picked, from the usual time and place unle
 test('a training cannot be added on a past day', async () => {
   renderAt(clientWith(async () => ADMIN, { addTraining: async () => null }), TRAININGS_PAGE)
 
-  fireEvent.click(await screen.findByRole('button', { name: ADD }))
+  await userEvent.click(await screen.findByRole('button', { name: ADD }))
   const picker = screen.getByRole('combobox', { name: 'Date' })
   const empty = picker.textContent
   await pickDay(picker, dayIn(-1))
@@ -234,8 +235,8 @@ test('a refused training says why and keeps what was typed', async () => {
   const refusal = new ORPCError('FORBIDDEN', { message: 'Nothing changed: only the team can save' })
   renderAt(clientWith(async () => ADMIN, { addTraining: async () => { throw refusal } }), TRAININGS_PAGE)
 
-  fireEvent.change(await pickDate(EXTRA_DAY), { target: { value: 'Gym' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add the training' }))
+  await enter(await pickDate(EXTRA_DAY), 'Gym')
+  await userEvent.click(screen.getByRole('button', { name: 'Add the training' }))
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/only the team can save/)
   expect(screen.getByLabelText('Place')).toHaveValue('Gym')

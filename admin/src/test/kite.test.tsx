@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { CALM, fly, type Flight, type Room, windFrom } from '@/app/flight'
 import { ADMIN } from './fixtures'
@@ -63,7 +64,7 @@ test('a cursor on the sail blows the kite away', async () => {
   const sail = screen.getByTestId('sail')
   const kite = container.querySelector<HTMLElement>('div:has(> div > [data-testid=sail])') ?? expect.fail('no kite')
 
-  fireEvent.pointerEnter(sail, { clientX: -5, clientY: -5 })
+  await userEvent.pointer({ target: sail, coords: { clientX: -5, clientY: -5 } })
 
   await waitFor(() => { expect(parseFloat(kite.style.translate)).toBeGreaterThan(0) })
 })
