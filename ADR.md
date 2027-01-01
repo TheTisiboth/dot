@@ -636,8 +636,11 @@ ink, on its jerseys and its disc.
 - **A form refused** keeps its button on: pressed, it shows what is wrong in our words and takes the focus there.
 - **Two typefaces:** Ubuntu Sans, the one on the disc, for everything to read or press; the handwriting
   (`font-ink`) only for titles on the ground and what the dog says large.
-- **The dog speaks** (`Speech`) for the one thing a page is opened for, and when there is nothing to show. The
-  Dackel stretches to the disc as players come in (`DackelBar`). One dog per page, besides the scene.
+- **The dog speaks** (`Speech`) for the one thing a page is opened for, and when there is nothing to show.
+  One dog per page, besides the scene.
+- **Players in** are `Discs`, one per player needed, yellow as the trainings with too few in the attendance chart.
+  Once there are enough they go, the words say it: what is drawn is what is still missing. Rejected: the club's Dackel stretching to
+  the disc, which nobody reads as progress, and has no room to stretch on a phone.
 - **The scene** (dog, flowers, kite, water tower) closes each page, under its content; only the tram crosses the window.
 
 **Why:** what the team already wears needs no explaining, and few, strict roles for each colour keep it

@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import { ADMIN, CATALOG, MISSING_PLAYERS, OVERVIEW, PICK_UP_QUESTION, PLACE, PLAYER, POST_LINK, QUESTION_PAGE, STALL_QUESTION, dayIn, tournamentWith } from './fixtures'
+import { ADMIN, CATALOG, OVERVIEW, PICK_UP_QUESTION, PLACE, PLAYER, POST_LINK, QUESTION_PAGE, STALL_QUESTION, dayIn, tournamentWith } from './fixtures'
 import { clientWith, renderAt } from './render'
 
 test('the overview shows the next training, the count against the players needed, and each dependency', async () => {
@@ -9,7 +9,8 @@ test('the overview shows the next training, the count against the players needed
 
   expect(await screen.findByText(PLACE.name)).toBeInTheDocument()
   expect(screen.getByText(/Summer season · Changed/)).toBeInTheDocument()
-  expect(screen.getByText(MISSING_PLAYERS)).toBeInTheDocument()
+  expect(screen.getByText('5 of 8 players in')).toBeInTheDocument()
+  expect(screen.getByText('3 more needed')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: /Posted/ })).toHaveAttribute('href', POST_LINK)
   const ollama = screen.getAllByRole('listitem').find(({ textContent }) => textContent.includes('Ollama'))
   expect(ollama).toHaveTextContent('disconnected')
@@ -17,11 +18,12 @@ test('the overview shows the next training, the count against the players needed
   expect(screen.getByRole('link', { name: '1 change waiting for a review' })).toHaveAttribute('href', '/requests')
 })
 
-test('with enough players, the overview says so, and a check that ran is not shown as a message sent', async () => {
+test('with enough players, the overview says so and asks for no more, and a check that ran is not shown as a message sent', async () => {
   const checks = { attendanceReminder: { state: 'fired', at: new Date(2027, 5, 9, 16, 30) } }
   renderAt(clientWith(async () => PLAYER, { overview: async () => ({ ...OVERVIEW, count: { count: 12, threshold: 8 }, checks }) }))
 
-  expect(await screen.findByText('12 players in, enough (8 needed)')).toBeInTheDocument()
+  expect(await screen.findByText(/^12 players in, enough/)).toBeInTheDocument()
+  expect(screen.queryByText(/more needed/)).not.toBeInTheDocument()
   expect(screen.getByText(/Reminder to the team: checked .* only if/)).toBeInTheDocument()
   expect(screen.queryByText(/sent/)).not.toBeInTheDocument()
 })
