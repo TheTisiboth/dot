@@ -12,7 +12,7 @@
   },
   "devDependencies": {
     "@babel/core": "^8.1.5",
-    "@fontsource-variable/ubuntu-sans": "^5.3.1",
+    "@fontsource-variable/ubuntu-sans": "^6.0.1",
     "@fontsource/delicious-handrawn": "^5.3.1",
     "@orpc/client": "^1.17.3",
     "@orpc/contract": "^1.17.3",
