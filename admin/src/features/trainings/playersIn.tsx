@@ -1,18 +1,22 @@
-import { DackelBar } from '@/components/ui/display/dackelBar'
+import { Discs } from '@/components/ui/display/discs'
 import { counted } from '@/lib/format'
 
-/** How many players are in and whether that is enough, in words. */
-export const playersText = (count: number, needed: number): string => {
-  const players = `${counted(count, 'player')} in`
-  return count >= needed ? `${players}, enough (${needed} needed)` : `${players}, ${needed - count} more needed (of ${needed})`
-}
+const shareText = (count: number, needed: number): string => `${count} of ${counted(needed, 'player')} in`
+const missingText = (count: number, needed: number): string => `${needed - count} more needed`
+const enoughText = (count: number): string => `${counted(count, 'player')} in, enough to play`
 
-/** The same under the Dackel, who reaches the disc once there are enough. */
+/** How many players are in and whether that is enough, in words. */
+export const playersText = (count: number, needed: number): string =>
+  count >= needed ? enoughText(count) : `${shareText(count, needed)}, ${missingText(count, needed)}`
+
+/** The same, with a disc per player needed as long as some are missing. */
 export function PlayersIn({ count, needed }: { count: number; needed: number }) {
+  if (count >= needed) return <p className="mt-3 text-lg font-bold">{enoughText(count)}</p>
   return (
-    <div className="mt-3">
-      <DackelBar share={count / needed} />
-      <p className="mt-1 text-base font-semibold">{playersText(count, needed)}</p>
+    <div className="my-3">
+      <p className="text-lg font-bold">{shareText(count, needed)}</p>
+      <p className="mb-2">{missingText(count, needed)}</p>
+      <Discs filled={count} total={needed} />
     </div>
   )
 }
